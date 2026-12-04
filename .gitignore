@@ -1,1 +1,11 @@
 CLAUDE.md
+*.zip
+# local toolchain and generated outputs
+tools/
+build/
+dist/
+*.log
+*.vcd
+*.fst
+obj_dir/
+*.dat
