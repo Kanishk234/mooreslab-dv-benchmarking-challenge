@@ -1,0 +1,93 @@
+# Serial Data Receiver (`serial_dp`): UVM verification entry
+
+A self-checking SystemVerilog/UVM environment for the Moores Lab "serial-data-receiver" sample (MAS-SERIAL-RX-001).
+It includes a cycle-accurate spec predictor with an exact-cycle scoreboard, black-box and bound white-box SVA, functional coverage, 9 tests, 2 confirmed RTL bugs, and a mutation-testing script that shows the checks catch faults.
+
+Document map: `testplan.md` holds the requirement → test → check → coverage traceability and the spec ambiguities; `dut_bugs/` holds the bug reports.
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*/WB_*), tests (TS-*), coverage (COV-*), traceability, failure-mode table |
+| `tb/serial_if.sv` | Interface with driver/monitor clocking blocks (drive 1 ns after posedge, sample at `#1step`) |
+| `tb/serial_items.sv` | Stimulus item (frame / idle / reset / raw line bits) and observation items |
+| `tb/serial_agent.sv` | Driver, input-line monitor, output monitor, agent |
+| `tb/serial_predictor.sv` | Reference model, written from the MAS only |
+| `tb/serial_scoreboard.sv` | Exact-cycle compare: data / unexpected / missing / drain / non-vacuous |
+| `tb/serial_env.sv`, `tb/serial_env_cfg.sv`, `tb/serial_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
+| `sva/serial_if_sva.sv` | Port-level assertions plus antecedent covers (instantiated in `tb_top`) |
+| `sva/serial_dp_wb_sva.sv` | FSM/parity assertions plus covers, `bind serial_dp` |
+| `cov/serial_coverage.sv` | Frame / reset / output covergroups |
+| `cov/serial_fsm_cov.sv` | FSM state/transition covergroup, `bind serial_dp` |
+| `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09) |
+| `tests/directed.list`, `tests/random.list` | Regression lists |
+| `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
+| `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL. It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
+| `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
+
+## Simulator and setup
+
+- **Verilator 5.049** (oss-cad-suite build `v5.048-343`), `--binary --timing --assert --coverage-user`. UVM needs Verilator ≥ 5.036 or so.
+- **UVM:** Accellera `uvm-core` 2020.3.1 (IEEE 1800.2-2020), compiled with `+define+UVM_NO_DPI`.
+- **z3** on `PATH` for Verilator constrained randomization (oss-cad-suite ships it).
+- bash, sed, grep.
+
+```bash
+export PATH=$HOME/oss-cad-suite/bin:$PATH            # verilator + z3
+export UVM_HOME=/path/to/uvm-core                     # git clone -b 2020.3.1 https://github.com/accellera-official/uvm-core
+# (in the author's repo: source ../../common/setup_env.sh does both)
+```
+
+## Pointing the testbench at the RTL
+
+The DUT is read from the bundle's own filelist, `<RTL_DIR>/rtl.vf`, and the RTL is used unmodified. White-box checks attach with `bind`.
+`RTL_DIR` defaults to `../sample/rtl`. If you unzipped the sample somewhere else, pass the path to its `rtl/` folder:
+
+```bash
+bash scripts/regress.sh /path/to/serial-data-receiver/rtl baseline
+```
+
+## Commands
+
+```bash
+bash scripts/build.sh  [RTL_DIR] [TAG]            # -> build/<TAG>/simv   (~70 s, mostly UVM)
+bash scripts/run.sh    TEST [SEED] [TAG]          # one test; log in build/<TAG>/logs/TEST_sSEED.log
+bash scripts/regress.sh [RTL_DIR] [TAG]           # directed tests (seed 1) + random tests x SEEDS
+SEEDS="1 2 3 4 5 6 7 8" bash scripts/regress.sh   # more seeds
+bash scripts/run.sh serial_random_test 42 baseline +N_ITEMS=5000   # longer random run
+bash scripts/mutate.sh                            # fault injection on a copy of fixed_rtl
+```
+
+A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
+UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
+Runs are reproducible: the same TEST + SEED + RTL gives the same log (`+verilator+seed+SEED`).
+
+## Results (local, Verilator 5.049)
+
+`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3 4 5"`: 7 directed tests plus 2 random tests × 5 seeds = 17 runs.
+
+| DUT | Result | Notes |
+|---|---|---|
+| Shipped RTL (`sample/rtl`) | **0 / 17 pass** (expected) | Every test fails on BUG-001 (first check: `WB_FRAME_TIMING`, then `CHK-SB-MISSING`/`CHK-SB-UNEXPECTED`/`A_DONE_START`). TS-01 and TS-06 also show BUG-002 (`WB_STOP_BAD`). See `dut_bugs/`. |
+| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **17 / 17 pass** | Zero UVM errors, zero SVA failures, every test above its non-vacuity floor (e.g. TS-02 256/256 bytes, TS-09 ≥ 500 bytes per seed). |
+
+Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 baseline` after `bash scripts/build.sh ../sample/rtl baseline`.
+
+### Checker efficacy (mutation testing)
+
+`bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs 6 tests against it. A mutant is killed if any test fails.
+
+MUTATION_PLACEHOLDER
+
+### Simulator notes found while building this entry
+- Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights with `randcase` and pin them through inline constraints.
+- Covergroups embedded in classes that reference class members are dropped by Verilator. The covergroups are therefore declared at package scope with `sample()` arguments, which is standard SV.
+
+## What is not verified locally / known limitations
+
+- **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning. Its local cross percentages therefore count bins the model marks `ignore_bins`. The coverage source is standard IEEE 1800 and is meant for any simulator.
+- **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally. It is meaningful on 4-state simulators.
+- **`out_byte` outside `done`, and its reset value:** not specified by the MAS (AMB-05), so not checked.
+- **UVM DPI:** compiled with `UVM_NO_DPI`. The UVM command-line processor and HDL backdoor are unused. `tb_top` reads `+UVM_TESTNAME` itself.
+- **Coverage percentages** are printed for information only. The deliverable is the coverage model itself, not a reported number.

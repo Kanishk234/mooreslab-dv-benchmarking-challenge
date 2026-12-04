@@ -1,0 +1,3 @@
+# Seeded random tests (run once per seed in $SEEDS). TS-xx IDs refer to testplan.md.
+serial_line_noise_test     # TS-08
+serial_random_test         # TS-09

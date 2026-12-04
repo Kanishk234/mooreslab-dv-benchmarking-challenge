@@ -1,0 +1,228 @@
+// serial_seq_lib.sv - stimulus sequences. Each sequence names the test-plan rows it drives.
+
+class serial_base_seq extends uvm_sequence #(serial_item);
+  `uvm_object_utils(serial_base_seq)
+  function new(string name = "serial_base_seq"); super.new(name); endfunction
+
+  // --- directed helpers (fields set explicitly, no solver involvement)
+  task send_frame(bit [7:0] d, int unsigned gap = 2, bit perr = 0, bit serr = 0,
+                  int unsigned brk = 0, int rst_at = -1, int unsigned rst_len = 1);
+    serial_item it = serial_item::type_id::create("frame");
+    start_item(it);
+    it.kind = SER_FRAME; it.data = d; it.idle_before = gap;
+    it.parity_err = perr; it.stop_err = serr; it.break_cycles = brk;
+    it.reset_at_bit = rst_at; it.reset_cycles = rst_len;
+    finish_item(it);
+  endtask
+
+  task send_idle(int unsigned n, bit level = 1);
+    serial_item it = serial_item::type_id::create("idle");
+    start_item(it);
+    it.kind = SER_IDLE; it.cycles = n; it.line_level = level;
+    finish_item(it);
+  endtask
+
+  task send_reset(int unsigned n = 2, bit in_level = 1);
+    serial_item it = serial_item::type_id::create("rst");
+    start_item(it);
+    it.kind = SER_RESET; it.cycles = n; it.line_level = in_level;
+    finish_item(it);
+  endtask
+
+  task send_raw(bit [63:0] bits, int unsigned len);
+    serial_item it = serial_item::type_id::create("raw");
+    start_item(it);
+    it.kind = SER_RAW; it.raw_bits = bits; it.raw_len = len;
+    finish_item(it);
+  endtask
+
+  // End-of-test drain: long enough for any in-flight frame to finish (11) plus done.
+  task drain(); send_idle(16); endtask
+endclass
+
+// TS-01 smoke: the two MAS §17 example waveforms (REQ-FRM-01..04, REQ-PAR-01, REQ-ERR-01, REQ-TIM-01)
+class serial_smoke_seq extends serial_base_seq;
+  `uvm_object_utils(serial_smoke_seq)
+  function new(string name = "serial_smoke_seq"); super.new(name); endfunction
+  task body();
+    send_idle(3);
+    send_frame(8'h4B, 2);              // §17 error-free, byte 1
+    send_frame(8'h62, 4);              // §17 error-free, byte 2
+    send_frame(8'h4B, 6);              // §17 second waveform: parity passes ...
+    send_frame(8'h62, 4, 1);           // ... and fails for the second byte -> no done
+    drain();
+  endtask
+endclass
+
+// TS-02 every data value with correct parity, random small gaps (REQ-FRM-02, REQ-PAR-01, REQ-OUT-01)
+class serial_all_data_seq extends serial_base_seq;
+  `uvm_object_utils(serial_all_data_seq)
+  function new(string name = "serial_all_data_seq"); super.new(name); endfunction
+  task body();
+    for (int v = 0; v < 256; v++) send_frame(v[7:0], $urandom_range(0, 3));
+    drain();
+  endtask
+endclass
+
+// TS-03 parity errors interleaved with good frames: every value once bad, once good (REQ-ERR-01, REQ-PAR-01)
+class serial_parity_err_seq extends serial_base_seq;
+  `uvm_object_utils(serial_parity_err_seq)
+  function new(string name = "serial_parity_err_seq"); super.new(name); endfunction
+  task body();
+    for (int v = 0; v < 256; v++) begin
+      send_frame(v[7:0], $urandom_range(1, 3), 1'b1);   // dropped
+      send_frame(~v[7:0], $urandom_range(1, 3));        // accepted
+    end
+    drain();
+  endtask
+endclass
+
+// TS-04 stop-bit errors with line breaks of 0..20 cycles, then recovery (REQ-ERR-02, REQ-ERR-04)
+class serial_stop_err_seq extends serial_base_seq;
+  `uvm_object_utils(serial_stop_err_seq)
+  function new(string name = "serial_stop_err_seq"); super.new(name); endfunction
+  task body();
+    for (int brk = 0; brk <= 20; brk++) begin
+      send_frame($urandom, 2, 1'b0, 1'b1, brk);         // bad stop, line held low
+      send_frame($urandom, $urandom_range(1, 3));       // must be received
+      send_frame($urandom, 2, 1'b1, 1'b1, brk % 4);     // parity AND stop bad
+      send_frame($urandom, $urandom_range(1, 3));
+    end
+    // stop error where the "stop" low continues straight into data-like activity
+    send_frame(8'hA5, 2, 0, 1, 0);
+    send_raw(64'h0000_0000_0000_0F0F, 16);
+    send_idle(2);
+    send_frame(8'h3C, 1);
+    drain();
+  endtask
+endclass
+
+// TS-05 back-to-back frames, zero idle cycles (REQ-TIM-02 throughput, REQ-OUT-02)
+class serial_b2b_seq extends serial_base_seq;
+  `uvm_object_utils(serial_b2b_seq)
+  function new(string name = "serial_b2b_seq"); super.new(name); endfunction
+  task body();
+    send_idle(2);
+    send_frame(8'h00, 0); send_frame(8'hFF, 0); send_frame(8'h55, 0); send_frame(8'hAA, 0);
+    repeat (60) send_frame($urandom, 0);
+    drain();
+  endtask
+endclass
+
+// TS-06 each error class followed immediately (gap 0/1) by a good frame:
+// the STOP -> WAIT_STOP -> IDLE recovery path (REQ-ERR-03, REQ-ERR-04). Exposes BUG-002.
+class serial_err_recovery_seq extends serial_base_seq;
+  `uvm_object_utils(serial_err_recovery_seq)
+  function new(string name = "serial_err_recovery_seq"); super.new(name); endfunction
+  task body();
+    for (int gap = 0; gap <= 2; gap++) begin
+      send_frame(8'h11, 3, 1'b1, 1'b0);  send_frame(8'h96, gap);   // parity err, good stop
+      send_frame(8'h22, 3, 1'b0, 1'b1);  send_frame(8'h69, gap);   // good parity, bad stop
+      send_frame(8'h33, 3, 1'b1, 1'b1);  send_frame(8'hC3, gap);   // both bad
+      send_frame(8'h44, 3);              send_frame(8'h3C, gap);   // control: valid then valid
+    end
+    drain();
+  endtask
+endclass
+
+// TS-07 reset in every phase of a frame, with both line levels, then recovery
+// (REQ-RST-01..03)
+class serial_reset_seq extends serial_base_seq;
+  `uvm_object_utils(serial_reset_seq)
+  function new(string name = "serial_reset_seq"); super.new(name); endfunction
+  task body();
+    // reset replacing frame bit N (0 = start .. 10 = stop), 1..3 cycles wide
+    for (int b = 0; b <= 10; b++) begin
+      send_frame(8'hB7, 2, 0, 0, 0, b, 1 + (b % 3));
+      send_frame(8'h4D, $urandom_range(0, 2));        // first frame after reset is received
+    end
+    // reset during WAIT_STOP (line held low after a bad stop bit)
+    send_frame(8'h5A, 2, 0, 1, 0);
+    send_idle(3, 1'b0);
+    send_reset(2, 1'b0);
+    send_idle(1);
+    send_frame(8'hE1, 0);
+    // long reset with the line low: no start bit may be taken during reset
+    send_reset(12, 1'b0);
+    send_frame(8'h18, 1);
+    // reset coinciding with the cycle where done would be generated (stop bit)
+    send_frame(8'h81, 2, 0, 0, 0, 10, 1);
+    send_frame(8'h7E, 0);
+    // reset back-to-back with a start bit right after it
+    send_reset(1);
+    send_frame(8'h00, 0);
+    send_frame(8'hFF, 0);
+    drain();
+  endtask
+endclass
+
+// TS-08 arbitrary line activity: the predictor and DUT must agree on any input,
+// including glitches, short lows and stuck-low lines (REQ-FRM-01, REQ-ERR-04).
+class serial_line_noise_seq extends serial_base_seq;
+  `uvm_object_utils(serial_line_noise_seq)
+  int unsigned n_items = 200;
+  function new(string name = "serial_line_noise_seq"); super.new(name); endfunction
+  task body();
+    repeat (n_items) begin
+      serial_item   it = serial_item::type_id::create("it");
+      serial_kind_e k_kind;
+      randcase
+        5: k_kind = SER_RAW;     // arbitrary bit patterns: glitches, short lows, partial frames
+        3: k_kind = SER_FRAME;   // well-formed frames (random errors) between the noise
+        2: k_kind = SER_IDLE;    // idle-high or stuck-low periods
+      endcase
+      start_item(it);
+      if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; })
+        `uvm_fatal("RAND", "randomize failed")
+      finish_item(it);
+    end
+    drain();
+  endtask
+endclass
+
+// TS-09 constrained-random mix: frames with random data/errors/gaps/breaks plus
+// occasional mid-frame resets (all REQ rows; closes the coverage crosses).
+class serial_random_seq extends serial_base_seq;
+  `uvm_object_utils(serial_random_seq)
+  int unsigned n_items = 1500;
+  function new(string name = "serial_random_seq"); super.new(name); endfunction
+  task body();
+    void'($value$plusargs("N_ITEMS=%d", n_items));
+    repeat (n_items) begin
+      serial_item   it = serial_item::type_id::create("it");
+      serial_kind_e k_kind;
+      int           r_bit;
+      int unsigned  g_lo, g_hi, c_hi;
+      bit           l_level;
+      // Scenario mix (exact weights via randcase):
+      randcase
+        92: k_kind = SER_FRAME;
+         3: k_kind = SER_RESET;
+         5: k_kind = SER_IDLE;
+      endcase
+      randcase                                  // 6% of frames are cut by a reset at bit 0..10
+        94: r_bit = -1;
+         6: r_bit = $urandom_range(0, 10);
+      endcase
+      randcase                                  // idle gap classes before the start bit
+        30: begin g_lo = 0;  g_hi = 0;  end     //   back-to-back
+        40: begin g_lo = 1;  g_hi = 2;  end     //   tight
+        20: begin g_lo = 3;  g_hi = 12; end     //   medium
+        10: begin g_lo = 13; g_hi = 40; end     //   long
+      endcase
+      randcase 3: l_level = 1; 1: l_level = 0; endcase   // idle high vs stuck-low / reset with line low
+      randcase 4: c_hi = 4; 1: c_hi = 20; endcase
+      start_item(it);
+      if (!it.randomize() with {
+            kind == k_kind;
+            reset_at_bit == r_bit;
+            idle_before inside {[g_lo:g_hi]};
+            line_level == l_level;
+            cycles inside {[1:c_hi]};
+          })
+        `uvm_fatal("RAND", "randomize failed")
+      finish_item(it);
+    end
+    drain();
+  endtask
+endclass

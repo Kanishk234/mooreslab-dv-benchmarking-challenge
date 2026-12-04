@@ -1,0 +1,12 @@
+// Testbench filelist (paths relative to entry/). The DUT comes from $RTL_DIR/rtl.vf,
+// added by scripts/build.sh; UVM comes from $UVM_HOME/src.
++incdir+tb
++incdir+cov
++incdir+tests
+tb/serial_if.sv
+tb/serial_pkg.sv
+tests/serial_tests.sv
+sva/serial_if_sva.sv
+sva/serial_dp_wb_sva.sv
+cov/serial_fsm_cov.sv
+tb/tb_top.sv

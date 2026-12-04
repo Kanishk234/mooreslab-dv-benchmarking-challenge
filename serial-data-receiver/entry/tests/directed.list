@@ -1,0 +1,8 @@
+# Directed tests (seed 1). TS-xx IDs refer to testplan.md.
+serial_smoke_test          # TS-01
+serial_all_data_test       # TS-02
+serial_parity_err_test     # TS-03
+serial_stop_err_test       # TS-04
+serial_b2b_test            # TS-05
+serial_err_recovery_test   # TS-06
+serial_reset_test          # TS-07
