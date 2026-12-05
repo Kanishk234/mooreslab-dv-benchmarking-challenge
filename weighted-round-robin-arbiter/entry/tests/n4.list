@@ -1,0 +1,5 @@
+# Tests re-run on the N=4 build (one run per seed in $SEEDS).
+wrr_smoke_test           # TS-01
+wrr_weight_sweep_test    # TS-02
+wrr_corner_test          # TS-07
+wrr_random_test          # TS-08

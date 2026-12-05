@@ -1,0 +1,38 @@
+// wrr_if.sv - pin interface for weighted_round_robin (WRR-MAS-001 §5)
+//
+// Timing contract (MAS §5 "Timing Description", §9.1, §10.2):
+//   * Inputs are sampled on the rising edge of clk; reset is synchronous, active high.
+//   * gnt_w/gnt_id are combinational from req and the current state ("valid during the
+//     same cycle as their corresponding inputs", MAS §5, stage 0 in §9.1).
+//   * ack accepts the grant shown in the same cycle; credits/pointer update at the edge.
+//
+// Driver timing: req/prio*/rst change 1 ns after the edge (drv_cb). The ack responder
+// looks at the settled grant 4 ns after the edge and drives ack for that same cycle
+// (a consumer can only accept a grant it has seen). Monitors sample all pins in the
+// preponed region of the next edge (#1step): exactly what the DUT flops capture.
+`timescale 1ns/1ps
+interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
+                   parameter int ID_BITS = $clog2(N)) (input logic clk);
+  logic                  rst;
+  logic [N-1:0]          req;
+  logic                  ack;
+  logic [PRIORITY_W-1:0] prio;
+  logic [ID_BITS-1:0]    prio_id;
+  logic                  prio_upt;
+  logic [N-1:0]          gnt_w;
+  logic [ID_BITS-1:0]    gnt_id;
+
+  int unsigned cycle = 0;
+  always @(posedge clk) cycle <= cycle + 1;
+
+  clocking drv_cb @(posedge clk);
+    default input #1step output #1;
+    output rst, req, prio, prio_id, prio_upt;
+    input  gnt_w, gnt_id;
+  endclocking
+
+  clocking mon_cb @(posedge clk);
+    default input #1step;
+    input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle;
+  endclocking
+endinterface

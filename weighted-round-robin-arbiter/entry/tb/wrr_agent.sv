@@ -1,0 +1,114 @@
+// wrr_agent.sv - driver (requestors + priority sideband + reactive ack responder),
+// monitor, agent.
+
+typedef virtual wrr_if #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) wrr_vif_t;
+
+class wrr_driver extends uvm_driver #(wrr_item);
+  `uvm_component_utils(wrr_driver)
+  wrr_vif_t vif;
+
+  function new(string name, uvm_component parent); super.new(name, parent); endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if (!uvm_config_db#(wrr_vif_t)::get(this, "", "vif", vif))
+      `uvm_fatal("NOVIF", "wrr_driver: no virtual interface")
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    // Power-on reset (MAS §10.3): 3 cycles, no requests, no updates.
+    vif.ack = 0;
+    repeat (3) drive_cycle(1, '0, 0, 0, '0, ACK_NONE, 0, 0);
+    forever begin
+      seq_item_port.get_next_item(req);
+      `uvm_info("DRV", req.convert2string(), UVM_HIGH)
+      for (int c = 0; c < req.cycles; c++)
+        drive_cycle(req.rst, req.req, (c == 0) && req.prio_upt, req.prio_id, req.prio,
+                    req.ack_mode, req.ack_pct, (c == 0) && req.rst_glitch);
+      seq_item_port.item_done();
+    end
+  endtask
+
+  // One clock: inputs change 1 ns after the edge; the responder reads the settled
+  // combinational grant at +4 ns and drives ack for this same cycle.
+  task drive_cycle(bit r, bit [N-1:0] rq, bit upt, bit [ID_BITS-1:0] id, bit [PRIORITY_W-1:0] p,
+                   wrr_ack_mode_e am, int unsigned pct, bit glitch);
+    @(vif.drv_cb);
+    vif.drv_cb.rst      <= r;
+    vif.drv_cb.req      <= rq;
+    vif.drv_cb.prio_upt <= upt;
+    vif.drv_cb.prio_id  <= id;
+    vif.drv_cb.prio     <= p;
+    #4;
+    case (am)
+      ACK_IF_GNT: vif.ack = |vif.gnt_w;
+      ACK_NONE:   vif.ack = 1'b0;
+      ACK_RANDOM: vif.ack = (|vif.gnt_w) && ($urandom_range(1, 100) <= pct);
+      ACK_FORCE:  vif.ack = 1'b1;
+    endcase
+    if (glitch) begin
+      // A 2 ns reset pulse that covers no rising edge. A synchronous reset (MAS §10.2)
+      // never sees it; any state change it causes is a bug.
+      vif.rst = 1'b1; #2; vif.rst = 1'b0;
+    end
+  endtask
+endclass
+
+class wrr_monitor extends uvm_monitor;
+  `uvm_component_utils(wrr_monitor)
+  wrr_vif_t vif;
+  uvm_analysis_port #(wrr_cycle_item) ap;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    ap = new("ap", this);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if (!uvm_config_db#(wrr_vif_t)::get(this, "", "vif", vif))
+      `uvm_fatal("NOVIF", "wrr_monitor: no virtual interface")
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    forever begin
+      wrr_cycle_item t;
+      // Sample at the rising edge, in the active region: DUT flops update in the NBA
+      // region and every testbench drive happens >= 1 ns after the edge, so these are
+      // the values the DUT captures at this edge (same as a #1step clocking input).
+      // The local simulator (v5.049) returned zeros for mon_cb inputs of this parameterized virtual
+      // interface, so the pins are read directly (see README "Simulator notes").
+      @(posedge vif.clk);
+      t = wrr_cycle_item::type_id::create("t");
+      t.cycle    = vif.cycle;
+      t.rst      = vif.rst;
+      t.req      = vif.req;
+      t.ack      = vif.ack;
+      t.prio_upt = vif.prio_upt;
+      t.prio_id  = vif.prio_id;
+      t.prio     = vif.prio;
+      t.gnt_w    = vif.gnt_w;
+      t.gnt_id   = vif.gnt_id;
+      ap.write(t);
+    end
+  endtask
+endclass
+
+class wrr_agent extends uvm_agent;
+  `uvm_component_utils(wrr_agent)
+  uvm_sequencer #(wrr_item) sqr;
+  wrr_driver                drv;
+  wrr_monitor               mon;
+  function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    mon = wrr_monitor::type_id::create("mon", this);
+    if (get_is_active() == UVM_ACTIVE) begin
+      sqr = uvm_sequencer#(wrr_item)::type_id::create("sqr", this);
+      drv = wrr_driver::type_id::create("drv", this);
+    end
+  endfunction
+  function void connect_phase(uvm_phase phase);
+    if (get_is_active() == UVM_ACTIVE) drv.seq_item_port.connect(sqr.seq_item_export);
+  endfunction
+endclass

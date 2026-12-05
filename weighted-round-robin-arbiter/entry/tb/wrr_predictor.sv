@@ -1,0 +1,78 @@
+// wrr_predictor.sv - cycle-accurate reference model written from WRR-MAS-001
+//
+// Per sampled edge, with the state as it was DURING the cycle:
+//   1. Grant (MAS §6.3, §7.1 steps 1-3): scan i = ptr, ptr+1, ... (mod N) for the first
+//      req[i] && credit[i] > 0. Found: gnt_w = onehot(i), gnt_id = i. Otherwise no grant.
+//   2. Compare with the pins (done by the scoreboard on the published wrr_pred_item).
+//   3. State update at the edge:
+//        rst             -> prio = 0, credit = 1, ptr = 0         (MAS §10.2/§10.3, synchronous)
+//        found && ack    -> credit[i]--, ptr = (i+1) % N          (MAS §6.2, §6.3)
+//        found && !ack   -> nothing changes; the grant is held    (MAS §6.2 "only ... upon ack=1")
+//        !found          -> credit[j] = prio_cur[j] + 1 for all j (MAS §6.2, §7.1 step 4, §8.2 REPLENISH)
+//        prio_upt        -> prio[prio_id] = prio                  (MAS §6.1)
+//      prio_cur includes a priority update arriving in the same cycle (MAS §5: updates
+//      "can be asserted simultaneously without functional hazard"; §11.1 "at any time").
+//
+// Resolved ambiguities (see testplan.md): AMB-02 pointer is unchanged on a refill
+// cycle (§6.3 only defines the move on a match); AMB-03 a priority of 0 refills to 1.
+class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
+  `uvm_component_utils(wrr_predictor)
+  uvm_analysis_port #(wrr_pred_item) ap;
+
+  bit [PRIORITY_W-1:0] prio_m   [N];
+  bit [7:0]            credit_m [N];
+  bit [ID_BITS-1:0]    ptr_m;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    ap = new("ap", this);
+    model_reset();
+  endfunction
+
+  function void model_reset();
+    foreach (prio_m[i])   prio_m[i]   = '0;
+    foreach (credit_m[i]) credit_m[i] = 8'd1;
+    ptr_m = '0;
+  endfunction
+
+  function void write(wrr_cycle_item t);
+    wrr_pred_item p = wrr_pred_item::type_id::create("p");
+    int unsigned  idx;
+    p.obs        = t;
+    p.ptr_before = ptr_m;
+    p.exp_found  = 0;
+    // 1. combinational grant from the current state
+    for (int k = 0; k < N; k++) begin
+      idx = (ptr_m + k) % N;
+      if (t.req[idx] && credit_m[idx] != 0) begin
+        p.exp_found = 1;
+        break;
+      end
+    end
+    p.exp_gnt_w  = p.exp_found ? (N'(1) << idx) : '0;
+    p.exp_gnt_id = p.exp_found ? idx[ID_BITS-1:0] : '0;
+    if (p.exp_found) begin
+      p.credit_of_winner = credit_m[idx];
+      p.prio_of_winner   = prio_m[idx];
+      p.upt_hits_winner  = t.prio_upt && (t.prio_id == idx);
+    end
+    p.refill = !t.rst && !p.exp_found;
+    ap.write(p);
+
+    // 3. state update at this edge
+    if (t.rst) begin
+      model_reset();
+      return;
+    end
+    if (p.exp_found) begin
+      if (t.ack) begin
+        credit_m[idx]--;
+        ptr_m = (idx + 1) % N;
+      end
+    end else begin
+      foreach (credit_m[j])
+        credit_m[j] = ((t.prio_upt && t.prio_id == j) ? t.prio : prio_m[j]) + 8'd1;
+    end
+    if (t.prio_upt) prio_m[t.prio_id] = t.prio;
+  endfunction
+endclass

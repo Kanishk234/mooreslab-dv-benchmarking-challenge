@@ -1,0 +1,8 @@
+# Directed tests (seed 1), N=32. TS-xx IDs refer to testplan.md.
+wrr_smoke_test           # TS-01
+wrr_weight_sweep_test    # TS-02
+wrr_saturate_test        # TS-03
+wrr_backpressure_test    # TS-04
+wrr_prio_update_test     # TS-05
+wrr_reset_test           # TS-06
+wrr_corner_test          # TS-07

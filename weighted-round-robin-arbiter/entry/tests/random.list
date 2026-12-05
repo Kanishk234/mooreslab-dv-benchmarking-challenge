@@ -1,0 +1,3 @@
+# Seeded random tests, N=32 (one run per seed in $SEEDS).
+wrr_random_test          # TS-08
+wrr_random_glitch_test   # TS-08b
