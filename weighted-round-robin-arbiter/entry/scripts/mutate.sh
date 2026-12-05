@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Mutation testing: shows the checks catch faults. Each mutant is one edit applied to a
+# copy of dut_bugs/fixed_rtl (the shipped RTL and fixed_rtl are never modified). A
+# mutant is "killed" if at least one of the tests in TESTS fails on it.
+#
+#   scripts/mutate.sh            # all mutants
+#   MUTANTS="M02 M05" scripts/mutate.sh
+#
+# M01 undoes the BUG-001 fix, so it also shows the reported RTL bug is caught on its own.
+# The table is split on "|", so a literal | inside a pattern is written \x7c.
+set -uo pipefail
+ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="${BUILD_ROOT:-$ENTRY/build}/mutants"
+TESTS="${TESTS:-wrr_smoke_test wrr_weight_sweep_test wrr_saturate_test wrr_backpressure_test wrr_prio_update_test wrr_reset_test wrr_corner_test wrr_random_test}"
+
+# id | file | perl substitution (applied with -0pi) | description
+read -r -d '' TABLE <<'TBL'
+M01|weighted_round_robin.sv|s/always_ff \@\(posedge clk\) begin   \/\/ \[FIX BUG-001\][^\n]*/always_ff \@(posedge clk or posedge rst) begin/|BUG-001 back: asynchronous reset
+M02|weighted_round_robin.sv|s/if \(\(req\[idx\] == 1'b1\) && \(credit_r\[idx\] != 0\)\)/if (req[idx] == 1'b1)/|grant ignores remaining credit
+M03|weighted_round_robin.sv|s/pointer_n = \(idx \+ 1\) % N;/pointer_n = idx;/|round-robin pointer stays on the winner
+M04|weighted_round_robin.sv|s/credit_n\[index\] = prio_current\[index\] \+ 1;/credit_n[index] = prio_current[index];/|replenished credit one short of weight + 1
+M05|weighted_round_robin.sv|s/credit_n\[index\] = credit_r\[index\] - 1'b1;/credit_n[index] = credit_r[index];/|credit not consumed by a grant
+M06|weighted_round_robin.sv|s/if \(ack \x7c\x7c \(gnt_w == 0\)\) begin/if (1'b1) begin/|state advances without ack (grant not held)
+M07|weighted_round_robin.sv|s/prio_reg\[prio_id\] <= prio;/prio_reg[prio_id] <= prio_reg[prio_id];/|priority update ignored
+M08|weighted_round_robin.sv|s/credit_r\[i\] <= 1;/credit_r[i] <= 2;/|wrong credit value after reset
+M09|weighted_round_robin.sv|s/gnt_id     = idx\[ID_BITS-1:0\];/gnt_id     = idx[ID_BITS-1:0] ^ ID_BITS'(1);/|gnt_id does not match gnt_w
+M10|weighted_round_robin.sv|s/idx   = \(pointer_r \+ k\) % N;/idx   = (pointer_r + k + 1) % N;/|search starts one past the pointer
+TBL
+
+mkdir -p "$WORK"
+killed=0; total=0; rows=()
+while IFS='|' read -r id file sub desc; do
+  [[ -z "$id" ]] && continue
+  [[ -n "${MUTANTS:-}" && " $MUTANTS " != *" $id "* ]] && continue
+  total=$((total+1))
+  MD="${WORK:?}/${id:?}"
+  D="$MD/rtl"; rm -rf "$MD"; mkdir -p "$D"
+  cp "$ENTRY"/dut_bugs/fixed_rtl/* "$D/"
+  perl -0pi -e "$sub" "$D/$file"
+  if diff -rq "$ENTRY/dut_bugs/fixed_rtl" "$D" > /dev/null; then
+    rows+=("| $id | $desc | NOT APPLIED (substitution matched nothing) | |"); echo "${rows[-1]}"; continue
+  fi
+  if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/build.sh" "$D" sim > "$MD/build.out" 2>&1; then
+    rows+=("| $id | $desc | build failed | |"); echo "${rows[-1]}"; continue
+  fi
+  first=""
+  for t in $TESTS; do
+    if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$MD/$t.out" 2>&1; then
+      chk=$(grep -m1 -oE 'Assertion failed in [^:]*|\[(CHK|SEQ)-[A-Z-]+\]|[A-Z][A-Z0-9_]+: ' "$MD/sim/logs/${t}_s1.log" | grep -v '^UVM' | head -1 | sed 's/.*\.//; s/: $//')
+      first="$t ($chk)"; break
+    fi
+  done
+  if [[ -n "$first" ]]; then killed=$((killed+1)); rows+=("| $id | $desc | **killed** | $first |")
+  else rows+=("| $id | $desc | survived | |"); fi
+  echo "${rows[-1]}"
+  rm -rf "$MD/sim/obj"     # keep disk use down; logs stay
+done <<< "$TABLE"
+
+echo
+echo "| Mutant | Fault | Result | First failing test (check) |"
+echo "|---|---|---|---|"
+printf '%s\n' "${rows[@]}"
+echo
+echo "MUTATION SCORE: $killed / $total killed"
+[[ $killed -eq $total ]]

@@ -28,7 +28,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tests/directed.list`, `random.list`, `n4.list` | Regression lists |
 | `dut_bugs/BUG-001_asynchronous_reset.md` | Confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (one line changed, marked `[FIX BUG-001]`). It shows the environment passes on a spec-correct DUT. **Not** the shipped DUT. |
-| `scripts/build.sh`, `run.sh`, `regress.sh` | Build, single test, regression |
+| `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing on copies of `fixed_rtl` |
 | `scripts/verilator_nba_loop_repro.sv` | Minimal reproduction of the simulator issue described below |
 
 ## Simulator and setup
@@ -69,6 +69,7 @@ DEFINES="+define+WRR_N=4" bash scripts/build.sh ../sample/rtl n4
 bash scripts/run.sh    TEST [SEED] [TAG] [+TRACE=n]    # one test; log in build/<TAG>/logs/TEST_sSEED.log
 bash scripts/regress.sh [RTL_DIR] [TAG]                # N=32 directed + random x SEEDS, then the N=4 list
 SEEDS="1 2 3 4 5 6" bash scripts/regress.sh            # more seeds
+bash scripts/mutate.sh                                # fault injection on copies of dut_bugs/fixed_rtl
 ```
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
@@ -94,6 +95,25 @@ Reproduce:
 ```bash
 bash scripts/build.sh ../sample/rtl baseline && bash scripts/run.sh wrr_reset_test 1 baseline
 ```
+
+### Checker efficacy (mutation testing, `bash scripts/mutate.sh`)
+
+Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run against the 7 directed tests and `wrr_random_test` (seed 1). "Killed" means at least one test failed. `MUTANTS="M03 M07" bash scripts/mutate.sh` runs a subset.
+
+| Mutant | Fault | Result | First failing test (check) |
+|---|---|---|---|
+| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_reset_test ([CHK-GNT-W]) |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test ([CHK-GNT-ID]) |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
+
+**Score: 10 / 10 killed**, including M01 (BUG-001 restored).
 
 ## What is not verified locally / known limitations
 
