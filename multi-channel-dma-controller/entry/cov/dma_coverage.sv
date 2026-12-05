@@ -23,11 +23,16 @@ covergroup dma_xfer_cg with function sample(int unsigned len, bit blk, dma_start
   x_len_mode  : cross cp_len, cp_mode;
   x_start_mode: cross cp_start, cp_mode;
   x_len_split : cross cp_len, cp_split;
+  cp_zero_rule : coverpoint {len == 0, outcome == OUT_DONE} {
+    bins nonzero_done = {2'b01}; bins nonzero_error = {2'b00}; bins zero_error = {2'b10};
+    illegal_bins zero_reported_done = {2'b11};
+  }
 endgroup
 
 // COV-BURST: burst lengths on both channels, burst ending exactly at a 4 KB boundary,
 // and write bursts outstanding when a new AW is accepted.
-covergroup dma_burst_cg with function sample(bit is_write, int unsigned beats, bit ends_at_4k, int unsigned outstanding);
+covergroup dma_burst_cg with function sample(bit is_write, int unsigned beats, bit ends_at_4k, int unsigned outstanding,
+                                             bit [1:0] burst, bit [2:0] size, bit crosses_4k);
   option.per_instance = 1;
   cp_dir   : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_beats : coverpoint beats { bins one = {1}; bins two_to_7 = {[2:7]}; bins eight_to_15 = {[8:15]}; bins sixteen = {16}; bins more = {[17:256]}; }
@@ -36,6 +41,23 @@ covergroup dma_burst_cg with function sample(bit is_write, int unsigned beats, b
   x_dir_beats : cross cp_dir, cp_beats;
   x_dir_4k    : cross cp_dir, cp_4k;
   x_wr_out    : cross cp_dir, cp_out { ignore_bins rd = binsof(cp_dir) intersect {0}; }
+  // Rules the DUT must never break (MAS §5.1, §6.4; AXI4 A3.4): any hit is an error.
+  cp_type  : coverpoint burst { bins incr = {2'b01}; illegal_bins not_incr = {2'b00, 2'b10, 2'b11}; }
+  cp_size  : coverpoint size  { bins bus_width = {3'd2}; illegal_bins other_size = {[3'd0:3'd1], [3'd3:3'd7]}; }
+  cp_x4k   : coverpoint crosses_4k { bins within_4k = {1'b0}; illegal_bins crosses_4k_boundary = {1'b1}; }
+endgroup
+
+// COV-RESP: AXI response classes the DUT receives on R and B (MAS §8.3, §16), and the
+// beat on which a read error arrives (first, middle, last of a burst).
+covergroup dma_resp_cg with function sample(bit is_write, bit [1:0] resp, int unsigned beat, int unsigned beats);
+  option.per_instance = 1;
+  cp_dir  : coverpoint is_write { bins r = {0}; bins b = {1}; }
+  cp_resp : coverpoint resp { bins okay = {2'b00}; bins slverr = {2'b10}; bins decerr = {2'b11};
+                              illegal_bins exokay = {2'b01}; }   // the slave model never grants exclusive access
+  cp_pos  : coverpoint (beats == 1) ? 0 : (beat == 0) ? 1 : (beat == beats - 1) ? 3 : 2 {
+    bins single = {0}; bins first = {1}; bins middle = {2}; bins last = {3}; }
+  x_dir_resp : cross cp_dir, cp_resp;
+  x_rd_err_pos : cross cp_resp, cp_pos iff (!is_write);   // read error on the first / middle / last beat
 endgroup
 
 // COV-REG: every register read and written, per channel window and the global window.
@@ -73,12 +95,15 @@ class dma_coverage extends uvm_component;
   dma_burst_cg burst_cg;
   dma_reg_cg   reg_cg;
   dma_irq_cg   irq_cg;
+  dma_resp_cg  resp_cg;
+  int unsigned r_beat;   // beat index within the current read burst
+  int unsigned r_beats;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     burst_imp = new("burst_imp", this); reg_imp = new("reg_imp", this); unused_imp = new("unused_imp", this);
     xfer_export = new("xfer_export", this); xfer_fifo = new("xfer_fifo", this);
-    xfer_cg = new(); burst_cg = new(); reg_cg = new(); irq_cg = new();
+    xfer_cg = new(); burst_cg = new(); reg_cg = new(); irq_cg = new(); resp_cg = new();
   endfunction
 
   function void connect_phase(uvm_phase phase);
@@ -95,7 +120,16 @@ class dma_coverage extends uvm_component;
   endtask
 
   function void write_axi(dma_axi_evt e);
-    burst_cg.sample(e.kind == AX_AW, e.len + 1, ({20'd0, e.addr[11:0]} + (e.len + 1) * 4) == 4096, sb.bq.size());
+    if (e.kind == AX_AW || e.kind == AX_AR) begin
+      int unsigned end_off = {20'd0, e.addr[11:0]} + (e.len + 1) * 4;
+      burst_cg.sample(e.kind == AX_AW, e.len + 1, end_off == 4096, sb.bq.size(), e.burst, e.size, end_off > 4096);
+      if (e.kind == AX_AR) begin r_beat = 0; r_beats = e.len + 1; end
+    end else if (e.kind == AX_R) begin
+      resp_cg.sample(0, e.resp, r_beat, r_beats);
+      r_beat = e.last ? 0 : r_beat + 1;
+    end else if (e.kind == AX_B) begin
+      resp_cg.sample(1, e.resp, 0, 1);
+    end
   endfunction
   function void write_apb(dma_apb_evt e);
     reg_cg.sample(e.addr[7:0], e.addr[11:8] == 4'hF, e.write, e.addr[11:8]);
@@ -103,8 +137,8 @@ class dma_coverage extends uvm_component;
   function void write_irq(dma_irq_evt e); endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("COV", $sformatf("xfer=%0.1f%% burst=%0.1f%% reg=%0.1f%% irq=%0.1f%% (informational)",
+    `uvm_info("COV", $sformatf("xfer=%0.1f%% burst=%0.1f%% reg=%0.1f%% irq=%0.1f%% resp=%0.1f%% (informational)",
               xfer_cg.get_inst_coverage(), burst_cg.get_inst_coverage(), reg_cg.get_inst_coverage(),
-              irq_cg.get_inst_coverage()), UVM_NONE)
+              irq_cg.get_inst_coverage(), resp_cg.get_inst_coverage()), UVM_NONE)
   endfunction
 endclass

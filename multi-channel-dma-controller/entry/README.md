@@ -73,8 +73,8 @@ Runs are reproducible: the same TEST + SEED + RTL gives the same log.
 
 | RTL | Command | Result |
 |---|---|---|
-| Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="1 2 3 4 5 6 7 8" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **45 / 45 pass** (13 directed + 4 seeded tests × 8 seeds) |
-| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **1 / 29 pass** (only `dma_reg_test`, which moves no data) |
+| Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="1 2 3 4 5 6 7 8" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **53 / 53 pass** (13 directed + 5 seeded tests × 8 seeds) |
+| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **1 / 33 pass** (only `dma_reg_test`, which moves no data) |
 
 First failing check per directed test on the shipped RTL (seed 1):
 
@@ -87,7 +87,7 @@ First failing check per directed test on the shipped RTL (seed 1):
 
 BUG-001 masks the other bugs in most tests. BUG-002 and BUG-005 are therefore shown in isolation by the mutants that restore them on top of the fixed RTL:
 - M02: `dma_glitch_test`, `A_W_HOLD`.
-- M18: `dma_fifo_test`, `CHK-WDATA`.
+- M18: `dma_fifo_test`, `CHK-COMPLETE` (DONE with one word never written) and `CHK-COPY`.
 
 BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) on the RTL with BUG-001..004 fixed.
 
@@ -95,7 +95,28 @@ BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) 
 
 Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04 and M18 restore one reported bug each.
 
-MUTATION_TABLE
+| Mutant | Fault | Result | First failing test (check) |
+|---|---|---|---|
+| M01 | BUG-001 back: write address advances only on B | **killed** | dma_smoke_test ([CHK-AW-ADDR]) |
+| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_W_HOLD) |
+| M03 | BUG-003 back: zero-length descriptor also queued | **killed** | dma_zero_test ([CHK-IRQ]) |
+| M04 | BUG-004 back: full strobes on the last partial word | **killed** | dma_len_test ([CHK-WR-RANGE]) |
+| M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-COMPLETE]) |
+| M06 | LENGTH_BYTES not saturated | **killed** | dma_reg_test ([CHK-REG]) |
+| M07 | read bursts may cross 4 KB | **killed** | dma_len_test (A_AR_4KB) |
+| M08 | WLAST one beat early | **killed** | dma_smoke_test ([CHK-WLAST]) |
+| M09 | data bit corrupted in the FIFO path | **killed** | dma_smoke_test ([CHK-WDATA]) |
+| M10 | ch_irq ignores IRQ_ENABLE | **killed** | dma_smoke_test ([CHK-IRQ]) |
+| M11 | dma_irq ignores IRQ_ENABLE_MASK | **killed** | dma_smoke_test ([CHK-IRQ]) |
+| M12 | ERR_CODE 0 after a read SLVERR | **killed** | dma_err_test ([CHK-ERRCODE]) |
+| M13 | completion without waiting for outstanding B | **killed** | dma_smoke_test ([CHK-COMPLETE]) |
+| M14 | external start ignores SYNC_ENABLE | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
+| M15 | start accepted with ENABLE = 0 | **killed** | dma_sync_test ([CHK-REG]) |
+| M16 | AXI ID not the channel index | **killed** | dma_smoke_test ([CHK-AXI-UNEXPECTED]) |
+| M17 | read error responses ignored | **killed** | dma_err_test ([SEQ-ERR]) |
+| M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test ([CHK-COMPLETE]) |
+
+**Score: 18 / 18 killed.** M10, M11, M13 and M18 come from a second run (`MUTANTS="M10 M11 M13 M18"`): the first two had pattern-escaping errors in the table, M13 first removed only one of two equivalent outstanding-B conditions, and `dma_fifo_test` was strengthened so that seed 1 catches M18.
 
 ## What is not verified locally / known limitations
 

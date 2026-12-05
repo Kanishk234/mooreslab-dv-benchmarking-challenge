@@ -119,7 +119,7 @@ Each assertion group has covers (`C_*`) showing that its antecedents occur.
 | TS-10 | `dma_reset_test` | Synchronous reset (1–4 edges) while all channels run; register reset values; new transfers afterwards; 4 rounds | 16 transfers |
 | TS-11 | `dma_glitch_test` | A 2 ns reset pulse between rising edges while all channels run; transfers must complete unaffected | 24 transfers |
 | TS-12 | `dma_random_test` (seeded) | 12 rounds: random channel subsets, lengths 0–3000, packet/block, START / SYNC_LATCH / external start, IRQ settings, error regions, random READY, R gaps and B latency | 30 transfers |
-| TS-13 | `dma_fifo_test` | Six long transfers (777–6000 bytes) with reads at full rate (READY 100 %, no R gaps) and the write side throttled (WREADY 15 %, B latency 4–16), so the data buffer fills and RREADY back-pressure and read-headroom limits are exercised | 6 transfers, 18 962 bytes |
+| TS-13 | `dma_fifo_test` (directed + seeded) | 24 transfers: six fixed lengths (777–6000 bytes) then 18 random lengths, with source offsets anywhere in a 4 KB page with reads at full rate (READY 100 %, no R gaps) and the write side throttled (WREADY 15 %, B latency 4–16), so the data buffer fills and RREADY back-pressure and read-headroom limits are exercised | 24 transfers, 29 000 bytes |
 
 `dma_random_test`, `dma_multi_test`, `dma_reset_test` and `dma_err_test` also run with several seeds in the regression (`tests/random.list`).
 
@@ -159,10 +159,11 @@ Each assertion group has covers (`C_*`) showing that its antecedents occur.
 
 | Group (sampling event) | Content | Why |
 |---|---|---|
-| `dma_xfer_cg` (each checked completion) | `cp_len` (0, 1–3, 4, 5–64, 65–1024, >1024), `cp_mode`, `cp_start` (START / SYNC_LATCH / external), `cp_ch`, `cp_out` (done, rd/wr × SLVERR/DECERR, zero length), `cp_split` (4 KB split needed), `cp_conc` (other channels in flight). Crosses: channel × outcome, length × mode, start × mode, length × split | Every channel reaching every outcome; sub-word tails; start paths; concurrency |
-| `dma_burst_cg` (each AR/AW) | direction × beats (1, 2–7, 8–15, 16, >16), burst ending exactly on a 4 KB boundary, write bursts outstanding at AW (0/1/2/3+) | Burst splitting rules and the outstanding-write case of addendum §24.2 |
+| `dma_xfer_cg` (each checked completion) | `cp_len` (0, 1–3, 4, 5–64, 65–1024, >1024), `cp_mode`, `cp_start` (START / SYNC_LATCH / external), `cp_ch`, `cp_out` (done, rd/wr × SLVERR/DECERR, zero length), `cp_split` (4 KB split needed), `cp_conc` (other channels in flight). Crosses: channel × outcome, length × mode, start × mode, length × split. `cp_zero_rule`: **illegal bin** `zero_reported_done` (a zero-length start completing as DONE) | Every channel reaching every outcome; sub-word tails; start paths; concurrency |
+| `dma_burst_cg` (each AR/AW) | direction × beats (1, 2–7, 8–15, 16, >16), burst ending exactly on a 4 KB boundary, write bursts outstanding at AW (0/1/2/3+). **Illegal bins**: burst type other than INCR, AxSIZE other than 2, a burst crossing a 4 KB boundary | Burst splitting rules and the outstanding-write case of addendum §24.2 |
 | `dma_reg_cg` (each APB access) | every channel register and reserved range × read/write, global registers × read/write, channel windows 0–7 and unmapped 8–14 | Register map completeness |
 | `dma_irq_cg` (each completion) | IRQ_ENABLE × mask bit × error | Interrupt routing matrix of §8.1 |
+| `dma_resp_cg` (each R beat and B handshake) | response class (OKAY, SLVERR, DECERR; **illegal bin** EXOKAY) × channel (R / B); read error position in the burst (single, first, middle, last beat) | Error classes of §8.3 and §16 on both response channels, including an error mid-burst, which tests the drain-before-report rule |
 
 ## 7. What could go wrong, and what catches it
 

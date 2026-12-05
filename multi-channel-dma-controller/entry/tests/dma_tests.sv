@@ -74,7 +74,7 @@ package dma_test_pkg;
   `DMA_TEST(dma_irq_test,    dma_irq_seq,    c.min_xfers = 16; c.min_err = 4;)
   `DMA_TEST(dma_reset_test,  dma_reset_seq,  c.min_xfers = 16; c.min_reg_rd = 100;)
   `DMA_TEST(dma_glitch_test, dma_glitch_seq, c.min_xfers = 24; c.min_bytes = 1536;)
-  `DMA_TEST(dma_fifo_test,   dma_fifo_seq,   c.min_xfers = 6;  c.min_bytes = 18962; c.ready_pct = 100; c.r_gap_max = 0;
+  `DMA_TEST(dma_fifo_test,   dma_fifo_seq,   c.min_xfers = 24; c.min_bytes = 29000; c.ready_pct = 100; c.r_gap_max = 0;
                                               c.w_ready_pct = 15; c.b_lat_min = 4; c.b_lat_max = 16;)
   `DMA_TEST(dma_random_test, dma_random_seq, c.min_xfers = 30; c.min_bytes = 2000; c.ready_pct = $urandom_range(30, 100);
                                              c.r_gap_max = $urandom_range(0, 3); c.b_lat_max = $urandom_range(0, 12);)

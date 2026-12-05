@@ -373,11 +373,16 @@ class dma_fifo_seq extends dma_base_seq;
   `uvm_object_utils(dma_fifo_seq)
   function new(string name = "dma_fifo_seq"); super.new(name); endfunction
   task body();
-    int unsigned lens[] = '{1024, 4096, 2965, 6000, 777, 4100};
+    // Fixed lengths first (4 KB-sized and odd), then random lengths and source offsets
+    // anywhere in a 4 KB page. The varying offsets give read bursts of every size from 1 to
+    // 16 beats, so the buffer often fills to exactly its headroom limit, which is
+    // where an off-by-one in headroom or RREADY drops a beat.
+    int unsigned lens[$] = '{1024, 4096, 2965, 6000, 777, 4100};
+    repeat (18) lens.push_back($urandom_range(600, 6000));
     wr(R_IRQ_MASK, '1);
     foreach (lens[i]) begin
       int c = (i * 3) % N_CH;
-      xfer(c, src_base(c) + 4 * $urandom_range(0, 255), dst_base(c) + 4 * $urandom_range(0, 255), lens[i]);
+      xfer(c, src_base(c) + 4 * $urandom_range(0, 1023), dst_base(c) + 4 * $urandom_range(0, 1023), lens[i]);
       wait_all(1 << c);
     end
   endtask

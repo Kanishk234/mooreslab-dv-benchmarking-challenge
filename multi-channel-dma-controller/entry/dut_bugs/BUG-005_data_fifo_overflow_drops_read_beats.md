@@ -45,7 +45,7 @@ With these settings the 64-word data FIFO fills.
 | | Expected | RTL without the fix |
 |---|---|---|
 | R beat accepted while the FIFO is almost full | stored and written out | **dropped** (FIFO write while `full`) |
-| Destination data | equal to source | shifted by one word from the drop point onward |
+| Destination data | equal to source | one word missing: later words shift down one word (CHK-WDATA), or, if the dropped beat is the last, DONE is reported with the final word never written (CHK-COMPLETE, CHK-COPY) |
 | CHANNEL_STATUS | DONE | DONE (no error reported) |
 
 `dma_random_test` seed 3 (ch7, 2965 bytes, src 0x1070_0290, dst 0x2070_0658):
@@ -61,4 +61,4 @@ Count the beat held in the FIFO write register in both places:
 axi.RREADY  = ((32'(fifo_count) + 32'(fifo_wr)) < FIFO_D);                 // [FIX BUG-005]
 assign rd_next_headroom = FIFO_D - fifo_count - 32'(fifo_wr) - rd_out_beats;  // [FIX BUG-005]
 ```
-With the fix, `dma_fifo_test` and the seeded random tests pass. Mutant M18 restores the original two lines and is killed by `dma_fifo_test` (CHK-WDATA).
+With the fix, `dma_fifo_test` and the seeded random tests pass. Mutant M18 restores the original two lines and is killed by `dma_fifo_test` seed 1: the 777-byte transfer on ch4 completes with DONE after 776 bytes (CHK-COMPLETE "776 bytes written, expected 777", then CHK-COPY for the missing last byte).

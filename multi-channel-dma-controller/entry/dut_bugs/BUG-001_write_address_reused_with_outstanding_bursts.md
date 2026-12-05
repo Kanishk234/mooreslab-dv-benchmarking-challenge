@@ -40,4 +40,4 @@ On the shipped RTL, 10 of the 13 tests hit this first: every test that moves mor
 
 ## Fix used for the reference model (`fixed_rtl`)
 Advance `cur_dst` by `(AWLEN+1)*BYTES` when the AW handshake completes, and stop advancing it on B. Each new burst then starts where the previous one ended.
-With the fix, all 45 regression runs pass the address, data and copy checks. Mutant M01 restores the original line and is killed by `dma_smoke_test` (CHK-AW-ADDR).
+With the fix, all 53 regression runs pass the address, data and copy checks. Mutant M01 restores the original line and is killed by `dma_smoke_test` (CHK-AW-ADDR).

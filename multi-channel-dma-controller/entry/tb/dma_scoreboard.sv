@@ -37,7 +37,7 @@ class dma_scoreboard extends uvm_component;
   uvm_analysis_imp_irq #(dma_irq_evt, dma_scoreboard) irq_imp;
   uvm_analysis_imp_axi #(dma_axi_evt, dma_scoreboard) axi_imp;
   uvm_analysis_port #(dma_xfer)    xfer_ap;    // completed transfers -> coverage
-  uvm_analysis_port #(dma_axi_evt) burst_ap;   // AR/AW bursts -> coverage
+  uvm_analysis_port #(dma_axi_evt) burst_ap;   // AR/AW bursts and R/B responses -> coverage
   uvm_analysis_port #(dma_apb_evt) reg_ap;     // register accesses -> coverage
 
   dma_ctl_vif_t  ctl;
@@ -254,6 +254,7 @@ class dma_scoreboard extends uvm_component;
       end
       AX_R: begin
         if (rq.size() == 0) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s with no outstanding read", e.convert2string())); return; end
+        burst_ap.write(e);   // response coverage (dma_resp_cg)
         t = rq[0];
         t.rd_beats_got++;
         if (e.resp != 2'b00 && !t.rd_err) begin t.rd_err = 1; t.rd_err_resp = e.resp; end
@@ -297,6 +298,7 @@ class dma_scoreboard extends uvm_component;
       end
       AX_B: begin
         if (bq.size() == 0) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s with no outstanding write", e.convert2string())); return; end
+        burst_ap.write(e);   // response coverage (dma_resp_cg)
         t = bq.pop_front();
         if (e.id != t.ch) err("CHK-ID", $sformatf("%s: BID must be %0d", e.convert2string(), t.ch));
         t.b_count++; n_out--;
