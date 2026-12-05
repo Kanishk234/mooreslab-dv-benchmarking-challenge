@@ -1,0 +1,81 @@
+// dma_tests.sv - UVM tests, one per test-plan scenario (TS-xx).
+//
+// Pass criteria (self-checking): zero UVM_ERROR/UVM_FATAL, zero SVA failures (the run
+// script also greps for %Error), every started transfer completed (CHK-DRAIN), and the
+// non-vacuity floors in dma_env_cfg met. The test prints "TEST PASSED"/"TEST FAILED" and
+// ends in $fatal on failure so the simulator exit status is non-zero.
+`timescale 1ns/1ps
+package dma_test_pkg;
+  import uvm_pkg::*;
+  `include "uvm_macros.svh"
+  import dma_pkg::*;
+  `include "dma_seq_lib.sv"
+
+  class dma_base_test extends uvm_test;
+    `uvm_component_utils(dma_base_test)
+    dma_env     env;
+    dma_env_cfg cfg;
+    bit         failed;
+
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+
+    virtual function void configure(dma_env_cfg c); endfunction
+    virtual function dma_base_seq make_seq(); return null; endfunction
+
+    function void build_phase(uvm_phase phase);
+      super.build_phase(phase);
+      cfg = dma_env_cfg::type_id::create("cfg");
+      configure(cfg);
+      uvm_config_db#(dma_env_cfg)::set(this, "*", "cfg", cfg);
+      env = dma_env::type_id::create("env", this);
+    endfunction
+
+    task run_phase(uvm_phase phase);
+      dma_base_seq seq = make_seq();
+      phase.raise_objection(this);
+      seq.env = env;
+      `uvm_info("TEST", $sformatf("N_CH=%0d running %s (ready_pct=%0d b_lat=%0d..%0d)", N_CH, seq.get_type_name(),
+                cfg.ready_pct, cfg.b_lat_min, cfg.b_lat_max), UVM_NONE)
+      repeat (6) @(posedge env.host.drv.ctl.clk);          // power-on reset
+      seq.start(env.host.sqr);
+      seq.idle(50);                                        // let the last interrupt and monitors settle
+      phase.drop_objection(this);
+    endtask
+
+    function void report_phase(uvm_phase phase);
+      uvm_report_server rs = uvm_report_server::get_server();
+      int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
+      failed = (n_err != 0);
+      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d)", get_type_name(),
+                failed ? "TEST FAILED" : "TEST PASSED", n_err), UVM_NONE)
+    endfunction
+
+    function void final_phase(uvm_phase phase);
+      if (failed) $fatal(1, "%s FAILED", get_type_name());
+    endfunction
+  endclass
+
+  `define DMA_TEST(NAME, SEQ, CFG) \
+    class NAME extends dma_base_test; \
+      `uvm_component_utils(NAME) \
+      function new(string name, uvm_component parent); super.new(name, parent); endfunction \
+      function void configure(dma_env_cfg c); CFG endfunction \
+      function dma_base_seq make_seq(); SEQ s = SEQ::type_id::create("seq"); return s; endfunction \
+    endclass
+
+  `DMA_TEST(dma_smoke_test,  dma_smoke_seq,  c.min_xfers = 2;  c.min_bytes = 84; c.min_reg_rd = 2;)
+  `DMA_TEST(dma_reg_test,    dma_reg_seq,    c.min_xfers = 0;  c.min_reg_rd = 200;)
+  `DMA_TEST(dma_len_test,    dma_len_seq,    c.min_xfers = 26; c.min_bytes = 18409;)
+  `DMA_TEST(dma_4k_test,     dma_4k_seq,     c.min_xfers = 8;  c.min_bytes = 8000; c.b_lat_max = 2;)
+  `DMA_TEST(dma_multi_test,  dma_multi_seq,  c.min_xfers = 32; c.min_bytes = 2000;)
+  `DMA_TEST(dma_err_test,    dma_err_seq,    c.min_xfers = 30; c.min_err = 13;)
+  `DMA_TEST(dma_zero_test,   dma_zero_seq,   c.min_xfers = 8;  c.min_err = 4; c.min_bytes = 128;)
+  `DMA_TEST(dma_sync_test,   dma_sync_seq,   c.min_xfers = 17; c.min_bytes = 200;)
+  `DMA_TEST(dma_irq_test,    dma_irq_seq,    c.min_xfers = 16; c.min_err = 4;)
+  `DMA_TEST(dma_reset_test,  dma_reset_seq,  c.min_xfers = 16; c.min_reg_rd = 100;)
+  `DMA_TEST(dma_glitch_test, dma_glitch_seq, c.min_xfers = 24; c.min_bytes = 1536;)
+  `DMA_TEST(dma_fifo_test,   dma_fifo_seq,   c.min_xfers = 6;  c.min_bytes = 18962; c.ready_pct = 100; c.r_gap_max = 0;
+                                              c.w_ready_pct = 15; c.b_lat_min = 4; c.b_lat_max = 16;)
+  `DMA_TEST(dma_random_test, dma_random_seq, c.min_xfers = 30; c.min_bytes = 2000; c.ready_pct = $urandom_range(30, 100);
+                                             c.r_gap_max = $urandom_range(0, 3); c.b_lat_max = $urandom_range(0, 12);)
+endpackage

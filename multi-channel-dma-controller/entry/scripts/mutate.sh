@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Mutation testing: shows the checks catch faults. Each mutant is one edit applied to a
+# copy of dut_bugs/fixed_rtl (the shipped RTL and fixed_rtl are never modified). A
+# mutant is "killed" if at least one of the tests in TESTS fails on it.
+#
+#   scripts/mutate.sh            # all mutants
+#   MUTANTS="M06 M08" scripts/mutate.sh
+#
+# M01-M04 and M18 undo one bug fix each, so they also show that every reported RTL bug is caught
+# on its own, with the others fixed. A file field of "*" applies the edit to every .sv file.
+# The table is split on "|", so a literal | inside a pattern is written \x7c.
+set -uo pipefail
+ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="${BUILD_ROOT:-$ENTRY/build}/mutants"
+TESTS="${TESTS:-dma_smoke_test dma_len_test dma_reg_test dma_err_test dma_zero_test dma_sync_test dma_irq_test dma_4k_test dma_glitch_test dma_multi_test dma_fifo_test}"
+
+# id | file | perl substitution (applied with -0pi) | description
+read -r -d '' TABLE <<'TBL'
+M01|dma_axi_mm_engine.sv|s/              cur_dst              <= cur_dst \+ \(\(32'\(wr_awlen_reg\) \+ 1\) \* BYTES\);   \/\/ \[FIX BUG-001\]\n//; s/            \/\/ \[FIX BUG-001\] cur_dst now advances at AW issue/            cur_dst   <= cur_dst + ((wrq_len[wrq_rptr] + 1) * BYTES);/|BUG-001 back: write address advances only on B
+M02|*|s/always_ff \@\(posedge clk\) begin   \/\/ \[FIX BUG-002\] synchronous reset/always_ff \@(posedge clk or negedge rstn) begin/g; s/always_ff \@\(posedge apb\.Pclk\) begin   \/\/ \[FIX BUG-002\] synchronous reset/always_ff \@(posedge apb.Pclk or negedge apb.Presetn) begin/g|BUG-002 back: asynchronous reset
+M03|dma.sv|s/dq_push  = \(ch_eff_len\[i\] != 0\);/dq_push  = 1'b1;/|BUG-003 back: zero-length descriptor also queued
+M04|dma_axi_mm_engine.sv|s/axi\.WSTRB   = \(wr_bytes_rem >= BYTES\) \? \{BYTES\{1'b1\}\} : BYTES'\(\(1 << wr_bytes_rem\) - 1\);/axi.WSTRB   = {BYTES{1'b1}};/|BUG-004 back: full strobes on the last partial word
+M05|dma_apb_regs.sv|s/if \(status_read && \(status_read_ch == i\[3:0\]\)\) begin/if (1'b0) begin/|DONE/ERROR not cleared by a status read
+M06|dma_apb_regs.sv|s/r_len_bytes\[ch\] <= \(apb\.Pwdata > MAX_BLOCK_BYTES\) \? MAX_BLOCK_BYTES : apb\.Pwdata;/r_len_bytes[ch] <= apb.Pwdata;/|LENGTH_BYTES not saturated
+M07|dma_axi_mm_engine.sv|s/wire \[7:0\] _rd_max_capped = [^;]*;/wire [7:0] _rd_max_capped = BURST_MAX[7:0];/|read bursts may cross 4 KB
+M08|dma_axi_mm_engine.sv|s/axi\.WLAST  = wr_data_phase && \(wr_beats_left == 8'd1\)/axi.WLAST  = wr_data_phase \&\& (wr_beats_left == 8'd2)/|WLAST one beat early
+M09|dma_axi_mm_engine.sv|s/fifo_wdata   <= axi\.RDATA;/fifo_wdata   <= axi.RDATA ^ 32'h100;/|data bit corrupted in the FIFO path
+M10|dma_channel.sv|s/assign irq        = irq_en & \(done \x7c error\);/assign irq        = (done \x7c error);/|ch_irq ignores IRQ_ENABLE
+M11|dma.sv|s/assign dma_irq = \x7c\(w_irq_status_ro & w_irq_enable_mask\);/assign dma_irq = \x7cw_irq_status_ro;/|dma_irq ignores IRQ_ENABLE_MASK
+M12|dma_axi_mm_engine.sv|s/AXI_RESP_SLVERR: map_rresp_to_err_code = ERR_CODE_R_SLVERR;/AXI_RESP_SLVERR: map_rresp_to_err_code = 8'h00;/|ERR_CODE 0 after a read SLVERR
+M13|dma_axi_mm_engine.sv|s/ *\(wr_out_bursts == 0\) &&\n *\(wrq_count == 0\) &&\n//|completion without waiting for outstanding B
+M14|dma_channel.sv|s/\(sync_en \? ext_sync : 1'b0\)/ext_sync/|external start ignores SYNC_ENABLE
+M15|dma_channel.sv|s/if \(enable && sync_event\) begin/if (sync_event) begin/|start accepted with ENABLE = 0
+M16|dma_axi_mm_engine.sv|s/assign axi_id = cur_ch\[AXI_ID_W-1:0\];/assign axi_id = '0;/|AXI ID not the channel index
+M17|dma_axi_mm_engine.sv|s/assign read_fault_now  = axi\.RVALID && axi\.RREADY && \(axi\.RRESP != AXI_RESP_OKAY\);/assign read_fault_now  = 1'b0;/|read error responses ignored
+M18|dma_axi_mm_engine.sv|s/axi\.RREADY  = \(\(32'\(fifo_count\) \+ 32'\(fifo_wr\)\) < FIFO_D\);/axi.RREADY  = ~fifo_full;/; s/ - 32'\(fifo_wr\) - rd_out_beats;/ - rd_out_beats;/|BUG-005 back: FIFO write register not counted (overflow)
+TBL
+
+mkdir -p "$WORK"
+killed=0; total=0; rows=()
+while IFS='|' read -r id file sub desc; do
+  [[ -z "$id" ]] && continue
+  [[ -n "${MUTANTS:-}" && " $MUTANTS " != *" $id "* ]] && continue
+  total=$((total+1))
+  MD="${WORK:?}/${id:?}"
+  D="$MD/rtl"; rm -rf "$MD"; mkdir -p "$D"
+  cp "$ENTRY"/dut_bugs/fixed_rtl/* "$D/"
+  if [[ "$file" == "*" ]]; then perl -0pi -e "$sub" "$D"/*.sv; else perl -0pi -e "$sub" "$D/$file"; fi
+  if diff -rq "$ENTRY/dut_bugs/fixed_rtl" "$D" > /dev/null; then
+    rows+=("| $id | $desc | NOT APPLIED (substitution matched nothing) | |"); continue
+  fi
+  if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/build.sh" "$D" sim > "$MD/build.out" 2>&1; then
+    rows+=("| $id | $desc | build failed | |"); continue
+  fi
+  first=""
+  for t in $TESTS; do
+    if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$MD/$t.out" 2>&1; then
+      chk=$(grep -m1 -oE 'Assertion failed in [^:]*|\[(CHK|SEQ)-[A-Z-]+\]' "$MD/sim/logs/${t}_s1.log" | sed 's/.*\.//')
+      first="$t ($chk)"; break
+    fi
+  done
+  if [[ -n "$first" ]]; then killed=$((killed+1)); rows+=("| $id | $desc | **killed** | $first |")
+  else rows+=("| $id | $desc | survived | |"); fi
+  echo "${rows[-1]}"
+  rm -rf "$MD/sim/obj"     # keep disk use down; logs stay
+done <<< "$TABLE"
+
+echo
+echo "| Mutant | Fault | Result | First failing test (check) |"
+echo "|---|---|---|---|"
+printf '%s\n' "${rows[@]}"
+echo
+echo "MUTATION SCORE: $killed / $total killed"
+[[ $killed -eq $total ]]

@@ -1,0 +1,13 @@
+dma_smoke_test
+dma_reg_test
+dma_len_test
+dma_4k_test
+dma_multi_test
+dma_err_test
+dma_zero_test
+dma_sync_test
+dma_irq_test
+dma_reset_test
+dma_glitch_test
+dma_fifo_test
+dma_random_test

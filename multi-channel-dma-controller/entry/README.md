@@ -1,0 +1,107 @@
+# Multi-Channel AXI4 DMA Controller (`dma`): UVM verification entry
+
+A self-checking SystemVerilog/UVM environment for the Moores Lab "multi-channel-dma-controller" sample (DMA-MAS-001 v1.2 plus the v1.3 addendum on AXI IDs).
+It contains:
+- an APB3 host agent, plus external-start and reset control;
+- a reactive AXI4 memory slave with random back-pressure, several outstanding writes and error regions;
+- a register model and per-transfer predictor written from the MAS and the register XML;
+- a scoreboard that checks every AXI burst and every written byte, completion, status and interrupts;
+- black-box SVA, functional coverage and 13 tests;
+- confirmed RTL bugs, and a mutation script that shows the checks catch faults.
+
+Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds the bug reports and a reference-fixed RTL copy.
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), environment, checks (CHK-*/A_*), tests (TS-*), traceability, coverage, failure-mode table |
+| `tb/dma_ctl_if.sv` | Clock/reset, external start inputs, interrupt outputs, cycle counter. The AXI4 and APB pins use the bundle's own `AXI4_if` / `APB_if`. |
+| `tb/dma_items.sv` | Host operation item, APB / interrupt / AXI observation items, transfer record |
+| `tb/dma_host_agent.sv` | APB3 master driver (also external start pulses, synchronous reset, reset glitch), APB/interrupt monitor, agent |
+| `tb/dma_axi_slave.sv` | Reactive AXI4 memory slave, AXI monitor, agent |
+| `tb/dma_predictor.sv` | Register model and start rules, written from the MAS and `dma_v2_register.xml` only |
+| `tb/dma_scoreboard.sv` | Per-transfer tracking, AXI burst rules, byte-level write checking, completion, status, interrupts, drain, non-vacuity floors |
+| `tb/dma_env.sv`, `dma_env_cfg.sv`, `dma_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config (slave behaviour and test floors), package, top, filelist |
+| `sva/dma_sva.sv` | AXI4 handshake / burst / reset assertions plus covers (instantiated in `tb_top`) |
+| `cov/dma_coverage.sv` | Transfer / burst / register / interrupt covergroups |
+| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-13) |
+| `tests/directed.list`, `tests/random.list` | Regression lists |
+| `dut_bugs/BUG-00*.md` | Confirmed RTL bugs: spec reference, RTL location, reproduction, expected vs actual |
+| `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (edits marked `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
+| `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
+
+## Simulator and setup
+
+- **Verilator 5.049** (oss-cad-suite), `--binary --timing --assert --coverage-user`. UVM needs Verilator ≥ 5.036.
+- **UVM:** Accellera `uvm-core` 2020.3.1 (IEEE 1800.2-2020), compiled with `+define+UVM_NO_DPI`.
+- **z3** on `PATH` for Verilator constrained randomization (oss-cad-suite ships it).
+- bash, sed, grep, perl (mutation script).
+
+```bash
+export PATH=$HOME/oss-cad-suite/bin:$PATH            # verilator + z3
+export UVM_HOME=/path/to/uvm-core                     # git clone -b 2020.3.1 https://github.com/accellera-official/uvm-core
+export BUILD_JOBS=4                                   # optional: limit verilator -j on small machines
+```
+
+## Pointing the testbench at the RTL
+
+The DUT is read from the bundle's own filelist, `<RTL_DIR>/rtl.vf`, and the RTL is used unmodified. `RTL_DIR` defaults to `../sample/rtl`. If the sample is unzipped elsewhere, pass the path to its `rtl/` folder:
+
+```bash
+bash scripts/regress.sh /path/to/multi-channel-dma-controller/rtl baseline
+```
+
+The testbench connects the bundle's `AXI4_if` (ADDR_W = 32, DATA_W = 32, ID_W = 4) and `APB_if` directly to the `dma` ports. The configuration verified is N_CH = 8 (the RTL default).
+
+## Commands
+
+```bash
+bash scripts/build.sh  [RTL_DIR] [TAG]            # -> build/<TAG>/simv
+bash scripts/run.sh    TEST [SEED] [TAG]          # one test; log in build/<TAG>/logs/TEST_sSEED.log
+bash scripts/regress.sh [RTL_DIR] [TAG]           # directed tests (seed 1) + tests/random.list x SEEDS
+SEEDS="2 3 4 5 6 7 8 9" bash scripts/regress.sh   # more seeds
+bash scripts/mutate.sh                            # fault injection on copies of dut_bugs/fixed_rtl
+bash scripts/run.sh dma_smoke_test 1 baseline +TRACE=200   # print AXI/interrupt pins for 200 cycles
+```
+
+A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
+UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
+Runs are reproducible: the same TEST + SEED + RTL gives the same log.
+
+## Results (local, Verilator 5.049)
+
+| RTL | Command | Result |
+|---|---|---|
+| Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="1 2 3 4 5 6 7 8" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **45 / 45 pass** (13 directed + 4 seeded tests × 8 seeds) |
+| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **1 / 29 pass** (only `dma_reg_test`, which moves no data) |
+
+First failing check per directed test on the shipped RTL (seed 1):
+
+| Test | First failure | Bug |
+|---|---|---|
+| `dma_smoke_test`, `dma_4k_test`, `dma_multi_test`, `dma_err_test`, `dma_sync_test`, `dma_irq_test`, `dma_reset_test`, `dma_glitch_test`, `dma_fifo_test`, `dma_random_test` | `CHK-AW-ADDR`: a write burst reuses the destination address while an earlier burst awaits B | BUG-001 |
+| `dma_len_test` | `CHK-WR-RANGE`: a 1-byte transfer writes 4 bytes | BUG-004 |
+| `dma_zero_test` | `CHK-IRQ`: a second completion (DONE) after the zero-length ERROR | BUG-003 |
+| `dma_reg_test` | passes | |
+
+BUG-001 masks the other bugs in most tests. BUG-002 and BUG-005 are therefore shown in isolation by the mutants that restore them on top of the fixed RTL:
+- M02: `dma_glitch_test`, `A_W_HOLD`.
+- M18: `dma_fifo_test`, `CHK-WDATA`.
+
+BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) on the RTL with BUG-001..004 fixed.
+
+### Mutation testing (`bash scripts/mutate.sh`)
+
+Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04 and M18 restore one reported bug each.
+
+MUTATION_TABLE
+
+## What is not verified locally / known limitations
+
+- **Arbitration order** is not predicted cycle by cycle (AMB-10). The entry checks fairness through draining, timeouts and the one-descriptor-at-a-time rule instead.
+- **1 MiB transfers:** LENGTH_BYTES saturation is checked through register read-back (TS-02). A full 1 MiB copy is not run, for simulation-time reasons.
+- **Cross-bin exclusions:** Verilator 5.049 ignores `binsof ... intersect` cross selects (COVERIGN), so local cross percentages include excluded bins. The coverage source is standard IEEE 1800.
+- **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
+- **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.
+- **Coverage percentages** are printed for information only. The deliverable is the coverage model itself.

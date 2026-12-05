@@ -1,0 +1,113 @@
+// dma_items.sv - stimulus and observation types
+//
+//   dma_host_item : one host-side operation: APB register access, external start pulse,
+//                   wait, reset, reset glitch, wait-for-interrupt (sequence -> host driver)
+//   dma_apb_evt   : one completed APB access (host monitor -> scoreboard)
+//   dma_irq_evt   : interrupt outputs at an edge where any is high (host monitor -> scoreboard)
+//   dma_axi_evt   : one AXI4 handshake or reset edge (AXI monitor -> scoreboard)
+//   dma_xfer      : one expected transfer and what was observed for it (scoreboard -> coverage)
+
+typedef enum { H_WRITE, H_READ, H_SYNC, H_WAIT, H_RESET, H_GLITCH, H_WAIT_IRQ } dma_host_kind_e;
+
+class dma_host_item extends uvm_sequence_item;
+  dma_host_kind_e   kind;
+  bit [11:0]        addr;
+  bit [31:0]        data;
+  bit [31:0]        rdata;        // H_READ: filled in by the driver
+  bit [N_CH-1:0]    sync_mask;    // H_SYNC: channels pulsed for one cycle
+  bit [N_CH-1:0]    irq_seen;     // H_WAIT_IRQ: which ch_irq bits pulsed (filled in by the driver)
+  int unsigned      cycles;       // H_WAIT / H_RESET / H_WAIT_IRQ timeout
+  `uvm_object_utils(dma_host_item)
+  function new(string name = "dma_host_item"); super.new(name); cycles = 1; endfunction
+  function string convert2string();
+    return $sformatf("%s addr=%03h data=%08h rdata=%08h sync=%b cycles=%0d", kind.name(), addr, data, rdata, sync_mask, cycles);
+  endfunction
+endclass
+
+class dma_apb_evt extends uvm_object;
+  int unsigned cycle;
+  bit          write;
+  bit [11:0]   addr;
+  bit [31:0]   data;          // write data or read data
+  `uvm_object_utils(dma_apb_evt)
+  function new(string name = "dma_apb_evt"); super.new(name); endfunction
+  function string convert2string();
+    return $sformatf("APB %s @%0d addr=%03h data=%08h", write ? "WR" : "RD", cycle, addr, data);
+  endfunction
+endclass
+
+class dma_irq_evt extends uvm_object;
+  int unsigned     cycle;
+  bit [N_CH-1:0]   ch_irq;
+  bit              dma_irq;
+  bit [N_CH-1:0]   sync;      // external start inputs sampled at this edge
+  bit              rst;       // rstn low at this edge
+  `uvm_object_utils(dma_irq_evt)
+  function new(string name = "dma_irq_evt"); super.new(name); endfunction
+endclass
+
+typedef enum { AX_AR, AX_AW, AX_W, AX_R, AX_B, AX_RST } dma_axi_kind_e;
+
+class dma_axi_evt extends uvm_object;
+  dma_axi_kind_e kind;
+  int unsigned   cycle;
+  bit [31:0]     addr;
+  bit [7:0]      len;
+  bit [2:0]      size;
+  bit [1:0]      burst;
+  bit [3:0]      id;
+  bit [31:0]     data;
+  bit [3:0]      strb;
+  bit            last;
+  bit [1:0]      resp;
+  `uvm_object_utils(dma_axi_evt)
+  function new(string name = "dma_axi_evt"); super.new(name); endfunction
+  function string convert2string();
+    case (kind)
+      AX_AR, AX_AW: return $sformatf("%s @%0d id=%0d addr=%08h len=%0d size=%0d burst=%0d", kind.name(), cycle, id, addr, len, size, burst);
+      AX_W:         return $sformatf("W @%0d data=%08h strb=%b last=%0b", cycle, data, strb, last);
+      AX_R:         return $sformatf("R @%0d id=%0d data=%08h resp=%0d last=%0b", cycle, id, data, resp, last);
+      AX_B:         return $sformatf("B @%0d id=%0d resp=%0d", cycle, id, resp);
+      default:      return $sformatf("RST @%0d", cycle);
+    endcase
+  endfunction
+endclass
+
+typedef enum { S_CTRL, S_SYNC_LATCH, S_EXT } dma_start_src_e;
+typedef enum { OUT_DONE, OUT_RD_SLVERR, OUT_RD_DECERR, OUT_WR_SLVERR, OUT_WR_DECERR, OUT_ZERO_LEN } dma_outcome_e;
+
+typedef struct {
+  bit [31:0] addr;
+  int unsigned beats;     // AxLEN + 1
+  int unsigned seen;      // W beats received so far
+} dma_burst_t;
+
+class dma_xfer extends uvm_object;
+  int unsigned     ch;
+  bit [31:0]       len;           // effective length in bytes
+  bit [31:0]       src, dst;
+  bit              block_mode;
+  dma_start_src_e  start_src;
+  int unsigned     trigger_cycle;
+  int unsigned     concurrent;    // other channels with a transfer in progress at trigger
+  bit [7:0]        snap[];        // source bytes at trigger
+  // observed progress
+  bit [31:0]       ar_next, aw_next;
+  int unsigned     rd_beats_req, rd_beats_got;
+  dma_burst_t      wbursts[$];    // AW bursts still expecting W beats
+  int unsigned     aw_count, b_count;
+  int unsigned     bytes_written;
+  bit              first_ar_seen;
+  bit              crossed_4k_rd, crossed_4k_wr;   // split at a 4 KB boundary was required
+  int unsigned     max_burst, max_outstanding_w;
+  int unsigned     n_bad_wdata;   // CHK-WDATA mismatches (first 8 reported individually)
+  bit              rd_err, wr_err;
+  bit [1:0]        rd_err_resp, wr_err_resp;
+  dma_outcome_e    outcome;
+  `uvm_object_utils(dma_xfer)
+  function new(string name = "dma_xfer"); super.new(name); endfunction
+  function string convert2string();
+    return $sformatf("ch%0d len=%0d src=%08h dst=%08h %s start=%s @%0d", ch, len, src, dst,
+                     block_mode ? "block" : "packet", start_src.name(), trigger_cycle);
+  endfunction
+endclass
