@@ -1,0 +1,99 @@
+# AXI4-Lite to APB3 bridge (`axi2apb_bridge`): UVM verification entry
+
+A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4lite-to-apb3-bridge" sample (MAS AXI to APB Bridge v1.0a).
+It includes:
+
+- an AXI4-Lite master agent and a reactive APB3 slave agent;
+- a spec-derived predictor (register model, decode, read-modify-write, timeout, error recording);
+- a cycle-timing scoreboard;
+- protocol and reset assertions;
+- six covergroups;
+- 10 tests;
+- 5 confirmed RTL bugs;
+- a mutation script that shows each check catches its fault.
+
+Document map: `testplan.md` holds the requirement → test → check → coverage traceability and the spec ambiguities; `dut_bugs/` holds the bug reports.
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), coverage (COV-*), traceability, failure-mode table |
+| `tb/br_ctl_if.sv` | Reset and cycle counter. The AXI/APB pins use the bundle's own `axi4lite_if` / `apb3_if`. |
+| `tb/br_items.sv` | Stimulus item, AXI handshake event, APB transfer, checked transaction |
+| `tb/br_axi_agent.sv` | AXI master driver (independent AW/W, races, back-pressure, in-flight reset), AXI monitor, agent |
+| `tb/br_apb_agent.sv` | Reactive APB slave with memory and address-selected wait states/errors, APB monitor, agent |
+| `tb/br_predictor.sv` | Reference model, written from the MAS only |
+| `tb/br_scoreboard.sv` | Transfer, data, response and cycle-timing checks |
+| `tb/br_env.sv`, `tb/br_env_cfg.sv`, `tb/br_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
+| `sva/br_sva.sv` | Reset, APB, AXI and ordering assertions plus covers |
+| `cov/br_coverage.sv` | Transaction / strobe / error / timeout / register / reset covergroups |
+| `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10) |
+| `tests/directed.list`, `tests/random.list` | Regression lists |
+| `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
+| `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (each change tagged `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
+| `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
+
+## Simulator and setup
+
+- **Verilator 5.049** (oss-cad-suite build `v5.048-343`), `--binary --timing --assert --coverage-user`. UVM needs Verilator ≥ 5.036 or so.
+- **UVM:** Accellera `uvm-core` 2020.3.1 (IEEE 1800.2-2020), compiled with `+define+UVM_NO_DPI`.
+- **z3** on `PATH` (oss-cad-suite ships it); bash, sed, grep, perl (for `mutate.sh`).
+
+```bash
+export PATH=$HOME/oss-cad-suite/bin:$PATH
+export UVM_HOME=/path/to/uvm-core      # git clone -b 2020.3.1 https://github.com/accellera-official/uvm-core
+```
+
+## Pointing the testbench at the RTL
+
+The DUT is read from the bundle's own filelist, `<RTL_DIR>/rtl.vf`, and the RTL is used unmodified. The testbench drives and samples the bundle's `axi4lite_if` and `apb3_if` directly.
+`RTL_DIR` defaults to `../sample/rtl`. If you unzipped the sample somewhere else, pass the path to its `rtl/` folder:
+
+```bash
+bash scripts/regress.sh /path/to/axi4lite-to-apb3-bridge/rtl baseline
+```
+
+## Commands
+
+```bash
+bash scripts/build.sh  [RTL_DIR] [TAG]           # -> build/<TAG>/simv
+bash scripts/run.sh    TEST [SEED] [TAG]         # one test; log in build/<TAG>/logs/TEST_sSEED.log
+bash scripts/regress.sh [RTL_DIR] [TAG]          # 10 tests (seed 1) + 4 randomized tests x SEEDS
+SEEDS="2 3 4 5 6 7 8 9" bash scripts/regress.sh
+bash scripts/run.sh br_random_test 7 baseline +N_ITEMS=5000
+bash scripts/run.sh br_smoke_test 1 baseline +TRACE=60  # print both buses for the first 60 cycles
+bash scripts/mutate.sh                           # fault injection on copies of dut_bugs/fixed_rtl
+DEFINES="+define+BR_DW=64" bash scripts/build.sh ../sample/rtl dw64   # 64-bit data-width build
+```
+
+A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
+`regress.sh` and `mutate.sh` exit non-zero on any failure or surviving mutant. Runs are reproducible: the same TEST + SEED + RTL gives the same log.
+
+## How the checking works
+
+- **Ordering:** both monitors stamp events with the clock edge. Once per cycle the scoreboard processes that edge's events in a fixed order: reset, AXI requests, APB transfers, AXI responses. That makes the cycle-accurate checks deterministic.
+- **Independent prediction:** the predictor plans each accepted transaction from the MAS alone, with no reference to the RTL:
+  - region and enable decide control block, DECERR, or APB;
+  - WSTRB decides a full write or a read-modify-write;
+  - PADDR is the aligned AXI address;
+  - the register model gives read data and error-register state.
+
+  For APB reads and the RMW merge it uses the PRDATA the bridge was shown. That checks the bridge's transformation, not the slave.
+- **Timing (MAS §10, §7.4):** first SETUP 2 cycles after acceptance, response VALID 1 cycle after the last ACCESS cycle, DECERR 2 cycles after acceptance. Wait states and back-pressure add exactly their own cycles.
+- **Negative stimulus:**
+  - the APB responder drives random PRDATA/PREADY/PSLVERR in every cycle except the completing ACCESS cycle;
+  - the AXI driver drives random payload while VALID is low;
+  - the stimulus-side assertions (`M_*`) prove the driver itself is legal.
+
+## Results (local, Verilator 5.049)
+
+RESULTS_PLACEHOLDER
+
+## What is not verified locally / known limitations
+
+- **Cross-bin exclusions:** Verilator ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning, so its local cross percentages include bins marked `ignore_bins`. The coverage source is standard IEEE 1800. Percentages are printed for information only.
+- **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
+- **Reset-release latency** through the synchronizer is not specified (AMB-02) and not checked.
+- **64-bit option:** builds with `+define+BR_DW=64`, but is not in the regression, because the register layout for 64-bit is unspecified (AMB-11).
+- **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.

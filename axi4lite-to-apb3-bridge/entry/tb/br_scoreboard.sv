@@ -1,0 +1,276 @@
+// br_scoreboard.sv - transaction and cycle-timing checks against br_predictor.
+//
+// Inputs: AXI handshakes / reset (br_axi_monitor) and APB transfers (br_apb_monitor).
+// Both monitors stamp events with the edge they were sampled at. Once per clock the
+// scoreboard processes that edge's events in a fixed order: reset, AXI requests,
+// APB transfers, AXI responses.
+//
+// Checks (IDs used in testplan.md):
+//   CHK-APB-UNEXPECTED  APB transfer the model did not plan (CSR, DECERR, idle, extra)
+//   CHK-APB-DIR/ADDR    transfer direction and PADDR (aligned, §5) match the plan
+//   CHK-APB-WDATA       full write: WDATA; partial write: PRDATA of the read leg merged
+//                       with WDATA per WSTRB (§5.1)
+//   CHK-APB-TIMING      first SETUP 2 cycles after the request is accepted (CAPTURE_AXI
+//                       then APB_SETUP, §7.4, §10); RMW write leg SETUP the cycle after
+//                       the read leg ends (§7.4)
+//   CHK-TO              abort only with TO_EN = 1 after exactly TO_CYCLES + 1 not-ready
+//                       ACCESS cycles; no completion after more than TO_CYCLES waits
+//   CHK-RESP            BRESP/RRESP code (§8.1); B for writes, R for reads
+//   CHK-RDATA           RDATA = PRDATA of the read (OKAY), or the register model value
+//   CHK-RESP-EARLY      response before every planned APB transfer has happened
+//   CHK-RESP-TIMING     VALID the cycle after the last ACCESS cycle (§7.4, §10);
+//                       DECERR VALID 2 cycles after acceptance; register access
+//                       response within 4 cycles (liveness bound, AMB-06)
+//   CHK-RESP-UNEXPECTED response with no accepted transaction
+//   CHK-DRAIN           nothing accepted and unanswered at the end of the test
+//   CHK-NONVACUOUS      the test checked at least the configured number of events
+`uvm_analysis_imp_decl(_axi)
+`uvm_analysis_imp_decl(_apb)
+
+class br_scoreboard extends uvm_component;
+  `uvm_component_utils(br_scoreboard)
+  uvm_analysis_imp_axi #(br_axi_evt,  br_scoreboard) axi_imp;
+  uvm_analysis_imp_apb #(br_apb_xfer, br_scoreboard) apb_imp;
+  uvm_analysis_port    #(br_txn)                     txn_ap;    // completed transactions -> coverage
+  uvm_analysis_port    #(br_axi_evt)                 rst_ap;    // reset hits -> coverage (with phase)
+
+  br_ctl_vif_t  ctl;
+  br_env_cfg    cfg;
+  br_predictor  model;
+
+  br_axi_evt    axi_q[$];
+  br_apb_xfer   apb_q[$];
+  br_axi_evt    aw_q[$], w_q[$];
+  br_txn        pending[$];
+  br_txn        cur;
+  br_step_t     steps[$];
+  int unsigned  step_idx;
+  int unsigned  next_setup_exp;
+  int unsigned  resp_cycle_exp;
+  bit           resp_cycle_known;
+  bit [DW-1:0]  rmw_rdata;
+  int unsigned  last_done;
+  bit           in_reset;
+  int unsigned  race_cycle = '1;
+
+  int unsigned  n_resp, n_apb, n_err, n_csr, n_rmw, n_to, n_dec, n_mism, n_rst_aborts;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    axi_imp = new("axi_imp", this);
+    apb_imp = new("apb_imp", this);
+    txn_ap  = new("txn_ap", this);
+    rst_ap  = new("rst_ap", this);
+    model   = br_predictor::type_id::create("model");
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if (!uvm_config_db#(br_ctl_vif_t)::get(this, "", "ctl_vif", ctl)) `uvm_fatal("NOVIF", "ctl_vif")
+    if (!uvm_config_db#(br_env_cfg)::get(this, "", "cfg", cfg))       `uvm_fatal("NOCFG", "cfg")
+  endfunction
+
+  function void write_axi(br_axi_evt e);  axi_q.push_back(e); endfunction
+  function void write_apb(br_apb_xfer x); apb_q.push_back(x); endfunction
+
+  function void err(string id, string msg);
+    n_mism++;
+    `uvm_error(id, msg)
+  endfunction
+
+  task run_phase(uvm_phase phase);
+    forever begin
+      @(posedge ctl.clk);
+      #3;                                     // monitors have published this edge's events
+      process_edge();
+    end
+  endtask
+
+  function void process_edge();
+    br_axi_evt  ev[$];
+    br_apb_xfer ax[$];
+    ev = axi_q; axi_q.delete();
+    ax = apb_q; apb_q.delete();
+    // 1. reset
+    foreach (ev[i]) if (ev[i].kind == EV_RST) begin on_reset(ev[i]); return; end
+    in_reset = 0;
+    // 2. requests (writes before reads: same-cycle ties resolve write-first, MAS §8.2)
+    foreach (ev[i]) if (ev[i].kind == EV_AW) begin aw_q.push_back(ev[i]); pair_writes(); end
+    foreach (ev[i]) if (ev[i].kind == EV_W)  begin w_q.push_back(ev[i]);  pair_writes(); end
+    foreach (ev[i]) if (ev[i].kind == EV_AR) accept_read(ev[i]);
+    start_next();
+    // 3. APB transfers
+    foreach (ax[i]) on_apb(ax[i]);
+    // 4. responses
+    foreach (ev[i]) if (ev[i].kind == EV_B || ev[i].kind == EV_R) on_resp(ev[i]);
+    start_next();
+  endfunction
+
+  function void on_reset(br_axi_evt e);
+    if (!in_reset) begin
+      rst_ap.write(e);
+      if (cur != null || pending.size() != 0) n_rst_aborts++;
+      `uvm_info("SB", $sformatf("reset at edge %0d: %0d transaction(s) discarded",
+                                e.cycle, pending.size() + (cur != null)), UVM_MEDIUM)
+    end
+    in_reset = 1;
+    cur = null; pending.delete(); aw_q.delete(); w_q.delete(); steps.delete();
+    model.reset();
+    last_done = e.cycle;
+  endfunction
+
+  // Exposed for reset coverage: which phase the in-service transaction is in.
+  function int unsigned phase_of_service();
+    if (cur == null) return pending.size() ? 1 : 0;   // 0 idle, 1 accepted / capturing
+    if (step_idx < steps.size()) return 2;           // APB transfer in progress
+    return 3;                                        // waiting for the AXI response
+  endfunction
+
+  function void pair_writes();
+    while (aw_q.size() && w_q.size()) begin
+      br_axi_evt a = aw_q.pop_front();
+      br_axi_evt w = w_q.pop_front();
+      br_txn t = br_txn::type_id::create("t");
+      t.is_write = 1; t.addr = a.addr; t.data = w.data; t.strb = w.strb;
+      t.accept_cycle = (a.cycle > w.cycle) ? a.cycle : w.cycle;
+      t.order = (a.cycle == w.cycle) ? O_SAME : (a.cycle < w.cycle) ? O_AW_FIRST : O_W_FIRST;
+      t.queued = (cur != null);
+      pending.push_back(t);
+    end
+  endfunction
+
+  function void accept_read(br_axi_evt e);
+    br_txn t = br_txn::type_id::create("t");
+    t.is_write = 0; t.addr = e.addr; t.accept_cycle = e.cycle; t.order = O_READ;
+    t.queued = (cur != null) || pending.size();
+    pending.push_back(t);
+  endfunction
+
+  function void start_next();
+    if (cur != null || pending.size() == 0) return;
+    cur = pending.pop_front();
+    cur.start_ref = (cur.accept_cycle > last_done) ? cur.accept_cycle : last_done;
+    model.plan(cur, steps);
+    step_idx = 0;
+    rmw_rdata = '0;
+    next_setup_exp = cur.start_ref + 2;
+    resp_cycle_known = 0;
+    if (cur.kind == K_DEC_RD || cur.kind == K_DEC_WR) begin
+      resp_cycle_exp = cur.start_ref + 2; resp_cycle_known = 1;
+    end
+    `uvm_info("SB", $sformatf("service %s (start_ref %0d, %0d APB step(s))",
+                              cur.convert2string(), cur.start_ref, steps.size()), UVM_HIGH)
+  endfunction
+
+  function void on_apb(br_apb_xfer x);
+    br_step_t s;
+    bit [DW-1:0] exp_wd;
+    bit last;
+    n_apb++;
+    if (cur == null || step_idx >= steps.size()) begin
+      err("CHK-APB-UNEXPECTED", $sformatf("%s with no planned APB transfer (in service: %s)",
+          x.convert2string(), cur == null ? "none" : cur.convert2string()));
+      return;
+    end
+    s = steps[step_idx];
+    last = (step_idx == steps.size() - 1);
+    if (x.write != s.write)
+      err("CHK-APB-DIR", $sformatf("%s: expected PWRITE=%0b for %s", x.convert2string(), s.write, cur.convert2string()));
+    if (x.addr != s.addr)
+      err("CHK-APB-ADDR", $sformatf("%s: expected PADDR=%h for %s", x.convert2string(), s.addr, cur.convert2string()));
+    if (x.setup_cycle != next_setup_exp)
+      err("CHK-APB-TIMING", $sformatf("%s: SETUP expected at edge %0d for %s", x.convert2string(), next_setup_exp, cur.convert2string()));
+    if (s.write) begin
+      exp_wd = (cur.kind == K_APB_WR_PART) ? br_predictor::merge(rmw_rdata, cur.data, cur.strb) : cur.data;
+      if (x.wdata !== exp_wd)
+        err("CHK-APB-WDATA", $sformatf("%s: expected PWDATA=%h for %s (read leg %h)", x.convert2string(), exp_wd,
+            cur.convert2string(), rmw_rdata));
+    end
+    if (x.waits > cur.max_waits) cur.max_waits = x.waits;
+
+    // Timeout rule (MAS §7.4, §9.3, §9.4; AMB-03)
+    if (x.aborted) begin
+      if (!cur.to_en)
+        err("CHK-TO", $sformatf("%s: ACCESS abandoned without PREADY while CTRL.TO_EN = 0", x.convert2string()));
+      else if (x.waits != cur.to_cycles + 1)
+        err("CHK-TO", $sformatf("%s: timeout after %0d not-ready ACCESS cycles, expected %0d (TO_CYCLES=%0d)",
+            x.convert2string(), x.waits, cur.to_cycles + 1, cur.to_cycles));
+    end else if (cur.to_en && x.waits > cur.to_cycles)
+      err("CHK-TO", $sformatf("%s: completed after %0d wait states but TO_CYCLES=%0d should have timed out",
+          x.convert2string(), x.waits, cur.to_cycles));
+    if (!x.aborted && cur.to_en && x.waits == cur.to_cycles) cur.to_boundary = 1;
+
+    if (x.aborted || x.slverr) begin
+      cur.exp_resp = 2'b10;
+      cur.err_src  = x.aborted ? E_TIMEOUT : E_PSLVERR;
+      cur.err_leg  = s.write ? L_WRITE : (cur.kind == K_APB_WR_PART ? L_RMW_READ : L_READ);
+      step_idx = steps.size();                // abort the rest (§5.1: no write-back)
+      resp_cycle_exp = x.end_cycle + 1; resp_cycle_known = 1;
+    end else if (last) begin
+      cur.exp_resp = 2'b00;
+      if (!cur.is_write) begin cur.exp_rdata = x.rdata; cur.rdata_known = 1; end
+      step_idx++;
+      resp_cycle_exp = x.end_cycle + 1; resp_cycle_known = 1;
+    end else begin                            // RMW read leg completed: write leg next cycle
+      rmw_rdata = x.rdata;
+      step_idx++;
+      next_setup_exp = x.end_cycle + 1;
+    end
+  endfunction
+
+  function void on_resp(br_axi_evt e);
+    bit is_b = (e.kind == EV_B);
+    if (cur == null) begin
+      err("CHK-RESP-UNEXPECTED", $sformatf("%s with no accepted transaction", e.convert2string()));
+      return;
+    end
+    if (is_b != cur.is_write) begin
+      err("CHK-RESP", $sformatf("%s on the wrong channel for %s", e.convert2string(), cur.convert2string()));
+      return;
+    end
+    if (step_idx < steps.size())
+      err("CHK-RESP-EARLY", $sformatf("%s before APB step %0d of %0d for %s", e.convert2string(),
+          step_idx + 1, steps.size(), cur.convert2string()));
+    if (e.resp != cur.exp_resp)
+      err("CHK-RESP", $sformatf("%s: expected resp=%0d for %s", e.convert2string(), cur.exp_resp, cur.convert2string()));
+    else if (!is_b && cur.exp_resp == 2'b00 && cur.rdata_known) begin
+      bit [DW-1:0] m = (cur.kind == K_CSR_RD) ? br_predictor::csr_read_mask(cur.addr) : '1;
+      if ((e.data & m) !== (cur.exp_rdata & m))
+        err("CHK-RDATA", $sformatf("%s: expected RDATA=%h (mask %h) for %s", e.convert2string(), cur.exp_rdata, m,
+            cur.convert2string()));
+    end
+    if (resp_cycle_known && e.valid_cycle != resp_cycle_exp)
+      err("CHK-RESP-TIMING", $sformatf("%s: VALID expected first at edge %0d for %s", e.convert2string(),
+          resp_cycle_exp, cur.convert2string()));
+    if (!resp_cycle_known && (cur.kind == K_CSR_RD || cur.kind == K_CSR_WR) && e.valid_cycle > cur.start_ref + 4)
+      err("CHK-RESP-TIMING", $sformatf("%s: register access answered later than 4 cycles after start (%0d)",
+          e.convert2string(), cur.start_ref));
+    cur.resp_wait = e.cycle - e.valid_cycle;
+    if (cur.exp_resp != 2'b00) begin model.record_error(cur); n_err++; end
+    n_resp++;
+    case (cur.kind)
+      K_CSR_RD, K_CSR_WR: n_csr++;
+      K_APB_WR_PART:      n_rmw++;
+      K_DEC_RD, K_DEC_WR: n_dec++;
+      default: ;
+    endcase
+    if (cur.err_src == E_TIMEOUT) n_to++;
+    txn_ap.write(cur);
+    last_done = e.cycle;
+    cur = null;
+  endfunction
+
+  function void check_phase(uvm_phase phase);
+    if (cur != null || pending.size() != 0)
+      `uvm_error("CHK-DRAIN", $sformatf("%0d transaction(s) accepted but never answered (first: %s)",
+                 pending.size() + (cur != null), cur != null ? cur.convert2string() : pending[0].convert2string()))
+    if (n_resp < cfg.min_resp) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d responses checked, need %0d", n_resp, cfg.min_resp))
+    if (n_apb  < cfg.min_apb)  `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d APB transfers checked, need %0d", n_apb, cfg.min_apb))
+    if (n_err  < cfg.min_err)  `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d error responses checked, need %0d", n_err, cfg.min_err))
+  endfunction
+
+  function void report_phase(uvm_phase phase);
+    `uvm_info("SB", $sformatf("responses=%0d apb=%0d csr=%0d rmw=%0d errors=%0d (timeouts=%0d decerr=%0d) reset_aborts=%0d mismatches=%0d",
+              n_resp, n_apb, n_csr, n_rmw, n_err, n_to, n_dec, n_rst_aborts, n_mism), UVM_NONE)
+  endfunction
+endclass

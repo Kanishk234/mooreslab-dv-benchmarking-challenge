@@ -1,0 +1,316 @@
+// br_seq_lib.sv - stimulus sequences. Each names the test-plan rows (TS-xx) it serves.
+// Addresses select the APB slave behaviour (see tb/br_env_cfg.sv):
+//   0xD0..: waits = addr[15:8]   0xE0..: PSLVERR   0xE1..: PSLVERR on writes
+//   0xF0..: never ready          0xF1..: never ready on writes   other: random waits
+
+class br_base_seq extends uvm_sequence #(br_axi_item);
+  `uvm_object_utils(br_base_seq)
+  br_env_cfg cfg;
+  function new(string name = "br_base_seq"); super.new(name); endfunction
+
+  task pre_body();
+    if (!uvm_config_db#(br_env_cfg)::get(m_sequencer, "", "cfg", cfg)) `uvm_fatal("NOCFG", "sequence: no cfg")
+  endtask
+
+  task send(br_kind_e k, bit [31:0] a, bit [DW-1:0] d = '0, bit [SW-1:0] s = '1,
+            int unsigned awd = 0, int unsigned wd = 0, int rdl = -1,
+            bit [31:0] ra = '0, int rst_at = -1, bit rst_mid = 0, int unsigned n = 1);
+    br_axi_item it = br_axi_item::type_id::create("it");
+    start_item(it);
+    it.kind = k; it.addr = a; it.raddr = ra; it.data = d; it.strb = s;
+    it.aw_delay = awd; it.w_delay = wd; it.ar_delay = awd; it.resp_delay = rdl;
+    it.rst_at = rst_at; it.rst_mid = rst_mid; it.rst_cycles = (n < 1) ? 1 : n; it.idle_cycles = n;
+    finish_item(it);
+  endtask
+
+  task wr(bit [31:0] a, bit [DW-1:0] d, bit [SW-1:0] s = '1, int unsigned awd = 0, int unsigned wd = 0, int rdl = -1);
+    send(BR_WRITE, a, d, s, awd, wd, rdl);
+  endtask
+  task rd(bit [31:0] a, int unsigned ard = 0, int rdl = -1);
+    send(BR_READ, a, '0, '1, ard, 0, rdl);
+  endtask
+  task race(bit [31:0] wa, bit [DW-1:0] d, bit [SW-1:0] s, bit [31:0] ra, int rdl = -1);
+    send(BR_RACE, wa, d, s, 0, 0, rdl, ra);
+  endtask
+  task idle(int unsigned n = 1);                  send(BR_IDLE, 0, '0, '1, 0, 0, -1, 0, -1, 0, n); endtask
+  task do_reset(int unsigned n = 2, bit mid = 0); send(BR_RESET, 0, '0, '1, 0, 0, -1, 0, -1, mid, n); endtask
+
+  // Register helpers (MAS §9.2)
+  task set_timeout(int unsigned cycles, bit en);
+    wr(32'h008, DW'(cycles));
+    wr(32'h004, DW'({en, 1'b1}));
+  endtask
+  task read_err_regs();
+    rd(32'h00C); rd(32'h010); rd(32'h014);
+  endtask
+
+  function bit [DW-1:0] rnd_data();
+    return {DW/32{$urandom}};
+  endfunction
+  // Normal APB region (random waits), word aligned; small pool so reads hit written data.
+  function bit [31:0] pool_addr(int unsigned n = 16);
+    return 32'h4000_0000 + 32'($urandom_range(0, n - 1)) * SW;
+  endfunction
+  function bit [31:0] any_apb_addr();
+    bit [31:0] a = $urandom_range(32'h0000_1000, 32'hCFFF_FFFF);
+    return br_predictor::align(a);
+  endfunction
+  function bit [31:0] wait_addr(int unsigned waits, int unsigned word = 0);
+    return 32'hD000_0000 | (32'(waits & 255) << 8) | (32'(word & 15) * SW);
+  endfunction
+endclass
+
+// TS-01: one of each basic operation.
+class br_smoke_seq extends br_base_seq;
+  `uvm_object_utils(br_smoke_seq)
+  function new(string name = "br_smoke_seq"); super.new(name); endfunction
+  task body();
+    rd(32'h000);                                   // ID
+    rd(32'h004); rd(32'h008);                      // CTRL / TIMEOUT reset values
+    wr(32'h008, 32'h0000_0020); rd(32'h008);       // TIMEOUT RW
+    wr(32'h4000_0000, 32'hDEAD_BEEF); rd(32'h4000_0000);
+    wr(32'h4000_0000, 32'h0000_00AA, 4'b0001);     // partial: read-modify-write
+    rd(32'h4000_0000);
+    rd(32'h4000_0010);                             // unwritten location
+    wr(wait_addr(3), 32'h1234_5678); rd(wait_addr(3));   // three wait states
+    idle(5);
+  endtask
+endclass
+
+// TS-02: register block: reset values, RW fields with byte strobes, RO and reserved
+// locations ignore writes, register access while the bridge is disabled.
+class br_csr_seq extends br_base_seq;
+  `uvm_object_utils(br_csr_seq)
+  function new(string name = "br_csr_seq"); super.new(name); endfunction
+  task body();
+    bit [31:0] offs[] = '{32'h000, 32'h004, 32'h008, 32'h00C, 32'h010, 32'h014, 32'h018, 32'h01C, 32'h100, 32'h800, 32'hFFC};
+    foreach (offs[i]) rd(offs[i]);                                  // reset values / RAZ
+    foreach (offs[i]) if (offs[i] != 32'h004 && offs[i] != 32'h008) begin
+      wr(offs[i], rnd_data()); rd(offs[i]);                         // RO / reserved: write ignored
+    end
+    // TIMEOUT byte lanes
+    wr(32'h008, 32'hFFFF_FFFF, 4'b0000); rd(32'h008);
+    wr(32'h008, 32'h0000_00AB, 4'b0001); rd(32'h008);
+    wr(32'h008, 32'h0000_CD00, 4'b0010); rd(32'h008);
+    wr(32'h008, 32'hFFFF_FFFF, 4'b1100); rd(32'h008);              // reserved bits stay 0
+    wr(32'h008, 32'hFFFF_FFFF);          rd(32'h008);
+    // CTRL: strobe 0 ignored, reserved bits read 0, TO_EN alone, disable
+    wr(32'h004, 32'h0000_0000, 4'b0000); rd(32'h004);
+    wr(32'h004, 32'hFFFF_FFFF);          rd(32'h004);
+    wr(32'h004, 32'h0000_0002);          rd(32'h004);              // enable = 0, TO_EN = 1
+    foreach (offs[i]) rd(offs[i]);                                  // block stays accessible
+    wr(32'h004, 32'h0000_0001);          rd(32'h004);
+    wr(32'h008, 32'h0000_1000);
+    repeat (60) begin                                               // random register traffic
+      bit [31:0] o = offs[$urandom_range(0, offs.size() - 1)];
+      if ($urandom_range(0, 2) == 0) begin
+        if (o == 32'h004) wr(o, DW'({$urandom_range(0, 1), 1'b1}), $urandom);   // keep enabled
+        else              wr(o, rnd_data(), $urandom);
+      end else rd(o);
+    end
+    wr(32'h004, 32'h0000_0001);
+  endtask
+endclass
+
+// TS-03: APB reads and full writes with random wait states, request delays and
+// response back-pressure; data written is read back through the bridge.
+class br_apb_rw_seq extends br_base_seq;
+  `uvm_object_utils(br_apb_rw_seq)
+  int unsigned n_ops = 300;
+  function new(string name = "br_apb_rw_seq"); super.new(name); endfunction
+  task body();
+    repeat (n_ops) begin
+      bit [31:0] a = ($urandom_range(0, 9) == 0) ? any_apb_addr() : pool_addr();
+      if ($urandom_range(0, 1)) wr(a, rnd_data(), '1, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+      else                      rd(a, $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+    end
+  endtask
+endclass
+
+// TS-04: every WSTRB value, with and without wait states on both RMW legs; read back.
+class br_strobe_seq extends br_base_seq;
+  `uvm_object_utils(br_strobe_seq)
+  function new(string name = "br_strobe_seq"); super.new(name); endfunction
+  task body();
+    for (int s = 0; s < (1 << SW) && s < 256; s++) begin
+      wr(pool_addr(), rnd_data(), SW'(s));
+      wr(wait_addr(s % 3, s), rnd_data(), SW'(s));
+      rd(wait_addr(s % 3, s));
+    end
+    for (int s = 0; s < 16; s++) begin                // partial writes hitting slave errors
+      wr(32'hE000_0000 | 32'(s * SW), rnd_data(), SW'(s));      // read-leg / full-write error
+      wr(32'hE100_0000 | 32'(s * SW), rnd_data(), SW'(s));      // write-leg error
+    end
+  endtask
+endclass
+
+// TS-05: error mapping (MAS §8.1): PSLVERR on reads, full writes, both RMW legs; DECERR
+// when the bridge is disabled; STATUS / ERR_ADDR / ERR_INFO after each error.
+class br_error_seq extends br_base_seq;
+  `uvm_object_utils(br_error_seq)
+  function new(string name = "br_error_seq"); super.new(name); endfunction
+  task body();
+    read_err_regs();                                         // no error yet
+    rd(32'hE000_0010);             read_err_regs();          // read PSLVERR
+    wr(32'hE000_0020, rnd_data()); read_err_regs();          // full write PSLVERR
+    wr(32'hE000_0030, rnd_data(), 4'b0011); read_err_regs(); // RMW read-leg PSLVERR
+    wr(32'hE100_0040, rnd_data(), 4'b0001); read_err_regs(); // RMW write-leg PSLVERR
+    wr(32'hE100_0044, rnd_data());          read_err_regs(); // full write, write-only error
+    rd(32'hE100_0048);             read_err_regs();          // read OK; error regs keep last error
+    // DECERR: bridge disabled
+    wr(32'h004, 32'h0);
+    rd(32'h5000_0000);             read_err_regs();
+    wr(32'h5000_0004, rnd_data()); read_err_regs();
+    wr(32'h5000_0008, rnd_data(), 4'b0100); read_err_regs();
+    rd(32'hE000_0000);             read_err_regs();          // DECERR wins: no APB transfer at all
+    rd(32'h000);                                             // register block still OK
+    wr(32'h004, 32'h1);
+    rd(32'h5000_0000);                                       // enabled again: OKAY
+    // random PSLVERR in the normal region
+    cfg.err_pct = 30;
+    repeat (120) begin
+      bit [31:0] a = pool_addr();
+      case ($urandom_range(0, 3))
+        0: rd(a);
+        1: wr(a, rnd_data());
+        2: wr(a, rnd_data(), $urandom);
+        3: read_err_regs();
+      endcase
+    end
+    cfg.err_pct = 0;
+  endtask
+endclass
+
+// TS-06: PREADY timeout (MAS §7.4, §9.3, §9.4): limit exactly at TO_CYCLES wait states
+// (completes) and one beyond (aborts), on reads, full writes and both RMW legs, for
+// several thresholds; no timeout when TO_EN = 0.
+class br_timeout_seq extends br_base_seq;
+  `uvm_object_utils(br_timeout_seq)
+  function new(string name = "br_timeout_seq"); super.new(name); endfunction
+  task body();
+    int unsigned thr[] = '{0, 1, 3, 8, 16};
+    foreach (thr[i]) begin
+      int unsigned t = thr[i];
+      set_timeout(t, 1);
+      rd(wait_addr(t));                         // exactly TO_CYCLES waits: completes
+      rd(wait_addr(t + 1));                     // one more: timeout
+      read_err_regs();
+      wr(wait_addr(t, 1), rnd_data());          // completes
+      wr(wait_addr(t + 1, 1), rnd_data());      // timeout on the write
+      wr(wait_addr(t + 1, 2), rnd_data(), 4'b0001);   // timeout on the RMW read leg
+      wr(32'hF100_0000, rnd_data(), 4'b0010);   // RMW read OK, write leg never ready
+      wr(32'hF000_0000, rnd_data());            // never ready
+      rd(32'hF000_0004);
+      read_err_regs();
+    end
+    set_timeout(16'h0040, 0);                   // TO_EN = 0: long waits complete
+    rd(wait_addr(200)); wr(wait_addr(150, 3), rnd_data()); wr(wait_addr(90, 4), rnd_data(), 4'b1000);
+    set_timeout(16'h1000, 1);                   // reset-value threshold
+    rd(wait_addr(255));                         // well below 0x1000: completes
+    set_timeout(16'h1000, 0);
+  endtask
+endclass
+
+// TS-07: channel ordering and flow control: AW before W, W before AW, write and read in
+// the same cycle (write-first, MAS §8.2), B/R back-pressure, back-to-back requests.
+class br_ordering_seq extends br_base_seq;
+  `uvm_object_utils(br_ordering_seq)
+  function new(string name = "br_ordering_seq"); super.new(name); endfunction
+  task body();
+    for (int d = 1; d <= 4; d++) begin
+      wr(pool_addr(), rnd_data(), '1, 0, d);      // AW first
+      wr(pool_addr(), rnd_data(), '1, d, 0);      // W first
+      wr(pool_addr(), rnd_data(), 4'b0110, d, 0);
+    end
+    repeat (25) begin                             // same-cycle write + read
+      bit [31:0] a = pool_addr();
+      race(a, rnd_data(), ($urandom_range(0, 1) ? '1 : SW'($urandom)), $urandom_range(0, 1) ? a : pool_addr(),
+           $urandom_range(0, 3) - 1);
+    end
+    for (int r = -1; r <= 4; r++) begin           // response back-pressure
+      wr(pool_addr(), rnd_data(), '1, 0, 0, r);
+      rd(pool_addr(), 0, r);
+      rd(32'h000, 0, r);
+    end
+    repeat (60) begin                             // back-to-back, no idle cycles
+      bit [31:0] a = pool_addr(4);
+      if ($urandom_range(0, 1)) wr(a, rnd_data(), $urandom_range(0, 3) ? '1 : SW'($urandom));
+      else rd(a);
+    end
+  endtask
+endclass
+
+// TS-08: reset in every phase (idle, capture, APB setup/access, response), asserted on
+// an edge and mid-cycle; register values return to reset; traffic recovers.
+class br_reset_seq extends br_base_seq;
+  `uvm_object_utils(br_reset_seq)
+  function new(string name = "br_reset_seq"); super.new(name); endfunction
+  task body();
+    do_reset(2, 0); do_reset(1, 1);
+    repeat (40) begin
+      bit [31:0] a = ($urandom_range(0, 1)) ? wait_addr($urandom_range(0, 6), $urandom_range(0, 15)) : pool_addr();
+      int at = $urandom_range(0, 9);
+      bit mid = $urandom_range(0, 1);
+      wr(32'h008, 32'h0000_0055);                 // non-reset register value
+      case ($urandom_range(0, 2))
+        0: send(BR_WRITE, a, rnd_data(), '1, 0, 0, $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
+        1: send(BR_WRITE, a, rnd_data(), 4'b0101, 0, 0, $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
+        2: send(BR_READ,  a, '0, '1, 0, 0, $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
+      endcase
+      rd(32'h008);                                // 0x1000 again if the reset hit
+      rd(32'h004);
+      rd(a);                                      // traffic recovers
+    end
+  endtask
+endclass
+
+// TS-09: unaligned addresses (MAS §5): low address bits ignored on APB and registers.
+class br_unaligned_seq extends br_base_seq;
+  `uvm_object_utils(br_unaligned_seq)
+  function new(string name = "br_unaligned_seq"); super.new(name); endfunction
+  task body();
+    for (int lo = 1; lo < SW; lo++) begin
+      wr(32'h4000_0100 + lo, rnd_data());
+      rd(32'h4000_0100 + lo);
+      wr(32'h4000_0200 + lo, rnd_data(), 4'b0011);
+      rd(32'h4000_0200);
+      rd(32'h000 + lo);                           // ID
+      rd(32'h004 + lo);                           // CTRL
+      wr(32'h008 + lo, 32'h0000_0123, 4'b0011);   // TIMEOUT
+      rd(32'h008);
+    end
+    wr(32'h008, 32'h0000_1000);
+  endtask
+endclass
+
+// TS-10: constrained-random mix of everything above.
+class br_random_seq extends br_base_seq;
+  `uvm_object_utils(br_random_seq)
+  int unsigned n_items = 600;
+  function new(string name = "br_random_seq"); super.new(name); endfunction
+  task body();
+    void'($value$plusargs("N_ITEMS=%d", n_items));
+    cfg.max_wait = 6;
+    for (int i = 0; i < n_items; i++) begin
+      bit [31:0] a = ($urandom_range(0, 3) == 0) ? any_apb_addr() : pool_addr(32);
+      bit [SW-1:0] s = ($urandom_range(0, 1)) ? '1 : SW'($urandom);
+      if ($urandom_range(0, 4) == 0) a[1:0] = $urandom;          // unaligned
+      if (i % 100 == 99) wr(32'h004, 32'h1);                     // keep the bridge mostly enabled
+      randcase
+        30: wr(a, rnd_data(), s, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+        30: rd(a, $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+        6:  rd(32'($urandom_range(0, 9)) * 4);                   // registers incl. reserved
+        2:  wr(32'h004, DW'($urandom_range(0, 3)));              // enable / TO_EN
+        2:  wr(32'h008, DW'($urandom_range(0, 12)));             // small thresholds
+        6:  wr(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)), rnd_data(), s);
+        6:  rd(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)));
+        4:  race(a, rnd_data(), s, pool_addr(32), $urandom_range(0, 4) - 1);
+        4:  if ($urandom_range(0, 1)) wr(32'hE000_0000 | a[15:0], rnd_data(), s); else rd(32'hE100_0000 | a[15:0]);
+        2:  send($urandom_range(0, 1) ? BR_WRITE : BR_READ, a, rnd_data(), s, 0, 0, -1, 0,
+                 $urandom_range(0, 8), $urandom_range(0, 1), $urandom_range(1, 3));
+        2:  idle($urandom_range(1, 6));
+      endcase
+    end
+    wr(32'h004, 32'h1);
+  endtask
+endclass

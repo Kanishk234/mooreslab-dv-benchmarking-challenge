@@ -1,0 +1,5 @@
+# Tests whose stimulus is randomized; re-run once per seed in $SEEDS.
+br_random_test       # TS-10
+br_reset_test        # TS-08
+br_ordering_test     # TS-07
+br_apb_rw_test       # TS-03
