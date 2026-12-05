@@ -76,9 +76,24 @@ Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 base
 
 ### Checker efficacy (mutation testing)
 
-`bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs 6 tests against it. A mutant is killed if any test fails.
+`bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs 6 tests against it. A mutant is killed if any test fails. M10 and M11 restore one reported bug each (M10 starts from the shipped datapath with only the BUG-002 fix applied), so each bug is shown to be caught on its own.
 
-MUTATION_PLACEHOLDER
+| Mutant | Fault | Result | Tests that failed | First checks to fire (count of failing tests) |
+|---|---|---|---|---|
+| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random  | WB_STOP_GOOD(4) WB_STOP_BAD(2)  |
+| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random  | A_DONE_DATA(6)  |
+| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random  | WB_DONE_SRC(6)  |
+| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random  | A_DONE_STOP(4)  |
+| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random  | WB_WAIT_HOLD(4)  |
+| M6 | reset does not return the FSM to IDLE | **killed** | reset random  | WB_RST_IDLE(2)  |
+| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random  | WB_FRAME_TIMING(6)  |
+| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random  | WB_PARITY_MODEL(6)  |
+| M9 | reset does not clear done | **killed** | reset random  | A_RST_DONE(2)  |
+| M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed) | **killed** | smoke parity_err stop_err err_recovery reset random  | WB_FRAME_TIMING(6)  |
+| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random  | WB_STOP_BAD(4)  |
+
+**Score: 11 / 11 killed.** M10 and M11 were run separately (`bash scripts/mutate.sh M10 M11`).
+
 
 ### Simulator notes found while building this entry
 - Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights with `randcase` and pin them through inline constraints.
