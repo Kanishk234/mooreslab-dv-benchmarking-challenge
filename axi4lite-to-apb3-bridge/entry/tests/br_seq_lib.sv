@@ -205,6 +205,8 @@ class br_timeout_seq extends br_base_seq;
     end
     set_timeout(16'h0040, 0);                   // TO_EN = 0: long waits complete
     rd(wait_addr(200)); wr(wait_addr(150, 3), rnd_data()); wr(wait_addr(90, 4), rnd_data(), 4'b1000);
+    set_timeout(16'h0000, 0);                   // TO_EN = 0 with TO_CYCLES = 0: still no timeout
+    rd(wait_addr(0)); rd(wait_addr(7)); wr(wait_addr(5, 1), rnd_data()); wr(wait_addr(3, 2), rnd_data(), 4'b0100);
     set_timeout(16'h1000, 1);                   // reset-value threshold
     rd(wait_addr(255));                         // well below 0x1000: completes
     set_timeout(16'h1000, 0);

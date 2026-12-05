@@ -78,6 +78,16 @@ covergroup br_to_cg with function sample(int unsigned to_cycles, int unsigned ou
   x_thr_out : cross cp_thr, cp_out;
 endgroup
 
+// COV-TO-OFF: timeout disabled. TO_CYCLES = 0 is the corner where a counter that ignores
+// TO_EN would abort at once; a timeout while disabled is illegal.
+covergroup br_to_off_cg with function sample(int unsigned to_cycles, int unsigned waits, bit aborted);
+  option.per_instance = 1;
+  cp_thr   : coverpoint to_cycles { bins zero = {0}; bins nonzero = {[1:$]}; }
+  cp_waits : coverpoint waits { bins none = {0}; bins some = {[1:15]}; bins long_wait = {[16:$]}; }
+  cp_abort : coverpoint aborted { bins completed = {0}; illegal_bins timeout_while_disabled = {1}; }
+  x_thr_waits : cross cp_thr, cp_waits;
+endgroup
+
 // COV-CSR: each register (and the reserved space) read and written, enabled and disabled.
 covergroup br_csr_cg with function sample(bit [11:0] off, bit is_write, bit enabled);
   option.per_instance = 1;
@@ -110,13 +120,14 @@ class br_coverage extends uvm_subscriber #(br_txn);
   br_strb_cg strb_cg;
   br_err_cg  err_cg;
   br_to_cg   to_cg;
+  br_to_off_cg to_off_cg;
   br_csr_cg  csr_cg;
   br_rst_cg  rst_cg;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     rst_imp = new("rst_imp", this);
-    txn_cg = new(); strb_cg = new(); err_cg = new(); to_cg = new(); csr_cg = new(); rst_cg = new();
+    txn_cg = new(); strb_cg = new(); err_cg = new(); to_cg = new(); to_off_cg = new(); csr_cg = new(); rst_cg = new();
   endfunction
 
   function void write(br_txn t);
@@ -125,6 +136,8 @@ class br_coverage extends uvm_subscriber #(br_txn);
     if (t.err_src != E_NONE) err_cg.sample(t.err_src, t.err_leg);
     if (t.to_en && (t.kind == K_APB_RD || t.kind == K_APB_WR_FULL || t.kind == K_APB_WR_PART))
       to_cg.sample(t.to_cycles, t.err_src == E_TIMEOUT ? 2 : t.to_boundary ? 1 : 0);
+    if (!t.to_en && (t.kind == K_APB_RD || t.kind == K_APB_WR_FULL || t.kind == K_APB_WR_PART))
+      to_off_cg.sample(t.to_cycles, t.max_waits, t.err_src == E_TIMEOUT);
     if (t.kind == K_CSR_RD || t.kind == K_CSR_WR)
       csr_cg.sample(t.addr[11:0] & 12'hFFC, t.is_write, sb.model.enable);
   endfunction

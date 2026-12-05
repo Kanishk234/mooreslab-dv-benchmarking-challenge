@@ -104,7 +104,7 @@ DUT configuration verified: `ADDR_WIDTH = 32`, `DATA_WIDTH = 32` (MAS default). 
 | TS-03 | `br_apb_rw_test` | 300 random reads/full writes (address pool plus random window addresses), random channel delays, back-pressure, 0-4 wait states | 300 / 300 / – |
 | TS-04 | `br_strobe_test` | All 16 WSTRB values with 0-2 wait states, read back; partial writes into read-leg and write-leg error regions | 80 / 100 / 32 |
 | TS-05 | `br_error_test` | PSLVERR on read, full write, RMW read leg, RMW write leg; DECERR on read/full/partial write while disabled (also into the error region); register access while disabled; error registers after every case; 120 operations with 30 % random PSLVERR | 150 / – / 30 |
-| TS-06 | `br_timeout_test` | TO_CYCLES ∈ {0, 1, 3, 8, 16}: exactly at the limit and one beyond, on reads, full writes, RMW read leg, RMW write leg, never-ready slave; TO_EN = 0 with 90-200 wait states; reset-value threshold | 60 / – / 30 |
+| TS-06 | `br_timeout_test` | TO_CYCLES ∈ {0, 1, 3, 8, 16}: exactly at the limit and one beyond, on reads, full writes, RMW read leg, RMW write leg, never-ready slave; TO_EN = 0 with 90-200 wait states, and TO_EN = 0 with TO_CYCLES = 0 (a counter that ignores TO_EN would abort at once); reset-value threshold | 60 / – / 30 |
 | TS-07 | `br_ordering_test` | AW before W and W before AW (1-4 cycles), 25 same-cycle write+read races, B/R back-pressure -1..4, 60 back-to-back requests | 120 / 100 / – |
 | TS-08 | `br_reset_test` | 40 transactions with reset asserted 0-9 cycles in (idle, capture, APB setup/access, response), on an edge or mid-cycle; registers back to reset values; traffic recovers | 80 / – / – |
 | TS-09 | `br_unaligned_test` | APB reads/writes/partial writes with low address bits 1-3; ID/CTRL/TIMEOUT through unaligned offsets | 20 / 12 / – |
@@ -136,7 +136,7 @@ DUT configuration verified: `ADDR_WIDTH = 32`, `DATA_WIDTH = 32` (MAS default). 
 | REQ-ERR-02 | TS-05, TS-10 | CHK-RESP, CHK-APB-UNEXPECTED, CHK-RESP-TIMING | COV-ERR decerr, COV-TXN dec_* |
 | REQ-ERR-03 | TS-02, TS-05 | CHK-RESP, CHK-RDATA | COV-CSR x_reg_en |
 | REQ-TO-01 | TS-06, TS-10 | CHK-TO, CHK-RESP, CHK-RESP-TIMING | COV-TO x_thr_out |
-| REQ-TO-02 | TS-06 | CHK-TO (abort with TO_EN = 0 is an error) | COV-TXN cp_waits long |
+| REQ-TO-02 | TS-06 | CHK-TO (abort with TO_EN = 0 is an error) | COV-TO-OFF x_thr_waits, illegal timeout_while_disabled |
 | REQ-TO-03 | TS-06 | CHK-TO, CHK-APB-UNEXPECTED | COV-ERR timeout × rmw_read / write |
 | REQ-CSR-01/02 | TS-02, TS-08 | CHK-RDATA | COV-CSR x_reg_dir |
 | REQ-CSR-03 | TS-05, TS-06 | CHK-RDATA on STATUS/ERR_ADDR/ERR_INFO after each error | COV-ERR |
@@ -151,6 +151,7 @@ DUT configuration verified: `ADDR_WIDTH = 32`, `DATA_WIDTH = 32` (MAS default). 
 | COV-STRB | `br_strb_cg` | All 16 WSTRB values in named groups (full, none, byte, half, three-byte, sparse) × OKAY/SLVERR |
 | COV-ERR | `br_err_cg` | Error source (PSLVERR/timeout/DECERR) × leg (read, RMW read, write) |
 | COV-TO | `br_to_cg` | TO_CYCLES class (0/1/2-15/16+) × outcome (below limit / exactly at limit / aborted) |
+| COV-TO-OFF | `br_to_off_cg` | TO_EN = 0: TO_CYCLES zero/non-zero × wait states (none / 1-15 / 16+); illegal bin for any timeout while disabled |
 | COV-CSR | `br_csr_cg` | Each register and the reserved space × read/write, × bridge enabled/disabled |
 | COV-RST | `br_rst_cg` | Phase hit by reset (idle/accepted/APB/response) × on-edge vs mid-cycle |
 | SVA covers | `C_*` in br_sva.sv | Wait state, 8-cycle wait, timeout abort, PSLVERR, RMW turn-around, B/R back-pressure, race, AW-before-W, W-before-AW, DECERR, unaligned request, reset during APB / response |

@@ -88,7 +88,48 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 
 ## Results (local, Verilator 5.049)
 
-RESULTS_PLACEHOLDER
+| RTL | Command | Result |
+|---|---|---|
+| Reference-fixed (`dut_bugs/fixed_rtl`) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **26 / 26 pass** (10 directed + seeded runs) |
+| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **0 / 26 pass**: every run fails on at least one reported bug |
+
+What the shipped RTL triggers, per directed test (seed 1; assertion or check, with count):
+
+| Test | Failures | Bug |
+|---|---|---|
+| every test | `A_RST_OUTPUTS` ×5 at power-on reset (×111 in `br_reset_test`) | BUG-001 |
+| `br_reset_test` | `A_RST_ASYNC` ×37 (outputs not cleared until the next clock edge) | BUG-002 |
+| `br_ordering_test` | `A_WRITE_FIRST` ×25 (read accepted while a write is pending) | BUG-003 |
+| `br_unaligned_test` | `A_PADDR_ALIGNED` ×36, `CHK-APB-ADDR` ×12 | BUG-004 |
+| `br_unaligned_test` | `CHK-RDATA` ×9 (wrong register returned for an unaligned address) | BUG-005 |
+| `br_random_test` | `A_PADDR_ALIGNED` ×267, `CHK-APB-ADDR` ×79, `A_WRITE_FIRST` ×29, `A_RST_OUTPUTS` ×28 | BUG-001, 003, 004 |
+
+Each bug report in `dut_bugs/` gives the spec reference, the RTL line, the command and the expected vs actual values.
+
+### Mutation testing (`bash scripts/mutate.sh`)
+
+Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed.
+
+| Mutant | Fault | Result | First failing test (check) |
+|---|---|---|---|
+| M01 | BUG-001 back: READY high during reset | **killed** | br_smoke_test (A_RST_OUTPUTS) |
+| M02 | BUG-002 back: synchronous reset of the FSM | **killed** | br_reset_test (A_RST_ASYNC) |
+| M03 | BUG-003 back: ARREADY ignores pending AW/W | **killed** | br_ordering_test (A_WRITE_FIRST) |
+| M04 | BUG-004 back: PADDR keeps low bits | **killed** | br_unaligned_test (A_PADDR_ALIGNED) |
+| M05 | BUG-005 back: unaligned register decode | **killed** | br_unaligned_test ([CHK-RDATA]) |
+| M06 | RMW merge keeps the wrong byte lanes | **killed** | br_smoke_test ([CHK-APB-WDATA]) |
+| M07 | partial write sent as a full write (no RMW) | **killed** | br_smoke_test ([CHK-APB-DIR]) |
+| M08 | timeout one cycle late | **killed** | br_timeout_test ([CHK-TO]) |
+| M09 | read data bit 0 corrupted | **killed** | br_smoke_test ([CHK-RDATA]) |
+| M10 | STATUS code for timeout wrong | **killed** | br_timeout_test ([CHK-RDATA]) |
+| M11 | CTRL.ENABLE resets to 0 | **killed** | br_smoke_test ([CHK-RDATA]) |
+| M12 | B response dropped without BREADY | **killed** | br_ordering_test (A_BVALID_HOLD) |
+| M13 | read ignores APB wait states | **killed** | br_smoke_test ([CHK-TO]) |
+| M14 | ERR_ADDR wrong on read errors | **killed** | br_error_test ([CHK-RDATA]) |
+| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_test ([CHK-TO]) |
+
+**Score: 15 / 15 killed.** M15 survived the first run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
+
 
 ## What is not verified locally / known limitations
 
