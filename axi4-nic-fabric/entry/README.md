@@ -1,0 +1,91 @@
+# AXI4 NIC Fabric (`axi_nic_fabric_top`): UVM verification entry
+
+A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4-nic-fabric" sample, a 6-subordinate × 3-manager AXI4 interconnect (axi_nic_fabric MAS Rev 1.0). It contains:
+- six AXI4 initiator agents, one per subordinate port, sized to each port's data width;
+- three reactive AXI4 target agents on a shared memory model, with random back-pressure, latency, reordering across IDs and an SLVERR region;
+- a scoreboard written from the address map, the ID rules and AXI A3.4. It checks routing, ID extension, attribute forwarding, byte-exact write and read data on every port (including the up-sized ports 2/3/4), responses, ordering and drain;
+- per-port SVA (handshake, reset, response ordering, burst legality, window), functional coverage and 10 tests.
+
+Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds four confirmed RTL bug reports (BUG-001..004) and `dut_bugs/fixed_rtl/`, a copy of the shipped RTL with only those four fixes applied (each marked `[FIX BUG-00n]`). The fixed copy serves as the reference that shows the environment passes on correct RTL.
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), traceability, coverage, failure-mode table |
+| `tb/nic_axi_if.sv` | One AXI4 interface at the maximum widths (512-bit data, 18-bit ID); unused upper bits are tied off in `tb_top` |
+| `tb/nic_ctl_if.sv` | Clock, synchronous active-high reset, cycle counter |
+| `tb/nic_items.sv` | Transaction item (with per-beat data/strobes and scoreboard bookkeeping) and per-handshake observation item |
+| `tb/nic_agents.sv` | Initiator driver (independent AW/W/AR threads, random BREADY/RREADY), target responder (memory, latency, reorder, SLVERR), monitor, agents |
+| `tb/nic_scoreboard.sv` | Outstanding-transaction tracking per port, manager-side matching, reference memory, all CHK-* checks |
+| `tb/nic_pkg.sv` | Configuration constants, address decode `route()`, AXI beat address function `beat_bytes()` |
+| `tb/nic_env.sv`, `nic_env_cfg.sv`, `tb_top.sv`, `files.f` | Environment, configuration (back-pressure, latency, test floors), top, filelist |
+| `tb/gen_dut_conn.sh`, `tb/nic_dut_conn.svh` | Generator and generated port map from the 9 interfaces to the DUT's flat ports |
+| `sva/nic_port_sva.sv` | Per-port AXI4 assertions and covers (instantiated for every port in `tb_top`) |
+| `cov/nic_coverage.sv` | Route / burst / width / response covergroups |
+| `tests/nic_seq_lib.sv`, `tests/nic_tests.sv` | Virtual sequences and tests (TS-01..TS-09) |
+| `tests/directed.list`, `tests/random.list` | Regression lists |
+| `scripts/build.sh`, `run.sh`, `regress.sh` | Build, single test, regression |
+| `dut_bugs/BUG-00*.md` | Bug reports: spec reference, RTL location, reproduction command, expected vs actual |
+| `dut_bugs/fixed_rtl/` | Shipped RTL plus the four fixes; `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` |
+
+## Simulator and setup
+
+- **Verilator 5.049** (oss-cad-suite), `--binary --timing --assert --coverage-user`. UVM needs Verilator ≥ 5.036.
+- **UVM:** Accellera `uvm-core` 2020.3.1 (IEEE 1800.2-2020), compiled with `+define+UVM_NO_DPI`.
+- About 6 GB of free memory for the build (the DUT is large); use `BUILD_JOBS=1`–`3` on small machines.
+
+```bash
+export PATH=$HOME/oss-cad-suite/bin:$PATH
+export UVM_HOME=/path/to/uvm-core          # git clone -b 2020.3.1 https://github.com/accellera-official/uvm-core
+export BUILD_JOBS=2                         # optional
+```
+
+## Pointing the testbench at the RTL
+
+The DUT is read, unmodified, from the bundle's own filelist `<RTL_DIR>/rtl.vf`. `RTL_DIR` defaults to `../sample/rtl`:
+
+```bash
+bash scripts/regress.sh /path/to/axi4-nic-fabric/rtl baseline
+```
+
+`tb_top` instantiates `axi_nic_fabric_top` with its default parameters and connects its flat `s0x_axi_*` / `m0x_axi_*` ports to nine `nic_axi_if` instances through `tb/nic_dut_conn.svh`. If the port names change, regenerate that file with `bash tb/gen_dut_conn.sh`.
+
+## Commands
+
+```bash
+bash scripts/build.sh  [RTL_DIR] [TAG]          # -> build/<TAG>/simv
+bash scripts/run.sh    TEST [SEED] [TAG]        # one test; log in build/<TAG>/logs/TEST_sSEED.log
+bash scripts/regress.sh [RTL_DIR] [TAG]         # directed tests (seed 1) + tests/random.list x SEEDS
+SEEDS="2 3 4 5 6" bash scripts/regress.sh
+```
+
+A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure). `regress.sh` exits non-zero if any test fails. Runs are reproducible for a given TEST + SEED + RTL.
+
+## Results (local, Verilator 5.049)
+
+Regression = the 10 directed tests at seed 1 plus `nic_random_test`, `nic_width_test` and `nic_id_test` at seeds 2–5 (22 runs).
+
+| RTL | Command | Result |
+|---|---|---|
+| `dut_bugs/fixed_rtl` (shipped + BUG-001..004 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **22 / 22 pass** |
+| `../sample/rtl` (shipped) | `bash scripts/regress.sh ../sample/rtl baseline` | **11 / 22 pass, 11 fail** (route, burst, err, stress, bp, reset, random ×5) |
+
+On the shipped RTL, every failure maps to one of the four confirmed bugs. The width and ID tests pass on both, and so does the smoke test. `A_R_AFTER_AR` never fires on either RTL.
+
+| Bug | Summary | First failing tests (seed 1) | First check to fire |
+|---|---|---|---|
+| [BUG-001](dut_bugs/BUG-001_write_adapter_wrap_fixed_lane_steering.md) | Write up-sizer steps the lane address as INCR for WRAP/FIXED bursts | `nic_burst_test`, `nic_reset_test`, `nic_random_test` | CHK-M-WSTRB |
+| [BUG-002](dut_bugs/BUG-002_read_adapter_wrap_fixed_lane_selection.md) | Read up-sizer selects lanes as INCR for FIXED/WRAP bursts | `nic_stress_test`, `nic_bp_test` | CHK-RDATA |
+| [BUG-003](dut_bugs/BUG-003_decerr_unbalances_accept_counter.md) | DECERR underflows the port accept counter; later mapped requests hang | `nic_err_test` (directed REQ-RT-04 prologue), `nic_random_test` | SEQ-TIMEOUT / CHK-DRAIN (SB-OUTSTANDING dump) |
+| [BUG-004](dut_bugs/BUG-004_decerr_bresp_before_aw_and_wlast.md) | DECERR write response issued before AWREADY and WLAST | `nic_route_test`, `nic_random_test` (all seeds); `nic_err_test` before BUG-003 is fixed | A_B_AFTER_WLAST, CHK-B |
+
+Build: about 5 minutes and 4.9 GB peak with `BUILD_JOBS=1`. Each test runs in 10–60 s.
+
+## What is not verified locally / known limitations
+
+- **Merged bursts on ports 2/3/4** (AMB-01): only address, burst type and sideband are compared at the manager for modifiable full-width INCR bursts. Data is checked byte-exact end to end.
+- **Exclusive access** (AMB-03): AxLOCK forwarding is checked, but the target model has no exclusive monitor.
+- **Arbitration order** is not predicted cycle by cycle. Fairness is checked through drain and timeout under contention (TS-05, TS-07).
+- **X/Z checks:** Verilator is 2-state.
+- **Cross-bin exclusions:** Verilator 5.049 ignores `binsof ... intersect`; local cross percentages include excluded bins.

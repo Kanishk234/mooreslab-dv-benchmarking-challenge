@@ -1,0 +1,11 @@
+# Directed tests (seed 1). TS-xx IDs refer to testplan.md.
+nic_smoke_test    # TS-01
+nic_route_test    # TS-02
+nic_burst_test    # TS-03
+nic_width_test    # TS-04
+nic_id_test       # TS-05
+nic_err_test      # TS-06
+nic_stress_test   # TS-07
+nic_bp_test       # TS-07b
+nic_reset_test    # TS-08
+nic_random_test   # TS-09

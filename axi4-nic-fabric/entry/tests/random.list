@@ -1,0 +1,4 @@
+# Seeded tests (one run per seed in $SEEDS).
+nic_random_test   # TS-09
+nic_width_test    # TS-04
+nic_id_test       # TS-05

@@ -1,0 +1,83 @@
+// nic_tests.sv - UVM tests, one per test-plan scenario (TS-xx).
+//
+// Pass criteria (self-checking): zero UVM_ERROR/UVM_FATAL, zero SVA failures (the run
+// script also greps for %Error), every transaction completed (CHK-DRAIN), and the
+// non-vacuity floors in nic_env_cfg met. The test prints "TEST PASSED"/"TEST FAILED" and
+// ends in $fatal on failure so the simulator exit status is non-zero.
+`timescale 1ns/1ps
+package nic_test_pkg;
+  import uvm_pkg::*;
+  `include "uvm_macros.svh"
+  import nic_pkg::*;
+  `include "nic_seq_lib.sv"
+
+  class nic_base_test extends uvm_test;
+    `uvm_component_utils(nic_base_test)
+    nic_env     env;
+    nic_env_cfg cfg;
+    bit         failed;
+
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+
+    virtual function void configure(nic_env_cfg c); endfunction
+    virtual function nic_base_vseq make_seq(); return null; endfunction
+
+    function void build_phase(uvm_phase phase);
+      super.build_phase(phase);
+      cfg = nic_env_cfg::type_id::create("cfg");
+      configure(cfg);
+      uvm_config_db#(nic_env_cfg)::set(this, "*", "cfg", cfg);
+      env = nic_env::type_id::create("env", this);
+    endfunction
+
+    task run_phase(uvm_phase phase);
+      nic_base_vseq seq = make_seq();
+      phase.raise_objection(this);
+      seq.env = env;
+      `uvm_info("TEST", $sformatf("running %s (bready=%0d%% rready=%0d%% m_ready=%0d%% m_lat<=%0d reorder=%0b)", seq.get_type_name(),
+                cfg.bready_pct, cfg.rready_pct, cfg.m_ready_pct, cfg.m_lat_max, cfg.m_reorder), UVM_NONE)
+      repeat (5) @(posedge env.ctl.clk);
+      #1 env.ctl.rst = 0;                                  // release power-on reset (synchronous)
+      repeat (2) @(posedge env.ctl.clk);
+      seq.start(null);
+      seq.wait_idle();
+      repeat (20) @(posedge env.ctl.clk);
+      phase.drop_objection(this);
+    endtask
+
+    function void report_phase(uvm_phase phase);
+      uvm_report_server rs = uvm_report_server::get_server();
+      int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
+      failed = (n_err != 0);
+      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d)", get_type_name(),
+                failed ? "TEST FAILED" : "TEST PASSED", n_err), UVM_NONE)
+    endfunction
+
+    function void final_phase(uvm_phase phase);
+      if (failed) $fatal(1, "%s FAILED", get_type_name());
+    endfunction
+  endclass
+
+  `define NIC_TEST(NAME, SEQ, CFG) \
+    class NAME extends nic_base_test; \
+      `uvm_component_utils(NAME) \
+      function new(string name, uvm_component parent); super.new(name, parent); endfunction \
+      function void configure(nic_env_cfg c); CFG endfunction \
+      function nic_base_vseq make_seq(); SEQ s = SEQ::type_id::create("seq"); return s; endfunction \
+    endclass
+
+  `NIC_TEST(nic_smoke_test,  nic_smoke_vseq,  c.min_wr = 18; c.min_rd = 18; c.min_bytes = 18 * 4 * 16;)
+  `NIC_TEST(nic_route_test,  nic_route_vseq,  c.min_wr = 48; c.min_rd = 66; c.min_decerr = 24; c.min_bytes = 5000;)
+  `NIC_TEST(nic_burst_test,  nic_burst_vseq,  c.min_wr = 200; c.min_rd = 200; c.min_bytes = 20000;)
+  `NIC_TEST(nic_width_test,  nic_width_vseq,  c.min_wr = 200; c.min_rd = 400; c.min_bytes = 10000;)
+  `NIC_TEST(nic_id_test,     nic_id_vseq,     c.min_wr = 150; c.min_rd = 150; c.m_reorder = 1;)
+  `NIC_TEST(nic_err_test,    nic_err_vseq,    c.min_wr = 40; c.min_rd = 40; c.min_decerr = 30; c.min_slverr = 30;)
+  `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 150; c.min_rd = 150; c.bready_pct = 100; c.rready_pct = 100;
+                                              c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0;)
+  `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 150; c.min_rd = 150; c.bready_pct = 30; c.rready_pct = 30;
+                                              c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3;)
+  `NIC_TEST(nic_reset_test,  nic_reset_vseq,  c.min_wr = 10; c.min_rd = 10;)
+  `NIC_TEST(nic_random_test, nic_random_vseq, c.min_wr = 20; c.min_rd = 20; c.bready_pct = $urandom_range(30, 100);
+                                              c.rready_pct = $urandom_range(30, 100); c.m_ready_pct = $urandom_range(30, 100);
+                                              c.m_lat_max = $urandom_range(0, 12); c.m_reorder = $urandom_range(0, 1);)
+endpackage
