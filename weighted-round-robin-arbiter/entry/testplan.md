@@ -42,7 +42,7 @@ Trace direction: **REQ → stimulus (TS) → observation (monitor) → check (CH
 | Role | Component | File |
 |---|---|---|
 | Driver | `wrr_driver`: req and priority sideband 1 ns after the edge; reactive ack responder that reads the settled grant at +4 ns and accepts it (or not, by mode) in the same cycle; sync reset; reset glitches strictly between edges | tb/wrr_agent.sv |
-| Monitor | `wrr_monitor`: samples every pin at each edge (`#1step`) | tb/wrr_agent.sv |
+| Monitor | `wrr_monitor`: samples every pin at each rising edge (values settled before the edge) | tb/wrr_agent.sv |
 | Predictor | `wrr_predictor`: cycle-accurate credit/pointer/priority model from the MAS | tb/wrr_predictor.sv |
 | Scoreboard | `wrr_scoreboard`: per-cycle grant compare, independent fairness and starvation checkers | tb/wrr_scoreboard.sv |
 | Port SVA | `wrr_if_sva` | sva/wrr_if_sva.sv |
