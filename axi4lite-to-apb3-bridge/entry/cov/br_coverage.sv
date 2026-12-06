@@ -14,36 +14,52 @@
 // COV-TXN: every transaction kind with every response code, wait-state class,
 // AW/W arrival order, response back-pressure and address alignment.
 covergroup br_txn_cg with function sample(br_txn_kind_e kind, bit [1:0] resp, int unsigned waits,
-                                          br_order_e order, int unsigned resp_wait, bit [1:0] lowbits,
+                                          br_order_e order, int unsigned resp_wait, bit [2:0] lowbits,
                                           bit queued, bit [31:0] addr, bit enabled);
   option.per_instance = 1;
+  // Intent: every transaction class the bridge distinguishes (register / APB read / full
+  // write / partial write via RMW / DECERR). Vacuity: one sample per checked response.
   cp_kind : coverpoint kind {
     bins csr_rd = {K_CSR_RD}; bins csr_wr = {K_CSR_WR}; bins apb_rd = {K_APB_RD};
     bins apb_wr_full = {K_APB_WR_FULL}; bins apb_wr_part = {K_APB_WR_PART};
     bins dec_rd = {K_DEC_RD}; bins dec_wr = {K_DEC_WR};
   }
+  // Intent: every response code the bridge may return (§8.1); EXOKAY is illegal.
   cp_resp : coverpoint resp {
     bins okay   = {2'b00};
     bins slverr = {2'b10};
     bins decerr = {2'b11};
     illegal_bins exokay = {2'b01};          // AXI4-Lite has no EXOKAY (MAS §8.1)
   }
+  // Intent: APB wait states on the slowest leg (§6): none, one, short, long, very long.
   cp_waits : coverpoint waits {
     bins zero = {0}; bins one = {1}; bins few = {[2:4]}; bins many = {[5:15]}; bins long = {[16:$]};
   }
+  // Intent: AW/W arrival order of writes (same edge, AW first, W first); reads are O_READ.
   cp_order : coverpoint order { bins same = {O_SAME}; bins aw_first = {O_AW_FIRST}; bins w_first = {O_W_FIRST}; bins read = {O_READ}; }
+  // Intent: master back-pressure on B/R (AXI A3.2.1 hold rule exercised).
   cp_bp : coverpoint resp_wait { bins none = {0}; bins one = {1}; bins more = {[2:$]}; }
-  cp_low : coverpoint lowbits;              // unaligned addresses (MAS §5: low bits ignored)
+  // Intent: every byte offset inside a data word, at either width (MAS §5: the low
+  // log2(DW/8) bits are ignored). The sample is addr[log2(DW/8)-1:0]; at DW = 32 the
+  // offsets 4..7 cannot occur and are not bins.
+  cp_low : coverpoint lowbits {
+    bins aligned = {0};
+    bins off[]   = {[1:SW-1]};
+  }
+  // Intent: a request the master presented while the previous transaction was still in
+  // service (VALID before that response's handshake), so the bridge had to hold it off
+  // (MAS §2 single outstanding). Tagged by the scoreboard from the monitor's valid_cycle.
   cp_queued : coverpoint queued;
-  // Address-decode boundaries (MAS §9.1): last control-block word, first and last APB
-  // window words (0x0FFC, 0x1000, 0xFFFF_FFFC; 64-bit words 0x0FF8 / 0xFFFF_FFF8).
+  // Intent: address-decode boundaries (MAS §9.1), exactly one data word each at the
+  // configured width: first and last control-block word, first and last APB-window word
+  // (32-bit: 0x000, 0xFFC, 0x1000, 0xFFFF_FFFC; 64-bit: 0x000, 0xFF8, 0x1000, 0xFFFF_FFF8).
   cp_region : coverpoint addr {
-    bins csr_base = {[32'h0000_0000 : 32'h0000_0007]};
-    bins csr_top  = {[32'h0000_0FF8 : 32'h0000_0FFF]};
-    bins apb_base = {[32'h0000_1000 : 32'h0000_1007]};
-    bins apb_top  = {[32'hFFFF_FFF8 : 32'hFFFF_FFFF]};
-    bins csr_mid  = {[32'h0000_0008 : 32'h0000_0FF7]};
-    bins apb_mid  = {[32'h0000_1008 : 32'hFFFF_FFF7]};
+    bins csr_base = {[32'h0000_0000 : 32'(SW - 1)]};
+    bins csr_top  = {[32'h0000_1000 - SW : 32'h0000_0FFF]};
+    bins apb_base = {[32'h0000_1000 : 32'h0000_1000 + SW - 1]};
+    bins apb_top  = {[32'hFFFF_FFFF - (SW - 1) : 32'hFFFF_FFFF]};
+    bins csr_mid  = {[32'(SW) : 32'h0000_1000 - SW - 1]};
+    bins apb_mid  = {[32'h0000_1000 + SW : 32'hFFFF_FFFF - SW]};
   }
   cp_en : coverpoint enabled { bins disabled = {0}; bins enabled = {1}; }
   x_region_en : cross cp_region, cp_en;     // boundary words with the bridge enabled and disabled
@@ -69,11 +85,29 @@ covergroup br_txn_cg with function sample(br_txn_kind_e kind, bit [1:0] resp, in
   }
   x_kind_low : cross cp_kind, cp_low;
   x_kind_bp  : cross cp_kind, cp_bp;
+  // COV-TXN-RESPBP: every response code held under master back-pressure, so the
+  // A_BVALID_HOLD / A_RVALID_HOLD rule is exercised on OKAY, SLVERR and DECERR alike.
+  x_resp_bp  : cross cp_resp, cp_bp;
 endgroup
 
-// COV-STRB: every WSTRB value on APB-window writes, with the outcome (§5.1).
-covergroup br_strb_cg with function sample(bit [3:0] strb, bit [1:0] resp);
+// COV-STRB: every WSTRB pattern on APB-window writes, with the outcome (§5.1). The full
+// SW-bit strobe is sampled one 4-lane chunk at a time (chunk 0 = lanes 3..0, chunk 1 =
+// lanes 7..4 at DW = 64), so every lane at either width has its own bins; cp_shape
+// classifies the whole strobe, so a 64-bit write that is full in one chunk but not the
+// other is never counted as 'full'.
+typedef enum int { SH_FULL = 0, SH_NONE = 1, SH_CHUNK_WISE = 2, SH_PARTIAL = 3 } br_strb_shape_e;
+covergroup br_strb_cg with function sample(bit [3:0] strb, int unsigned chunk, int unsigned shape, bit [1:0] resp);
   option.per_instance = 1;
+  // Intent: which 4-lane chunk the sample describes; one bin per chunk of the configured width.
+  cp_chunk : coverpoint chunk { bins c[] = {[0:SW/4-1]}; }
+  // Intent: whole-strobe shape. chunk_wise (every chunk all-ones or all-zeros, not full or
+  // empty overall) needs two chunks, so it only exists at DW = 64.
+  cp_shape : coverpoint shape {
+    bins full = {SH_FULL}; bins none = {SH_NONE}; bins partial = {SH_PARTIAL};
+    bins chunk_wise = {SH_CHUNK_WISE};
+    ignore_bins chunk_wise_needs_dw64 = {(SW == 4) ? int'(SH_CHUNK_WISE) : 99};
+  }
+  // Intent: every lane pattern inside a chunk (§5.1 byte enables, RMW merge per lane).
   cp_strb : coverpoint strb {
     bins full     = {4'b1111};
     bins none     = {4'b0000};
@@ -83,7 +117,55 @@ covergroup br_strb_cg with function sample(bit [3:0] strb, bit [1:0] resp);
     bins sparse[] = {4'b0101, 4'b1010, 4'b1001, 4'b0110};
   }
   cp_resp : coverpoint resp { bins okay = {2'b00}; bins slverr = {2'b10}; }
-  x_strb_resp : cross cp_strb, cp_resp;
+  x_strb_resp  : cross cp_strb, cp_resp;
+  x_chunk_strb : cross cp_chunk, cp_strb;   // every pattern in every chunk (upper lanes at DW = 64)
+endgroup
+
+// COV-APB: the APB phase sequence and each transfer, fed by br_apb_monitor (MAS §6, §7.3,
+// APB §3). Phase codes: 0 IDLE (PSEL=0), 1 SETUP (PSEL=1, PENABLE=0), 2 ACCESS (PSEL=1,
+// PENABLE=1), 3 = PENABLE without PSEL. The transition is sampled every clock out of reset
+// as prev*4 + cur, so each legal arc is a bin and each protocol-illegal arc an illegal bin.
+covergroup br_apb_phase_cg with function sample(int unsigned arc);
+  option.per_instance = 1;
+  cp_arc : coverpoint arc {
+    bins idle_hold      = {0*4 + 0};
+    bins idle_to_setup  = {0*4 + 1};
+    bins setup_to_acc   = {1*4 + 2};
+    bins acc_wait       = {2*4 + 2};   // PREADY = 0: wait state
+    bins acc_to_idle    = {2*4 + 0};   // transfer done (or timeout abort)
+    bins acc_to_setup   = {2*4 + 1};   // back-to-back transfer (RMW write-back leg)
+    illegal_bins idle_to_access  = {0*4 + 2};   // ACCESS without SETUP
+    illegal_bins setup_to_idle   = {1*4 + 0};   // SETUP abandoned
+    illegal_bins setup_to_setup  = {1*4 + 1};   // SETUP longer than one cycle
+    illegal_bins penable_no_psel = {0*4 + 3, 1*4 + 3, 2*4 + 3, 3*4 + 0, 3*4 + 1, 3*4 + 2, 3*4 + 3};
+  }
+endgroup
+
+localparam int unsigned GAP_NONE = 32'hFFFF_FFFF;   // br_apb_xfer_cg: no previous transfer since reset
+covergroup br_apb_xfer_cg with function sample(bit write, int unsigned waits, bit slverr, bit aborted, int unsigned gap);
+  option.per_instance = 1;
+  cp_dir    : coverpoint write { bins read = {0}; bins write = {1}; }
+  // Intent: wait states per APB transfer (per leg, so an RMW contributes its read and its
+  // write leg separately).
+  cp_waits  : coverpoint waits { bins zero = {0}; bins one = {1}; bins few = {[2:4]}; bins many = {[5:15]}; bins long = {[16:$]}; }
+  cp_err    : coverpoint slverr { bins ok = {0}; bins pslverr = {1}; }
+  cp_abort  : coverpoint aborted { bins completed = {0}; bins timeout_abort = {1}; }
+  // Intent: idle cycles between the end of one transfer and the next SETUP. 0 = the next
+  // SETUP immediately follows ACCESS: only the RMW write-back leg does that (§7.4). Two
+  // independent transfers are separated by at least the response cycle, the IDLE cycle that
+  // accepts the next request and its CAPTURE cycle (§7.4, §10), so a gap of 1 cannot occur on
+  // a correct bridge (CHK-APB-TIMING would flag it) and is ignored rather than counted as a
+  // hole. GAP_NONE marks the first transfer after reset, which has no predecessor: ignored.
+  cp_gap    : coverpoint gap {
+    bins b2b = {0}; bins short_gap = {[2:4]}; bins long_gap = {[5:GAP_NONE-1]};
+    ignore_bins one_unreachable = {1};
+    ignore_bins no_predecessor  = {GAP_NONE};
+  }
+  x_dir_waits_err : cross cp_dir, cp_waits, cp_err;
+  // A read leg is never back-to-back: gap 0 exists only for the RMW write leg.
+  x_dir_gap       : cross cp_dir, cp_gap {
+    ignore_bins read_b2b = binsof(cp_dir.read) && binsof(cp_gap.b2b);
+  }
 endgroup
 
 // COV-ERR: every error source on every leg it can occur in (§5.1, §7.4, §8.1).
@@ -102,9 +184,19 @@ endgroup
 // COV-TO: timeout threshold classes against the outcome, including the exact boundary.
 covergroup br_to_cg with function sample(int unsigned to_cycles, int unsigned outcome);
   option.per_instance = 1;
-  cp_thr : coverpoint to_cycles { bins zero = {0}; bins one = {1}; bins mid_thr = {[2:15]}; bins big_thr = {[16:$]}; }
+  // Intent: threshold classes including the reset value 0x1000 and the 16-bit maximum
+  // 0xFFFF (§9.2, §9.4), where a narrow or wrapping counter would abort early.
+  cp_thr : coverpoint to_cycles {
+    bins zero = {0}; bins one = {1}; bins mid_thr = {[2:15]}; bins big_thr = {[16:16'h0FFF], [16'h1001:16'hFFFE]};
+    bins reset_thr = {16'h1000}; bins max_thr = {16'hFFFF};
+  }
   cp_out : coverpoint outcome { bins below = {0}; bins at_limit = {1}; bins aborted = {2}; }
-  x_thr_out : cross cp_thr, cp_out;
+  // Unreachable by construction: with TO_CYCLES = 0 an enabled timeout aborts at the first
+  // not-ready cycle and a zero-wait transfer is classified at_limit (waits == TO_CYCLES),
+  // so no transfer completes 'below' a zero threshold.
+  x_thr_out : cross cp_thr, cp_out {
+    ignore_bins zero_below = binsof(cp_thr.zero) && binsof(cp_out.below);
+  }
 endgroup
 
 // COV-TO-OFF: timeout disabled. TO_CYCLES = 0 is the corner where a counter that ignores
@@ -176,12 +268,15 @@ endgroup
 
 `uvm_analysis_imp_decl(_rst)
 `uvm_analysis_imp_decl(_req)
+`uvm_analysis_imp_decl(_apbx)
+`uvm_analysis_imp_decl(_arc)
 
 class br_coverage extends uvm_subscriber #(br_txn);
   `uvm_component_utils(br_coverage)
   uvm_analysis_imp_rst #(br_axi_evt, br_coverage) rst_imp;
   uvm_analysis_imp_req #(br_axi_evt, br_coverage) req_imp;   // AXI monitor: request handshakes
-  br_scoreboard sb;     // reset coverage asks the scoreboard which phase was hit
+  uvm_analysis_imp_apbx #(br_apb_xfer, br_coverage) apb_imp;  // APB monitor: completed/aborted transfers
+  uvm_analysis_imp_arc #(br_apb_arc, br_coverage)  arc_imp;  // APB monitor: per-clock phase arc
   br_txn_cg  txn_cg;
   br_strb_cg strb_cg;
   br_err_cg  err_cg;
@@ -190,7 +285,10 @@ class br_coverage extends uvm_subscriber #(br_txn);
   br_csr_cg  csr_cg;
   br_rst_cg  rst_cg;
   br_req_cg  req_cg;
-  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req;   // samples per covergroup
+  br_apb_phase_cg apb_phase_cg;
+  br_apb_xfer_cg  apb_xfer_cg;
+  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req, n_apb_arc, n_apb_xfer;   // samples per covergroup
+  int unsigned last_apb_end;  bit have_apb_end;
   // Named target behaviours, counted where they are sampled. Each test lists the targets
   // it exists to exercise in cfg.need_cov; check_phase fails the test (CHK-COV) if one of
   // them was never hit, so a test cannot pass vacuously.
@@ -201,8 +299,10 @@ class br_coverage extends uvm_subscriber #(br_txn);
     super.new(name, parent);
     rst_imp = new("rst_imp", this);
     req_imp = new("req_imp", this);
+    apb_imp = new("apb_imp", this);
+    arc_imp = new("arc_imp", this);
     txn_cg = new(); strb_cg = new(); err_cg = new(); to_cg = new(); to_off_cg = new(); csr_cg = new(); rst_cg = new();
-    req_cg = new();
+    req_cg = new(); apb_phase_cg = new(); apb_xfer_cg = new();
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -221,21 +321,34 @@ class br_coverage extends uvm_subscriber #(br_txn);
     if (t.err_src == E_TIMEOUT)             hit(t.err_leg == L_RMW_READ ? "timeout_rmw_read" : t.err_leg == L_WRITE ? "timeout_write" : "timeout_read");
     if (t.err_src == E_DECERR)              hit("decerr");
     if (t.to_en && t.to_boundary)           hit("timeout_at_limit");
+    if (t.to_en && t.to_boundary && t.err_src != E_TIMEOUT && t.to_cycles == 16'h1000) hit("limit_reset_thr");
+    if (t.to_en && t.to_boundary && t.err_src != E_TIMEOUT && t.to_cycles == 16'hFFFF) hit("limit_max_thr");
+    if (t.to_en && t.err_src == E_TIMEOUT && t.to_cycles == 16'hFFFF) hit("timeout_max_thr");
+    if (t.to_en && t.err_src == E_TIMEOUT && t.to_cycles == 16'h1000) hit("timeout_reset_thr");
     if (!t.to_en && apb && t.to_cycles == 0 && t.max_waits > 0) hit("to_off_zero_threshold");
     if (t.order == O_AW_FIRST)              hit("aw_first");
     if (t.order == O_W_FIRST)               hit("w_first");
     if (t.queued)                           hit("queued");
     if (t.resp_wait > 0)                    hit("resp_backpressure");
-    if (t.addr[1:0] != 0)                   hit("unaligned");
+    if ((t.addr & (SW - 1)) != 0)           hit("unaligned");
     if (br_predictor::align(t.addr) == 32'h0000_0FFC || (SW == 8 && br_predictor::align(t.addr) == 32'h0000_0FF8))
       hit(t.enabled ? "edge_csr_top_en" : "edge_csr_top_dis");
-    if (t.addr[31:3] == 29'h0000_0200) hit(t.enabled ? "edge_apb_base_en" : "edge_apb_base_dis");
-    if (t.addr[31:3] == 29'h1FFF_FFFF) hit(t.enabled ? "edge_apb_top_en" : "edge_apb_top_dis");
+    // first / last data word of the APB window at the configured width (SW bytes per word)
+    if ((t.addr & ~32'(SW - 1)) == 32'h0000_1000)             hit(t.enabled ? "edge_apb_base_en" : "edge_apb_base_dis");
+    if ((t.addr & ~32'(SW - 1)) == (32'hFFFF_FFFF & ~32'(SW - 1))) hit(t.enabled ? "edge_apb_top_en" : "edge_apb_top_dis");
     if ((t.kind == K_CSR_WR) && t.strb[3:0] == 4'h0) hit("csr_wstrb_none");
     if ((t.kind == K_CSR_WR) && t.strb[3:0] != 4'h0 && t.strb[3:0] != 4'hF) hit("csr_wstrb_partial");
-    txn_cg.sample(t.kind, t.obs_resp, t.max_waits, t.order, t.resp_wait, t.addr[1:0], t.queued, t.addr, t.enabled);
+    txn_cg.sample(t.kind, t.obs_resp, t.max_waits, t.order, t.resp_wait, 3'(t.addr & (SW - 1)), t.queued, t.addr, t.enabled);
     n_txn++;
-    if (t.kind == K_APB_WR_FULL || t.kind == K_APB_WR_PART) begin strb_cg.sample(t.strb[3:0], t.obs_resp); n_strb++; end
+    if (t.kind == K_APB_WR_FULL || t.kind == K_APB_WR_PART) begin
+      br_strb_shape_e sh = strb_shape(t.strb);
+      for (int c = 0; c < SW / 4; c++) begin
+        strb_cg.sample(t.strb[4*c +: 4], c, sh, t.obs_resp);
+        n_strb++;
+        if (c > 0 && t.strb[4*c +: 4] != 4'hF && t.strb[4*c +: 4] != 4'h0) hit("strb_upper_partial");
+      end
+      if (sh == SH_CHUNK_WISE) hit("strb_chunk_wise");
+    end
     if (t.err_src != E_NONE) begin err_cg.sample(t.err_src, t.err_leg); n_err++; end
     if (t.to_en && apb) begin
       to_cg.sample(t.to_cycles, t.err_src == E_TIMEOUT ? 2 : t.to_boundary ? 1 : 0); n_to++;
@@ -248,10 +361,33 @@ class br_coverage extends uvm_subscriber #(br_txn);
     end
   endfunction
 
+  // Whole-strobe shape at the configured width (see br_strb_cg).
+  static function br_strb_shape_e strb_shape(bit [SW-1:0] st);
+    bit chunk_wise = 1;
+    if (st == '1) return SH_FULL;
+    if (st == '0) return SH_NONE;
+    for (int c = 0; c < SW / 4; c++) if (st[4*c +: 4] != 4'hF && st[4*c +: 4] != 4'h0) chunk_wise = 0;
+    return chunk_wise ? SH_CHUNK_WISE : SH_PARTIAL;
+  endfunction
+
+  function void write_arc(br_apb_arc a);
+    apb_phase_cg.sample(a.prev * 4 + a.cur);
+    n_apb_arc++;
+    if (a.prev == 2 && a.cur == 1) hit("apb_b2b");
+  endfunction
+
+  function void write_apbx(br_apb_xfer x);
+    int unsigned gap = !have_apb_end ? GAP_NONE : (x.setup_cycle > last_apb_end) ? x.setup_cycle - last_apb_end - 1 : 0;
+    apb_xfer_cg.sample(x.write, x.waits, x.slverr, x.aborted, gap);
+    n_apb_xfer++;
+    last_apb_end = x.end_cycle; have_apb_end = 1;
+  endfunction
+
   function void write_rst(br_axi_evt e);
-    int unsigned ph = sb.phase_of_service(e.cycle);
-    rst_cg.sample(ph, e.rst_mid, sb.kind_of_service());
+    int unsigned ph = e.rst_phase;          // stamped by the scoreboard before it clears its state
+    rst_cg.sample(ph, e.rst_mid, e.rst_kind);
     n_rst++;
+    have_apb_end = 0;
     hit($sformatf("rst_phase%0d", ph));
     if (e.rst_mid) hit("rst_mid");
   endfunction
@@ -290,6 +426,8 @@ class br_coverage extends uvm_subscriber #(br_txn);
     fcov("br_csr_cg",    n_csr,    csr_cg.get_inst_coverage());
     fcov("br_rst_cg",    n_rst,    rst_cg.get_inst_coverage());
     fcov("br_req_cg",    n_req,    req_cg.get_inst_coverage());
+    fcov("br_apb_phase_cg", n_apb_arc,  apb_phase_cg.get_inst_coverage());
+    fcov("br_apb_xfer_cg",  n_apb_xfer, apb_xfer_cg.get_inst_coverage());
     begin
       string l = "";
       foreach (hits[k]) l = {l, $sformatf(" %s=%0d", k, hits[k])};

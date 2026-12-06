@@ -21,7 +21,7 @@ bash scripts/run.sh br_smoke_test 1 baseline      # any test: power-on reset is 
 At every rising edge while `ARESETn = 0`, the spec requires `AWREADY = WREADY = ARREADY = 0`.
 
 ```
-[5000] %Error: br_sva.sv:29: ... A_RST_OUTPUTS: outputs not at reset values while ARESETn=0
+[5000] %Error: ... br_sva ... A_RST_OUTPUTS: outputs not at reset values while ARESETn=0
        (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0)
 ```
 The same message repeats at each of the 5 power-on reset edges, and at every edge of every reset in `br_reset_test` (111 failures, seed 1).

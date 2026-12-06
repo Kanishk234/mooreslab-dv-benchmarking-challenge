@@ -22,6 +22,9 @@
 //                       DECERR VALID 2 cycles after acceptance; register access
 //                       response within 4 cycles (liveness bound, AMB-06)
 //   CHK-RESP-UNEXPECTED response with no accepted transaction
+//   CHK-ACCEPT-BUSY     a request accepted while another accepted request is unanswered
+//                       (single outstanding, MAS §2 "accepted only when the bridge is idle",
+//                       §11; BUG-003 write side)
 //   CHK-DRAIN           nothing accepted and unanswered at the end of the test
 //   CHK-NONVACUOUS      the test checked at least the configured number of events
 `uvm_analysis_imp_decl(_axi)
@@ -50,8 +53,9 @@ class br_scoreboard extends uvm_component;
   bit           resp_cycle_known;
   bit [DW-1:0]  rmw_rdata;
   int unsigned  last_done;
+  int unsigned  last_resp;      // edge of the most recent AXI response handshake since reset
+  bit           resp_seen;      // a response completed since the last reset
   bit           in_reset;
-  int unsigned  race_cycle = '1;
 
   int unsigned  n_resp, n_apb, n_err, n_csr, n_rmw, n_to, n_dec, n_mism, n_rst_aborts;
 
@@ -108,6 +112,10 @@ class br_scoreboard extends uvm_component;
 
   function void on_reset(br_axi_evt e);
     if (!in_reset) begin
+      // Stamp the reset event with the phase and transaction kind it hit, so coverage needs
+      // no handle to the scoreboard (computed before the state is cleared below).
+      e.rst_phase = phase_of_service(e.cycle);
+      e.rst_kind  = kind_of_service();
       rst_ap.write(e);
       if (cur != null || pending.size() != 0) n_rst_aborts++;
       `uvm_info("SB", $sformatf("reset at edge %0d: %0d transaction(s) discarded",
@@ -117,6 +125,7 @@ class br_scoreboard extends uvm_component;
     cur = null; pending.delete(); aw_q.delete(); w_q.delete(); steps.delete();
     model.reset();
     last_done = e.cycle;
+    resp_seen = 0;
   endfunction
 
   // Reset coverage: the phase the bridge was in during the cycle the reset hit. Reset is
@@ -159,7 +168,8 @@ class br_scoreboard extends uvm_component;
       t.is_write = 1; t.addr = a.addr; t.data = w.data; t.strb = w.strb;
       t.accept_cycle = (a.cycle > w.cycle) ? a.cycle : w.cycle;
       t.order = (a.cycle == w.cycle) ? O_SAME : (a.cycle < w.cycle) ? O_AW_FIRST : O_W_FIRST;
-      t.queued = (cur != null);
+      t.queued = presented_while_busy((a.valid_cycle < w.valid_cycle) ? a.valid_cycle : w.valid_cycle);
+      check_accept_idle(t, t.accept_cycle);
       pending.push_back(t);
     end
   endfunction
@@ -167,8 +177,24 @@ class br_scoreboard extends uvm_component;
   function void accept_read(br_axi_evt e);
     br_txn t = br_txn::type_id::create("t");
     t.is_write = 0; t.addr = e.addr; t.accept_cycle = e.cycle; t.order = O_READ;
-    t.queued = (cur != null) || pending.size();
+    t.queued = presented_while_busy(e.valid_cycle);
+    check_accept_idle(t, e.cycle);
     pending.push_back(t);
+  endfunction
+
+  // "Queued" (coverage): the master presented this request (first VALID edge) while the
+  // previous transaction was still in service, i.e. at or before that one's response
+  // handshake. A correct bridge holds the request off (READY low) until then.
+  function bit presented_while_busy(int unsigned first_valid);
+    return resp_seen && first_valid <= last_resp;
+  endfunction
+
+  // CHK-ACCEPT-BUSY: the bridge must not accept a request while another is unanswered.
+  function void check_accept_idle(br_txn t, int unsigned cyc);
+    if (cur != null || pending.size() != 0)
+      `uvm_error("CHK-ACCEPT-BUSY", $sformatf("@%0d %s %s accepted while %0d request(s) unanswered (in service: %s)",
+                 cyc, t.is_write ? "write" : "read", $sformatf("%h", t.addr), pending.size() + (cur != null),
+                 cur != null ? cur.convert2string() : "none"))
   endfunction
 
   function void start_next();
@@ -251,6 +277,7 @@ class br_scoreboard extends uvm_component;
     end
     if (is_b != cur.is_write) begin
       err("CHK-RESP", $sformatf("%s on the wrong channel for %s", e.convert2string(), cur.convert2string()));
+      cur = null;    // retire it: one wrong-channel response is one error, not a cascade
       return;
     end
     if (step_idx < steps.size())
@@ -283,10 +310,14 @@ class br_scoreboard extends uvm_component;
     if (cur.err_src == E_TIMEOUT) n_to++;
     txn_ap.write(cur);
     last_done = e.cycle;
+    last_resp = e.cycle; resp_seen = 1;
     cur = null;
   endfunction
 
   function void check_phase(uvm_phase phase);
+    if (aw_q.size() != 0 || w_q.size() != 0)
+      `uvm_error("CHK-DRAIN", $sformatf("half-captured write at end of test: %0d AW and %0d W handshake(s) never paired",
+                 aw_q.size(), w_q.size()))
     if (cur != null || pending.size() != 0)
       `uvm_error("CHK-DRAIN", $sformatf("%0d transaction(s) accepted but never answered (first: %s)",
                  pending.size() + (cur != null), cur != null ? cur.convert2string() : pending[0].convert2string()))

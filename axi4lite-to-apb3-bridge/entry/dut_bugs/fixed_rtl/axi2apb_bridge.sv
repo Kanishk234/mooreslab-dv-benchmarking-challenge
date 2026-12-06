@@ -147,9 +147,10 @@ module axi2apb_bridge #(
     case (state)
       ST_IDLE: begin
         // [FIX BUG-001] no READY while reset is asserted (MAS §4.1)
-        // [FIX BUG-003] write-first: no read handshake while AW or W is presented (MAS §7.3, §8.2)
-        if (rstn_int && !aw_seen)                        axi4_lite.AWREADY = 1'b1;
-        if (rstn_int && !w_seen)                         axi4_lite.WREADY  = 1'b1;
+        // [FIX BUG-003] write-first: no read handshake while AW or W is presented (MAS §7.3, §8.2),
+        // and single outstanding: no write handshake while a read is captured (MAS §2, §11)
+        if (rstn_int && !aw_seen && !ar_seen)            axi4_lite.AWREADY = 1'b1;
+        if (rstn_int && !w_seen  && !ar_seen)            axi4_lite.WREADY  = 1'b1;
         if (rstn_int && !aw_seen && !w_seen && !ar_seen &&
             !axi4_lite.AWVALID && !axi4_lite.WVALID)     axi4_lite.ARREADY = 1'b1;
       end

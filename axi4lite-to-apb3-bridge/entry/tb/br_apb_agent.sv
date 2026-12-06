@@ -12,7 +12,7 @@ class br_apb_responder extends uvm_component;
   br_apb_vif_t vif;
   br_ctl_vif_t ctl;
   br_env_cfg   cfg;
-  bit [DW-1:0] mem [bit [31:0]];
+  br_apb_mem   mem;      // shared memory model, built by br_env (config_db "apb_mem")
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -21,17 +21,15 @@ class br_apb_responder extends uvm_component;
     if (!uvm_config_db#(br_apb_vif_t)::get(this, "", "apb_vif", vif)) `uvm_fatal("NOVIF", "apb_vif")
     if (!uvm_config_db#(br_ctl_vif_t)::get(this, "", "ctl_vif", ctl)) `uvm_fatal("NOVIF", "ctl_vif")
     if (!uvm_config_db#(br_env_cfg)::get(this, "", "cfg", cfg))       `uvm_fatal("NOCFG", "cfg")
+    if (!uvm_config_db#(br_apb_mem)::get(this, "", "apb_mem", mem)) mem = br_apb_mem::type_id::create("apb_mem");
   endfunction
 
-  // Unwritten locations return an address-dependent pattern, so every read is distinct.
-  function bit [DW-1:0] read_word(bit [31:0] a);
-    if (mem.exists(a)) return mem[a];
-    return {DW/32{a ^ 32'h5A5A_0000}};
-  endfunction
+  function bit [DW-1:0] read_word(bit [31:0] a); return mem.read_word(a); endfunction
 
   function int unsigned pick_waits(bit [31:0] a, bit wr);
     case (a[31:24])
       8'hD0: return a[15:8];
+      8'hD1: return a[23:8];          // 16-bit wait count: reaches TO_CYCLES = 0x1000 and 0xFFFF
       8'hF0: return 32'hFFFF_FFFF;
       8'hF1: return wr ? 32'hFFFF_FFFF : 0;
       default: begin
@@ -45,7 +43,7 @@ class br_apb_responder extends uvm_component;
     case (a[31:24])
       8'hE0: return 1;
       8'hE1: return wr;
-      8'hD0, 8'hF0, 8'hF1: return 0;
+      8'hD0, 8'hD1, 8'hF0, 8'hF1: return 0;
       default: return ($urandom_range(1, 100) <= cfg.err_pct);
     endcase
   endfunction
@@ -73,7 +71,7 @@ class br_apb_responder extends uvm_component;
         left = pick_waits(a, wr); err = pick_err(a, wr); active = 1;
       end else if (active && vif.PSEL && vif.PENABLE) begin
         if (vif.PREADY) begin                                 // transfer completed at this edge
-          if (wr && !err) mem[a] = vif.PWDATA;
+          if (wr && !err) mem.write_word(a, vif.PWDATA);
           active = 0;
         end else if (left != 32'hFFFF_FFFF && left > 0) left--;
       end else active = 0;                                    // PSEL dropped (timeout abort)
@@ -96,8 +94,11 @@ class br_apb_monitor extends uvm_monitor;
   br_apb_vif_t vif;
   br_ctl_vif_t ctl;
   uvm_analysis_port #(br_apb_xfer) ap;
+  uvm_analysis_port #(br_apb_arc)  arc_ap;   // one phase arc per clock out of reset (COV-APB)
 
-  function new(string name, uvm_component parent); super.new(name, parent); ap = new("ap", this); endfunction
+  function new(string name, uvm_component parent);
+    super.new(name, parent); ap = new("ap", this); arc_ap = new("arc_ap", this);
+  endfunction
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
@@ -108,11 +109,19 @@ class br_apb_monitor extends uvm_monitor;
   task run_phase(uvm_phase phase);
     br_apb_xfer x;
     bit in_access;
+    int unsigned prev_ph = 0;
     forever begin
-      int unsigned c;
+      int unsigned c, ph;
       @(posedge ctl.clk);
       c = ctl.cycle;
-      if (!ctl.aresetn) begin x = null; in_access = 0; continue; end
+      if (!ctl.aresetn) begin x = null; in_access = 0; prev_ph = 0; continue; end
+      ph = {vif.PENABLE, vif.PSEL} == 2'b00 ? 0 : {vif.PENABLE, vif.PSEL} == 2'b01 ? 1 : {vif.PENABLE, vif.PSEL} == 2'b11 ? 2 : 3;
+      begin
+        br_apb_arc a = br_apb_arc::type_id::create("a");
+        a.prev = prev_ph; a.cur = ph; a.cycle = c;
+        arc_ap.write(a);
+      end
+      prev_ph = ph;
       if (x != null && in_access && !(vif.PSEL && vif.PENABLE)) begin   // ACCESS left without PREADY
         x.aborted = 1; x.end_cycle = c - 1;
         ap.write(x); x = null; in_access = 0;

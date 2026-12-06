@@ -1,6 +1,7 @@
 // br_seq_lib.sv - stimulus sequences. Each names the test-plan rows (TS-xx) it serves.
 // Addresses select the APB slave behaviour (see tb/br_env_cfg.sv):
-//   0xD0..: waits = addr[15:8]   0xE0..: PSLVERR   0xE1..: PSLVERR on writes
+//   0xD0..: waits = addr[15:8]   0xD1..: waits = addr[23:8] (16-bit)
+//   0xE0..: PSLVERR   0xE1..: PSLVERR on writes
 //   0xF0..: never ready          0xF1..: never ready on writes   other: random waits
 
 class br_base_seq extends uvm_sequence #(br_axi_item);
@@ -79,6 +80,10 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
   function bit [31:0] any_apb_addr();
     bit [31:0] a = $urandom_range(32'h0000_1000, 32'hCFFF_FFFF);
     return br_predictor::align(a);
+  endfunction
+  // 16-bit wait count (one word per count), for the reset-value and maximum thresholds
+  function bit [31:0] wait_addr_long(int unsigned waits);
+    return 32'hD100_0000 | (32'(waits & 16'hFFFF) << 8);
   endfunction
   function bit [31:0] wait_addr(int unsigned waits, int unsigned word = 0);
     return 32'hD000_0000 | (32'(waits & 255) << 8) | (32'(word & 15) * SW);
@@ -183,6 +188,10 @@ class br_error_seq extends br_base_seq;
     wr(32'hE100_0040, rnd_data(), 4'b0001); read_err_regs(); // RMW write-leg PSLVERR
     wr(32'hE100_0044, rnd_data());          read_err_regs(); // full write, write-only error
     rd(32'hE100_0048);             read_err_regs();          // read OK; error regs keep last error
+    // unaligned errored accesses (AMB-05): ERR_ADDR records the AXI address as issued
+    rd(32'hE000_0051);             read_err_regs();          // read PSLVERR, low bits 01
+    wr(32'hE000_0062, rnd_data()); read_err_regs();          // write PSLVERR, low bits 10
+    wr(32'hE000_0073, rnd_data(), SW'(1) << 3); read_err_regs(); // RMW read-leg PSLVERR, low bits 11
     // DECERR: bridge disabled
     wr(32'h004, 32'h0);
     rd(32'h5000_0000);             read_err_regs();
@@ -233,8 +242,16 @@ class br_timeout_seq extends br_base_seq;
     rd(wait_addr(200)); wr(wait_addr(150, 3), rnd_data()); wr(wait_addr(90, 4), rnd_data(), 4'b1000);
     set_timeout(16'h0000, 0);                   // TO_EN = 0 with TO_CYCLES = 0: still no timeout
     rd(wait_addr(0)); rd(wait_addr(7)); wr(wait_addr(5, 1), rnd_data()); wr(wait_addr(3, 2), rnd_data(), 4'b0100);
+    rd(wait_addr(20));                          // a long wait (>= 16) with TO_CYCLES = 0 and TO_EN = 0
     set_timeout(16'h1000, 1);                   // reset-value threshold
     rd(wait_addr(255));                         // well below 0x1000: completes
+    rd(wait_addr_long(16'h1000));               // exactly 0x1000 waits: completes at the limit
+    rd(32'hF000_0008);                          // never ready: aborts after exactly 0x1001 not-ready cycles
+    set_timeout(16'hFFFF, 1);                   // largest threshold (§9.4): 16-bit counter, no wrap
+    rd(wait_addr(255));                         // far below the limit: completes
+    rd(wait_addr_long(16'hFFFF));               // exactly 0xFFFF waits: completes at the limit
+    wr(32'hF000_0010, rnd_data());              // never ready: aborts after exactly 0x10000 not-ready cycles
+    read_err_regs();
     set_timeout(16'h1000, 0);
   endtask
 endclass
@@ -315,6 +332,20 @@ class br_reset_seq extends br_base_seq;
       send(BR_WRITE, wait_addr(2, at), rnd_data(), 4'b0011, 0, 0, -1, 0, at, at[0], 1 + at % 3);
       rd(32'h004);
     end
+    // Register and DECERR transactions hit by a reset (x_phase_kind register/DECERR cells):
+    // reset 0-3 cycles after the request launches, i.e. before acceptance, in the capture
+    // cycle and during the response, with B/R back-pressure holding the response.
+    for (int at = 0; at <= 3; at++) begin
+      send(BR_READ,  32'h000, '0, '1, 0, 0, 3, 0, at, at[0], 1);             // register read (ID)
+      send(BR_WRITE, 32'h008, DW'(32'h0000_0077), '1, 0, 0, 3, 0, at, at[0], 1); // register write
+      rd(32'h008);                                                            // 0x1000 if the reset landed
+    end
+    for (int at = 0; at <= 3; at++) begin
+      wr(32'h004, DW'(0));                                                    // disable: APB window decodes to DECERR
+      send(BR_READ,  32'h5000_0000, '0, '1, 0, 0, 3, 0, at, at[0], 1);
+      send(BR_WRITE, 32'h5000_0010, rnd_data(), '1, 0, 0, 3, 0, at, at[0], 1);
+      wr(32'h004, DW'(1));                                                    // reset re-enables; harmless if it did not land
+    end
     repeat (40) begin
       bit [31:0] a = ($urandom_range(0, 1)) ? wait_addr($urandom_range(0, 6), $urandom_range(0, 15)) : pool_addr();
       int at = $urandom_range(0, 9);
@@ -363,7 +394,7 @@ class br_random_seq extends br_base_seq;
     for (int i = 0; i < n_items; i++) begin
       bit [31:0] a = ($urandom_range(0, 3) == 0) ? any_apb_addr() : pool_addr(32);
       bit [SW-1:0] s = ($urandom_range(0, 1)) ? '1 : SW'($urandom);
-      if ($urandom_range(0, 4) == 0) a[1:0] = $urandom;          // unaligned
+      if ($urandom_range(0, 4) == 0) a = a | ($urandom & (SW - 1)); // unaligned: any offset inside the data word (0..SW-1)
       if (i % 50 == 0) cfg.outstanding = $urandom_range(1, 3);   // blocking or pipelined phases
       if (i % 100 == 99) wr(32'h004, 32'h1);                     // keep the bridge mostly enabled
       randcase

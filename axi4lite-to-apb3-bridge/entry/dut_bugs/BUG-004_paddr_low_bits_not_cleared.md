@@ -24,7 +24,7 @@ Stimulus: write `0x4000_0101` (full strobes), read `0x4000_0101`, partial write 
 | 0x4000_0101 | 0x4000_0100 | 0x4000_0101 |
 
 ```
-[75000] %Error: br_sva.sv:59: ... A_PADDR_ALIGNED: PADDR=40000101 has non-zero low bits
+[75000] %Error: ... br_sva ... A_PADDR_ALIGNED: PADDR=40000101 has non-zero low bits
 UVM_ERROR ... [CHK-APB-ADDR] APB WR addr=40000101 ...: expected PADDR=40000100 ...
 ```
 Seed 1: 36 `A_PADDR_ALIGNED` and 12 `CHK-APB-ADDR` failures in `br_unaligned_test`; 267 and 79 in `br_random_test`.

@@ -31,6 +31,7 @@ M12|axi2apb_bridge.sv|s/if \(axi4_lite.BVALID && axi4_lite.BREADY\) begin/if (ax
 M13|axi2apb_bridge.sv|s/(ST_APB_ENABLE_R: begin\n\s*)if \(apb3.PREADY\) begin/${1}if (1'b1) begin/|read ignores APB wait states
 M14|axi2apb_bridge.sv|s/err_addr_q      <= ar_addr;/err_addr_q      <= aw_addr;/|ERR_ADDR wrong on read errors
 M15|axi2apb_bridge.sv|s/assign to_expired = ctrl_to_en && /assign to_expired = /|timeout active with TO_EN = 0
+M16|axi2apb_bridge.sv|s/!aw_seen && !ar_seen\)/!aw_seen)/; s/!w_seen  && !ar_seen\)/!w_seen) /|BUG-003 write side back: AW/W accepted while a read is captured
 EOF
 
 mkdir -p "$WORK"

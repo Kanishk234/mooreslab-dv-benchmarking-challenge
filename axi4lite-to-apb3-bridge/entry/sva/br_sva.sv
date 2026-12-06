@@ -76,7 +76,21 @@ module br_sva #(
   wire [31:0] live_lim = (to_en_sh && 2 * to_sh + 32 > LIVE_MAX) ? 2 * to_sh + 32 : LIVE_MAX;
   // The shadow is exact for the 32-bit register map; with DW = 64 (map unspecified, AMB-11)
   // a timeout abort is accepted without it.
-  wire to_en_ok = to_en_sh || DW != 32;
+  // Until software writes the control block, the reset value TO_EN = 0 (§9.2) is known at
+  // either width, so an abort before any control-block write is illegal at DW = 64 too.
+  bit  csr_wr_seen;
+  wire to_en_ok = to_en_sh || (DW != 32 && csr_wr_seen);
+
+  // Acceptance-order tracker (REQ-ORD-01): one entry per accepted request, in the order
+  // the handshakes completed on the pins (write = the later of its AW and W handshakes;
+  // a same-edge write and read push the write first, the write-first order of §8.2).
+  // ord_q[0] is the oldest. 1 = write, 0 = read. Depth 4 is ample: a correct bridge never
+  // holds more than one (§2), and a deeper queue is reported by A_RESP_ORDER as overflow.
+  wire [31:0] wr_acc_old = (n_aw < n_w) ? n_aw : n_w;
+  wire [31:0] wr_acc_new = ((n_aw + aw_hs) < (n_w + w_hs)) ? (n_aw + aw_hs) : (n_w + w_hs);
+  wire        wr_acc_now = wr_acc_new > wr_acc_old;
+  bit  [3:0]  ord_q;
+  int unsigned ord_n;
   // An ACCESS phase left without PREADY: the bridge abandoned the transfer.
   logic was_wait;     // the previous edge sampled a not-ready ACCESS cycle
   wire  abort_now = was_wait && !(psel && penable);
@@ -85,7 +99,17 @@ module br_sva #(
     if (!aresetn) begin
       n_aw <= 0; n_w <= 0; n_ar <= 0; n_b <= 0; n_r <= 0; wcnt <= 0; stall_cnt <= 0; was_wait <= 0;
       to_en_sh <= 1'b0; to_sh <= 16'h1000; aw_have <= 0; w_have <= 0;
+      csr_wr_seen <= 1'b0; ord_q <= '0; ord_n <= 0;
     end else begin
+      begin : order_track
+        bit [3:0]    q;
+        int unsigned n;
+        q = ord_q; n = ord_n;
+        if ((b_hs || r_hs) && n > 0) begin q = q >> 1; n--; end           // retire the oldest
+        if (wr_acc_now && n < 4) begin q[n] = 1'b1; n++; end
+        if (ar_hs      && n < 4) begin q[n] = 1'b0; n++; end
+        ord_q <= q; ord_n <= n;
+      end
       n_aw <= n_aw + aw_hs;  n_w <= n_w + w_hs;  n_ar <= n_ar + ar_hs;
       n_b  <= n_b  + b_hs;   n_r <= n_r + r_hs;
       was_wait <= psel && penable && !pready;
@@ -96,6 +120,7 @@ module br_sva #(
       if (w_hs)  begin w_cap <= wdata; s_cap <= wstrb; w_have <= 1; end
       if (b_hs) begin
         aw_have <= 0; w_have <= 0;
+        if (bresp == 2'b00 && aw_have && aw_cap[31:12] == '0) csr_wr_seen <= 1'b1;
         if (DW == 32 && bresp == 2'b00 && aw_have && w_have && aw_cap[31:12] == '0) begin
           case (aw_cap[11:0] & 12'hFFC)
             12'h004: if (s_cap[0]) to_en_sh <= w_cap[1];
@@ -177,12 +202,28 @@ module br_sva #(
     else fail($sformatf("%m A_ABORT_ONLY_ON_TIMEOUT: abort after %0d not-ready cycles, expected TO_EN=1 and %0d (to_en=%0b TO_CYCLES=%0d)",
                 $sampled(wcnt), $sampled(to_sh) + 1, $sampled(to_en_sh), $sampled(to_sh)));
 
+  // Intent: responses return in acceptance order, one per accepted request (REQ-ORD-01) |
+  // Spec: §2 (single outstanding), §8.2 (write-first: a write accepted with a read is
+  // answered first) | Failure: response for the wrong transaction, response with nothing
+  // accepted, or more requests accepted than a single-outstanding bridge can hold |
+  // Cover: C_ORDER_WR_THEN_RD, C_ORDER_RD_THEN_WR, C_ORDER_SAME_EDGE
+  // How: at each response VALID, the oldest entry of the pin-observed acceptance queue must
+  // exist and be of the same direction (BVALID -> write, RVALID -> read); the queue never
+  // holds more than 1 entry (single outstanding, §2; write-first, §8.2, forbids a same-edge
+  // write and read acceptance, so no race can add a second).
+  A_RESP_ORDER: assert property (disable iff (!aresetn)
+      (!bvalid || (ord_n > 0 && ord_q[0] == 1'b1)) && (!rvalid || (ord_n > 0 && ord_q[0] == 1'b0)) && ord_n <= 1)
+    else fail($sformatf("%m A_RESP_ORDER: bvalid=%0b rvalid=%0b but acceptance queue holds %0d entr%s, oldest=%s (queue=%b)",
+                $sampled(bvalid), $sampled(rvalid), $sampled(ord_n), $sampled(ord_n) == 1 ? "y" : "ies",
+                $sampled(ord_n) == 0 ? "none" : $sampled(ord_q[0]) ? "write" : "read", $sampled(ord_q)));
+
   // Intent: an abandoned transfer is answered with SLVERR | Spec: §7.4, §8.1 |
   // Cover: C_TIMEOUT_ABORT
   // How: within 2 edges of an abort, BVALID or RVALID is high with response SLVERR.
   A_ABORT_SLVERR: assert property (disable iff (!aresetn)
       abort_now |-> ##[0:2] ((bvalid && bresp == 2'b10) || (rvalid && rresp == 2'b10)))
-    else fail($sformatf("%m A_ABORT_SLVERR: aborted APB transfer not answered with SLVERR"));
+    else fail($sformatf("%m A_ABORT_SLVERR: aborted APB transfer (paddr=%h pwrite=%0b) not answered with SLVERR within 2 edges (bvalid=%0b bresp=%0d rvalid=%0b rresp=%0d)",
+                $past(paddr), $past(pwrite), $sampled(bvalid), $sampled(bresp), $sampled(rvalid), $sampled(rresp)));
 
   // Intent: the transfer ends in the cycle PREADY is sampled high | Spec: §6, APB §3 |
   // Cover: C_ACCESS_DONE
@@ -247,17 +288,18 @@ module br_sva #(
   // AXI B1.1 | Cover: C_B_HS, C_R_HS
   // How: BRESP is never 2'b01 while BVALID is high.
   A_NO_EXOKAY_B: assert property (disable iff (!aresetn) bvalid |-> bresp != 2'b01)
-    else fail($sformatf("%m A_NO_EXOKAY_B: BRESP=EXOKAY"));
+    else fail($sformatf("%m A_NO_EXOKAY_B: BRESP=%0d (EXOKAY) with bvalid=%0b", $sampled(bresp), $sampled(bvalid)));
   // How: RRESP is never 2'b01 while RVALID is high.
   A_NO_EXOKAY_R: assert property (disable iff (!aresetn) rvalid |-> rresp != 2'b01)
-    else fail($sformatf("%m A_NO_EXOKAY_R: RRESP=EXOKAY"));
+    else fail($sformatf("%m A_NO_EXOKAY_R: RRESP=%0d (EXOKAY) with rvalid=%0b rdata=%h", $sampled(rresp), $sampled(rvalid), $sampled(rdata)));
 
   // Intent: single outstanding transaction - one response at a time, no APB activity while
   // a response is pending, no new request READY while busy | Spec: §2, §7.3, §11 |
   // Cover: C_B_HS, C_R_HS, C_AW_STALL, C_AR_STALL
   // How: BVALID and RVALID never sampled high together.
   A_ONE_RESP: assert property (disable iff (!aresetn) !(bvalid && rvalid))
-    else fail($sformatf("%m A_ONE_RESP: BVALID and RVALID together"));
+    else fail($sformatf("%m A_ONE_RESP: BVALID and RVALID together (bresp=%0d rresp=%0d, %0d write(s) / %0d read(s) outstanding)",
+                $sampled(bresp), $sampled(rresp), $sampled(wr_out), $sampled(rd_out)));
   // How: PSEL low whenever a response VALID is high.
   A_RESP_NO_APB: assert property (disable iff (!aresetn) (bvalid || rvalid) |-> !psel)
     else fail($sformatf("%m A_RESP_NO_APB: PSEL=1 (paddr=%h) during an AXI response", $sampled(paddr)));
@@ -265,6 +307,20 @@ module br_sva #(
   A_READY_IDLE: assert property (disable iff (!aresetn) (awready || wready || arready) |-> !psel && !bvalid && !rvalid)
     else fail($sformatf("%m A_READY_IDLE: request READY (aw=%0b w=%0b ar=%0b) while busy (psel=%0b bvalid=%0b rvalid=%0b)",
                 $sampled(awready), $sampled(wready), $sampled(arready), $sampled(psel), $sampled(bvalid), $sampled(rvalid)));
+
+  // Intent: single outstanding request - no request handshake while an accepted request is
+  // unanswered (REQ-ORD-03) | Spec: §2 "Requests are accepted only when the bridge is idle",
+  // §11 "new request accepted only after the previous response is accepted" |
+  // Failure: BUG-003 (write side: AW/W accepted while a read is captured) |
+  // Cover: C_WR_WAITS_FOR_RD, C_RD_WAITS_FOR_WR, C_ACCEPT_AFTER_RESP
+  // How: an AW (W) handshake needs no outstanding read, no unanswered write and no earlier
+  // AW (W) of the same write still unanswered; an AR handshake needs nothing outstanding and
+  // no half-captured write.
+  A_ACCEPT_IDLE: assert property (disable iff (!aresetn)
+      ((aw_hs || w_hs) |-> rd_out == 0 && wr_out == 0 && !(aw_hs && aw_have) && !(w_hs && w_have)) and
+      (ar_hs |-> rd_out == 0 && wr_out == 0 && !aw_have && !w_have))
+    else fail($sformatf("%m A_ACCEPT_IDLE: handshake aw=%0b w=%0b ar=%0b while busy (reads outstanding=%0d, writes outstanding=%0d, aw_have=%0b w_have=%0b)",
+                $sampled(aw_hs), $sampled(w_hs), $sampled(ar_hs), $sampled(rd_out), $sampled(wr_out), $sampled(aw_have), $sampled(w_have)));
 
   // Intent: write-first arbitration - no AR handshake while a write is pending on AW or W |
   // Spec: §7.3, §7.4, §8.2 | Failure: BUG-003 | Cover: C_AR_HS, C_RACE, C_AR_WAITS_FOR_WRITE
@@ -278,24 +334,40 @@ module br_sva #(
   // How: no X/Z on the control outputs, every edge out of reset.
   A_KNOWN: assert property (disable iff (!aresetn)
       !$isunknown({awready, wready, arready, bvalid, rvalid, psel, penable}))
-    else fail($sformatf("%m A_KNOWN: X/Z on a control output"));
+    else fail($sformatf("%m A_KNOWN: X/Z on a control output (awready=%b wready=%b arready=%b bvalid=%b rvalid=%b psel=%b penable=%b)",
+                $sampled(awready), $sampled(wready), $sampled(arready), $sampled(bvalid), $sampled(rvalid), $sampled(psel), $sampled(penable)));
   // How: no X/Z on BRESP, RRESP/RDATA, PADDR/PWRITE/PWDATA while their qualifier is high.
   A_KNOWN_PAYLOAD: assert property (disable iff (!aresetn)
       (!bvalid || !$isunknown(bresp)) && (!rvalid || !$isunknown({rresp, rdata})) &&
       (!psel || !$isunknown({paddr, pwrite, penable})) && (!(psel && pwrite) || !$isunknown(pwdata)))
-    else fail($sformatf("%m A_KNOWN_PAYLOAD: X/Z on a VALID-qualified payload"));
+    else fail($sformatf("%m A_KNOWN_PAYLOAD: X/Z on a VALID-qualified payload (bvalid=%b bresp=%b rvalid=%b rresp=%b rdata=%h psel=%b paddr=%h pwrite=%b pwdata=%h)",
+                $sampled(bvalid), $sampled(bresp), $sampled(rvalid), $sampled(rresp), $sampled(rdata), $sampled(psel), $sampled(paddr), $sampled(pwrite), $sampled(pwdata)));
 
   // =====================================================================================
   // Testbench-side rules (AXI master, APB slave): a failing DUT check is never caused by
   // an illegal driver.
   // =====================================================================================
+  // Intent: the AXI master driver holds AWVALID and AWADDR until AWREADY | Spec: AXI A3.2.1 |
+  // Failure: testbench driver bug (not a DUT bug) | Cover: C_AW_STALL
+  // How: AWVALID with AWREADY low is followed by AWVALID with AWADDR unchanged.
   M_AWVALID_HOLD: assert property (disable iff (!aresetn) awvalid && !awready |=> awvalid && $stable(awaddr))
-    else fail($sformatf("%m M_AWVALID_HOLD: driver dropped AWVALID or changed AWADDR"));
+    else fail($sformatf("%m M_AWVALID_HOLD: driver dropped AWVALID or changed AWADDR (awvalid=%0b awaddr %h->%h)",
+                $sampled(awvalid), $past(awaddr), $sampled(awaddr)));
+  // Intent: the driver holds WVALID, WDATA and WSTRB until WREADY | Spec: AXI A3.2.1 |
+  // Failure: testbench driver bug | Cover: C_W_STALL
+  // How: WVALID with WREADY low is followed by WVALID with WDATA/WSTRB unchanged.
   M_WVALID_HOLD:  assert property (disable iff (!aresetn) wvalid && !wready |=> wvalid && $stable(wdata) && $stable(wstrb))
-    else fail($sformatf("%m M_WVALID_HOLD: driver dropped WVALID or changed WDATA/WSTRB"));
+    else fail($sformatf("%m M_WVALID_HOLD: driver dropped WVALID or changed WDATA/WSTRB (wvalid=%0b wdata %h->%h wstrb %b->%b)",
+                $sampled(wvalid), $past(wdata), $sampled(wdata), $past(wstrb), $sampled(wstrb)));
+  // Intent: the driver holds ARVALID and ARADDR until ARREADY | Spec: AXI A3.2.1 |
+  // Failure: testbench driver bug | Cover: C_AR_STALL
+  // How: ARVALID with ARREADY low is followed by ARVALID with ARADDR unchanged.
   M_ARVALID_HOLD: assert property (disable iff (!aresetn) arvalid && !arready |=> arvalid && $stable(araddr))
-    else fail($sformatf("%m M_ARVALID_HOLD: driver dropped ARVALID or changed ARADDR"));
-  // The driver drives no VALID while reset is asserted (AXI A3.1.2).
+    else fail($sformatf("%m M_ARVALID_HOLD: driver dropped ARVALID or changed ARADDR (arvalid=%0b araddr %h->%h)",
+                $sampled(arvalid), $past(araddr), $sampled(araddr)));
+  // Intent: the driver drives no VALID while reset is asserted | Spec: AXI A3.1.2 |
+  // Failure: testbench driver bug | Cover: C_RST_HELD
+  // How: every edge with ARESETn low samples AWVALID, WVALID and ARVALID low.
   M_NO_VALID_IN_RESET: assert property (@(posedge clk) !aresetn |-> !awvalid && !wvalid && !arvalid)
     else fail($sformatf("%m M_NO_VALID_IN_RESET: driver VALID high during reset (aw=%0b w=%0b ar=%0b)",
                 $sampled(awvalid), $sampled(wvalid), $sampled(arvalid)));
@@ -332,8 +404,16 @@ module br_sva #(
   C_AW_BEFORE_W:  cover property (disable iff (!aresetn) aw_hs && !wvalid);
   C_W_BEFORE_AW:  cover property (disable iff (!aresetn) w_hs && !awvalid);
   C_DECERR:       cover property (disable iff (!aresetn) (bvalid && bresp == 2'b11) || (rvalid && rresp == 2'b11));
-  C_UNALIGNED:    cover property (disable iff (!aresetn) (awvalid && awaddr[1:0] != 0) || (arvalid && araddr[1:0] != 0));
+  C_UNALIGNED:    cover property (disable iff (!aresetn) (awvalid && awaddr[LSB-1:0] != 0) || (arvalid && araddr[LSB-1:0] != 0));   // any offset inside the data word, at either width
   C_TO_EN_SHADOW: cover property (disable iff (!aresetn) to_en_sh && psel && !penable);
+  // response order (A_RESP_ORDER antecedents)
+  C_ORDER_WR_THEN_RD: cover property (disable iff (!aresetn) b_hs ##[1:20] ar_hs);
+  C_ORDER_RD_THEN_WR: cover property (disable iff (!aresetn) r_hs ##[1:20] wr_acc_now);
+  C_ORDER_SAME_EDGE:  cover property (disable iff (!aresetn) awvalid && wvalid && arvalid ##[1:40] b_hs ##[1:40] r_hs);
+  // single outstanding (A_ACCEPT_IDLE antecedents)
+  C_WR_WAITS_FOR_RD:   cover property (disable iff (!aresetn) awvalid && rd_out != 0);
+  C_RD_WAITS_FOR_WR:   cover property (disable iff (!aresetn) arvalid && (wr_out != 0 || aw_have || w_have));
+  C_ACCEPT_AFTER_RESP: cover property (disable iff (!aresetn) (b_hs || r_hs) ##[1:4] (aw_hs || w_hs || ar_hs));
   // reset
   C_RST_HELD:     cover property (!aresetn ##1 !aresetn);
   C_RESET_IN_APB: cover property (psel ##1 !aresetn);

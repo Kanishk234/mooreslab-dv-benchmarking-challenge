@@ -32,6 +32,8 @@ package br_test_pkg;
 
     task run_phase(uvm_phase phase);
       br_base_seq seq = make_seq();
+      if (seq == null)
+        `uvm_fatal("NOSEQ", $sformatf("%s does not override make_seq(): the base test has no stimulus", get_type_name()))
       phase.raise_objection(this);
       `uvm_info("TEST", $sformatf("DW=%0d running %s", DW, seq.get_type_name()), UVM_NONE)
       seq.start(env.axi.sqr);
@@ -65,7 +67,7 @@ package br_test_pkg;
   `BR_TEST(br_apb_rw_test,    br_apb_rw_seq,    c.need_cov = "K_APB_RD K_APB_WR_FULL wait_state resp_backpressure aw_first w_first"; c.min_resp = 300; c.min_apb = 300; c.max_wait = 4;)     // TS-03
   `BR_TEST(br_strobe_test,    br_strobe_seq,    c.need_cov = "rmw pslverr_rmw_read pslverr_write"; c.min_resp = 80; c.min_apb = 100; c.min_err = 32;)      // TS-04
   `BR_TEST(br_error_test,     br_error_seq,     c.need_cov = "pslverr_read pslverr_write pslverr_rmw_read decerr K_DEC_RD K_DEC_WR"; c.min_resp = 150; c.min_err = 30;)                      // TS-05
-  `BR_TEST(br_timeout_test,   br_timeout_seq,   c.need_cov = "timeout_read timeout_write timeout_rmw_read timeout_at_limit to_off_zero_threshold"; c.min_resp = 60; c.min_err = 30; c.noise = 1;)          // TS-06
+  `BR_TEST(br_timeout_test,   br_timeout_seq,   c.need_cov = "timeout_read timeout_write timeout_rmw_read timeout_at_limit to_off_zero_threshold timeout_reset_thr timeout_max_thr limit_reset_thr limit_max_thr"; c.min_resp = 60; c.min_err = 30; c.noise = 1;)          // TS-06
   `BR_TEST(br_ordering_test,  br_ordering_seq,  c.need_cov = "aw_first w_first queued resp_backpressure aw_stall w_stall ar_stall"; c.min_resp = 120; c.min_apb = 100;)                     // TS-07
   `BR_TEST(br_reset_test,     br_reset_seq,     c.need_cov = "rst_phase0 rst_phase1 rst_phase2 rst_phase3 rst_phase4 rst_phase5 rst_mid"; c.min_resp = 80;)                                       // TS-08
   `BR_TEST(br_unaligned_test, br_unaligned_seq, c.need_cov = "unaligned rmw"; c.min_resp = 20; c.min_apb = 12;)                       // TS-09

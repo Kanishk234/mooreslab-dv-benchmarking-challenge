@@ -53,8 +53,8 @@ class br_predictor extends uvm_object;
   endfunction
 
   // Register read at a (naturally aligned, §5) control-block offset.
-  // STATUS.BUSY is returned as 1: the reading transaction is itself in progress (AMB-04);
-  // the scoreboard masks that bit.
+  // STATUS.BUSY is predicted 1: the reading transaction is itself in progress when the
+  // register is sampled (AMB-04, closed with this rule), and the bit is compared.
   function bit [DW-1:0] csr_read(bit [31:0] a);
     case (align(a) & 32'hFFF)
       32'h000: return DW'(ID_VALUE);
@@ -67,8 +67,10 @@ class br_predictor extends uvm_object;
     endcase
   endfunction
 
+  // Every register bit is compared, STATUS.BUSY included (AMB-04 closed). Kept as a hook
+  // so a future spec answer can mask a field in one place.
   static function bit [DW-1:0] csr_read_mask(bit [31:0] a);
-    return ((align(a) & 32'hFFF) == 32'h00C) ? ~DW'(1) : '1;
+    return '1;
   endfunction
 
   // Register write with byte strobes; RO and reserved locations ignore writes (§8.1, §9.2).

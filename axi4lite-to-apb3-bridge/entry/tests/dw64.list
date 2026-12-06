@@ -3,5 +3,6 @@
 br_apb_rw_test     # TS-03
 br_strobe_test     # TS-04
 br_ordering_test   # TS-07
+br_reset_test      # TS-08 (width-independent: reset in every phase; register accesses use the 32-bit layout per word)
 br_unaligned_test  # TS-09
 br_random_test     # TS-10

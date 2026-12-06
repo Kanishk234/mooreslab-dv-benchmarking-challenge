@@ -4,7 +4,7 @@ Source of truth: *Micro-Architecture Specification, MAS AXI to APB Bridge*, v1.0
 
 DUT configurations verified:
 - `ADDR_WIDTH = 32`, `DATA_WIDTH = 32` (MAS default): every requirement, every test.
-- `DATA_WIDTH = 64` (`+define+BR_DW=64`): the APB-window requirements, through TS-03/04/07/09/10 (`tests/dw64.list`, `tests/dw64_random.list`). Register-block requirements (REQ-CSR-*, REQ-ERR-03) are excluded because the 64-bit register layout is not specified (AMB-11). Register accesses still made by those tests are checked against the 32-bit layout applied per aligned word, for information only.
+- `DATA_WIDTH = 64` (`+define+BR_DW=64`): the APB-window requirements, through TS-03/04/07/08/09/10 (`tests/dw64.list`, `tests/dw64_random.list`). Register-block requirements (REQ-CSR-*, REQ-ERR-03) are excluded because the 64-bit register layout is not specified (AMB-11). Register accesses still made by those tests are checked against the 32-bit layout applied per aligned word. These checks are live (a mismatch is a UVM_ERROR and fails the test): the 32-bit layout per aligned word is the DV interim rule for AMB-11, and the 64-bit runs pass under it.
 
 ## 1. Requirements
 
@@ -18,6 +18,7 @@ DUT configurations verified:
 | REQ-AXI-02 | BVALID/RVALID stay asserted with stable BRESP/RRESP/RDATA until the handshake. | §11, AXI |
 | REQ-AXI-03 | Single outstanding transaction: no request READY, APB transfer or second response while a transaction is in progress. | §2, §7.3, §11 |
 | REQ-ORD-01 | Responses are returned in acceptance order. | §2 |
+| REQ-ORD-03 | Single outstanding: no request (AW, W or AR) is accepted while an earlier accepted request is unanswered; a request presented meanwhile is held off with READY low. | §2, §5.1, §11 |
 | REQ-ORD-02 | Write-first: when a write (AW or W) and a read are presented in the same cycle, the write is accepted and the read is held off (no AR handshake). | §7.3, §7.4, §8.2 |
 | REQ-APB-01 | Every APB transfer is one SETUP cycle (PSEL = 1, PENABLE = 0) followed by ACCESS (PENABLE = 1); PENABLE implies PSEL. | §6, §7.3, §11 |
 | REQ-APB-02 | PADDR, PWRITE and PWDATA are stable from SETUP through the end of ACCESS, including wait states. | §6, §8.2, §11 |
@@ -55,13 +56,13 @@ Each open item is a question for the MAS author; until it is answered the DV rul
 | AMB-01 | The RTL has no explicit CAPTURE_AXI state; it uses one IDLE cycle with both capture flags set. | Checks use the cycle timing from §10 and §7.4, not state names. The timing matches. | MAS author (question raised); DV owns the interim rule | Closed: timing matches §10 |
 | AMB-02 | The release latency through the §4.1 two-flop synchronizer is not stated. | Not checked. The driver waits for READY after release; only values during reset are checked (REQ-RST-02/03). | MAS author (question raised); DV owns the interim rule | Open: not checked |
 | AMB-03 | §7.4 says "timeout counter reaches TO_CYCLES". When counting starts and whether PREADY in the boundary cycle wins are not stated. | A transfer with exactly TO_CYCLES wait states completes. If PREADY is still low in ACCESS cycle TO_CYCLES + 1, the transfer is abandoned at the end of that cycle. TO_CYCLES = 0 aborts at the first not-ready ACCESS cycle. Checked by CHK-TO on both sides of the boundary. | MAS author (question raised); DV owns the interim rule | Open: TB assumption, checked both sides |
-| AMB-04 | STATUS.BUSY when STATUS is read over AXI: the read is itself a transaction in progress. | The model predicts 1, and the scoreboard masks bit 0 of STATUS reads. | MAS author (question raised); DV owns the interim rule | Open: bit masked |
-| AMB-05 | ERR_ADDR is "address of last errored transaction": AXI address as issued, or aligned? | The AXI address as issued is expected. All error-path tests use aligned addresses, so this choice does not affect the bug count. | MAS author (question raised); DV owns the interim rule | Open: no bug depends on it |
+| AMB-04 | STATUS.BUSY when STATUS is read over AXI: the read is itself a transaction in progress. | BUSY means a transaction is in progress (§9, STATUS register), and the read is one, so the model predicts 1 and CHK-RDATA compares every STATUS bit. | DV (rule recorded here; MAS author may override) | Closed: BUSY = 1 predicted and checked, unmasked |
+| AMB-05 | ERR_ADDR is "address of last errored transaction": AXI address as issued, or aligned? | The AXI address as issued is expected (§9.6 says "address", and the transaction is identified by its AXI address; §5's alignment rule is stated for forming PADDR). Exercised with unaligned errored reads, writes and RMW legs in TS-05 and with random unaligned errors in TS-10; the reference-fixed RTL records the issued address and passes. | DV decision (MAS author may override) | **Closed (DV decision)**: an override changes the predictor's `record_error` only |
 | AMB-06 | Control-block access latency is not specified. | Checked only as a liveness bound: response within 4 cycles of the start of service. | MAS author (question raised); DV owns the interim rule | Open: liveness bound only |
 | AMB-07 | The §5 alignment sentence names PADDR. Whether it also applies to the control block is implied by "All accesses are treated as naturally aligned". | Applied to the control block. BUG-005 cites this. | MAS author (question raised); DV owns the interim rule | Open: BUG-005 depends on it |
 | AMB-08 | RDATA on SLVERR/DECERR responses is not specified. | Not checked. | MAS author (question raised); DV owns the interim rule | Open: not checked |
 | AMB-09 | WSTRB = 0 is a "partial write" under §5.1's definition. | Expected: RMW that writes the unchanged word back. Covered by COV-STRB `none`. | MAS author (question raised); DV owns the interim rule | Open: TB assumption |
-| AMB-10 | Accepting AW/W in IDLE while a read is captured but not yet started. | Allowed (the state is IDLE and write storage is free); responses must follow acceptance order (REQ-ORD-01). | MAS author (question raised); DV owns the interim rule | Open: allowed, order checked |
+| AMB-10 | Accepting AW/W in IDLE while a read is captured but not yet started. | **Not allowed.** §2: "Requests are accepted only when the bridge is idle"; §11 checklist: "new request accepted only after the previous response is accepted". A captured read is an accepted request, so the bridge is not idle (REQ-ORD-03). The shipped RTL accepts AW/W in this window (BUG-003, write side); the reference fix gates AWREADY/WREADY with `!ar_seen`. | Spec text (no decision needed) | **Closed** | A_ACCEPT_IDLE, CHK-ACCEPT-BUSY, A_RESP_ORDER |
 | AMB-11 | Register layout for DATA_W = 64 is not specified. | Register checks apply to the 32-bit configuration only. At DW=64 the random test (TS-10) does not require the `decerr` coverage event, because reaching DECERR needs a CTRL.ENABLE=0 write into the unspecified layout; DECERR is closed at DW=32 (TS-05, TS-10). | MAS author (question raised); DV owns the interim rule | Open: register checks 32-bit only |
 
 ## 3. Verification environment
@@ -75,7 +76,23 @@ Each open item is a question for the MAS author; until it is answered the DV rul
 | Predictor | Register model, decode, enable/DECERR, RMW plan, merge, timeout rule, error recording, all from the MAS | tb/br_predictor.sv |
 | Scoreboard | Per-edge ordered processing of AXI and APB events; transfer, data, response and cycle-timing checks | tb/br_scoreboard.sv |
 | Assertions | Reset, APB protocol (incl. ACCESS after SETUP, abort only on timeout), AXI response dependencies, no duplicate response, bounded liveness, no EXOKAY, single outstanding, write-first, alignment, stimulus-side rules; each with an antecedent cover | sva/br_sva.sv |
-| Coverage | Eight covergroups: request handshakes (monitor), reset hits (phase x kind), and checked transactions with the observed response | cov/br_coverage.sv |
+| Coverage | Ten covergroups: request handshakes (AXI monitor), APB phase arcs and transfers (APB monitor), reset hits (phase x kind), and checked transactions with the observed response | cov/br_coverage.sv |
+
+### 3.1 DUT boundary: ports, parameters, clock and reset
+
+| Signal / parameter | Direction (DUT view) | Driven by | Observed by | Notes |
+|---|---|---|---|---|
+| `ACLK` | in | `tb_top` clock, 10 ns | every component | Single clock: the APB side runs on ACLK (PCLK = ACLK, MAS §4.1); no second clock exists |
+| `ARESETn` | in | AXI driver (BR_RESET items, on an edge or mid-cycle) | AXI monitor (reset edges), scoreboard, SVA | Active low, asynchronous assert / synchronous release (§4.1); PRESETn is the same net (APB side shares the AXI reset) |
+| AW channel `AWADDR/AWVALID/AWREADY` (AWPROT tied 0) | in / in / out | AXI driver | AXI monitor, SVA | |
+| W channel `WDATA/WSTRB/WVALID/WREADY` | in / in / in / out | AXI driver | AXI monitor, SVA | WSTRB width DATA_WIDTH/8 |
+| B channel `BRESP/BVALID/BREADY` | out / out / in | DUT; BREADY by AXI driver | AXI monitor, scoreboard, SVA | |
+| AR channel `ARADDR/ARVALID/ARREADY` (ARPROT tied 0) | in / in / out | AXI driver | AXI monitor, SVA | |
+| R channel `RDATA/RRESP/RVALID/RREADY` | out / out / out / in | DUT; RREADY by AXI driver | AXI monitor, scoreboard, SVA | |
+| APB `PADDR/PSEL/PENABLE/PWRITE/PWDATA` | out | DUT | APB monitor, scoreboard, SVA | PSTRB/PPROT do not exist (APB3) |
+| APB `PRDATA/PREADY/PSLVERR` | in | APB responder (reactive) | APB monitor, SVA | Random values outside the completing ACCESS cycle |
+| `ADDR_WIDTH` | parameter | 32 | | Only value in the MAS |
+| `DATA_WIDTH` | parameter | 32 (default) or 64 via `+define+BR_DW=64` | | AXI and APB data width are equal (§10) |
 
 ## 4. Checks
 
@@ -108,6 +125,9 @@ Each open item is a question for the MAS author; until it is answered the DV rul
 | A_BVALID_HOLD, A_RVALID_HOLD | REQ-AXI-02 | sva |
 | A_ONE_RESP, A_RESP_NO_APB, A_READY_IDLE | REQ-AXI-03 | sva |
 | A_WRITE_FIRST | REQ-ORD-02 | sva |
+| A_ACCEPT_IDLE | REQ-ORD-03: an AW/W/AR handshake while an accepted request is unanswered, or a second AW (W) of an unanswered write | sva |
+| CHK-ACCEPT-BUSY | REQ-ORD-03: the scoreboard saw a request accepted while another was in service or pending | scoreboard |
+| A_RESP_ORDER | REQ-ORD-01: at every response VALID the oldest pin-observed accepted request is of the same direction; at most 1 accepted and unanswered (single outstanding) | sva |
 | A_KNOWN | No X/Z on control outputs (4-state simulators) | sva |
 | M_*VALID_HOLD | The AXI driver obeys VALID/payload hold (stimulus legality) | sva |
 
@@ -117,16 +137,16 @@ Type: D = directed, R = constrained-random (seeded), M = mixed. Priority: P1 = m
 
 | ID | Test | Type | Priority | Scenario | Spec ref | REQ (REQ-) | Checks | Coverage | Pass (floors) |
 |---|---|---|---|---|---|---|---|---|---|
-| TS-01 | `br_smoke_test` | D | P1 | ID, CTRL, TIMEOUT read/write; full write and read back; partial write (RMW) and read back; unwritten location; 3 wait states | §5.1, §6, §9.2 | RST-01, WR-01/02, RD-01, CSR-01, PERF-01 | CHK-RDATA, CHK-APB-*, CHK-RESP-TIMING, all SVA | COV-TXN, COV-CSR | 12 / 8 / – |
+| TS-01 | `br_smoke_test` | Smoke (D) | P1 | ID, CTRL, TIMEOUT read/write; full write and read back; partial write (RMW) and read back; unwritten location; 3 wait states | §5.1, §6, §9.2 | RST-01, WR-01/02, RD-01, CSR-01, PERF-01 | CHK-RDATA, CHK-APB-*, CHK-RESP-TIMING, all SVA | COV-TXN, COV-CSR | 12 / 8 / – |
 | TS-02 | `br_csr_test` | D+R | P1 | All registers and reserved offsets at reset; writes to RO/reserved ignored; TIMEOUT and CTRL byte strobes incl. WSTRB = 0; reserved bits; register access while disabled; 60 random register operations; decode boundaries 0x0FFC / 0x1000 / 0xFFFF_FFFC enabled and disabled | §8.1, §9.1-§9.6 | CSR-01/02, ERR-03, ADDR-01/04, RST-01 | CHK-RDATA, CHK-RESP, CHK-APB-UNEXPECTED, A_PADDR_WINDOW | COV-CSR x_reg_wstrb, x_reg_en; COV-TXN x_region_en | 100 / – / – |
 | TS-03 | `br_apb_rw_test` | R | P1 | 300 random reads and full writes (address pool plus random window addresses), random channel delays, back-pressure, 0-4 wait states | §6, §10 | RD-01, WR-01, APB-01..04, AXI-01/02, PERF-01 | CHK-APB-*, CHK-RDATA, CHK-RESP-TIMING | COV-TXN x_kind_waits, x_kind_bp; COV-REQ | 300 / 300 / – |
 | TS-04 | `br_strobe_test` | D | P1 | All 16 WSTRB values with 0-2 wait states, read back; partial writes into read-leg and write-leg error regions | §5.1 | WR-02/03, ERR-01 | CHK-APB-DIR, CHK-APB-WDATA, CHK-RESP | COV-STRB x_strb_resp, COV-ERR | 80 / 100 / 32 |
 | TS-05 | `br_error_test` | D+R | P1 | PSLVERR on read, full write, RMW read leg, RMW write leg; DECERR on read, full and partial write while disabled (also into the error region); register access while disabled; error registers after every case; 120 operations with 30 % random PSLVERR | §5.1, §8.1, §9.5, §9.6 | ERR-01/02/03, WR-03, CSR-03, PERF-02 | CHK-RESP, CHK-RDATA (error registers), CHK-APB-UNEXPECTED | COV-ERR x_src_leg, COV-TXN x_kind_resp | 150 / – / 30 |
-| TS-06 | `br_timeout_test` | D | P1 | TO_CYCLES ∈ {0, 1, 3, 8, 16}, exactly at the limit and one beyond, on reads, full writes, RMW read leg, RMW write leg, never-ready slave; TO_EN = 0 with 90-200 wait states, and TO_EN = 0 with TO_CYCLES = 0; reset-value threshold | §7.4, §9.3, §9.4 | TO-01/02/03, CSR-03, AXI-05 | CHK-TO, A_ABORT_ONLY_ON_TIMEOUT, A_ABORT_SLVERR, A_WAIT_HOLD, A_RESP_LIVENESS | COV-TO x_thr_out, COV-TO-OFF | 60 / – / 30 |
+| TS-06 | `br_timeout_test` | D | P1 | TO_CYCLES ∈ {0, 1, 3, 8, 16}, exactly at the limit and one beyond, on reads, full writes, RMW read leg, RMW write leg, never-ready slave; TO_EN = 0 with 90-200 wait states, and TO_EN = 0 with TO_CYCLES = 0 (0-7 and 20 wait states); reset-value threshold 0x1000 (completes at 255 waits and at exactly 0x1000 waits, aborts a never-ready read after exactly 0x1001 cycles); maximum 0xFFFF (completes at 255 waits and at exactly 0xFFFF waits via the 16-bit wait window 0xD1, aborts a never-ready write after exactly 0x10000 cycles, no 16-bit wrap) | §7.4, §9.3, §9.4 | TO-01/02/03, CSR-03, AXI-05 | CHK-TO, A_ABORT_ONLY_ON_TIMEOUT, A_ABORT_SLVERR, A_WAIT_HOLD, A_RESP_LIVENESS | COV-TO x_thr_out, COV-TO-OFF | 60 / – / 30 |
 | TS-07 | `br_ordering_test` | D+R | P1 | AW before W and W before AW (1-4 cycles); 25 same-cycle write+read races; skew sweep of AW/W/AR launch delays 0-2 (27 cases); a write presented while a read is in service and a read while a write (full or RMW) is in service; B/R back-pressure -1..4; 60 back-to-back requests; 60 pipelined requests with 2-3 in flight | §2, §7.3, §8.2 | AXI-01..04/06, ORD-01/02 | A_WRITE_FIRST, A_READY_IDLE, A_B_AFTER_AW_W, A_R_AFTER_AR, scoreboard order, CHK-APB-TIMING | COV-TXN x_kind_order, cp_queued; COV-REQ x_ch_stall; C_RACE, C_AR_WAITS_FOR_WRITE | 120 / 100 / – |
-| TS-08 | `br_reset_test` | R | P1 | 40 transactions with reset asserted 0-9 cycles in (idle, half-captured write, capture, APB, RMW write-back, response), on an edge or mid-cycle; registers back to reset values; traffic recovers | §4.1, §8.2 | RST-01..04 | A_RST_OUTPUTS, A_RST_ASYNC, CHK-RESP-UNEXPECTED, CHK-DRAIN, M_NO_VALID_IN_RESET | COV-RST x_phase_kind, x_phase_mid | 80 / – / – |
+| TS-08 | `br_reset_test` | R | P1 | directed resets on half-captured writes, across the RMW phases, and on register and DECERR transactions (0-3 cycles in, with the response held); then 40 transactions with reset asserted 0-9 cycles in (idle, half-captured write, capture, APB, RMW write-back, response), on an edge or mid-cycle; registers back to reset values; traffic recovers | §4.1, §8.2 | RST-01..04 | A_RST_OUTPUTS, A_RST_ASYNC, CHK-RESP-UNEXPECTED, CHK-DRAIN, M_NO_VALID_IN_RESET | COV-RST x_phase_kind, x_phase_mid | 80 / – / – |
 | TS-09 | `br_unaligned_test` | D | P1 | APB reads, writes and partial writes with low address bits 1-3; ID, CTRL, TIMEOUT through unaligned offsets | §5 | ADDR-02/03 | A_PADDR_ALIGNED, CHK-APB-ADDR, CHK-RDATA | COV-TXN x_kind_low | 20 / 12 / – |
-| TS-10 | `br_random_test` | R | P2 | Decode boundaries, then 600 weighted items (table below), in phases of 50 with 1-3 requests in flight, random AW/W/AR skew on races | all | all | all | all | 450 / 300 / 10 |
+| TS-10 | `br_random_test` | R | P2 | Decode boundaries, then 600 weighted items (table below), in phases of 50 with 1-3 requests in flight, random AW/W/AR skew on races | §2, §4.1, §5, §5.1, §6, §7.3, §7.4, §8.1, §8.2, §9.1-§9.6 | RST-04, AXI-01..04/06, ORD-01/02, RD-01, WR-01..03, APB-01..04, ADDR-01/02, ERR-01..03, TO-01, CSR-01/03 | CHK-APB-DIR/ADDR/WDATA/TIMING/UNEXPECTED, CHK-RDATA, CHK-RESP, CHK-RESP-TIMING, CHK-TO, CHK-DRAIN; A_WRITE_FIRST, A_RESP_ORDER, A_READY_IDLE, A_ONE_RESP, A_PADDR_ALIGNED, A_WAIT_HOLD, A_RST_OUTPUTS | COV-TXN (x_kind_resp, x_kind_waits, x_kind_low, x_region_en, x_resp_bp), COV-STRB, COV-ERR, COV-RST, COV-REQ, COV-APB; need_cov: rmw decerr pslverr_read queued unaligned ar_stall rst_mid (br_tests.sv; decerr dropped at DW=64, AMB-11) | 450 / 300 / 10 |
 
 ### 5.1 TS-10 weights (randcase)
 
@@ -147,10 +167,10 @@ Every 100th item re-enables the bridge; 25 % of addresses are random window addr
 
 ### 5.2 Seeds and closure
 
-- Seed policy: directed tests run with seed 1. `random.list` tests (TS-03/07/08/10) also run with seeds 2-5 in the standard regression; `SEEDS="..."` extends it. The seed is the only source of randomness (`+ntb_random_seed`, `$urandom`), so TEST + SEED + RTL reproduces a run exactly.
-- Seed budget: standard regression = 10 directed runs + 4 tests x 4 seeds = 26 runs (32-bit), plus 5 + 2 x 4 = 13 runs at 64-bit. Sign-off budget: `SEEDS="2..21"` (20 seeds, 90 runs); a new failing seed is added to the directed list until fixed.
+- Seed policy: directed tests run with seed 1. `random.list` tests (TS-02/03/05/07/08/10) also run with seeds 2-5 in the standard regression; `SEEDS="..."` extends it. The seed is the only source of randomness (`+verilator+seed+<n>`, passed by `scripts/run.sh`; all stimulus uses `$urandom`), so TEST + SEED + RTL reproduces a run exactly.
+- Seed budget: standard regression = 10 directed runs + 6 tests x 4 seeds = 34 runs (32-bit), plus 5 + 2 x 4 = 13 runs at 64-bit. Sign-off budget: `SEEDS="2..21"` (20 seeds, 90 runs); a new failing seed is added to the directed list until fixed.
 - Closure targets: all P1 tests pass on the reference-fixed RTL; every SVA cover `C_*` hit at least once across the regression; every legal bin of COV-REQ, COV-STRB, COV-ERR, COV-TO, COV-TO-OFF, COV-CSR and COV-RST hit; COV-TXN crosses at 100 % of legal cells (Verilator counts ignore/illegal cells, so its printed percentage is a lower bound); no illegal bin hit; every mutant in `scripts/mutate.sh` killed.
-- 64-bit: TS-03/04/07/09/10 pass with `+define+BR_DW=64` on seed 1 and `dw64_random.list` on seeds 2-5.
+- 64-bit: TS-03/04/07/08/09/10 pass with `+define+BR_DW=64` on seed 1 and `dw64_random.list` on seeds 2-5.
 
 ## 6. Traceability
 
@@ -163,7 +183,8 @@ Every 100th item re-enables the bridge; 25 % of addresses are random window addr
 | REQ-AXI-01 | TS-07, TS-03, TS-10 | CHK-APB-TIMING (from the later handshake), CHK-APB-WDATA | COV-TXN cp_order, x_kind_order |
 | REQ-AXI-02 | TS-07, TS-03 | A_BVALID_HOLD, A_RVALID_HOLD | COV-TXN cp_bp, x_kind_bp |
 | REQ-AXI-03 | all | A_ONE_RESP, A_RESP_NO_APB, A_READY_IDLE, CHK-RESP-UNEXPECTED | COV-TXN cp_queued |
-| REQ-ORD-01 | TS-07, TS-10 | scoreboard acceptance-order queue (CHK-RESP, CHK-RDATA) | COV-TXN cp_queued |
+| REQ-ORD-01 | TS-07, TS-10 | A_RESP_ORDER; scoreboard acceptance-order queue (CHK-RESP, CHK-RDATA) | COV-TXN cp_queued; C_ORDER_WR_THEN_RD, C_ORDER_RD_THEN_WR, C_ORDER_SAME_EDGE |
+| REQ-ORD-03 | TS-07, TS-10 (requests presented while busy) | A_ACCEPT_IDLE, CHK-ACCEPT-BUSY, A_RESP_ORDER (queue depth 1) | COV-TXN cp_queued (presented while busy); C_WR_WAITS_FOR_RD, C_RD_WAITS_FOR_WR, C_ACCEPT_AFTER_RESP |
 | REQ-ORD-02 | TS-07, TS-10 | A_WRITE_FIRST | C_RACE, C_AR_WAITS_FOR_WRITE, COV-REQ ar × stall |
 | REQ-APB-01/02/04 | all with APB traffic | A_PENABLE_PSEL, A_ACCESS_AFTER_SETUP, A_SETUP_ACCESS, A_WAIT_HOLD, A_ACCESS_END | COV-TXN cp_waits, C_SETUP, C_ACCESS, C_ACCESS_DONE, C_WAIT_STATE, C_LONG_WAIT |
 | REQ-APB-03 | TS-03, TS-04, TS-10 (responder noise) | CHK-RDATA, CHK-APB-WDATA (RMW merge), CHK-RESP | COV-TXN x_kind_waits |
@@ -195,10 +216,11 @@ Sampling: COV-REQ at each AXI request handshake (AXI monitor); COV-RST at each r
 
 | ID | Covergroup | Content |
 |---|---|---|
-| COV-TXN | `br_txn_cg` | kind (7) × observed response (illegal: EXOKAY; register SLVERR/DECERR; DECERR from APB; OKAY/SLVERR on DECERR kinds), × wait class (0/1/2-4/5-15/16+), × AW/W order, × address low bits, × B/R back-pressure; queued flag; decode region (control-block base/top word, APB base/top word, middles) × enabled |
-| COV-STRB | `br_strb_cg` | All 16 WSTRB values in named groups (full, none, byte, half, three-byte, sparse) × observed OKAY/SLVERR |
+| COV-TXN | `br_txn_cg` | kind (7) × observed response (illegal: EXOKAY; register SLVERR/DECERR; DECERR from APB; OKAY/SLVERR on DECERR kinds), × wait class (0/1/2-4/5-15/16+), × AW/W order, response × back-pressure (x_resp_bp), × address low bits, × B/R back-pressure; queued flag (request presented while the previous one was in service, REQ-ORD-03); decode region (control-block base/top word, APB base/top word, middles) × enabled |
+| COV-STRB | `br_strb_cg` | The SW-bit WSTRB sampled per 4-lane chunk (chunk 0 = lanes 3..0, chunk 1 = lanes 7..4 at 64-bit): all 16 patterns per chunk in named groups (full, none, byte, half, three-byte, sparse) × chunk, × observed OKAY/SLVERR; whole-strobe shape (full / none / chunk-wise / partial) so a half-full 64-bit strobe is never counted as full |
+| COV-APB | `br_apb_phase_cg`, `br_apb_xfer_cg` | Fed by the APB monitor. Every clock: phase arc prev → cur (IDLE→SETUP, SETUP→ACCESS, ACCESS wait, ACCESS→IDLE, ACCESS→SETUP back-to-back); illegal bins IDLE→ACCESS, SETUP→IDLE, SETUP→SETUP, PENABLE without PSEL. Every transfer: direction × wait class × PSLVERR, direction × gap to the previous transfer (back-to-back / 2-4 / 5+; a gap of 1 and read × back-to-back are `ignore_bins`, unreachable because only the RMW write leg follows ACCESS directly and independent transfers are separated by response, IDLE and CAPTURE cycles; the first transfer after reset has no predecessor and is not sampled into the gap), completed vs timeout-aborted |
 | COV-ERR | `br_err_cg` | Error source (PSLVERR/timeout/DECERR) × leg (read, RMW read, write) |
-| COV-TO | `br_to_cg` | TO_CYCLES class (0/1/2-15/16+) × outcome (below limit / exactly at limit / aborted) |
+| COV-TO | `br_to_cg` | TO_CYCLES class (0 / 1 / 2-15 / 16+ / reset value 0x1000 / maximum 0xFFFF) × outcome (below limit / exactly at limit / aborted); zero × below pruned as unreachable; the at-limit cells of 0x1000 and 0xFFFF are reached through the 16-bit wait window 0xD1 (TS-06) |
 | COV-TO-OFF | `br_to_off_cg` | TO_EN = 0: TO_CYCLES zero/non-zero × wait states (none / 1-15 / 16+); illegal bin for any timeout while disabled |
 | COV-CSR | `br_csr_cg` | Each register and the reserved space × read/write, × enabled/disabled, × write strobe class (full / none / partial) |
 | COV-RST | `br_rst_cg` | Phase hit by reset (idle / half-captured write / captured / APB / RMW write-back / response) × on-edge vs mid-cycle, × kind in service |

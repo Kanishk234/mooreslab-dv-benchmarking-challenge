@@ -7,7 +7,7 @@ It includes:
 - a spec-derived predictor (register model, decode, read-modify-write, timeout, error recording);
 - a cycle-timing scoreboard;
 - protocol, response-dependency, liveness and reset assertions, each with an antecedent cover;
-- eight covergroups, with a per-covergroup `FCOV` line in every log;
+- ten covergroups, with a per-covergroup `FCOV` line in every log;
 - 10 tests;
 - 5 confirmed RTL bugs;
 - a mutation script that shows each check catches its fault.
@@ -28,7 +28,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/br_scoreboard.sv` | Transfer, data, response and cycle-timing checks |
 | `tb/br_env.sv`, `tb/br_env_cfg.sv`, `tb/br_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
 | `sva/br_sva.sv` | Reset, APB, AXI and ordering assertions plus covers |
-| `cov/br_coverage.sv` | Transaction / strobe / error / timeout / timeout-off / register / reset / request-handshake covergroups |
+| `cov/br_coverage.sv` | Transaction / strobe / APB phase / APB transfer / error / timeout / timeout-off / register / reset / request-handshake covergroups |
 | `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10) |
 | `tests/directed.list`, `tests/random.list` | Regression lists (32-bit) |
 | `tests/dw64.list`, `tests/dw64_random.list` | 64-bit data-width regression lists (APB-window tests) |
@@ -61,7 +61,7 @@ bash scripts/regress.sh /path/to/axi4lite-to-apb3-bridge/rtl baseline
 ```bash
 bash scripts/build.sh  [RTL_DIR] [TAG]           # -> build/<TAG>/simv
 bash scripts/run.sh    TEST [SEED] [TAG]         # one test; log in build/<TAG>/logs/TEST_sSEED.log
-bash scripts/regress.sh [RTL_DIR] [TAG]          # 10 tests (seed 1) + 4 randomized tests x SEEDS
+bash scripts/regress.sh [RTL_DIR] [TAG]          # 10 tests (seed 1) + the 6 tests of random.list x SEEDS
 SEEDS="2 3 4 5 6 7 8 9" bash scripts/regress.sh
 bash scripts/run.sh br_random_test 7 baseline +N_ITEMS=5000
 bash scripts/run.sh br_smoke_test 1 baseline +TRACE=60  # print both buses for the first 60 cycles
@@ -141,6 +141,6 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 - **Cross-bin exclusions:** Verilator ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning, so its local cross percentages include bins marked `ignore_bins`. The coverage source is standard IEEE 1800. Percentages are printed for information only.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **Reset-release latency** through the synchronizer is not specified (AMB-02) and not checked.
-- **64-bit option:** regressed on the APB-window tests (TS-03/04/07/09/10). Register requirements are not claimed for 64-bit, because the register layout is unspecified (AMB-11); register accesses inside those tests are checked against the 32-bit layout per aligned word, for information.
-- **SVA timeout shadow:** `A_WAIT_HOLD` and `A_ABORT_ONLY_ON_TIMEOUT` rebuild CTRL.TO_EN / TO_CYCLES from OKAY register writes seen on the AXI pins (32-bit map). With DW = 64 the abort-count assertion is disabled and a timeout exit from a wait state is accepted.
+- **64-bit option:** regressed on the APB-window tests and the reset test (TS-03/04/07/08/09/10). Register requirements are not claimed for 64-bit, because the register layout is unspecified (AMB-11); register accesses inside those tests are checked against the 32-bit layout per aligned word (live checks: a mismatch fails the test).
+- **SVA timeout shadow:** `A_WAIT_HOLD` and `A_ABORT_ONLY_ON_TIMEOUT` rebuild CTRL.TO_EN / TO_CYCLES from OKAY register writes seen on the AXI pins (32-bit map). With DW = 64 the abort-count assertion is disabled; a timeout exit from a wait state is accepted only after an OKAY control-block write has been seen (before that the reset value TO_EN = 0 is known at either width, so an exit is a failure).
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.
