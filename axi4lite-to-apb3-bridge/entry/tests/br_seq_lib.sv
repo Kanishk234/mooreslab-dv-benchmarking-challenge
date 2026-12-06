@@ -14,11 +14,11 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
 
   task send(br_kind_e k, bit [31:0] a, bit [DW-1:0] d = '0, bit [SW-1:0] s = '1,
             int unsigned awd = 0, int unsigned wd = 0, int rdl = -1,
-            bit [31:0] ra = '0, int rst_at = -1, bit rst_mid = 0, int unsigned n = 1);
+            bit [31:0] ra = '0, int rst_at = -1, bit rst_mid = 0, int unsigned n = 1, int ard = -1);
     br_axi_item it = br_axi_item::type_id::create("it");
     start_item(it);
     it.kind = k; it.addr = a; it.raddr = ra; it.data = d; it.strb = s;
-    it.aw_delay = awd; it.w_delay = wd; it.ar_delay = awd; it.resp_delay = rdl;
+    it.aw_delay = awd; it.w_delay = wd; it.ar_delay = (ard < 0) ? awd : ard; it.resp_delay = rdl;
     it.rst_at = rst_at; it.rst_mid = rst_mid; it.rst_cycles = (n < 1) ? 1 : n; it.idle_cycles = n;
     finish_item(it);
   endtask
@@ -32,6 +32,11 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
   task race(bit [31:0] wa, bit [DW-1:0] d, bit [SW-1:0] s, bit [31:0] ra, int rdl = -1);
     send(BR_RACE, wa, d, s, 0, 0, rdl, ra);
   endtask
+  // Write and read with independent AW / W / AR launch delays (REQ-ORD-02 skew).
+  task race_skew(bit [31:0] wa, bit [DW-1:0] d, bit [SW-1:0] s, bit [31:0] ra,
+                 int unsigned awd, int unsigned wd, int unsigned ard, int rdl = -1);
+    send(BR_RACE, wa, d, s, awd, wd, rdl, ra, -1, 0, 1, int'(ard));
+  endtask
   task idle(int unsigned n = 1);                  send(BR_IDLE, 0, '0, '1, 0, 0, -1, 0, -1, 0, n); endtask
   task do_reset(int unsigned n = 2, bit mid = 0); send(BR_RESET, 0, '0, '1, 0, 0, -1, 0, -1, mid, n); endtask
 
@@ -42,6 +47,26 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
   endtask
   task read_err_regs();
     rd(32'h00C); rd(32'h010); rd(32'h014);
+  endtask
+  // Address-decode boundaries (MAS §9.1): last control-block word, first and last APB
+  // window words, with the bridge enabled and disabled (DECERR only in the APB window).
+  task decode_boundaries();
+    bit [31:0] edges[] = '{32'h0000_0FFC, 32'h0000_1000, 32'hFFFF_FFFC};
+    for (int en = 1; en >= 0; en--) begin
+      wr(32'h004, DW'(en));
+      foreach (edges[i]) begin
+        wr(edges[i], rnd_data());
+        rd(edges[i]);
+        wr(edges[i], rnd_data(), SW'(1));         // partial: RMW, or DECERR when disabled
+      end
+      if (!en) read_err_regs();                   // ERR_ADDR = last boundary address
+    end
+    wr(32'h004, DW'(1));
+  endtask
+  // Wait until the driver has no request in flight (after a pipelined section).
+  task blocking();
+    cfg.outstanding = 1;
+    rd(32'h000);                                  // issued only once the pipeline drained
   endtask
 
   function bit [DW-1:0] rnd_data();
@@ -109,6 +134,7 @@ class br_csr_seq extends br_base_seq;
       end else rd(o);
     end
     wr(32'h004, 32'h0000_0001);
+    decode_boundaries();
   endtask
 endclass
 
@@ -239,6 +265,35 @@ class br_ordering_seq extends br_base_seq;
       if ($urandom_range(0, 1)) wr(a, rnd_data(), $urandom_range(0, 3) ? '1 : SW'($urandom));
       else rd(a);
     end
+    // REQ-ORD-02 skew sweep: AW, W and AR launched 0-2 cycles apart in every combination,
+    // so the read meets the write on AW alone, W alone, both, or neither.
+    for (int awd = 0; awd <= 2; awd++)
+      for (int wd = 0; wd <= 2; wd++)
+        for (int ard = 0; ard <= 2; ard++)
+          race_skew(pool_addr(), rnd_data(), (awd + wd + ard) % 3 ? '1 : SW'(4'b0101), pool_addr(),
+                    awd, wd, ard, $urandom_range(0, 2) - 1);
+    // A write presented while a read is in service (read into 4-6 wait states, write 1-4
+    // cycles later), and a read presented while a write (full or RMW) is in service.
+    for (int k = 1; k <= 4; k++) begin
+      race_skew(pool_addr(), rnd_data(), '1, wait_addr(3 + k % 3, k), k, k, 0);
+      race_skew(wait_addr(3 + k % 3, k), rnd_data(), k[0] ? '1 : SW'(4'b0011), pool_addr(), 0, 0, k);
+    end
+    // Pipelined requests: up to 2-3 in flight from the master; the single-outstanding
+    // bridge must hold each new request off until the previous response is taken (§2).
+    for (int depth = 2; depth <= 3; depth++) begin
+      cfg.outstanding = depth;
+      repeat (30) begin
+        bit [31:0] a = pool_addr(4);
+        randcase
+          3: wr(a, rnd_data(), $urandom_range(0, 2) ? '1 : SW'($urandom), $urandom_range(0, 2), $urandom_range(0, 2),
+                $urandom_range(0, 3) - 1);
+          3: rd(a, $urandom_range(0, 2), $urandom_range(0, 3) - 1);
+          1: rd(32'h00C);
+          1: race_skew(a, rnd_data(), '1, pool_addr(4), $urandom_range(0, 2), $urandom_range(0, 2), $urandom_range(0, 2));
+        endcase
+      end
+    end
+    blocking();
   endtask
 endclass
 
@@ -249,6 +304,17 @@ class br_reset_seq extends br_base_seq;
   function new(string name = "br_reset_seq"); super.new(name); endfunction
   task body();
     do_reset(2, 0); do_reset(1, 1);
+    // Directed phase sweep. Half-captured write: AW accepted, W held back 4 cycles, reset
+    // 1-2 cycles in. RMW: partial write into 2 wait states per leg, reset 2-9 cycles in,
+    // which walks the reset across capture, read leg, write-back leg and response.
+    for (int at = 1; at <= 2; at++) begin
+      send(BR_WRITE, pool_addr(), rnd_data(), '1, 0, 4, -1, 0, at, at[0], 1);
+      rd(32'h008);
+    end
+    for (int at = 2; at <= 9; at++) begin
+      send(BR_WRITE, wait_addr(2, at), rnd_data(), 4'b0011, 0, 0, -1, 0, at, at[0], 1 + at % 3);
+      rd(32'h004);
+    end
     repeat (40) begin
       bit [31:0] a = ($urandom_range(0, 1)) ? wait_addr($urandom_range(0, 6), $urandom_range(0, 15)) : pool_addr();
       int at = $urandom_range(0, 9);
@@ -293,10 +359,12 @@ class br_random_seq extends br_base_seq;
   task body();
     void'($value$plusargs("N_ITEMS=%d", n_items));
     cfg.max_wait = 6;
+    decode_boundaries();
     for (int i = 0; i < n_items; i++) begin
       bit [31:0] a = ($urandom_range(0, 3) == 0) ? any_apb_addr() : pool_addr(32);
       bit [SW-1:0] s = ($urandom_range(0, 1)) ? '1 : SW'($urandom);
       if ($urandom_range(0, 4) == 0) a[1:0] = $urandom;          // unaligned
+      if (i % 50 == 0) cfg.outstanding = $urandom_range(1, 3);   // blocking or pipelined phases
       if (i % 100 == 99) wr(32'h004, 32'h1);                     // keep the bridge mostly enabled
       randcase
         30: wr(a, rnd_data(), s, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1);
@@ -306,13 +374,16 @@ class br_random_seq extends br_base_seq;
         2:  wr(32'h008, DW'($urandom_range(0, 12)));             // small thresholds
         6:  wr(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)), rnd_data(), s);
         6:  rd(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)));
-        4:  race(a, rnd_data(), s, pool_addr(32), $urandom_range(0, 4) - 1);
-        4:  if ($urandom_range(0, 1)) wr(32'hE000_0000 | a[15:0], rnd_data(), s); else rd(32'hE100_0000 | a[15:0]);
+        4:  race_skew(a, rnd_data(), s, pool_addr(32), $urandom_range(0, 3), $urandom_range(0, 3),
+                      $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+        4:  if ($urandom_range(0, 1)) wr(($urandom_range(0, 1) ? 32'hE000_0000 : 32'hE100_0000) | a[15:0], rnd_data(), s);   // PSLVERR: every leg (E0) or write leg only (E1)
+            else rd(32'hE000_0000 | a[15:0]);                                                          // read PSLVERR (E0 errors every transfer)
         2:  send($urandom_range(0, 1) ? BR_WRITE : BR_READ, a, rnd_data(), s, 0, 0, -1, 0,
                  $urandom_range(0, 8), $urandom_range(0, 1), $urandom_range(1, 3));
         2:  idle($urandom_range(1, 6));
       endcase
     end
     wr(32'h004, 32'h1);
+    blocking();
   endtask
 endclass

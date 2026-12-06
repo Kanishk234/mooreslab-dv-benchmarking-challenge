@@ -58,7 +58,7 @@ typedef enum { EV_AW, EV_W, EV_AR, EV_B, EV_R, EV_RST } br_evt_kind_e;
 class br_axi_evt extends uvm_object;
   br_evt_kind_e     kind;
   int unsigned      cycle;        // edge at which the handshake was sampled
-  int unsigned      valid_cycle;  // B/R: first edge at which VALID was seen
+  int unsigned      valid_cycle;  // first edge at which this channel's VALID was seen
   bit [31:0]        addr;
   bit [DW-1:0]      data;         // W data or R data
   bit [SW-1:0]      strb;
@@ -118,6 +118,8 @@ class br_txn extends uvm_object;
   int unsigned      to_cycles;
   bit               to_boundary;   // completed with exactly TO_CYCLES wait states
   bit               race;          // a write and a read were presented in the same cycle
+  bit [1:0]         obs_resp;      // BRESP/RRESP the bridge returned (sampled by coverage)
+  bit               enabled;       // CTRL.ENABLE when the transaction was planned
   `uvm_object_utils(br_txn)
   function new(string name = "br_txn"); super.new(name); endfunction
   function string convert2string();

@@ -119,11 +119,36 @@ class br_scoreboard extends uvm_component;
     last_done = e.cycle;
   endfunction
 
-  // Exposed for reset coverage: which phase the in-service transaction is in.
-  function int unsigned phase_of_service();
-    if (cur == null) return pending.size() ? 1 : 0;   // 0 idle, 1 accepted / capturing
-    if (step_idx < steps.size()) return 2;           // APB transfer in progress
-    return 3;                                        // waiting for the AXI response
+  // Reset coverage: the phase the bridge was in during the cycle the reset hit. Reset is
+  // asserted after edge k (on the edge + 2 ns, or mid-cycle) and the first EV_RST is edge
+  // rst_cycle = k + 1, so the state is the one built at edge k. An APB SETUP sampled at
+  // edge n is driven during cycle n - 1, so reset hits it when rst_cycle >= n.
+  //   0 idle  1 half-captured write (AW or W only)  2 captured (CAPTURE_AXI, before SETUP)
+  //   3 APB transfer (read, full write, RMW read leg)  4 RMW write-back leg  5 response
+  function int unsigned phase_of_service(int unsigned rst_cycle);
+    if (cur == null) begin
+      if (pending.size()) return 2;
+      return (aw_q.size() || w_q.size()) ? 1 : 0;
+    end
+    if (step_idx >= steps.size()) begin
+      if (steps.size() == 0 && rst_cycle < cur.start_ref + 2) return 2;  // CSR / DECERR capture
+      return 5;
+    end
+    if (step_idx == 0 && rst_cycle < next_setup_exp) return 2;
+    return (step_idx == 1) ? 4 : 3;
+  endfunction
+
+  // Kind class of the transaction hit by a reset (0 none, 1 APB read, 2 full write,
+  // 3 partial write, 4 register, 5 DECERR).
+  function int unsigned kind_of_service();
+    if (cur == null) return (aw_q.size() || w_q.size() || pending.size()) ? 6 : 0;
+    case (cur.kind)
+      K_APB_RD:           return 1;
+      K_APB_WR_FULL:      return 2;
+      K_APB_WR_PART:      return 3;
+      K_CSR_RD, K_CSR_WR: return 4;
+      default:            return 5;
+    endcase
   endfunction
 
   function void pair_writes();
@@ -246,6 +271,7 @@ class br_scoreboard extends uvm_component;
       err("CHK-RESP-TIMING", $sformatf("%s: register access answered later than 4 cycles after start (%0d)",
           e.convert2string(), cur.start_ref));
     cur.resp_wait = e.cycle - e.valid_cycle;
+    cur.obs_resp  = e.resp;
     if (cur.exp_resp != 2'b00) begin model.record_error(cur); n_err++; end
     n_resp++;
     case (cur.kind)

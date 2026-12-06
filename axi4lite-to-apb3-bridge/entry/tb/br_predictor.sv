@@ -86,7 +86,7 @@ class br_predictor extends uvm_object;
   // Fill in kind, expected response (where known before APB) and the APB step list.
   function void plan(br_txn t, ref br_step_t steps[$]);
     steps.delete();
-    t.to_en = to_en; t.to_cycles = to_cycles;
+    t.to_en = to_en; t.to_cycles = to_cycles; t.enabled = enable;
     t.rdata_known = 0; t.err_src = E_NONE; t.err_leg = L_NONE;
     if (is_csr(t.addr)) begin
       t.kind = t.is_write ? K_CSR_WR : K_CSR_RD;

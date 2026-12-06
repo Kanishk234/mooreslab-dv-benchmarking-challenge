@@ -1,0 +1,7 @@
+# DATA_WIDTH = 64 regression (build with DEFINES="+define+BR_DW=64"), seed 1.
+# APB-window tests only: the 64-bit register layout is unspecified (AMB-11).
+br_apb_rw_test     # TS-03
+br_strobe_test     # TS-04
+br_ordering_test   # TS-07
+br_unaligned_test  # TS-09
+br_random_test     # TS-10

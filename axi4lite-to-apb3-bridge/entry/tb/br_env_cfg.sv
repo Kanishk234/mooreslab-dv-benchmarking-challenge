@@ -14,9 +14,16 @@ class br_env_cfg extends uvm_object;
   int unsigned zero_wait_pct = 50;  // share of normal-region transfers with no wait state
   int unsigned err_pct      = 0;    // random PSLVERR probability in the normal region
   bit          noise        = 1;    // drive random PRDATA/PREADY/PSLVERR outside ACCESS
+  // AXI driver: requests in flight (issued, response not yet taken). 1 = blocking; 2-4 =
+  // the next request is presented while earlier responses are pending (the bridge, being
+  // single-outstanding, must hold it off with READY). Sequences may change it at any time.
+  int unsigned outstanding  = 1;
   // Non-vacuity floors checked at the end of the test (CHK-NONVACUOUS)
   int unsigned min_resp     = 1;    // AXI responses checked
   int unsigned min_apb      = 0;    // APB transfers checked
   int unsigned min_err      = 0;    // error responses checked
+  // Target behaviours this test must exercise (names counted by br_coverage::hit),
+  // space separated; checked at the end of the test (CHK-COV).
+  string       need_cov     = "";
   function new(string name = "br_env_cfg"); super.new(name); endfunction
 endclass

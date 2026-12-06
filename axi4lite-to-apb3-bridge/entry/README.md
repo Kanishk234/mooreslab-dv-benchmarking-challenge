@@ -3,11 +3,11 @@
 A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4lite-to-apb3-bridge" sample (MAS AXI to APB Bridge v1.0a).
 It includes:
 
-- an AXI4-Lite master agent and a reactive APB3 slave agent;
+- an AXI4-Lite master agent (decoupled issue/collect, 1-3 requests in flight, independent AW/W/AR skew, reset-aware) and a reactive APB3 slave agent;
 - a spec-derived predictor (register model, decode, read-modify-write, timeout, error recording);
 - a cycle-timing scoreboard;
-- protocol and reset assertions;
-- six covergroups;
+- protocol, response-dependency, liveness and reset assertions, each with an antecedent cover;
+- eight covergroups, with a per-covergroup `FCOV` line in every log;
 - 10 tests;
 - 5 confirmed RTL bugs;
 - a mutation script that shows each check catches its fault.
@@ -18,18 +18,20 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 
 | Path | What it is |
 |---|---|
+| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`MAS_AXI_to_APB_Bridge.pdf`, `axi2apb_bridge_registers.xml`); every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), coverage (COV-*), traceability, failure-mode table |
 | `tb/br_ctl_if.sv` | Reset and cycle counter. The AXI/APB pins use the bundle's own `axi4lite_if` / `apb3_if`. |
 | `tb/br_items.sv` | Stimulus item, AXI handshake event, APB transfer, checked transaction |
-| `tb/br_axi_agent.sv` | AXI master driver (independent AW/W, races, back-pressure, in-flight reset), AXI monitor, agent |
+| `tb/br_axi_agent.sv` | AXI master driver (independent AW/W/AR issue, B/R collectors, `cfg.outstanding` depth, back-pressure, reset that idles the bus at once), AXI monitor, agent |
 | `tb/br_apb_agent.sv` | Reactive APB slave with memory and address-selected wait states/errors, APB monitor, agent |
 | `tb/br_predictor.sv` | Reference model, written from the MAS only |
 | `tb/br_scoreboard.sv` | Transfer, data, response and cycle-timing checks |
 | `tb/br_env.sv`, `tb/br_env_cfg.sv`, `tb/br_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
 | `sva/br_sva.sv` | Reset, APB, AXI and ordering assertions plus covers |
-| `cov/br_coverage.sv` | Transaction / strobe / error / timeout / register / reset covergroups |
+| `cov/br_coverage.sv` | Transaction / strobe / error / timeout / timeout-off / register / reset / request-handshake covergroups |
 | `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10) |
-| `tests/directed.list`, `tests/random.list` | Regression lists |
+| `tests/directed.list`, `tests/random.list` | Regression lists (32-bit) |
+| `tests/dw64.list`, `tests/dw64_random.list` | 64-bit data-width regression lists (APB-window tests) |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (each change tagged `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
@@ -64,7 +66,8 @@ SEEDS="2 3 4 5 6 7 8 9" bash scripts/regress.sh
 bash scripts/run.sh br_random_test 7 baseline +N_ITEMS=5000
 bash scripts/run.sh br_smoke_test 1 baseline +TRACE=60  # print both buses for the first 60 cycles
 bash scripts/mutate.sh                           # fault injection on copies of dut_bugs/fixed_rtl
-DEFINES="+define+BR_DW=64" bash scripts/build.sh ../sample/rtl dw64   # 64-bit data-width build
+DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list   bash scripts/regress.sh dut_bugs/fixed_rtl dw64                 # 64-bit data-width regression
+grep FCOV build/<TAG>/logs/*.log                                  # per-covergroup samples and %
 ```
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
@@ -92,17 +95,19 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 |---|---|---|
 | Reference-fixed (`dut_bugs/fixed_rtl`) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **26 / 26 pass** (10 directed + seeded runs) |
 | Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **0 / 26 pass**: every run fails on at least one reported bug |
+| Reference-fixed, 64-bit data (`+define+BR_DW=64`) | `DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list bash scripts/regress.sh dut_bugs/fixed_rtl dw64` | **13 / 13 pass** (APB-window tests TS-03/04/07/09/10 + seeded random) |
+| Shipped, 64-bit data | same with `../sample/rtl` | **0 / 13 pass** |
 
 What the shipped RTL triggers, per directed test (seed 1; assertion or check, with count):
 
 | Test | Failures | Bug |
 |---|---|---|
-| every test | `A_RST_OUTPUTS` ×5 at power-on reset (×111 in `br_reset_test`) | BUG-001 |
-| `br_reset_test` | `A_RST_ASYNC` ×37 (outputs not cleared until the next clock edge) | BUG-002 |
-| `br_ordering_test` | `A_WRITE_FIRST` ×25 (read accepted while a write is pending) | BUG-003 |
-| `br_unaligned_test` | `A_PADDR_ALIGNED` ×36, `CHK-APB-ADDR` ×12 | BUG-004 |
+| every test | `A_RST_OUTPUTS` ×10 at power-on reset (×256 in `br_reset_test`) | BUG-001 |
+| `br_reset_test` | `A_RST_ASYNC` ×92 (outputs not cleared until the next clock edge) | BUG-002 |
+| `br_ordering_test` | `A_WRITE_FIRST` ×78 (read accepted while a write is pending) | BUG-003 |
+| `br_unaligned_test` | `A_PADDR_ALIGNED` ×72, `CHK-APB-ADDR` ×12 | BUG-004 |
 | `br_unaligned_test` | `CHK-RDATA` ×9 (wrong register returned for an unaligned address) | BUG-005 |
-| `br_random_test` | `A_PADDR_ALIGNED` ×267, `CHK-APB-ADDR` ×79, `A_WRITE_FIRST` ×29, `A_RST_OUTPUTS` ×28 | BUG-001, 003, 004 |
+| `br_random_test` | `A_PADDR_ALIGNED` ×584, `CHK-APB-ADDR` ×75, `A_RST_OUTPUTS` ×52, `A_WRITE_FIRST` ×28 | BUG-001, 003, 004 |
 
 Each bug report in `dut_bugs/` gives the spec reference, the RTL line, the command and the expected vs actual values.
 
@@ -136,5 +141,6 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 - **Cross-bin exclusions:** Verilator ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning, so its local cross percentages include bins marked `ignore_bins`. The coverage source is standard IEEE 1800. Percentages are printed for information only.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **Reset-release latency** through the synchronizer is not specified (AMB-02) and not checked.
-- **64-bit option:** builds with `+define+BR_DW=64`, but is not in the regression, because the register layout for 64-bit is unspecified (AMB-11).
+- **64-bit option:** regressed on the APB-window tests (TS-03/04/07/09/10). Register requirements are not claimed for 64-bit, because the register layout is unspecified (AMB-11); register accesses inside those tests are checked against the 32-bit layout per aligned word, for information.
+- **SVA timeout shadow:** `A_WAIT_HOLD` and `A_ABORT_ONLY_ON_TIMEOUT` rebuild CTRL.TO_EN / TO_CYCLES from OKAY register writes seen on the AXI pins (32-bit map). With DW = 64 the abort-count assertion is disabled and a timeout exit from a wait state is accepted.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.

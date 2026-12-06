@@ -1,0 +1,3 @@
+# DATA_WIDTH = 64: tests also run once per seed in SEEDS.
+br_random_test
+br_ordering_test

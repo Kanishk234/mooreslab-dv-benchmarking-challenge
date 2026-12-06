@@ -23,6 +23,7 @@ class br_env extends uvm_env;
 
   function void connect_phase(uvm_phase phase);
     axi.mon.ap.connect(sb.axi_imp);
+    axi.mon.ap.connect(cov.req_imp);
     apb.mon.ap.connect(sb.apb_imp);
     sb.txn_ap.connect(cov.analysis_export);
     sb.rst_ap.connect(cov.rst_imp);
