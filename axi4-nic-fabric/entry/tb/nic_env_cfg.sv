@@ -1,8 +1,11 @@
 // nic_env_cfg.sv - initiator/responder behaviour and test floors.
 //
-// Responder error region: inside every manager window, addresses with
-// addr[37:32] == 6'h3F answer SLVERR (writes do not update memory). Unmapped addresses
+// Responder error regions (nic_pkg): addr[37:32] == 0x3F SLVERR, 0x3E per-beat SLVERR on
+// reads, 0x3D target DECERR. Erroring writes do not update memory. Unmapped addresses
 // (0xC0_0000_0000 and above) must be answered by the fabric itself with DECERR.
+// The responders contain an exclusive-access monitor (AXI A7.2): an exclusive read sets a
+// reservation per manager-side ID and answers EXOKAY; an exclusive write answers EXOKAY and
+// updates memory only if its reservation is intact, otherwise OKAY with no update.
 class nic_env_cfg extends uvm_object;
   `uvm_object_utils(nic_env_cfg)
   // initiator side
@@ -13,11 +16,22 @@ class nic_env_cfg extends uvm_object;
   int unsigned m_lat_max   = 6;    // cycles before a response starts (0..m_lat_max)
   int unsigned m_gap_max   = 1;    // idle cycles between R beats (0..m_gap_max)
   bit          m_reorder   = 1;    // responders may answer different IDs out of order
+  bit          m_r_ilv     = 0;    // responders interleave R beats of different IDs (AXI A5.3)
+  // initiator side
+  int unsigned w_early_pct = 0;    // % of writes whose W beats may lead AWVALID (AMB-07)
   // non-vacuity floors (CHK-NONVACUOUS)
   int unsigned min_wr      = 1;    // writes completed and checked
   int unsigned min_rd      = 1;    // reads completed and checked
   int unsigned min_bytes   = 0;    // read-data bytes compared
   int unsigned min_decerr  = 0;
-  int unsigned min_slverr  = 0;
+  int unsigned min_slverr  = 0;    // transactions with at least one SLVERR beat
+  int unsigned min_tdecerr = 0;    // target-generated DECERR passed through
+  int unsigned min_exokay  = 0;    // EXOKAY responses passed through
+  int unsigned min_xfail   = 0;    // exclusive writes refused by the target (OKAY, no update)
+  int unsigned min_ilv     = 0;    // reads whose R beats interleaved with another burst
+  int unsigned min_w_early = 0;    // writes whose first W beat was accepted before their AW
+  // Coverage closure goals: minimum pct per covergroup name (as printed on the FCOV lines). A
+  // directed test fails (CHK-COV-GOAL) if the behaviour it targets was not covered.
+  real         cov_goal [string];
   function new(string name = "nic_env_cfg"); super.new(name); endfunction
 endclass

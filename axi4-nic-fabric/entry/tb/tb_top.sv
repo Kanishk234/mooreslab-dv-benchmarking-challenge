@@ -1,4 +1,5 @@
 // tb_top.sv - axi_nic_fabric_top with nine nic_axi_if ports, UVM environment, port SVA.
+// Internal (Tier-2) checkers are attached by the bind statements in sva/nic_xbar_sva.sv.
 `timescale 1ns/1ps
 module tb_top;
   import uvm_pkg::*;
@@ -21,7 +22,7 @@ module tb_top;
     end
     assign s_if[k].bid[17:4] = '0;
     assign s_if[k].rid[17:4] = '0;
-    nic_port_sva #(.MGR(0), .IDW(4), .PORT(k)) u_sva (.p(s_if[k]));
+    nic_port_sva #(.MGR(0), .IDW(4), .PORT(k), .MAXSIZE($clog2(S_BYTES[k]))) u_sva (.p(s_if[k]));
   end
   for (genvar k = 0; k < M_COUNT; k++) begin : g_m
     assign m_if[k].rst = ctl.rst;
@@ -29,7 +30,7 @@ module tb_top;
       assign m_if[k].awid[17:M_IDW[k]] = '0;
       assign m_if[k].arid[17:M_IDW[k]] = '0;
     end
-    nic_port_sva #(.MGR(1), .IDW(M_IDW[k]), .PORT(k)) u_sva (.p(m_if[k]));
+    nic_port_sva #(.MGR(1), .IDW(M_IDW[k]), .PORT(k), .MAXSIZE(6)) u_sva (.p(m_if[k]));
   end
 
   axi_nic_fabric_top dut (

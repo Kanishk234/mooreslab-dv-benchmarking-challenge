@@ -2,28 +2,30 @@
 
 A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4-nic-fabric" sample, a 6-subordinate × 3-manager AXI4 interconnect (axi_nic_fabric MAS Rev 1.0). It contains:
 - six AXI4 initiator agents, one per subordinate port, sized to each port's data width;
-- three reactive AXI4 target agents on a shared memory model, with random back-pressure, latency, reordering across IDs and an SLVERR region;
+- three reactive AXI4 target agents on a shared memory model, with random back-pressure, latency, reordering across IDs, R-beat interleaving across IDs, an exclusive-access monitor (EXOKAY), and SLVERR / per-beat SLVERR / target-DECERR regions;
 - a scoreboard written from the address map, the ID rules and AXI A3.4. It checks routing, ID extension, attribute forwarding, byte-exact write and read data on every port (including the up-sized ports 2/3/4), responses, ordering and drain;
-- per-port SVA (handshake, reset, response ordering, burst legality, window), functional coverage and 10 tests.
+- per-port SVA (handshake, X, reset, per-ID response eligibility, RLAST/WLAST framing, burst legality, window, liveness, covers on every channel), Tier-2 checkers bound into the crossbar (round-robin arbiter bound, accept-counter underflow/overflow), nine covergroups and 12 tests.
 
-Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds four confirmed RTL bug reports (BUG-001..004) and `dut_bugs/fixed_rtl/`, a copy of the shipped RTL with only those four fixes applied (each marked `[FIX BUG-00n]`). The fixed copy serves as the reference that shows the environment passes on correct RTL.
+Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds six confirmed RTL bug reports (BUG-001..006) and `dut_bugs/fixed_rtl/`, a copy of the shipped RTL with only those six fixes applied (each marked `[FIX BUG-00n]`). The fixed copy serves as the reference that shows the environment passes on correct RTL.
 
 ## Contents
 
 | Path | What it is |
 |---|---|
+| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`axi_nic_fabric_MAS.pdf`, `axi_nic_fabric_RM.md`, `axi_nic_fabric_registers.xml`); every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), traceability, coverage, failure-mode table |
 | `tb/nic_axi_if.sv` | One AXI4 interface at the maximum widths (512-bit data, 18-bit ID); unused upper bits are tied off in `tb_top` |
 | `tb/nic_ctl_if.sv` | Clock, synchronous active-high reset, cycle counter |
 | `tb/nic_items.sv` | Transaction item (with per-beat data/strobes and scoreboard bookkeeping) and per-handshake observation item |
-| `tb/nic_agents.sv` | Initiator driver (independent AW/W/AR threads, random BREADY/RREADY), target responder (memory, latency, reorder, SLVERR), monitor, agents |
+| `tb/nic_agents.sv` | Initiator driver (independent AW/W/AR threads, reset-aware delays and gaps, W may lead AW, random BREADY/RREADY), target responder (memory, latency, reorder, R interleave, exclusive monitor, error regions), monitor (with stall counts), agents |
 | `tb/nic_scoreboard.sv` | Outstanding-transaction tracking per port, manager-side matching, reference memory, all CHK-* checks |
 | `tb/nic_pkg.sv` | Configuration constants, address decode `route()`, AXI beat address function `beat_bytes()` |
 | `tb/nic_env.sv`, `nic_env_cfg.sv`, `tb_top.sv`, `files.f` | Environment, configuration (back-pressure, latency, test floors), top, filelist |
 | `tb/gen_dut_conn.sh`, `tb/nic_dut_conn.svh` | Generator and generated port map from the 9 interfaces to the DUT's flat ports |
 | `sva/nic_port_sva.sv` | Per-port AXI4 assertions and covers (instantiated for every port in `tb_top`) |
-| `cov/nic_coverage.sv` | Route / burst / width / response covergroups |
-| `tests/nic_seq_lib.sv`, `tests/nic_tests.sv` | Virtual sequences and tests (TS-01..TS-09) |
+| `sva/nic_xbar_sva.sv` | Tier-2 checkers bound by module name into every `arbiter` and `axi_crossbar_addr` |
+| `cov/nic_coverage.sv` | Route / burst / width / strobe / attribute / response / error / timing covergroups (reset group in `nic_scoreboard.sv`); one `FCOV` line per group in each log |
+| `tests/nic_seq_lib.sv`, `tests/nic_tests.sv` | Virtual sequences and tests (TS-01..TS-10, TS-05b) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `scripts/build.sh`, `run.sh`, `regress.sh` | Build, single test, regression |
 | `dut_bugs/BUG-00*.md` | Bug reports: spec reference, RTL location, reproduction command, expected vs actual |
@@ -79,13 +81,16 @@ On the shipped RTL, every failure maps to one of the four confirmed bugs. The wi
 | [BUG-002](dut_bugs/BUG-002_read_adapter_wrap_fixed_lane_selection.md) | Read up-sizer selects lanes as INCR for FIXED/WRAP bursts | `nic_stress_test`, `nic_bp_test` | CHK-RDATA |
 | [BUG-003](dut_bugs/BUG-003_decerr_unbalances_accept_counter.md) | DECERR underflows the port accept counter; later mapped requests hang | `nic_err_test` (directed REQ-RT-04 prologue), `nic_random_test` | SEQ-TIMEOUT / CHK-DRAIN (SB-OUTSTANDING dump) |
 | [BUG-004](dut_bugs/BUG-004_decerr_bresp_before_aw_and_wlast.md) | DECERR write response issued before AWREADY and WLAST | `nic_route_test`, `nic_random_test` (all seeds); `nic_err_test` before BUG-003 is fixed | A_B_AFTER_WLAST, CHK-B |
+| [BUG-005](dut_bugs/BUG-005_r_mux_uses_unsteered_rvalid.md) | R mux of a subordinate port takes interleaved beats meant for another port | `nic_ilv_test`, `nic_random_test` (seeds with `m_r_ilv`) | CHK-RDATA, A_RLAST_FRAME |
+| [BUG-006](dut_bugs/BUG-006_wdrop_not_reset.md) | Decode-error W-drop flag not reset; next write's data swallowed after reset | `nic_reset_test` | A_B_LIVE, SEQ-TIMEOUT |
 
 Build: about 5 minutes and 4.9 GB peak with `BUILD_JOBS=1`. Each test runs in 10–60 s.
 
 ## What is not verified locally / known limitations
 
 - **Merged bursts on ports 2/3/4** (AMB-01): only address, burst type and sideband are compared at the manager for modifiable full-width INCR bursts. Data is checked byte-exact end to end.
-- **Exclusive access** (AMB-03): AxLOCK forwarding is checked, but the target model has no exclusive monitor.
-- **Arbitration order** is not predicted cycle by cycle. Fairness is checked through drain and timeout under contention (TS-05, TS-07).
+- **Exclusive access** (AMB-03): the scoreboard checks pass-through of the target's EXOKAY/OKAY and the memory effect; it does not re-model reservations.
+- **Arbitration order** is not predicted cycle by cycle. The round-robin bound, one-hot grant and grant hold are checked by `nic_arb_sva` on every arbiter instance.
+- **Thread counters** of `axi_crossbar_addr` are not bound (only the per-port accept counter).
 - **X/Z checks:** Verilator is 2-state.
 - **Cross-bin exclusions:** Verilator 5.049 ignores `binsof ... intersect`; local cross percentages include excluded bins.

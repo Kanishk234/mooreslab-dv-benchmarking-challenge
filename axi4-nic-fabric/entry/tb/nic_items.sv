@@ -23,6 +23,8 @@ class nic_txn extends uvm_sequence_item;
   bit [63:0]        wstrb[];
   int unsigned      aw_delay;     // idle cycles before AxVALID
   int unsigned      w_gap_max;    // random idle cycles between W beats (0..w_gap_max)
+  bit               w_early;      // W beats may be presented before AWVALID (AXI A3.3.1, AMB-07)
+  bit               aw_sent;      // driver: AWVALID has been raised for this write
   // scoreboard bookkeeping
   int               port;         // subordinate port 0..5
   int               mgr;          // target manager 0..2, -1 = unmapped (DECERR)
@@ -30,9 +32,27 @@ class nic_txn extends uvm_sequence_item;
   bit               fwd_seen;     // matching AW/AR seen at the manager port
   bit               responded;    // manager has started its response (or DECERR)
   int unsigned      beats_done;   // R beats returned at the subordinate port
-  bit [1:0]         exp_resp;     // OKAY / SLVERR / DECERR
-  bit [1:0]         obs_resp;     // response seen at the subordinate port (B, or the first mismatching R beat)
+  bit [1:0]         exp_resp;     // expected response: DECERR if unmapped, else the target's own response (pass-through)
+  bit [1:0]         obs_resp;     // response seen at the subordinate port (B, or the first erroring R beat)
+  bit               mixed_resp;   // read whose beats carried different responses (per-beat SLVERR)
+  bit [1:0]         tgt_bresp;    // B response the target returned at the manager port
+  bit [1:0]         tgt_rresp[$]; // R responses the target returned, one per manager-side beat
+  int unsigned      mgr_rbeats;   // R beats of this read seen at the manager port
+  bit [7:0]         fwd_len;      // AxLEN / AxSIZE / AxBURST as forwarded to the manager (merged bursts differ)
+  bit [2:0]         fwd_size;
+  bit [1:0]         fwd_burst;
   bit [7:0]         wb [bit [39:0]];  // bytes written by this write, collected from its W beats (last beat wins)
+  bit [63:0]        obs_strb[$];  // WSTRB of each W beat as accepted at the subordinate port (coverage)
+  // timing and concurrency facts gathered by the scoreboard for coverage
+  int unsigned      done_cycle;   // B, or the last R beat, at the subordinate port
+  int unsigned      req_stall;    // cycles AxVALID waited for AxREADY at the subordinate port
+  int unsigned      max_beat_gap; // largest gap (cycles) between consecutive W or R beats of this burst
+  int unsigned      last_beat_cyc;
+  int               w_order;      // 0: first W after AW, 1: same cycle, 2: before AW (subordinate port)
+  int unsigned      ilv_depth;    // other read bursts whose R beats interleaved with this one
+  int               last_r_owner; // scoreboard bookkeeping for ilv_depth
+  bit               ooo;          // completed while an older transaction on the same port was outstanding
+  int unsigned      n_same_out, n_diff_out, n_active;  // outstanding same-ID / other-ID on the port, busy ports
 
   `uvm_object_utils(nic_txn)
   function new(string name = "nic_txn"); super.new(name); endfunction
@@ -61,6 +81,7 @@ class nic_beat_evt extends uvm_object;
   bit [63:0]    strb;
   bit           last;
   bit [1:0]     resp;
+  int unsigned  stall;          // cycles VALID was high without READY before this handshake
   `uvm_object_utils(nic_beat_evt)
   function new(string name = "nic_beat_evt"); super.new(name); endfunction
   function string convert2string();

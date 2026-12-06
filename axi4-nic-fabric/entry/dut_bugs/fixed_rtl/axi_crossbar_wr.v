@@ -328,12 +328,13 @@ generate
         always @(posedge clk) begin
             if (rst) begin
                 w_select_valid_reg <= 1'b0;
+                w_drop_reg <= 1'b0;                 // [FIX BUG-006]
             end else begin
                 w_select_valid_reg <= w_select_valid_next;
+                w_drop_reg <= w_drop_next;          // [FIX BUG-006]
             end
 
             w_select_reg <= w_select_next;
-            w_drop_reg <= w_drop_next;
         end
 
         // write data forwarding

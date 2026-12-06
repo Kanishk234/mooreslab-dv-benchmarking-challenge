@@ -2,8 +2,10 @@
 // to the initiator sequencer of its subordinate port). One sequence per test scenario.
 //
 // Address plan: port p uses M_BASE[m] + p * 4 GB (+ offset) in manager m's window, so
-// concurrent writes from different ports never overlap. The SLVERR region is
-// addr[37:32] = 0x3F inside each window; 0xC0_0000_0000 and above are unmapped.
+// concurrent writes from different ports never overlap. Target error regions inside each
+// window (nic_pkg): addr[37:32] = 0x3F SLVERR, 0x3E per-beat SLVERR on reads, 0x3D target
+// DECERR; 0xC0_0000_0000 and above are unmapped (fabric DECERR). TS-10 deliberately shares
+// addresses between ports, one access at a time.
 
 class nic_base_vseq extends uvm_sequence #(nic_txn);
   `uvm_object_utils(nic_base_vseq)
@@ -65,7 +67,10 @@ class nic_base_vseq extends uvm_sequence #(nic_txn);
     // variable for a randcase nested in a case item and aborts the build.
     begin int w9 = $urandom_range(0, 8); burst = (w9 < 6) ? B_INCR : (w9 < 8) ? B_WRAP : B_FIXED; end   // 6:2:1
     a = (m < 0) ? unmapped() : rgn(m, p) + ({$urandom_range(0, 255), 12'h000}) + $urandom_range(0, 4095);
-    if (allow_err && m >= 0 && $urandom_range(0, 9) == 0) a[37:32] = 6'h3F;
+    if (allow_err && m >= 0 && $urandom_range(0, 9) == 0) begin
+      int r3 = $urandom_range(0, 2);
+      a[37:32] = (r3 == 0) ? RGN_SLVERR : (r3 == 1) ? RGN_BEAT_SLVERR : RGN_TGT_DECERR;
+    end
     case (burst)
       B_WRAP:  begin len = (1 << $urandom_range(1, 4)) - 1; a = a & ~((40'd1 << size) - 1); end
       B_FIXED: len = $urandom_range(0, 15);
@@ -250,8 +255,13 @@ class nic_err_vseq extends nic_base_vseq;
       for (int p = 0; p < S_COUNT; p++) begin
         int m = $urandom_range(0, 2);
         send(rand_txn(p, m, $urandom_range(0, 1)));
-        send(mk(p, $urandom_range(0, 1), rgn(m, p) | (40'h3F << 32), $urandom_range(0, 7), max_size(p), B_INCR));   // SLVERR
-        send(rand_txn(p, -1, $urandom_range(0, 1)));                                                                // DECERR
+        send(mk(p, $urandom_range(0, 1), rgn(m, p) | (40'(RGN_SLVERR) << 32), $urandom_range(0, 7), max_size(p), B_INCR));     // SLVERR
+        send(rand_txn(p, -1, $urandom_range(0, 1)));                                                                           // fabric DECERR
+        send(mk(p, $urandom_range(0, 1), rgn(m, p) | (40'(RGN_TGT_DECERR) << 32), $urandom_range(0, 3), max_size(p), B_INCR)); // target DECERR
+        // per-beat SLVERR: a read spanning several 64-byte lines, odd lines answer SLVERR
+        send(mk(p, 0, (rgn(m, p) | (40'(RGN_BEAT_SLVERR) << 32)) + 32'h1000 * $urandom_range(0, 15),
+                (256 / S_BYTES[p]) - 1, max_size(p), B_INCR));
+        send(mk(p, 1, (rgn(m, p) | (40'(RGN_BEAT_SLVERR) << 32)) + 32'h1000 * $urandom_range(0, 15), $urandom_range(0, 7), max_size(p), B_INCR));
         send(rand_txn(p, m, $urandom_range(0, 1)));
       end
       wait_idle();
@@ -287,9 +297,17 @@ class nic_reset_vseq extends nic_base_vseq;
   `uvm_object_utils(nic_reset_vseq)
   function new(string name = "nic_reset_vseq"); super.new(name); endfunction
   task body();
-    repeat (3) begin
-      for (int p = 0; p < S_COUNT; p++) repeat (4) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
-      clk($urandom_range(5, 60));
+    repeat (4) begin
+      for (int p = 0; p < S_COUNT; p++) begin
+        repeat (3) begin
+          nic_txn t = rand_txn(p, $urandom_range(0, 7) ? $urandom_range(0, 2) : -1, $urandom_range(0, 1), 1);
+          t.w_gap_max = $urandom_range(0, 3);      // long W bursts with gaps: reset lands mid-burst
+          send(t);
+        end
+        send(mk(p, 1, rgn(p % M_COUNT, p) | (40'(RGN_SLVERR) << 32), 7, max_size(p), B_INCR));   // error responses in flight
+        send(mk(p, 0, 40'hC0_0000_0000 + (40'(p) << 20), 3, max_size(p), B_INCR));
+      end
+      clk($urandom_range(3, 60));
       do_reset($urandom_range(1, 4));
       for (int p = 0; p < S_COUNT; p++) repeat (3) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
       wait_idle();
@@ -302,6 +320,7 @@ endclass
 class nic_random_vseq extends nic_base_vseq;
   `uvm_object_utils(nic_random_vseq)
   int unsigned rounds = 10;
+  bit          resets = 1;          // occasionally assert reset with random traffic in flight
   function new(string name = "nic_random_vseq"); super.new(name); endfunction
   task body();
     repeat (rounds) begin
@@ -312,8 +331,86 @@ class nic_random_vseq extends nic_base_vseq;
         t.w_gap_max = $urandom_range(0, 2);
         send(t);
       end
-      if ($urandom_range(0, 1)) wait_idle(); else clk($urandom_range(0, 40));
+      if (resets && $urandom_range(0, 9) == 0) begin clk($urandom_range(1, 30)); do_reset($urandom_range(1, 3)); end
+      else if ($urandom_range(0, 1)) wait_idle(); else clk($urandom_range(0, 40));
     end
     wait_idle();
+  endtask
+endclass
+
+// TS-10 exclusive access (AXI A7.2, MAS §8 pass-through of AxLOCK and of EXOKAY): on every
+// port and every manager:
+//   a) exclusive read then exclusive write of the same legal shape and ID: both EXOKAY, the
+//      write updates memory, read back;
+//   b) exclusive read, a normal write to the same bytes from another port, exclusive write:
+//      the target refuses (OKAY) and memory keeps the other port's data;
+//   c) exclusive write with no reservation: OKAY, no update;
+//   d) exclusive accesses to an error region and to the unmapped region: SLVERR / DECERR.
+class nic_excl_vseq extends nic_base_vseq;
+  `uvm_object_utils(nic_excl_vseq)
+  function new(string name = "nic_excl_vseq"); super.new(name); endfunction
+
+  // A legal exclusive shape for port p: power-of-two total of at most 128 bytes, <= 16 beats.
+  function nic_txn excl(int p, bit w, bit [39:0] a, int beats, int id);
+    nic_txn t = mk(p, w, a, beats - 1, max_size(p), B_INCR, 0, 0, id);
+    t.lock = 1;
+    return t;
+  endfunction
+
+  task body();
+    for (int p = 0; p < S_COUNT; p++)
+      for (int m = 0; m < M_COUNT; m++) begin
+        int beats = (S_BYTES[p] == 64) ? 2 : (S_BYTES[p] == 32) ? 4 : 8;   // 128 bytes
+        int id = $urandom_range(0, 15);
+        int q = (p + 1) % S_COUNT;
+        bit [39:0] a = rgn(m, p) + 32'h0050_0000 + 32'h1000 * $urandom_range(0, 63);
+        nic_txn n;
+        // a) granted exclusive pair
+        send(excl(p, 0, a, beats, id)); wait_idle();
+        send(excl(p, 1, a, beats, id)); wait_idle();
+        send(mk(p, 0, a, beats - 1, max_size(p), B_INCR)); wait_idle();
+        // b) reservation broken by another port's write to the same bytes
+        send(excl(p, 0, a, beats, id)); wait_idle();
+        n = mk(q, 1, a, (128 / S_BYTES[q]) - 1, max_size(q), B_INCR); n.lock = 0; send(n); wait_idle();
+        send(excl(p, 1, a, beats, id)); wait_idle();
+        send(mk(p, 0, a, beats - 1, max_size(p), B_INCR)); wait_idle();
+        // c) no reservation at all (different ID)
+        send(excl(p, 1, a + 32'h80, beats, (id + 1) % 16)); wait_idle();
+        // d) exclusive to an error region and to the unmapped region
+        send(excl(p, $urandom_range(0, 1), (rgn(m, p) | (40'(RGN_SLVERR) << 32)) + 32'h80, beats, id));
+        send(excl(p, $urandom_range(0, 1), 40'hC0_0000_0000 + (40'(p) << 12), beats, id));
+        wait_idle();
+      end
+    // concurrent exclusive pairs on all ports at once, different IDs per port
+    repeat (4) begin
+      for (int p = 0; p < S_COUNT; p++) begin
+        int beats = (S_BYTES[p] == 64) ? 1 : (S_BYTES[p] == 32) ? 2 : 4;   // 64 bytes
+        bit [39:0] a = rgn($urandom_range(0, 2), p) + 32'h0060_0000 + 32'h40 * $urandom_range(0, 255);
+        send(excl(p, 0, a, beats, p));
+        send(excl(p, 1, a, beats, p));       // may be granted or refused: either is checked against the target's answer
+      end
+      wait_idle();
+    end
+  endtask
+endclass
+
+// TS-05b R interleaving (AXI A5.3): the targets interleave R beats of different IDs beat by
+// beat. Several multi-beat reads with distinct IDs from one port to one manager, on every
+// port; same-ID reads keep their order, every beat is routed and checked individually.
+class nic_ilv_vseq extends nic_base_vseq;
+  `uvm_object_utils(nic_ilv_vseq)
+  function new(string name = "nic_ilv_vseq"); super.new(name); endfunction
+  task body();
+    repeat (4)
+      for (int m = 0; m < M_COUNT; m++) begin
+        for (int p = 0; p < S_COUNT; p++)
+          for (int id = 0; id < 6; id++) begin
+            bit [39:0] a = rgn(m, p) + 32'h0070_0000 + 32'h1000 * (id * 4 + $urandom_range(0, 3));
+            send(mk(p, 0, a, $urandom_range(3, 15), max_size(p), B_INCR, 1, 0, id));
+            if (id % 3 == 0) send(mk(p, 0, a + 32'h800, $urandom_range(1, 7), max_size(p), B_INCR, 1, 0, id));   // same ID behind it
+          end
+        for (int p = 0; p < S_COUNT; p++) send(mk(p, 1, rgn(m, p) + 32'h0078_0000 + 32'h1000 * $urandom_range(0, 23), 3, max_size(p), B_INCR));   // disjoint from the reads
+        wait_idle();
+      end
   endtask
 endclass

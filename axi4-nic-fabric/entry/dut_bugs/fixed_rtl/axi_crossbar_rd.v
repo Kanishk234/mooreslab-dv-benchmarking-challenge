@@ -351,13 +351,16 @@ generate
         wire [1:0]             m_axi_rresp_mux  = {2'b11, int_m_axi_rresp} >> r_grant_encoded*2;
         wire                   m_axi_rlast_mux  = {decerr_m_axi_rlast_reg, int_m_axi_rlast} >> r_grant_encoded;
         wire [RUSER_WIDTH-1:0] m_axi_ruser_mux  = {{RUSER_WIDTH{1'b0}}, int_m_axi_ruser} >> r_grant_encoded*RUSER_WIDTH;
-        wire                   m_axi_rvalid_mux = ({decerr_m_axi_rvalid_reg, int_m_axi_rvalid} >> r_grant_encoded) & r_grant_valid;
+        // [FIX BUG-005] qualify with the valid steered to THIS port, not the manager's raw RVALID
+        wire [M_COUNT-1:0]     r_valid_steered;
+        wire                   m_axi_rvalid_mux = ({decerr_m_axi_rvalid_reg, r_valid_steered} >> r_grant_encoded) & r_grant_valid;
         wire                   m_axi_rready_mux;
 
         assign int_axi_rready[m*M_COUNT +: M_COUNT] = (r_grant_valid && m_axi_rready_mux) << r_grant_encoded;
         assign decerr_m_axi_rready = (r_grant_valid && m_axi_rready_mux) && (r_grant_encoded == M_COUNT_P1-1);
 
         for (n = 0; n < M_COUNT; n = n + 1) begin
+            assign r_valid_steered[n] = int_axi_rvalid[n*S_COUNT+m];   // [FIX BUG-005]
             assign r_request[n] = int_axi_rvalid[n*S_COUNT+m] && !r_grant[n];
             assign r_acknowledge[n] = r_grant[n] && int_axi_rvalid[n*S_COUNT+m] && m_axi_rlast_mux && m_axi_rready_mux;
         end

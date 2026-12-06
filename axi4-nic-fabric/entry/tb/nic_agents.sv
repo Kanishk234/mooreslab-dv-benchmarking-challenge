@@ -6,7 +6,12 @@
 // those two points nothing changes (the TB drives at posedge + 1 ns, the DUT updates at the
 // posedge), so the falling-edge value is exactly what the rising edge captures, independent
 // of how the simulator orders DUT updates and testbench threads at the rising edge itself.
-// Reset (rst high at an edge) flushes all driver and responder state.
+//
+// Reset (rst high at an edge) flushes all driver and responder state. Every wait in the
+// initiator (request delay, W-beat gap, handshake) watches rst and abandons the item, so no
+// VALID is raised while rst is sampled high and no beat of a flushed burst is sent after it.
+// rst is one shared synchronous reset (MAS §5.4): the port-0 monitor publishes the reset
+// event for the whole environment.
 
 typedef virtual nic_axi_if nic_vif_t;
 typedef virtual nic_ctl_if nic_ctl_vif_t;
@@ -21,13 +26,17 @@ class nic_mem extends uvm_object;
 endclass
 
 // ===================================================================== initiator
+// AW, W and AR run as independent threads (AXI A3.1). W bursts are sent in AW order (AXI4
+// has no write interleaving). A write's W beats start once its AW is presented, or, when
+// the item has w_early set, as soon as the item is received: WVALID may then lead AWVALID
+// (legal, AXI A3.3.1; AMB-07).
 class nic_ini_driver extends uvm_driver #(nic_txn);
   `uvm_component_utils(nic_ini_driver)
   nic_vif_t     vif;
   nic_env_cfg   cfg;
   int           port;
   nic_txn       aw_q[$], ar_q[$], w_q[$];
-  int unsigned  n_issued;
+  int unsigned  n_issued, n_w_early;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -54,6 +63,16 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
     end while (!rdy && !rst_hit);
   endtask
 
+  // n idle cycles; stops early (rst_hit = 1) at the first edge that samples rst high.
+  task automatic wait_cycles(int unsigned n, output bit rst_hit);
+    rst_hit = 0;
+    repeat (n) begin
+      @(negedge vif.clk); rst_hit = vif.rst;
+      @(posedge vif.clk);
+      if (rst_hit) return;
+    end
+  endtask
+
   task run_phase(uvm_phase phase);
     idle_req(); vif.bready = 0; vif.rready = 0;
     fork
@@ -62,14 +81,22 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
       w_thread();
       ar_thread();
       ready_thread();
-      forever begin @(posedge vif.clk); if (vif.rst) flush(); end
+      forever begin
+        @(posedge vif.clk);
+        if (vif.rst) begin flush(); #1 vif.awvalid = 0; vif.wvalid = 0; vif.arvalid = 0; vif.wlast = 0; end
+      end
     join
   endtask
 
   task get_items();
     forever begin
       seq_item_port.get_next_item(req);
-      if (req.is_write) aw_q.push_back(req); else ar_q.push_back(req);
+      if (req.is_write) begin
+        req.aw_sent = 0;
+        if (cfg.w_early_pct && $urandom_range(1, 100) <= cfg.w_early_pct) req.w_early = 1;
+        if (req.w_early) n_w_early++;
+        aw_q.push_back(req); w_q.push_back(req);
+      end else ar_q.push_back(req);
       n_issued++;
       seq_item_port.item_done();
     end
@@ -80,20 +107,20 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
   task drive_aw(nic_txn t);
     bit rst_hit;
     #1;
+    if (vif.rst) return;
     vif.awid = t.id; vif.awaddr = t.addr; vif.awlen = t.len; vif.awsize = t.size; vif.awburst = t.burst;
     vif.awlock = t.lock; vif.awcache = t.cache; vif.awprot = t.prot; vif.awqos = t.qos; vif.awvalid = 1;
-    // AXI A3.3.1: the manager must not wait for AWREADY before asserting WVALID (a slave may
-    // wait for WVALID before AWREADY, as the decode-error path does), so the W data is queued
-    // as soon as the AW is presented. A reset flushes both queues.
-    w_q.push_back(t);
+    t.aw_sent = 1;          // W beats of this write may start now (AXI A3.3.1: no wait for AWREADY)
     wait_hs(0, rst_hit);
   endtask
 
   task aw_thread();
     forever begin
+      bit rst_hit;
       @(posedge vif.clk);
       if (vif.rst || aw_q.size() == 0) continue;
-      repeat (aw_q[0].aw_delay) @(posedge vif.clk);
+      wait_cycles(aw_q[0].aw_delay, rst_hit);
+      if (rst_hit || vif.rst || aw_q.size() == 0) continue;    // flushed while waiting
       drive_aw(aw_q.pop_front());
       while (!vif.rst && aw_q.size() && aw_q[0].aw_delay == 0) drive_aw(aw_q.pop_front());
       #1 vif.awvalid = 0;
@@ -103,6 +130,7 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
   task drive_ar(nic_txn t);
     bit rst_hit;
     #1;
+    if (vif.rst) return;
     vif.arid = t.id; vif.araddr = t.addr; vif.arlen = t.len; vif.arsize = t.size; vif.arburst = t.burst;
     vif.arlock = t.lock; vif.arcache = t.cache; vif.arprot = t.prot; vif.arqos = t.qos; vif.arvalid = 1;
     wait_hs(2, rst_hit);
@@ -110,28 +138,35 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
 
   task ar_thread();
     forever begin
+      bit rst_hit;
       @(posedge vif.clk);
       if (vif.rst || ar_q.size() == 0) continue;
-      repeat (ar_q[0].aw_delay) @(posedge vif.clk);
+      wait_cycles(ar_q[0].aw_delay, rst_hit);
+      if (rst_hit || vif.rst || ar_q.size() == 0) continue;
       drive_ar(ar_q.pop_front());
       while (!vif.rst && ar_q.size() && ar_q[0].aw_delay == 0) drive_ar(ar_q.pop_front());
       #1 vif.arvalid = 0;
     end
   endtask
 
-  // Write data in AW order (AXI4: no write interleaving), optional gaps between beats.
+  // Write data in AW order, optional gaps between beats. A reset during a gap or a handshake
+  // drops the rest of the burst.
   task w_thread();
     forever begin
       nic_txn t;
+      bit rst_hit;
       @(posedge vif.clk);
       if (vif.rst || w_q.size() == 0) continue;
+      if (!w_q[0].w_early && !w_q[0].aw_sent) continue;     // wait for its AW to be presented
       t = w_q.pop_front();
       for (int b = 0; b <= t.len; b++) begin
         int g = (b == 0 || t.w_gap_max == 0) ? 0 : $urandom_range(0, t.w_gap_max);
-        if (g) begin #1 vif.wvalid = 0; repeat (g) @(posedge vif.clk); end
+        if (g) begin #1 vif.wvalid = 0; wait_cycles(g, rst_hit); if (rst_hit) break; end
         #1;
+        if (vif.rst) break;
         vif.wdata = t.wdata[b]; vif.wstrb = t.wstrb[b]; vif.wlast = (b == t.len); vif.wvalid = 1;
-        begin bit rst_hit; wait_hs(1, rst_hit); if (rst_hit) break; end
+        wait_hs(1, rst_hit);
+        if (rst_hit) break;
       end
       #1 vif.wvalid = 0; vif.wlast = 0;
     end
@@ -148,19 +183,22 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
 endclass
 
 // ===================================================================== monitor
-// Publishes every handshake on one port, and a reset event per reset edge.
+// Publishes every handshake on one port, and a reset event per reset edge. Each event
+// carries the number of cycles its VALID waited for READY (temporal coverage).
 class nic_monitor extends uvm_monitor;
   `uvm_component_utils(nic_monitor)
   nic_vif_t vif;
   int       port;
   bit       mgr_side;
   uvm_analysis_port #(nic_beat_evt) ap;
+  int unsigned st_aw, st_w, st_b, st_ar, st_r;   // running VALID-without-READY counts
 
   function new(string name, uvm_component parent); super.new(name, parent); ap = new("ap", this); endfunction
 
-  function nic_beat_evt mk(nic_ev_kind_e k);
+  function nic_beat_evt mk(nic_ev_kind_e k, int unsigned stall);
     nic_beat_evt e = nic_beat_evt::type_id::create("e");
     e.kind = k; e.port = port; e.mgr_side = mgr_side; e.cycle = vif.cycle + 1;   // the rising edge this sample belongs to
+    e.stall = stall;
     return e;
   endfunction
 
@@ -168,24 +206,30 @@ class nic_monitor extends uvm_monitor;
     forever begin
       nic_beat_evt e;
       @(negedge vif.clk);                     // values the next rising edge captures (see top of file)
-      if (vif.rst) begin if (port == 0 && !mgr_side) ap.write(mk(EV_RST)); continue; end
+      if (vif.rst) begin
+        st_aw = 0; st_w = 0; st_b = 0; st_ar = 0; st_r = 0;
+        if (port == 0 && !mgr_side) ap.write(mk(EV_RST, 0));
+        continue;
+      end
       if (vif.awvalid && vif.awready) begin
-        e = mk(EV_AW); e.id = vif.awid; e.addr = vif.awaddr; e.len = vif.awlen; e.size = vif.awsize; e.burst = vif.awburst;
+        e = mk(EV_AW, st_aw); st_aw = 0;
+        e.id = vif.awid; e.addr = vif.awaddr; e.len = vif.awlen; e.size = vif.awsize; e.burst = vif.awburst;
         e.lock = vif.awlock; e.cache = vif.awcache; e.prot = vif.awprot; e.qos = vif.awqos; ap.write(e);
-      end
+      end else if (vif.awvalid) st_aw++;
       if (vif.wvalid && vif.wready) begin
-        e = mk(EV_W); e.data = vif.wdata; e.strb = vif.wstrb; e.last = vif.wlast; ap.write(e);
-      end
+        e = mk(EV_W, st_w); st_w = 0; e.data = vif.wdata; e.strb = vif.wstrb; e.last = vif.wlast; ap.write(e);
+      end else if (vif.wvalid) st_w++;
       if (vif.bvalid && vif.bready) begin
-        e = mk(EV_B); e.id = vif.bid; e.resp = vif.bresp; ap.write(e);
-      end
+        e = mk(EV_B, st_b); st_b = 0; e.id = vif.bid; e.resp = vif.bresp; ap.write(e);
+      end else if (vif.bvalid) st_b++;
       if (vif.arvalid && vif.arready) begin
-        e = mk(EV_AR); e.id = vif.arid; e.addr = vif.araddr; e.len = vif.arlen; e.size = vif.arsize; e.burst = vif.arburst;
+        e = mk(EV_AR, st_ar); st_ar = 0;
+        e.id = vif.arid; e.addr = vif.araddr; e.len = vif.arlen; e.size = vif.arsize; e.burst = vif.arburst;
         e.lock = vif.arlock; e.cache = vif.arcache; e.prot = vif.arprot; e.qos = vif.arqos; ap.write(e);
-      end
+      end else if (vif.arvalid) st_ar++;
       if (vif.rvalid && vif.rready) begin
-        e = mk(EV_R); e.id = vif.rid; e.data = vif.rdata; e.resp = vif.rresp; e.last = vif.rlast; ap.write(e);
-      end
+        e = mk(EV_R, st_r); st_r = 0; e.id = vif.rid; e.data = vif.rdata; e.resp = vif.rresp; e.last = vif.rlast; ap.write(e);
+      end else if (vif.rvalid) st_r++;
     end
   endtask
 endclass
@@ -211,8 +255,19 @@ endclass
 // ===================================================================== responder
 // Reactive AXI4 target on a manager port (512-bit). Random READY; W beats applied to the
 // oldest accepted AW (AXI4 has no write interleaving); responses after a random latency.
-// With cfg.m_reorder, responses to different IDs may be returned out of order; responses
-// to the same ID are always in order (AXI4 ordering rule).
+//   m_reorder : responses to different IDs may be returned out of order (same ID: in order)
+//   m_r_ilv   : R beats of different IDs are interleaved beat by beat (AXI A5.3); the bursts
+//               of one ID are still returned whole and in order
+// Responses: OKAY, the error regions of nic_pkg (SLVERR, per-beat SLVERR, target DECERR),
+// and EXOKAY from an exclusive-access monitor (AXI A7.2):
+//   - an exclusive read of a legal exclusive shape (<= 16 beats, power-of-two total of at
+//     most 128 bytes, address aligned to the total) records a reservation for its
+//     manager-side ID and answers EXOKAY on every beat; any other exclusive read is a
+//     normal read (OKAY);
+//   - an exclusive write answers EXOKAY and updates memory only if a reservation with the
+//     same ID, address, length and size is intact; otherwise OKAY and no update. Either way
+//     the ID's reservation is then cleared;
+//   - any successful write to a reserved byte clears that reservation.
 class nic_responder extends uvm_component;
   `uvm_component_utils(nic_responder)
   nic_vif_t    vif;
@@ -220,8 +275,8 @@ class nic_responder extends uvm_component;
   nic_mem      mem;
   int          port;
 
-  typedef struct { bit [17:0] id; bit [39:0] addr; bit [7:0] len; bit [2:0] size; bit [1:0] burst;
-                   int unsigned due; int beat; } req_t;
+  typedef struct { bit [17:0] id; bit [39:0] addr; bit [7:0] len; bit [2:0] size; bit [1:0] burst; bit lock;
+                   int unsigned due; int beat; bit xok; bit [1:0] resp; } req_t;
   req_t aw_q[$];          // accepted AW waiting for W beats
   req_t b_q[$];           // complete writes waiting for B
   req_t r_q[$];           // reads waiting for / in R
@@ -230,25 +285,60 @@ class nic_responder extends uvm_component;
   int unsigned r_gap;
   bit          r_hold;
 
+  typedef struct { bit [39:0] lo; bit [39:0] hi; bit [7:0] len; bit [2:0] size; } resv_t;
+  resv_t resv [bit [17:0]];   // exclusive reservations by manager-side ID
+  int unsigned n_exokay_w, n_exokay_r, n_xfail;
+
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
   typedef struct { bit [511:0] data; bit [63:0] strb; bit last; } wbeat_t;
   wbeat_t w_buf[$];       // W beats accepted before their AW (legal in AXI4)
 
-  function void flush(); aw_q.delete(); b_q.delete(); r_q.delete(); w_buf.delete(); r_cur = -1; b_cur = -1; r_gap = 0; endfunction
+  function void flush();
+    aw_q.delete(); b_q.delete(); r_q.delete(); w_buf.delete(); resv.delete(); r_cur = -1; b_cur = -1; r_gap = 0;
+  endfunction
+
+  static function bit excl_shape(bit [39:0] a, bit [7:0] len, bit [2:0] size);
+    longint unsigned tot = (longint'(len) + 1) << size;
+    return len < 16 && tot <= 128 && (tot & (tot - 1)) == 0 && (a % tot) == 0;
+  endfunction
+
+  function bit resv_match(req_t r);
+    return resv.exists(r.id) && resv[r.id].lo == r.addr && resv[r.id].len == r.len && resv[r.id].size == r.size;
+  endfunction
+
+  // A successful write to [lo, lo+cnt) clears every reservation it overlaps.
+  function void resv_snoop(bit [39:0] lo, int cnt);
+    bit [17:0] kill[$];
+    foreach (resv[id]) if (lo < resv[id].hi && lo + cnt > resv[id].lo) kill.push_back(id);
+    foreach (kill[i]) resv.delete(kill[i]);
+  endfunction
 
   // One W beat applied to the oldest accepted AW: strobes must stay inside the beat's valid
   // bytes (CHK-M-WSTRB) and WLAST must mark exactly the last beat (CHK-M-WLAST).
   function void apply_w(wbeat_t w);
     bit [39:0] first; int cnt;
+    bit do_wr;
+    if (aw_q[0].beat == 0) begin
+      // Response decided once, at the first beat: error regions first, then exclusive.
+      aw_q[0].resp = tgt_b_resp(aw_q[0].addr);
+      if (aw_q[0].resp == 2'b00 && aw_q[0].lock) begin
+        aw_q[0].xok = resv_match(aw_q[0]);
+        aw_q[0].resp = aw_q[0].xok ? 2'b01 : 2'b00;
+        if (aw_q[0].xok) n_exokay_w++; else n_xfail++;
+        resv.delete(aw_q[0].id);
+      end
+    end
+    do_wr = (aw_q[0].resp == 2'b00 && !aw_q[0].lock) || aw_q[0].resp == 2'b01;
     beat_bytes(aw_q[0].addr, aw_q[0].len, aw_q[0].size, aw_q[0].burst, aw_q[0].beat, first, cnt);
     for (int k = 0; k < M_BYTES; k++) if (w.strb[k]) begin
       bit [39:0] a = {first[39:6], 6'd0} + k;
       if (a < first || a >= first + cnt)
         `uvm_error("CHK-M-WSTRB", $sformatf("M%0d: WSTRB lane %0d is outside the valid bytes of beat %0d (addr %010h, %0d bytes)",
                    port, k, aw_q[0].beat, first, cnt))
-      else if (!slverr_addr(aw_q[0].addr)) mem.wr(a, w.data[k*8 +: 8]);
+      else if (do_wr) mem.wr(a, w.data[k*8 +: 8]);
     end
+    if (do_wr && w.strb != 0) resv_snoop(first, cnt);
     if (w.last != (aw_q[0].beat == aw_q[0].len))
       `uvm_error("CHK-M-WLAST", $sformatf("M%0d: WLAST=%0b on beat %0d of a %0d-beat burst (id %0h)", port, w.last,
                  aw_q[0].beat, aw_q[0].len + 1, aw_q[0].id))
@@ -263,6 +353,10 @@ class nic_responder extends uvm_component;
   function void check_phase(uvm_phase phase);
     if (w_buf.size())
       `uvm_error("CHK-M-W-ORPHAN", $sformatf("M%0d: %0d W beats were never matched to an AW", port, w_buf.size()))
+  endfunction
+
+  function void report_phase(uvm_phase phase);
+    `uvm_info("RSP", $sformatf("M%0d: exclusive EXOKAY writes=%0d reads=%0d refused writes=%0d", port, n_exokay_w, n_exokay_r, n_xfail), UVM_LOW)
   endfunction
 
   function bit coin(); return $urandom_range(1, 100) <= cfg.m_ready_pct; endfunction
@@ -284,7 +378,7 @@ class nic_responder extends uvm_component;
     vif.awready = 0; vif.wready = 0; vif.arready = 0; vif.bvalid = 0; vif.rvalid = 0;
     forever begin
       // Snapshot at the falling edge: the values the coming rising edge captures (see top of file).
-      bit s_rst, aw_hs, ar_hs, w_hs, b_hs, r_hs, s_wlast;
+      bit s_rst, aw_hs, ar_hs, w_hs, b_hs, r_hs, s_wlast, s_awlock, s_arlock;
       bit [17:0] s_awid, s_arid;
       bit [39:0] s_awaddr, s_araddr;
       bit [7:0] s_awlen, s_arlen;
@@ -297,17 +391,25 @@ class nic_responder extends uvm_component;
       aw_hs = vif.awvalid && vif.awready; ar_hs = vif.arvalid && vif.arready; w_hs = vif.wvalid && vif.wready;
       b_hs  = vif.bvalid && vif.bready;   r_hs  = vif.rvalid && vif.rready;
       r_hold = vif.rvalid && !vif.rready;   // beat presented but not taken at this edge: hold it
-      s_awid = vif.awid; s_awaddr = vif.awaddr; s_awlen = vif.awlen; s_awsize = vif.awsize; s_awburst = vif.awburst;
-      s_arid = vif.arid; s_araddr = vif.araddr; s_arlen = vif.arlen; s_arsize = vif.arsize; s_arburst = vif.arburst;
+      s_awid = vif.awid; s_awaddr = vif.awaddr; s_awlen = vif.awlen; s_awsize = vif.awsize; s_awburst = vif.awburst; s_awlock = vif.awlock;
+      s_arid = vif.arid; s_araddr = vif.araddr; s_arlen = vif.arlen; s_arsize = vif.arsize; s_arburst = vif.arburst; s_arlock = vif.arlock;
       s_wdata = vif.wdata; s_wstrb = vif.wstrb; s_wlast = vif.wlast;
       @(posedge vif.clk);
       if (s_rst) begin flush(); #1; vif.awready = 0; vif.wready = 0; vif.arready = 0; vif.bvalid = 0; vif.rvalid = 0; continue; end
       // ---- handshakes at this edge ----
       if (aw_hs)
-        aw_q.push_back('{id: s_awid, addr: s_awaddr, len: s_awlen, size: s_awsize, burst: s_awburst, due: 0, beat: 0});
-      if (ar_hs)
-        r_q.push_back('{id: s_arid, addr: s_araddr, len: s_arlen, size: s_arsize, burst: s_arburst,
-                        due: vif.cycle + $urandom_range(0, cfg.m_lat_max), beat: 0});
+        aw_q.push_back('{id: s_awid, addr: s_awaddr, len: s_awlen, size: s_awsize, burst: s_awburst, lock: s_awlock,
+                         due: 0, beat: 0, xok: 0, resp: 0});
+      if (ar_hs) begin
+        req_t r = '{id: s_arid, addr: s_araddr, len: s_arlen, size: s_arsize, burst: s_arburst, lock: s_arlock,
+                    due: vif.cycle + $urandom_range(0, cfg.m_lat_max), beat: 0, xok: 0, resp: 0};
+        if (s_arlock && tgt_b_resp(s_araddr) == 2'b00 && excl_shape(s_araddr, s_arlen, s_arsize)) begin
+          longint unsigned tot = (longint'(s_arlen) + 1) << s_arsize;
+          resv[s_arid] = '{lo: s_araddr, hi: s_araddr + tot, len: s_arlen, size: s_arsize};
+          r.xok = 1; n_exokay_r++;
+        end
+        r_q.push_back(r);
+      end
       // AXI4 (A3.3.1) lets a manager send write data before its address, and the crossbar
       // does so: W beats wait in w_buf until their AW has been accepted (AW order, no
       // interleaving), then each beat is checked against that burst.
@@ -316,7 +418,10 @@ class nic_responder extends uvm_component;
       if (b_hs) begin b_q.delete(b_cur); b_cur = -1; end
       if (r_hs) begin
         if (r_q[r_cur].beat == r_q[r_cur].len) begin r_q.delete(r_cur); r_cur = -1; end
-        else r_q[r_cur].beat++;
+        else begin
+          r_q[r_cur].beat++;
+          if (cfg.m_r_ilv) r_cur = -1;       // re-pick: another ID's burst may take the next beat
+        end
         r_gap = $urandom_range(0, cfg.m_gap_max);
       end
       // ---- drive next cycle ----
@@ -324,7 +429,7 @@ class nic_responder extends uvm_component;
       vif.awready = coin(); vif.wready = coin(); vif.arready = coin();
       if (b_cur < 0) b_cur = pick(b_q);
       vif.bvalid = (b_cur >= 0);
-      if (b_cur >= 0) begin vif.bid = b_q[b_cur].id; vif.bresp = slverr_addr(b_q[b_cur].addr) ? 2'b10 : 2'b00; end
+      if (b_cur >= 0) begin vif.bid = b_q[b_cur].id; vif.bresp = b_q[b_cur].resp; end
       if (r_hold) ;                            // hold the current beat
       else if (r_gap > 0) begin r_gap--; vif.rvalid = 0; end
       else begin
@@ -333,8 +438,11 @@ class nic_responder extends uvm_component;
         if (r_cur >= 0) begin
           bit [39:0] first; int cnt;
           req_t r = r_q[r_cur];
+          bit [1:0] rr;
           beat_bytes(r.addr, r.len, r.size, r.burst, r.beat, first, cnt);
-          vif.rid = r.id; vif.rlast = (r.beat == r.len); vif.rresp = slverr_addr(r.addr) ? 2'b10 : 2'b00;
+          rr = tgt_r_resp(r.addr, first);
+          if (rr == 2'b00 && r.xok) rr = 2'b01;
+          vif.rid = r.id; vif.rlast = (r.beat == r.len); vif.rresp = rr;
           vif.rdata = {16{$urandom}};
           for (int k = 0; k < cnt; k++) begin
             bit [39:0] a = first + k;

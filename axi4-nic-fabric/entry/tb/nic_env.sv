@@ -40,6 +40,6 @@ class nic_env extends uvm_env;
     end
     sb.cfg = cfg; sb.mem = mem; sb.ctl = ctl;
     sb.done_ap.connect(cov.analysis_export);
-    cov.sb = sb;
+    cov.sb = sb; cov.cfg = cfg;
   endfunction
 endclass

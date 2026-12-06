@@ -17,9 +17,25 @@ package nic_pkg;
     return (a[39:38] == 2'b11) ? -1 : int'(a[39:38]);
   endfunction
 
-  // Responder error region (testbench convention, see nic_env_cfg): SLVERR
+  // Responder error regions (testbench convention, see nic_env_cfg), selected by addr[37:32]
+  // inside every manager window:
+  //   0x3F  SLVERR on B and on every R beat
+  //   0x3E  SLVERR on B; R beats alternate per 64-byte line (odd lines SLVERR): per-beat errors
+  //   0x3D  the target answers DECERR (a target-generated DECERR the fabric must pass through)
+  // Writes answered with an error never update memory.
+  localparam bit [5:0] RGN_SLVERR = 6'h3F, RGN_BEAT_SLVERR = 6'h3E, RGN_TGT_DECERR = 6'h3D;
   function automatic bit slverr_addr(bit [39:0] a);
-    return route(a) >= 0 && a[37:32] == 6'h3F;
+    return route(a) >= 0 && a[37:32] inside {RGN_SLVERR, RGN_BEAT_SLVERR};
+  endfunction
+  function automatic bit [1:0] tgt_b_resp(bit [39:0] a);
+    if (route(a) < 0) return 2'b11;
+    case (a[37:32]) RGN_SLVERR, RGN_BEAT_SLVERR: return 2'b10; RGN_TGT_DECERR: return 2'b11; default: return 2'b00; endcase
+  endfunction
+  // Response of one R beat: 'a' is the burst start address, 'beat_addr' the beat's first byte.
+  function automatic bit [1:0] tgt_r_resp(bit [39:0] a, bit [39:0] beat_addr);
+    if (route(a) < 0) return 2'b11;
+    case (a[37:32]) RGN_SLVERR: return 2'b10; RGN_BEAT_SLVERR: return beat_addr[6] ? 2'b10 : 2'b00;
+                    RGN_TGT_DECERR: return 2'b11; default: return 2'b00; endcase
   endfunction
 
   // AXI4 beat addressing (AMBA AXI A3.4.1). For beat n of a burst, returns the address of
