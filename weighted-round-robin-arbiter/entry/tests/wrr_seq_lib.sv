@@ -24,7 +24,14 @@ class wrr_base_seq extends uvm_sequence #(wrr_item);
   endtask
 
   // Write one priority without requests or acks (pure sideband cycle).
+  // Note: with req = 0 the cycle is also a refill, so every credit becomes prio + 1.
   task set_prio(int unsigned id, int unsigned p); cyc('0, ACK_NONE, 1, 1, id, p); endtask
+  // Write one priority while a grant to `holder` is shown and not accepted: no refill and no
+  // credit change (MAS §6.2), so credits keep their reset value of 1 (MAS §17 premise).
+  task set_prio_held(int unsigned id, int unsigned p, int unsigned holder = 3);
+    bit [N-1:0] r = '0; r[holder] = 1'b1;
+    cyc(r, ACK_NONE, 1, 1, id, p);
+  endtask
   task do_reset(int unsigned n = 1);              cyc('0, ACK_NONE, n, 0, 0, 0, 1);  endtask
   task drain();                                   cyc('0, ACK_NONE, 4);              endtask
 endclass
@@ -35,16 +42,18 @@ class wrr_smoke_seq extends wrr_base_seq;
   `uvm_object_utils(wrr_smoke_seq)
   function new(string name = "wrr_smoke_seq"); super.new(name); endfunction
   task body();
-    // Scenario A: prio #0..#2 = 4, credits 1 after reset, req = 0110.
+    // Scenario A: prio #0..#2 = 4, credits 1 after reset, req = 0110. The writes happen while
+    // a grant to #3 is held, so no refill runs and every credit is still 1. #3 is never
+    // accepted, so the pointer stays 0.
     do_reset(1);
-    set_prio(0, 4); set_prio(1, 4); set_prio(2, 4);
+    set_prio_held(0, 4); set_prio_held(1, 4); set_prio_held(2, 4);
     cyc(4'b0110, ACK_NONE);       // #1 shown, not accepted -> held
     cyc(4'b0110, ACK_IF_GNT, 2);  // #1 accepted, then #2 accepted
-    cyc(4'b0110, ACK_NONE);       // no eligible requestor -> refill (credits 5)
+    cyc(4'b0110, ACK_NONE);       // #1 and #2 spent their single credit: no eligible requestor -> refill (credits 5)
     cyc(4'b0110, ACK_IF_GNT, 10); // cycle restarts with #1, weighted 5:5
     // Scenario B: prio 2,2,2 ; req 0101 ; mid-stream update of #2 to 8.
     do_reset(1);
-    set_prio(0, 2); set_prio(1, 2); set_prio(2, 2);
+    set_prio_held(0, 2); set_prio_held(1, 2); set_prio_held(2, 2);   // credits stay 1
     cyc(4'b0101, ACK_NONE);
     cyc(4'b0101, ACK_NONE, 1, 1, 2, 8);
     cyc(4'b0101, ACK_IF_GNT, 12);
@@ -300,31 +309,38 @@ class wrr_random_seq extends wrr_base_seq;
   endtask
 endclass
 
-// TS-09: directed worst-case wait (REQ-LIVE-01, MAS §4.1 zero-starvation, §6.2, §6.3,
-// §14.2). Every requestor gets the maximum weight (CREDIT_MAX credits). Requestor 0 then
-// spends all of its credits alone, leaving the pointer at 1. Then everybody requests. #0
-// must wait while #1..#N-1 spend (N-1)*CREDIT_MAX credits, then one refill cycle, then it
-// is granted at once (the pointer is back at 0). The scoreboard requires the longest wait to
-// equal exactly WORST_WAIT = (N-1)*CREDIT_MAX + 1 progressing cycles (CHK-WORST-WAIT).
-// A_LIVE / CHK-STARVE check it against the derived bound STARVE_BOUND.
+// TS-09: the tight worst-case wait (testplan §1.2), victim = requestor 0, every weight at
+// PRIO_MAX so every credit is CREDIT_MAX:
+//   1. #0 spends all its credits alone                      -> pointer 1, #0 has no credit
+//   2. all but #1 request: #2..#N-1 spend (N-2)*CREDIT_MAX credits while #0 waits
+//   3. #1 joins and spends CREDIT_MAX credits               -> last winner #1, pointer 2
+//   4. refill (pointer stays at 2, AMB-02)
+//   5. #2..#N-1 are granted once each (N-2 grants), then #0.
+// #0 waits (N-1)*CREDIT_MAX + 1 + (N-2) = STARVE_BOUND progressing cycles, which
+// CHK-WORST-WAIT requires exactly. The second pass inserts 0..2 stalled (ack = 0) cycles
+// before every progressing cycle: hold cycles are not progress and must not count.
 class wrr_worst_wait_seq extends wrr_base_seq;
   `uvm_object_utils(wrr_worst_wait_seq)
   function new(string name = "wrr_worst_wait_seq"); super.new(name); endfunction
-  task body();
-    do_reset(1);
-    for (int i = 0; i < N; i++) set_prio(i, PRIO_MAX);   // idle refills: every credit = CREDIT_MAX
-    drain();
-    cyc(1, ACK_IF_GNT, CREDIT_MAX);                      // #0 spends all credits, pointer -> 1
-    cyc('1, ACK_IF_GNT, (N - 1) * CREDIT_MAX + 1 + 2 * N);
-    // repeat with back-pressure stalls: hold cycles are not progress and must not count
-    do_reset(1);
-    for (int i = 0; i < N; i++) set_prio(i, PRIO_MAX);
-    drain();
-    cyc(1, ACK_IF_GNT, CREDIT_MAX);
-    repeat ((N - 1) * CREDIT_MAX + 1 + 2 * N) begin
-      cyc('1, ACK_NONE, $urandom_range(0, 2));           // 0..2 stalled cycles (n = 0 drives nothing)
-      cyc('1, ACK_IF_GNT, 1);
+  // n progressing (acked or refill) cycles with request vector r, optionally with stalls
+  task prog(bit [N-1:0] r, int unsigned n, bit stall);
+    if (!stall) begin cyc(r, ACK_IF_GNT, n); return; end
+    repeat (n) begin
+      cyc(r, ACK_NONE, $urandom_range(0, 2));      // 0..2 stalled cycles (n = 0 drives nothing)
+      cyc(r, ACK_IF_GNT, 1);
     end
-    drain();
+  endtask
+  task body();
+    bit [N-1:0] all_but_1 = '1;
+    all_but_1[1] = 1'b0;
+    for (int pass = 0; pass < 2; pass++) begin
+      do_reset(1);
+      for (int i = 0; i < N; i++) set_prio(i, PRIO_MAX);   // idle refills: every credit = CREDIT_MAX
+      drain();
+      prog(1, CREDIT_MAX, pass);                            // step 1
+      prog(all_but_1, (N - 2) * CREDIT_MAX, pass);          // step 2
+      prog('1, CREDIT_MAX + 1 + (N - 2) + 1 + N, pass);     // steps 3-5, then #0's grant and a margin
+      drain();
+    end
   endtask
 endclass

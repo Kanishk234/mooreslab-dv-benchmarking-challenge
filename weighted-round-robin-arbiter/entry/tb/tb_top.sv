@@ -7,7 +7,7 @@ module tb_top;
   import wrr_test_pkg::*;
 
   logic clk = 1'b0;
-  always #5 clk = ~clk;   // single clock domain (MAS §10.1)
+  always #(wrr_pkg::TCLK_NS / 2.0) clk = ~clk;   // single clock domain (MAS §10.1)
 
   wrr_if #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) vif (clk);
 

@@ -2,7 +2,7 @@
 //
 // Sampled once per clock from the predictor's wrr_pred_item, which carries the pins and
 // the model context (pointer before the edge, model credit of the requestor the DUT
-// actually granted, and so on). COV-* IDs are referenced from testplan.md §6.
+// actually granted, and so on). COV-* IDs are listed per group in testplan.md §6 (column "COV IDs").
 //
 // Design rules for this model:
 //  * Every bin edge derives from N, PRIORITY_W or the package bounds (CREDIT_MAX,
@@ -138,12 +138,15 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
   cp_acked: coverpoint acked;
   // COV-GNT-PRIOxREL: weight class against round position, folded (code = prio_class*8 + rel)
   // so that only reachable cells exist: prio 0 has a single credit, prio > 0 has
-  // first/mid/last. mid_round needs prio >= 2, so the low class assumes PRIORITY_W >= 3.
+  // first/mid/last. mid_round needs prio >= 2. At PRIORITY_W = 2 the low class is prio 1
+  // only (two credits: first and last), so low_mid is removed there by ignore_bins
+  // low_mid_pw2; at PRIORITY_W >= 3 that ignore set holds a code that is never sampled.
   cp_prio_rel: coverpoint prio_rel {
     bins zero_single  = {0*8 + CR_SINGLE};
     bins low_first    = {1*8 + CR_FULL};  bins low_mid  = {1*8 + CR_PARTIAL}; bins low_last  = {1*8 + CR_LAST};
     bins high_first   = {2*8 + CR_FULL};  bins high_mid = {2*8 + CR_PARTIAL}; bins high_last = {2*8 + CR_LAST};
     bins max_first    = {3*8 + CR_FULL};  bins max_mid  = {3*8 + CR_PARTIAL}; bins max_last  = {3*8 + CR_LAST};
+    ignore_bins low_mid_pw2 = {(PRIORITY_W < 3) ? 1*8 + CR_PARTIAL : 1023};
   }
   x_gid_acked: cross cp_gid, cp_acked;        // every requestor both accepted and held
   // COV-GNT-REQ: the requestor the DUT granted was requesting (MAS §6.3, REQ-GNT-03).
@@ -217,7 +220,8 @@ covergroup wrr_wait_cg with function sample(int unsigned id, int unsigned wait_l
     bins immediate    = {0};
     bins within_pass  = {[1:N-1]};                               // inside one pointer pass
     bins within_round = {[N:(N-1)*CREDIT_MAX]};                  // other requestors spending credits
-    bins worst_case   = {[(N-1)*CREDIT_MAX+1:STARVE_BOUND]};     // refill needed first (TS-09)
+    bins worst_case   = {[(N-1)*CREDIT_MAX+1:STARVE_BOUND-1]};   // refill needed first
+    bins at_bound     = {STARVE_BOUND};                          // the tight worst case itself (TS-09)
     illegal_bins starved = {[STARVE_BOUND+1:$]};
   }
   // COV-WAIT-WHO: waits seen by low- and high-numbered requestors, so the bound is not

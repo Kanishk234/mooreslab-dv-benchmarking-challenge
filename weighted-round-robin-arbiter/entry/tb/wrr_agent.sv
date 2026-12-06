@@ -29,8 +29,10 @@ class wrr_driver extends uvm_driver #(wrr_item);
     end
   endtask
 
-  // One clock: inputs change 1 ns after the edge; the responder reads the settled
-  // combinational grant at +4 ns and drives ack for this same cycle.
+  // One clock: inputs change 1 ns after the edge (drv_cb skew); the responder reads the
+  // settled combinational grant at +ACK_DLY_NS and drives ack for this same cycle.
+  // (ack is driven per item cycle; between items the driver blocks in get_next_item and ack
+  // keeps its last value, which only matters if a sequence stalls mid-run, which none do.)
   task drive_cycle(bit r, bit [N-1:0] rq, bit upt, bit [ID_BITS-1:0] id, bit [PRIORITY_W-1:0] p,
                    wrr_ack_mode_e am, int unsigned pct, bit glitch);
     @(vif.drv_cb);
@@ -39,7 +41,7 @@ class wrr_driver extends uvm_driver #(wrr_item);
     vif.drv_cb.prio_upt <= upt;
     vif.drv_cb.prio_id  <= id;
     vif.drv_cb.prio     <= p;
-    #4;
+    #(ACK_DLY_NS);
     case (am)
       ACK_IF_GNT: vif.ack = |vif.gnt_w;
       ACK_NONE:   vif.ack = 1'b0;
@@ -51,7 +53,7 @@ class wrr_driver extends uvm_driver #(wrr_item);
       // never sees it; any state change it causes is a bug. The pulse ends by restoring the
       // commanded level r, and is skipped when a real reset is commanded (it would be a no-op
       // and must never cancel the commanded reset).
-      vif.rst = 1'b1; #2; vif.rst = r;
+      vif.rst = 1'b1; #(GLITCH_NS); vif.rst = r;
     end
   endtask
 endclass

@@ -52,13 +52,15 @@ endclass
 
 class wrr_cycle_item extends uvm_object;
   int unsigned           cycle;
-  bit                    rst;
+  // All pin copies are 4-state so X/Z on any input survives into the item (A_KNOWN_IN covers
+  // inputs at the SVA level; CHK-GNT-X checks the outputs here).
+  logic                  rst;
   bit                    rst_glitch;   // rst rose and fell inside the cycle ending at this edge (wrr_if detector)
-  bit [N-1:0]            req;
-  bit                    ack;
-  bit                    prio_upt;
-  bit [ID_BITS-1:0]      prio_id;
-  bit [PRIORITY_W-1:0]   prio;
+  logic [N-1:0]          req;
+  logic                  ack;
+  logic                  prio_upt;
+  logic [ID_BITS-1:0]    prio_id;
+  logic [PRIORITY_W-1:0] prio;
   logic [N-1:0]          gnt_w;        // 4-state on purpose: the scoreboard checks for X/Z (CHK-GNT-X)
   logic [ID_BITS-1:0]    gnt_id;
   `uvm_object_utils(wrr_cycle_item)

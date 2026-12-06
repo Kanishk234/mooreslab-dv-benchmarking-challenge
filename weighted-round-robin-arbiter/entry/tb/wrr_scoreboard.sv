@@ -9,11 +9,18 @@
 //                  that requested and was acked continuously receives exactly
 //                  prio+1 grants (MAS §14.2 "number of grants proportional to its
 //                  priority weight"; credits = prio + 1). Checked on every refill.
+//                  Held (unaccepted) grants do not exempt a round: a steady requestor stays
+//                  eligible until its credits are spent, and credits change only on ack or
+//                  refill (MAS §6.2), so it gets exactly prio+1 grants under any ack pattern.
+//                  Only the requestor itself dropping req, a priority write to it, or a reset
+//                  exempts it.
 //   CHK-STARVE     no requestor waits more than STARVE_LIMIT cycles with req held
 //                  high while acks keep being given (MAS §4.1 zero-starvation)
 //   CHK-WORST-WAIT the longest wait observed equals cfg.expect_max_wait (directed TS-09, which
 //                  builds the MAS worst case); the value is always reported
 //   CHK-NONVACUOUS at least cfg.min_grants acked grants were checked
+//   CHK-DRAIN      at end of test (every sequence ends with drain(): req = 0) no requestor is
+//                  still waiting and no grant is still shown; the last item was observed
 class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   `uvm_component_utils(wrr_scoreboard)
   wrr_env_cfg cfg;
@@ -27,6 +34,8 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   bit                 round_valid;
   int unsigned        wait_cycles  [N];
   int unsigned        max_wait, max_wait_id;
+  bit [N-1:0]         last_gnt_w;         // CHK-DRAIN: state of the last observed cycle
+  bit                 last_rst;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -46,6 +55,7 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   function void write(wrr_pred_item p);
     wrr_cycle_item t = p.obs;
     n_cycles++;
+    last_gnt_w = t.gnt_w; last_rst = t.rst;
 
     // ---------------- CHK-GNT-X (outputs known out of reset; compares below assume 0/1)
     if (!t.rst && $isunknown({t.gnt_w, t.gnt_id})) begin
@@ -72,7 +82,6 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
     if (round_valid) begin
       foreach (round_steady[i]) if (!t.req[i] || (t.prio_upt && t.prio_id == i)) round_steady[i] = 0;
       if (t.gnt_w != 0 && t.ack) round_grants[t.gnt_id]++;
-      if (t.gnt_w != 0 && !t.ack) foreach (round_steady[i]) round_steady[i] = 0; // back-pressure: skip this round
     end
     if (t.gnt_w == 0) begin   // refill edge: close the previous round, open a new one
       n_refills++;
@@ -109,6 +118,15 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
                                              max_wait, max_wait_id, cfg.expect_max_wait, STARVE_BOUND))
     if (n_grants_acked < cfg.min_grants)
       `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d acked grants checked, test requires >= %0d", n_grants_acked, cfg.min_grants))
+    // CHK-DRAIN: nothing pending at end of test
+    if (n_cycles == 0)
+      `uvm_error("CHK-DRAIN", "no cycle was observed")
+    else if (!last_rst) begin
+      if (last_gnt_w != 0)
+        `uvm_error("CHK-DRAIN", $sformatf("grant gnt_w=%h still shown at end of test (sequence did not drain)", last_gnt_w))
+      foreach (wait_cycles[i]) if (wait_cycles[i] != 0)
+        `uvm_error("CHK-DRAIN", $sformatf("requestor %0d still waiting at end of test (%0d progressing cycles)", i, wait_cycles[i]))
+    end
     if (cfg.min_fair_checks && n_fair_checks < cfg.min_fair_checks)
       `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d fairness rounds checked, test requires >= %0d", n_fair_checks, cfg.min_fair_checks))
   endfunction

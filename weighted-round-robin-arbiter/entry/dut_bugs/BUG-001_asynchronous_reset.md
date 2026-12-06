@@ -27,7 +27,7 @@ bash scripts/run.sh wrr_random_glitch_test 1 baseline   # fails
 bash scripts/build.sh dut_bugs/fixed_rtl fixed && bash scripts/run.sh wrr_reset_test 1 fixed
 ```
 
-Stimulus (TS-06 glitch phase, `wrr_reset_seq`): requests held, ack follows the grant, and at +5 ns into one cycle `rst` is driven high for 2 ns and released. No rising clock edge samples `rst = 1`.
+Stimulus (TS-06 glitch phase, `wrr_reset_seq`): requests held, ack follows the grant, and at +4 ns into one cycle (right after the ack decision) `rst` is driven high for 2 ns and released at +6 ns. No rising clock edge samples `rst = 1`.
 
 ## Expected vs actual (seed 1, `wrr_reset_test`)
 

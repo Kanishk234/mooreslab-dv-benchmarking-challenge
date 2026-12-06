@@ -7,9 +7,11 @@
 //   * ack accepts the grant shown in the same cycle; credits/pointer update at the edge.
 //
 // Driver timing: req/prio*/rst change 1 ns after the edge (drv_cb). The ack responder
-// looks at the settled grant 4 ns after the edge and drives ack for that same cycle
-// (a consumer can only accept a grant it has seen). Monitors sample all pins in the
-// preponed region of the next edge (#1step): exactly what the DUT flops capture.
+// looks at the settled grant ACK_DLY_NS (wrr_pkg) after the edge and drives ack for that
+// same cycle (a consumer can only accept a grant it has seen). The monitor reads the pins
+// at the rising edge in the active region, before the DUT's NBA updates and >= 1 ns before
+// any testbench drive, i.e. the values the DUT flops capture (equivalent to a #1step
+// clocking input; mon_cb is kept but not used, see README "Simulator notes").
 `timescale 1ns/1ps
 interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
                    parameter int ID_BITS = $clog2(N)) (input logic clk);

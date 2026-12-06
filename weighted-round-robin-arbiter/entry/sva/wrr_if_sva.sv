@@ -29,7 +29,7 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // other N-1 requestors spend at most CREDIT_MAX credits each. Then comes one refill
   // cycle (MAS §6.2, §12.2 "credit refill: 2"). Then the pointer reaches the requestor
   // within N-1 grants (MAS §6.3, §14.2 "no starvation due to pointer advancement").
-  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 1);
+  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 2);   // = wrr_pkg::STARVE_BOUND, testplan §1.2
 
   // lowest set bit of req: the winner when the pointer is 0 and every credit is non-zero
   wire [N-1:0] req_lsb = req & (~req + 1'b1);
@@ -60,9 +60,10 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   //   Spec:   MAS §5 rst; REQ-GNT-04
   //   How:    !$isunknown(rst) at every edge, no gating
   //   Fail:   X/Z on rst
-  //   Cover:  (unconditional; exercised every cycle)
+  //   Cover:  C_RST_KNOWN_HI (the check sampled rst = 1, i.e. it ran during a real reset)
   A_KNOWN_RST: assert property (@(posedge clk) !$isunknown(rst))
     else begin wrr_sva_pkg::sva_fail(); $error("%m: A_KNOWN_RST: rst=%b", $sampled(rst)); end
+  C_RST_KNOWN_HI: cover property (@(posedge clk) rst === 1'b1) wrr_sva_pkg::sva_hit("C_RST_KNOWN_HI");
   // A_KNOWN_IN
   //   Intent: requests and handshakes are known out of reset
   //   Spec:   MAS §5; REQ-GNT-04 (environment side)

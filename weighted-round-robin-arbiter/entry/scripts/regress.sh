@@ -46,10 +46,16 @@ for pw in $PW_CONFIGS; do
 done
 if command -v iverilog > /dev/null; then
   if bash "$ENTRY/scripts/run_x4.sh" "$RTL_DIR" > /dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-10:x4state"); fi
+  # TS-10 negative control (always on the fixed RTL with the pointer reset removed): exit 0 = caught
+  if bash "$ENTRY/scripts/run_x4.sh" --negative > /dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-10:x4state-negative"); fi
 else
   echo "TS-10 skipped: iverilog not on PATH"
 fi
+# TS-11 parameter negatives: illegal configurations must be rejected by CHK-PARAM (exit 0 = all rejected)
+if [[ "${NEGATIVES:-1}" == 1 ]]; then
+  if bash "$ENTRY/scripts/param_neg.sh" "$RTL_DIR"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-11:param_neg"); fi
+fi
 echo "=================================================="
-echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 +TS-10 : $pass passed, $fail failed"
+echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 +TS-10(+neg) +TS-11 : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
 [[ $fail -eq 0 ]]

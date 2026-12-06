@@ -99,7 +99,7 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
 
   // WB_PTR_HOLD
   //   Intent: without an acked grant the pointer does not move
-  //   Spec:   MAS §6.2/§6.3; REQ-CRD-02; AMB-02 (open, implementation choice)
+  //   Spec:   MAS §6.2/§6.3; REQ-CRD-02; AMB-02 (closed, DV decision: the pointer moves only on an accepted grant)
   //   How:    !rst && !(grant && ack) |=> pointer_r == past(pointer_r)
   //   Fail:   pointer moved on a hold or refill cycle
   //   Cover:  WC_GNT_HOLD[i], WC_NO_ELIG_REQ

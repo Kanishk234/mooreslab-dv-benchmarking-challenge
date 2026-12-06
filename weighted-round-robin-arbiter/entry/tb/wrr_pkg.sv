@@ -24,8 +24,19 @@ package wrr_pkg;
   localparam int PRIO_MAX   = 2 ** PRIORITY_W - 1;
   // Worst-case wait (progressing cycles) of a requestor that holds req high, derived in
   // testplan.md §1.2 from MAS §6.2/§6.3: (N-1) other requestors spend at most CREDIT_MAX
-  // credits each, then one refill cycle, then at most N-1 grants before the pointer reaches it.
-  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 1);
+  // credits each, then one refill cycle, then at most N-2 grants before the pointer reaches
+  // it (the pointer sits just past the last pre-refill winner j != i, so only the N-2
+  // requestors other than i and j can lie between). The bound is tight: TS-09 reaches it.
+  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 2);
+
+  // Bench timing (ns). The clock period and every driver delay come from here, so a
+  // different period needs one edit. Constraint: drv_cb output skew (1 ns) < ACK_DLY_NS and
+  // ACK_DLY_NS + GLITCH_NS < TCLK_NS, so no drive and no glitch pulse ever covers an edge.
+  localparam int TCLK_NS    = 10;
+  localparam int ACK_DLY_NS = 4;    // responder reads the settled combinational grant here
+  localparam int GLITCH_NS  = 2;    // width of the between-edge reset pulse (TS-06, TS-08b)
+  initial if (!(1 < ACK_DLY_NS && ACK_DLY_NS + GLITCH_NS < TCLK_NS))
+    $fatal(1, "wrr_pkg: bench timing constants violate 1 < ACK_DLY_NS and ACK_DLY_NS + GLITCH_NS < TCLK_NS");
 
   // SVA failure / cover-hit counters live in tb/wrr_sva_pkg.sv (UVM-free).
 

@@ -6,7 +6,7 @@ It contains:
 - fairness and starvation checkers that work from the pins only, independent of the predictor;
 - port-level SVA (work conservation, per-requestor bounded liveness, X checks), plus white-box SVA bound to the debug-visible state the MAS names (§14.1): first-eligible selection, no grant-free cycle while eligible, a live synchronous-reset check;
 - functional coverage in seven covergroups, with bins derived from N/PRIORITY_W, plus transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage;
-- 10 tests, run in five DUT configurations (N = 4, 8, 16, 32, 64);
+- 10 tests, run in seven DUT configurations (N = 4, 8, 16, 32, 64 at PRIORITY_W = 4, plus PRIORITY_W = 2 and 5 at N = 8);
 - one confirmed RTL bug.
 
 Document map: `testplan.md` holds the requirement → test → check → coverage traceability and the spec ambiguities. `dut_bugs/` holds the bug report and a reference-fixed RTL copy.

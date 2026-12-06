@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # TS-11 (negative): illegal DUT parameterisations must be rejected by CHK-PARAM (tb_top.sv)
 # before any stimulus runs. Each case builds the bench and runs the smoke test; the case
-# passes when the run stops with a CHK-PARAM fatal.
+# passes only when all three hold: the run exits non-zero, the log reports CHK-PARAM, and
+# the log contains no TEST PASSED (no stimulus phase completed).
 #   N=12                     not a power of two (MAS §3, §15)
 #   PRIORITY_W=8, CREDIT_W=8 the largest refill 2^8 = 256 does not fit in CREDIT_W (MAS §6.2)
 #
@@ -14,11 +15,12 @@ check() {   # $1 tag, $2 defines
   if ! DEFINES="$2" bash "$ENTRY/scripts/build.sh" "$RTL_DIR" "$1" > /dev/null 2>&1; then
     echo "PARAM-NEG $1: build failed (counts as rejected only if CHK-PARAM is reported)"; fail=$((fail+1)); return
   fi
-  bash "$ENTRY/scripts/run.sh" wrr_smoke_test 1 "$1" > /dev/null 2>&1
-  if grep -aq "CHK-PARAM" "${BUILD_ROOT:-$ENTRY/build}/$1/logs/wrr_smoke_test_s1.log"; then
-    echo "PARAM-NEG $1: rejected by CHK-PARAM (expected)"; pass=$((pass+1))
+  bash "$ENTRY/scripts/run.sh" wrr_smoke_test 1 "$1" > /dev/null 2>&1; rc=$?
+  L="${BUILD_ROOT:-$ENTRY/build}/$1/logs/wrr_smoke_test_s1.log"
+  if [[ $rc -ne 0 ]] && grep -aq "CHK-PARAM" "$L" && ! grep -aq "TEST PASSED" "$L"; then
+    echo "PARAM-NEG $1: rejected by CHK-PARAM before any stimulus (rc=$rc, expected)"; pass=$((pass+1))
   else
-    echo "PARAM-NEG $1: NOT rejected"; fail=$((fail+1))
+    echo "PARAM-NEG $1: NOT rejected (rc=$rc)"; fail=$((fail+1))
   fi
 }
 check neg_n12  "+define+WRR_N=12"

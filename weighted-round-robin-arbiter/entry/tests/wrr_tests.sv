@@ -56,7 +56,11 @@ package wrr_test_pkg;
   endclass
 
   `WRR_TEST(wrr_smoke_test,        wrr_smoke_seq,        60,   5,  "hold refill_req upt_with_ack upt_hold reset_to_grant")   // TS-01
-  `WRR_TEST(wrr_weight_sweep_test, wrr_weight_sweep_seq, 2000, 64, "wrap prio_zero_grant prio_max_grant refill_req")  // TS-02
+  // TS-02 floor scales with PRIORITY_W: the sweep drives 2^PW weight settings x 12*(2^PW+1)
+  // saturated cycles; at least 3/4 of those cycles must be acked grants (lowest weight set
+  // {0,1,2,3} gives credits 1..4, i.e. 10 grants per 11 cycles). PW4: 2448, PW2: 180, PW5: 9504.
+  localparam int TS02_MIN_GRANTS = 9 * (2 ** PRIORITY_W) * (2 ** PRIORITY_W + 1);
+  `WRR_TEST(wrr_weight_sweep_test, wrr_weight_sweep_seq, TS02_MIN_GRANTS, 64, "wrap prio_zero_grant prio_max_grant refill_req")  // TS-02
   `WRR_TEST(wrr_saturate_test,     wrr_saturate_seq,     5000, 64, "all_req_grant prio_max_grant prio_zero_grant")  // TS-03
   `WRR_TEST(wrr_backpressure_test, wrr_backpressure_seq, 300,  0,  "hold long_hold hold_to_other")   // TS-04
   `WRR_TEST(wrr_prio_update_test,  wrr_prio_update_seq,  1000, 16, "upt_refill upt_hits_winner upt_with_ack")  // TS-05
@@ -64,15 +68,15 @@ package wrr_test_pkg;
   `WRR_TEST(wrr_corner_test,       wrr_corner_seq,       50,   0,  "ack_no_gnt wrap all_req_grant idle long_hold")   // TS-07
   `WRR_TEST(wrr_random_test,       wrr_random_seq,       1000, 0,  "hold refill_req reset upt_with_ack")   // TS-08
 
-  // TS-09: directed worst-case wait. CHK-WORST-WAIT requires the longest wait to be
-  // exactly (N-1)*CREDIT_MAX + 1 progressing cycles. That is the constructed case, and it
-  // lies within the derived bound STARVE_BOUND (A_LIVE, CHK-STARVE).
+  // TS-09: directed worst-case wait. CHK-WORST-WAIT requires the longest wait to equal
+  // STARVE_BOUND = (N-1)*CREDIT_MAX + 1 + (N-2) progressing cycles exactly, i.e. the derived
+  // bound is reached (tight) and never exceeded (A_LIVE, CHK-STARVE).
   class wrr_worst_wait_test extends wrr_base_test;
     `uvm_component_utils(wrr_worst_wait_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure(wrr_env_cfg c);
       c.min_grants      = 2 * (N - 1) * CREDIT_MAX;
-      c.expect_max_wait = (N - 1) * CREDIT_MAX + 1;
+      c.expect_max_wait = STARVE_BOUND;
       c.set_covers("worst_wait hold");
     endfunction
     function wrr_base_seq make_seq(); return wrr_worst_wait_seq::type_id::create("seq"); endfunction
