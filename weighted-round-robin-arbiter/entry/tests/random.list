@@ -1,3 +1,4 @@
-# Seeded random tests, N=32 (one run per seed in $SEEDS).
+# Seeded random tests (one run per seed in $SEEDS). regress.sh runs this list on N=32 and
+# on N=4 (the smallest MAS configuration), and once (seed 1) on N=8/16/64.
 wrr_random_test          # TS-08
 wrr_random_glitch_test   # TS-08b

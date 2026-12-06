@@ -46,10 +46,12 @@ class wrr_driver extends uvm_driver #(wrr_item);
       ACK_RANDOM: vif.ack = (|vif.gnt_w) && ($urandom_range(1, 100) <= pct);
       ACK_FORCE:  vif.ack = 1'b1;
     endcase
-    if (glitch) begin
+    if (glitch && !r) begin
       // A 2 ns reset pulse that covers no rising edge. A synchronous reset (MAS §10.2)
-      // never sees it; any state change it causes is a bug.
-      vif.rst = 1'b1; #2; vif.rst = 1'b0;
+      // never sees it; any state change it causes is a bug. The pulse ends by restoring the
+      // commanded level r, and is skipped when a real reset is commanded (it would be a no-op
+      // and must never cancel the commanded reset).
+      vif.rst = 1'b1; #2; vif.rst = r;
     end
   endtask
 endclass
@@ -87,8 +89,11 @@ class wrr_monitor extends uvm_monitor;
       t.prio_upt = vif.prio_upt;
       t.prio_id  = vif.prio_id;
       t.prio     = vif.prio;
-      t.gnt_w    = vif.gnt_w;
+      t.gnt_w    = vif.gnt_w;    // 4-state copy (wrr_cycle_item fields are logic)
       t.gnt_id   = vif.gnt_id;
+      // rst rose and fell inside the cycle that ends at this edge (wrr_if detector, read
+      // before the interface clears it in the NBA region of this edge)
+      t.rst_glitch = vif.rst_seen_hi && !vif.rst;
       ap.write(t);
     end
   endtask

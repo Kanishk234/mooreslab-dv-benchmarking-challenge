@@ -4,8 +4,9 @@ A self-checking SystemVerilog/UVM environment for the Moores Lab "weighted-round
 It contains:
 - a cycle-accurate credit/pointer/priority predictor with a per-cycle grant scoreboard;
 - fairness and starvation checkers that work from the pins only, independent of the predictor;
-- port-level SVA, plus white-box SVA bound to the debug-visible state the MAS names (§8.1);
-- functional coverage and 9 tests, run in two DUT configurations (N=32 and N=4);
+- port-level SVA (work conservation, per-requestor bounded liveness, X checks), plus white-box SVA bound to the debug-visible state the MAS names (§14.1): first-eligible selection, no grant-free cycle while eligible, a live synchronous-reset check;
+- functional coverage in seven covergroups, with bins derived from N/PRIORITY_W, plus transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage;
+- 10 tests, run in five DUT configurations (N = 4, 8, 16, 32, 64);
 - one confirmed RTL bug.
 
 Document map: `testplan.md` holds the requirement → test → check → coverage traceability and the spec ambiguities. `dut_bugs/` holds the bug report and a reference-fixed RTL copy.
@@ -14,21 +15,25 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 
 | Path | What it is |
 |---|---|
+| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`weighted_round_robin_mas.pdf`); every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities, environment, checks (CHK-*/A_*/WB_*), tests (TS-*), traceability, coverage, failure-mode table |
-| `tb/wrr_if.sv` | Pin interface plus cycle counter |
+| `tb/wrr_if.sv` | Pin interface, cycle counter, pin-level reset-glitch detector |
 | `tb/wrr_items.sv` | Stimulus item (requests, ack mode, priority update, reset, reset glitch) and per-cycle observation |
 | `tb/wrr_agent.sv` | Driver (with a reactive same-cycle ack responder), monitor, agent |
 | `tb/wrr_predictor.sv` | Reference model, written from the MAS only |
-| `tb/wrr_scoreboard.sv` | Per-cycle grant compare (CHK-GNT-W/ID), pin-only fairness (CHK-FAIR) and starvation (CHK-STARVE), non-vacuity floors |
-| `tb/wrr_env.sv`, `wrr_env_cfg.sv`, `wrr_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config, package (N and PRIORITY_W from `WRR_N` / `WRR_PRIORITY_W` defines), top, filelist |
+| `tb/wrr_scoreboard.sv` | Per-cycle grant compare (CHK-GNT-W/ID), X check (CHK-GNT-X), pin-only fairness (CHK-FAIR), starvation against the derived bound (CHK-STARVE), worst-case wait (CHK-WORST-WAIT), non-vacuity floors |
+| `tb/wrr_env.sv`, `wrr_env_cfg.sv`, `wrr_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config, package (N, PRIORITY_W, CREDIT_W from `WRR_N` / `WRR_PRIORITY_W` / `WRR_CREDIT_W`; STARVE_BOUND), top, filelist |
 | `sva/wrr_if_sva.sv` | Port assertions plus antecedent covers (instantiated in `tb_top`) |
 | `sva/wrr_wb_sva.sv` | Credit/pointer/priority bookkeeping assertions, `bind weighted_round_robin` |
-| `cov/wrr_coverage.sv` | Cycle / grant / priority-update covergroups |
-| `tests/wrr_seq_lib.sv`, `tests/wrr_tests.sv` | Sequences and tests (TS-01..TS-08b) |
-| `tests/directed.list`, `random.list`, `n4.list` | Regression lists |
+| `cov/wrr_coverage.sv` | Cycle, grant, priority, reset, hold, wait and refill covergroups; one `FCOV` line per group |
+| `tests/wrr_seq_lib.sv`, `tests/wrr_tests.sv` | Sequences and tests (TS-01..TS-09) |
+| `tests/x4state/wrr_x4_tb.sv`, `scripts/run_x4.sh` | TS-10: 4-state X/reset sign-off on Icarus Verilog 12, with a negative control |
+| `tb/wrr_sva_pkg.sv` | UVM-free SVA failure counter and per-cover hit counts (feeds the UVM verdict and the `SVA-COVER` lines) |
+| `tests/directed.list`, `random.list` | Regression lists (every list runs at every N) |
 | `dut_bugs/BUG-001_asynchronous_reset.md` | Confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (one line changed, marked `[FIX BUG-001]`). It shows the environment passes on a spec-correct DUT. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing on copies of `fixed_rtl` |
+| `scripts/param_neg.sh` | TS-11: illegal parameter sets must be rejected by CHK-PARAM |
 | `scripts/verilator_nba_loop_repro.sv` | Minimal reproduction of the simulator issue described below |
 
 ## Simulator and setup
@@ -43,7 +48,7 @@ export PATH=$HOME/oss-cad-suite/bin:$PATH            # verilator + z3
 export UVM_HOME=/path/to/uvm-core                     # git clone -b 2020.3.1 https://github.com/accellera-official/uvm-core
 ```
 
-Icarus Verilog cannot compile UVM, so this entry is Verilator-only locally. The source is standard IEEE 1800 and is meant for any UVM-capable simulator.
+Icarus Verilog 12.0 (`iverilog -g2012`, 4-state) runs TS-10 only; it cannot compile UVM, so the UVM suite is Verilator-only locally. The source is standard IEEE 1800 and is meant for any UVM-capable simulator.
 
 ## Pointing the testbench at the RTL
 
@@ -53,12 +58,12 @@ The DUT is read from the bundle's own filelist, `<RTL_DIR>/rtl.vf`. `RTL_DIR` de
 bash scripts/regress.sh /path/to/weighted-round-robin-arbiter/rtl baseline
 ```
 
-DUT configuration comes from `+define+WRR_N=<n>` / `+define+WRR_PRIORITY_W=<w>` through the `DEFINES` environment variable. The defaults are N=32, PRIORITY_W=4. `regress.sh` builds both N=32 and N=4.
+DUT configuration comes from `+define+WRR_N=<n>` / `+define+WRR_PRIORITY_W=<w>` through the `DEFINES` environment variable. The defaults are N=32, PRIORITY_W=4, CREDIT_W=8. `regress.sh` builds N = 32, 4, 8, 16 and 64 (`CONFIGS="32 4"` selects a subset).
 
 ### Verilator NBA-delay workaround
 The shipped RTL updates `credit_r[i]` with an intra-assignment-delayed non-blocking assignment (`<= #2`) inside a `for` loop.
 Verilator 5.049 executes that construct incorrectly: only the last loop index is written. `scripts/verilator_nba_loop_repro.sv` shows this in 20 lines.
-By default `build.sh` therefore compiles a **copy** of the RTL (`build/<TAG>/rtl_sim/`) with the `#2` removed. The delay is shorter than the clock period and nothing samples state between edges, so the logic under test is unchanged.
+By default `build.sh` therefore compiles a **copy** of the RTL (`build/<TAG>/rtl_sim/`) with the `#2` removed. The delay is shorter than the clock period, so the logic under test is unchanged. WB_SYNC_RST samples state 1 ps after a mid-cycle `rst` change. Delayed NBAs from the previous edge land at +2 ns, while `rst` changes at +1, +4 and +6 ns, so the check holds with or without the workaround.
 The source `RTL_DIR` is never modified. On a simulator without this issue, set `NBA_DELAY_WORKAROUND=0` to compile the RTL as shipped.
 
 ## Commands
@@ -67,9 +72,12 @@ The source `RTL_DIR` is never modified. On a simulator without this issue, set `
 bash scripts/build.sh  [RTL_DIR] [TAG]                 # -> build/<TAG>/simv
 DEFINES="+define+WRR_N=4" bash scripts/build.sh ../sample/rtl n4
 bash scripts/run.sh    TEST [SEED] [TAG] [+TRACE=n]    # one test; log in build/<TAG>/logs/TEST_sSEED.log
-bash scripts/regress.sh [RTL_DIR] [TAG]                # N=32 directed + random x SEEDS, then the N=4 list
+bash scripts/regress.sh [RTL_DIR] [TAG]                # N=32/4 x SEEDS, N=8/16/64 + PW=2/5@N8 seed 1, then TS-10
 SEEDS="1 2 3 4 5 6" bash scripts/regress.sh            # more seeds
 bash scripts/mutate.sh                                # fault injection on copies of dut_bugs/fixed_rtl
+bash scripts/run_x4.sh [RTL_DIR]                      # TS-10 4-state X/reset sign-off (Icarus Verilog 12)
+bash scripts/run_x4.sh --negative                     # TS-10 negative control: pointer reset removed, must fail
+bash scripts/param_neg.sh                             # TS-11 illegal parameters rejected by CHK-PARAM
 ```
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
@@ -78,14 +86,14 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 
 ## Results (local, Verilator 5.049)
 
-`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` gives 25 runs:
-- N=32: 7 directed tests, plus 2 random tests × 3 seeds;
-- N=4: 4 tests × 3 seeds.
+`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` gives 58 runs over the five MAS configurations:
+- N=32 (default) and N=4: 8 directed tests (seed 1) plus 2 random tests × 3 seeds each (14 runs per configuration);
+- N=8, N=16, N=64: 8 directed tests plus 2 random tests at seed 1 (10 runs per configuration).
 
 | DUT | Result | Notes |
 |---|---|---|
-| Shipped RTL (`sample/rtl`) | **15 / 25 pass** | All 10 failures are BUG-001 (asynchronous reset): `wrr_reset_test` (221 SVA failures plus CHK-GNT-W), `wrr_random_glitch_test` ×3 (343–615 SVA failures), and `wrr_random_test` ×3 at both N=32 and N=4 (CHK-GNT-W in reset cycles). The tests without resets in the middle of a run (smoke, weight sweep, saturate, backpressure, priority update, corner) pass on the shipped RTL. |
-| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **25 / 25 pass** | Zero UVM errors, zero SVA failures, every test above its non-vacuity floor. |
+| Shipped RTL (`sample/rtl`) | **10 / 58 pass** (48 fail) | Every failure is BUG-001 (asynchronous reset), in all five configurations. The live synchronous-reset check `WB_SYNC_RST` fires whenever `rst` changes between clock edges, followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. The only passing tests are `wrr_saturate_test` and `wrr_backpressure_test`, which never toggle `rst` after the first reset. |
+| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **58 / 58 pass** | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. TS-09 measured worst wait 49 cycles at N=4 against the (N−1)·2^PW + 1 + (N−1) = 52 bound. |
 
 How BUG-001 shows up in the logs:
 - **Reset glitch strictly between edges (TS-06, TS-08b).** The shipped DUT clears its credits and pointer, so the next grant goes to the wrong requestor. Example: at cycle 1083 the DUT grants id 0 where the pointer predicts id 24. WB_PTR_ADVANCE and WB_CREDIT_KEEP also fail.
@@ -98,12 +106,12 @@ bash scripts/build.sh ../sample/rtl baseline && bash scripts/run.sh wrr_reset_te
 
 ### Checker efficacy (mutation testing, `bash scripts/mutate.sh`)
 
-Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run against the 7 directed tests and `wrr_random_test` (seed 1). "Killed" means at least one test failed. `MUTANTS="M03 M07" bash scripts/mutate.sh` runs a subset.
+Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run against the 8 directed tests and `wrr_random_test` (seed 1). "Killed" means at least one test failed. `MUTANTS="M03 M07" bash scripts/mutate.sh` runs a subset.
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
-| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_reset_test ([CHK-GNT-W]) |
-| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero: grant with zero credit) |
 | M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
 | M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) |
 | M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) |
@@ -112,13 +120,14 @@ Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run
 | M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) |
 | M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test ([CHK-GNT-ID]) |
 | M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
 
-**Score: 10 / 10 killed**, including M01 (BUG-001 restored).
+**Score: 11 / 11 killed**, including M01 (BUG-001 restored).
 
 ## What is not verified locally / known limitations
 
-- **Cross-bin exclusions:** Verilator 5.049 ignores `binsof ... intersect` cross selects (COVERIGN), so local cross percentages include excluded bins. The coverage source is standard IEEE 1800.
-- **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
+- **Cross pruning:** the model avoids `binsof` cross selects (Verilator 5.049 ignores them): pruned crosses are written as single coverpoints whose bins are only the legal cells (for example `cp_prio_rel`).
+- **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire in the UVM regression. TS-10 (`bash scripts/run_x4.sh`) runs the X/reset rules on Icarus Verilog 12 (4-state) as a directed bench: fixed RTL passes and its negative control is caught. Icarus lacks `break` and whole-array assignment, so the script runs a temporary copy of the RTL with those two constructs rewritten (semantics-preserving; the source is untouched). Running the full UVM flow 4-state needs a commercial simulator.
 - **Clocking blocks:** with this Verilator version, clocking-block inputs of a parameterized virtual interface read as 0. The monitor therefore samples pins directly at the rising edge, which gives the same pre-edge values.
-- **Configurations:** N=32 and N=4 with PRIORITY_W=4 are run. Other legal N (8, 16, 64) and PRIORITY_W values compile through the same defines but are not in the regression.
+- **Configurations:** every legal N (4, 8, 16, 32, 64) at PRIORITY_W = 4, plus PRIORITY_W = 2 and 5 at N = 8, are in the regression (`scripts/regress.sh`). Other PRIORITY_W/CREDIT_W pairs compile through the same defines; illegal pairs are rejected by CHK-PARAM (TS-11).
 - **Coverage percentages** are printed for information only. The deliverable is the coverage model itself.

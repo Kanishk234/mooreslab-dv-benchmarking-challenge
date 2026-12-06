@@ -11,7 +11,7 @@
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${BUILD_ROOT:-$ENTRY/build}/mutants"
-TESTS="${TESTS:-wrr_smoke_test wrr_weight_sweep_test wrr_saturate_test wrr_backpressure_test wrr_prio_update_test wrr_reset_test wrr_corner_test wrr_random_test}"
+TESTS="${TESTS:-wrr_smoke_test wrr_weight_sweep_test wrr_saturate_test wrr_backpressure_test wrr_prio_update_test wrr_reset_test wrr_corner_test wrr_worst_wait_test wrr_random_test}"
 
 # id | file | perl substitution (applied with -0pi) | description
 read -r -d '' TABLE <<'TBL'
@@ -25,6 +25,7 @@ M07|weighted_round_robin.sv|s/prio_reg\[prio_id\] <= prio;/prio_reg[prio_id] <= 
 M08|weighted_round_robin.sv|s/credit_r\[i\] <= 1;/credit_r[i] <= 2;/|wrong credit value after reset
 M09|weighted_round_robin.sv|s/gnt_id     = idx\[ID_BITS-1:0\];/gnt_id     = idx[ID_BITS-1:0] ^ ID_BITS'(1);/|gnt_id does not match gnt_w
 M10|weighted_round_robin.sv|s/idx   = \(pointer_r \+ k\) % N;/idx   = (pointer_r + k + 1) % N;/|search starts one past the pointer
+M11|weighted_round_robin.sv|s/for \(k = 0; k < N; k\+\+\) begin : ack_set_loop/for (k = 0; k < N - 1; k++) begin : ack_set_loop/|scan misses the requestor just before the pointer (not work-conserving)
 TBL
 
 mkdir -p "$WORK"
@@ -46,7 +47,8 @@ while IFS='|' read -r id file sub desc; do
   first=""
   for t in $TESTS; do
     if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$MD/$t.out" 2>&1; then
-      chk=$(grep -m1 -oE 'Assertion failed in [^:]*|\[(CHK|SEQ)-[A-Z-]+\]|[A-Z][A-Z0-9_]+: ' "$MD/sim/logs/${t}_s1.log" | grep -v '^UVM' | head -1 | sed 's/.*\.//; s/: $//')
+      chk=$(grep -a -m1 -oE 'Assertion failed in [^:]*|\[(CHK|SEQ)-[A-Z-]+\]|[A-Z][A-Z0-9_]+: ' "$MD/sim/logs/${t}_s1.log" | grep -v '^UVM' | head -1 | sed 's/.*\.//; s/: $//')
+      [[ "$chk" == sample ]] && chk=$(grep -a -m1 -oE "Illegal bin '[^']*' hit in coverpoint '[^']*'" "$MD/sim/logs/${t}_s1.log" | sed -E "s/Illegal bin '(.*)' hit in coverpoint '(.*)'/illegal_bins \2.\1/")
       first="$t ($chk)"; break
     fi
   done

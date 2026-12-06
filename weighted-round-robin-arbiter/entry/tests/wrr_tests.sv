@@ -36,31 +36,47 @@ package wrr_test_pkg;
     function void report_phase(uvm_phase phase);
       uvm_report_server rs = uvm_report_server::get_server();
       int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
-      failed = (n_err != 0);
-      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d)", get_type_name(),
-                failed ? "TEST FAILED" : "TEST PASSED", n_err), UVM_NONE)
+      failed = (n_err != 0) || (wrr_sva_pkg::n_sva_fail != 0);
+      foreach (wrr_sva_pkg::sva_hits[k]) `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", k, wrr_sva_pkg::sva_hits[k]), UVM_NONE)
+      `uvm_info("SVA-COVER", $sformatf("SVA-COVER summary: %0d distinct cover properties hit in this run", wrr_sva_pkg::sva_hits.num()), UVM_NONE)
+      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d, sva failures=%0d)", get_type_name(),
+                failed ? "TEST FAILED" : "TEST PASSED", n_err, wrr_sva_pkg::n_sva_fail), UVM_NONE)
     endfunction
     function void final_phase(uvm_phase phase);
       if (failed) $fatal(1, "%s FAILED", get_type_name());
     endfunction
   endclass
 
-  `define WRR_TEST(TNAME, SEQ, MING, MINF) \
+  `define WRR_TEST(TNAME, SEQ, MING, MINF, COVERS) \
   class TNAME extends wrr_base_test; \
     `uvm_component_utils(TNAME) \
     function new(string name, uvm_component parent); super.new(name, parent); endfunction \
-    function void configure(wrr_env_cfg c); c.min_grants = MING; c.min_fair_checks = MINF; endfunction \
+    function void configure(wrr_env_cfg c); c.min_grants = MING; c.min_fair_checks = MINF; c.set_covers(COVERS); endfunction \
     function wrr_base_seq make_seq(); return SEQ::type_id::create("seq"); endfunction \
   endclass
 
-  `WRR_TEST(wrr_smoke_test,        wrr_smoke_seq,        30,   4)   // TS-01
-  `WRR_TEST(wrr_weight_sweep_test, wrr_weight_sweep_seq, 2000, 64)  // TS-02
-  `WRR_TEST(wrr_saturate_test,     wrr_saturate_seq,     5000, 64)  // TS-03
-  `WRR_TEST(wrr_backpressure_test, wrr_backpressure_seq, 300,  0)   // TS-04
-  `WRR_TEST(wrr_prio_update_test,  wrr_prio_update_seq,  1000, 16)  // TS-05
-  `WRR_TEST(wrr_reset_test,        wrr_reset_seq,        200,  0)   // TS-06
-  `WRR_TEST(wrr_corner_test,       wrr_corner_seq,       50,   0)   // TS-07
-  `WRR_TEST(wrr_random_test,       wrr_random_seq,       1000, 0)   // TS-08
+  `WRR_TEST(wrr_smoke_test,        wrr_smoke_seq,        60,   5,  "hold refill_req upt_with_ack upt_hold reset_to_grant")   // TS-01
+  `WRR_TEST(wrr_weight_sweep_test, wrr_weight_sweep_seq, 2000, 64, "wrap prio_zero_grant prio_max_grant refill_req")  // TS-02
+  `WRR_TEST(wrr_saturate_test,     wrr_saturate_seq,     5000, 64, "all_req_grant prio_max_grant prio_zero_grant")  // TS-03
+  `WRR_TEST(wrr_backpressure_test, wrr_backpressure_seq, 300,  0,  "hold long_hold hold_to_other")   // TS-04
+  `WRR_TEST(wrr_prio_update_test,  wrr_prio_update_seq,  1000, 16, "upt_refill upt_hits_winner upt_with_ack")  // TS-05
+  `WRR_TEST(wrr_reset_test,        wrr_reset_seq,        200,  0,  "rst_ctx_idle rst_ctx_grant_ack rst_ctx_grant_hold rst_ctx_refill rst_multi glitch upt_during_reset reset_to_grant")   // TS-06
+  `WRR_TEST(wrr_corner_test,       wrr_corner_seq,       50,   0,  "ack_no_gnt wrap all_req_grant idle long_hold")   // TS-07
+  `WRR_TEST(wrr_random_test,       wrr_random_seq,       1000, 0,  "hold refill_req reset upt_with_ack")   // TS-08
+
+  // TS-09: directed worst-case wait. CHK-WORST-WAIT requires the longest wait to be
+  // exactly (N-1)*CREDIT_MAX + 1 progressing cycles. That is the constructed case, and it
+  // lies within the derived bound STARVE_BOUND (A_LIVE, CHK-STARVE).
+  class wrr_worst_wait_test extends wrr_base_test;
+    `uvm_component_utils(wrr_worst_wait_test)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure(wrr_env_cfg c);
+      c.min_grants      = 2 * (N - 1) * CREDIT_MAX;
+      c.expect_max_wait = (N - 1) * CREDIT_MAX + 1;
+      c.set_covers("worst_wait hold");
+    endfunction
+    function wrr_base_seq make_seq(); return wrr_worst_wait_seq::type_id::create("seq"); endfunction
+  endclass
 
   // TS-08b: random mix including reset glitches between edges
   class wrr_random_glitch_test extends wrr_random_test;
@@ -71,5 +87,6 @@ package wrr_test_pkg;
       s.with_glitches = 1;
       return s;
     endfunction
+    function void configure(wrr_env_cfg c); super.configure(c); c.set_covers("glitch"); endfunction
   endclass
 endpackage

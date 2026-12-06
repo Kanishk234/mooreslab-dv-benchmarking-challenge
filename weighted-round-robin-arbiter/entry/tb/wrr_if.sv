@@ -25,6 +25,16 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
   int unsigned cycle = 0;
   always @(posedge clk) cycle <= cycle + 1;
 
+  // Pin-level reset-glitch detector (REQ-RST-02, MAS §10.2). rst_seen_hi is set by any rising
+  // edge of rst and cleared at every clock edge. At a rising clk edge, rst_seen_hi && !rst
+  // (read before the clearing NBA) means rst rose and fell inside the cycle that ends at this
+  // edge, so no edge sampled it: a synchronous design must ignore it. The monitor samples
+  // this as wrr_cycle_item.rst_glitch.
+  bit rst_seen_hi = 1'b0;
+  always @(posedge rst) rst_seen_hi = 1'b1;
+  always @(posedge clk) rst_seen_hi <= 1'b0;
+  function automatic bit glitch_now(); return rst_seen_hi && !rst; endfunction
+
   clocking drv_cb @(posedge clk);
     default input #1step output #1;
     output rst, req, prio, prio_id, prio_upt;

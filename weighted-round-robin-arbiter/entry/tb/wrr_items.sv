@@ -53,18 +53,19 @@ endclass
 class wrr_cycle_item extends uvm_object;
   int unsigned           cycle;
   bit                    rst;
+  bit                    rst_glitch;   // rst rose and fell inside the cycle ending at this edge (wrr_if detector)
   bit [N-1:0]            req;
   bit                    ack;
   bit                    prio_upt;
   bit [ID_BITS-1:0]      prio_id;
   bit [PRIORITY_W-1:0]   prio;
-  bit [N-1:0]            gnt_w;
-  bit [ID_BITS-1:0]      gnt_id;
+  logic [N-1:0]          gnt_w;        // 4-state on purpose: the scoreboard checks for X/Z (CHK-GNT-X)
+  logic [ID_BITS-1:0]    gnt_id;
   `uvm_object_utils(wrr_cycle_item)
   function new(string name = "wrr_cycle_item"); super.new(name); endfunction
   function string convert2string();
-    return $sformatf("@%0d rst=%0b req=%h ack=%0b upt=%0b(%0d<-%0d) gnt_w=%h gnt_id=%0d",
-                     cycle, rst, req, ack, prio_upt, prio_id, prio, gnt_w, gnt_id);
+    return $sformatf("@%0d rst=%0b%s req=%h ack=%0b upt=%0b(%0d<-%0d) gnt_w=%h gnt_id=%0d",
+                     cycle, rst, rst_glitch ? "(glitch)" : "", req, ack, prio_upt, prio_id, prio, gnt_w, gnt_id);
   endfunction
 endclass
 
@@ -76,9 +77,20 @@ class wrr_pred_item extends uvm_object;
   bit                    exp_found;    // an eligible requestor existed
   bit                    refill;       // credits replenished at this edge
   bit [ID_BITS-1:0]      ptr_before;   // round-robin pointer during this cycle
-  bit [7:0]              credit_of_winner;
+  bit [CREDIT_W-1:0]     credit_of_winner;   // model credit of the predicted winner
   bit [PRIORITY_W-1:0]   prio_of_winner;
   bit                    upt_hits_winner;
+  // Model state during this cycle (input-only predictor; no DUT output is read)
+  bit [CREDIT_W-1:0]     credit_snap      [N];
+  bit [PRIORITY_W-1:0]   refill_prio_snap [N];
+  // The OBSERVED grant, looked up in the snapshot by wrr_coverage::write (the coverage
+  // collector fills these from the pins). Coverage samples them, so its illegal bins fire
+  // on what the DUT did, not on what the model predicted.
+  bit                    obs_found;          // DUT showed a (one-hot) grant
+  bit [ID_BITS-1:0]      obs_id;
+  bit [CREDIT_W-1:0]     credit_of_obs;      // model credit of the requestor the DUT granted
+  bit [PRIORITY_W-1:0]   refill_prio_of_obs; // weight its credit was last refilled from
+  bit                    obs_req;            // the requestor the DUT granted was requesting
   `uvm_object_utils(wrr_pred_item)
   function new(string name = "wrr_pred_item"); super.new(name); endfunction
 endclass

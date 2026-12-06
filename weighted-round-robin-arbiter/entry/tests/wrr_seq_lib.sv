@@ -2,7 +2,14 @@
 
 class wrr_base_seq extends uvm_sequence #(wrr_item);
   `uvm_object_utils(wrr_base_seq)
+  // Read-only view of the pins for reactive sequences (TS-04 withdraws the requestor that
+  // is actually being granted). Sequences never drive through it.
+  wrr_vif_t vif;
   function new(string name = "wrr_base_seq"); super.new(name); endfunction
+  task pre_body();
+    if (!uvm_config_db#(wrr_vif_t)::get(null, get_full_name(), "vif", vif))
+      `uvm_fatal("NOVIF", "sequence: no virtual interface")
+  endtask
 
   // One directed item (fields set explicitly).
   task cyc(bit [N-1:0] r, wrr_ack_mode_e am = ACK_IF_GNT, int unsigned n = 1,
@@ -22,7 +29,7 @@ class wrr_base_seq extends uvm_sequence #(wrr_item);
   task drain();                                   cyc('0, ACK_NONE, 4);              endtask
 endclass
 
-// TS-01: the MAS §17 scenarios A, B, C, E, using requestors 0..3 (table convention:
+// TS-01: the MAS §17 scenarios A, B, C, D, E, using requestors 0..3 (table convention:
 // inputs sampled at the edge, grant shown after it; see testplan AMB-01).
 class wrr_smoke_seq extends wrr_base_seq;
   `uvm_object_utils(wrr_smoke_seq)
@@ -45,6 +52,19 @@ class wrr_smoke_seq extends wrr_base_seq;
     do_reset(1);
     cyc(4'b0011, ACK_IF_GNT, 1, 1, 1, 6);
     cyc(4'b0011, ACK_IF_GNT, 12);
+    // Scenario D: weighted round robin, prio #0=2, #1=8, #2=1, req=111. The table's cycle 0
+    // shows #1 winning first, which needs an established pointer of 1 (AMB-01). It is set up
+    // here by one accepted grant to #0, which moves the pointer to 1. The table's later rows
+    // (#0 granted while #1 still has credit) contradict MAS §6.3 and are not replayed
+    // literally. Instead, two full rounds are run, and CHK-FAIR checks the weighted ratio
+    // the scenario describes: 3 : 9 : 2 grants per round. The expected first grants are
+    // #1 (pointer 1), then #2, then #0 (MAS §6.3 scan order). The scoreboard checks them
+    // cycle by cycle.
+    do_reset(1);
+    set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
+    cyc(4'b0001, ACK_IF_GNT);          // establish pointer = 1 (#0 spends one of its 3 credits)
+    cyc(4'b0111, ACK_NONE);            // cycle 0 of the table: #1 wins, not yet accepted
+    cyc(4'b0111, ACK_IF_GNT, 2 * 15);  // two weighted rounds: 2 + 9 + 2 grants, refill, then 3 + 9 + 2
     // Scenario E: dynamic weight update under load.
     do_reset(1);
     set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
@@ -103,11 +123,18 @@ class wrr_backpressure_seq extends wrr_base_seq;
       r = {$urandom, $urandom};
       cyc(r, ACK_RANDOM, $urandom_range(1, 4), 0, 0, 0, 0, 0, $urandom_range(10, 90));
     end
-    // held grant, then the granted requestor withdraws (grant must move on, no credit lost)
+    // Held grant, then the granted requestor withdraws. The grant must move on, and no
+    // credit may be lost. The grantee is read from the pins at the end of the hold (vif is
+    // read-only here), so the withdrawn requestor is the one actually being granted.
     repeat (50) begin
-      r = {$urandom, $urandom};
+      bit [N-1:0] held;
+      r = {$urandom, $urandom}; r[$urandom_range(0, N-1)] = 1'b1;
       cyc(r, ACK_NONE, 3);
-      cyc(r & (r - 1), ACK_IF_GNT, 2);   // drop the lowest requestor
+      held = vif.gnt_w;                  // grant shown in the last hold cycle
+      if (held == '0) continue;          // refill cycle: nothing is held
+      cyc(r & ~held, ACK_NONE, 1);       // grantee withdraws: A_HOLD_NO_ACK antecedent is off, grant moves
+      cyc(r & ~held, ACK_IF_GNT, 2);
+      cyc(r, ACK_IF_GNT, 2);             // grantee returns with its credit intact (no ack was given)
     end
     drain();
   endtask
@@ -163,6 +190,35 @@ class wrr_reset_seq extends wrr_base_seq;
       cyc(r, ACK_FORCE, $urandom_range(1, 3), 1, $urandom_range(0, N-1), 9, 1);
       cyc(r, ACK_IF_GNT, $urandom_range(2, 10));   // A_RST_STATE: lowest requestor first
     end
+    // COV-RST: reset arriving in each arbiter context (idle, accepted grant, held grant,
+    // refill with requests), single- and multi-cycle, with a pending update and an ack.
+    for (int k = 0; k < 4; k++) begin
+      r = '0; r[0] = 1'b1; r[N-1] = 1'b1;
+      // Refill context: start from reset so requestors 0 and N-1 both hold credit 1
+      // (reset credit = 1, AMB-03). Grants #0 and #N-1 then empty them and the third cycle
+      // is a refill with both still requesting, for any N and any earlier random weights.
+      if (k == 3) do_reset(1);
+      case (k)
+        0: cyc('0, ACK_NONE, 2);                   // idle
+        1: cyc(r, ACK_IF_GNT, 1);                  // grant accepted
+        2: cyc(r, ACK_NONE, 2);                    // grant held
+        default: cyc(r, ACK_IF_GNT, 3);            // two grants, then refill with requests (credits 1)
+      endcase
+      cyc(r, ACK_FORCE, (k % 2) ? 1 : 3, 1, N-1, 2 ** PRIORITY_W - 1, 1);   // reset + update + ack
+      cyc(r, ACK_IF_GNT, 4);
+      if (with_glitches) begin                     // same context, then a glitch
+        case (k)
+          0: cyc('0, ACK_NONE, 1, 0, 0, 0, 0, 1);
+          1: cyc(r, ACK_IF_GNT, 1, 0, 0, 0, 0, 1);
+          2: cyc(r, ACK_NONE, 1, 0, 0, 0, 0, 1);
+          default: begin                         // grants #0, #N-1, refill, #0 above; then #N-1, then a refill cycle
+            cyc(r, ACK_IF_GNT, 1);
+            cyc(r, ACK_IF_GNT, 1, 0, 0, 0, 0, 1);
+          end
+        endcase
+        cyc(r, ACK_IF_GNT, 4);
+      end
+    end
     if (with_glitches) begin
       repeat (20) begin
         r = {$urandom, $urandom} | 1;
@@ -192,6 +248,19 @@ class wrr_corner_seq extends wrr_base_seq;
     r = '0; r[N/2] = 1;
     cyc(r, ACK_FORCE, 6);
     cyc(r, ACK_NONE, 6);                           // held forever while not accepted
+    // COV-CYC-LOADxEV: each load class (one, few, all-but-one, all) in each outcome:
+    // held grant, accepted grants until the credits run out (refill with requests), reset.
+    for (int c = 0; c < 4; c++) begin
+      case (c)
+        0: begin r = '0; r[1] = 1'b1; end
+        1: begin r = '0; r[0] = 1'b1; r[N-1] = 1'b1; end
+        2: begin r = '1; r[N/2] = 1'b0; end
+        default: r = '1;
+      endcase
+      cyc(r, ACK_NONE, 2);                         // grant_hold with this load
+      cyc(r, ACK_IF_GNT, $countones(r) + 2);       // grants, then refill_req (all credits 1 after reset)
+      cyc(r, ACK_IF_GNT, 1, 0, 0, 0, 1);           // reset with this load
+    end
     drain();
   endtask
 endclass
@@ -226,6 +295,35 @@ class wrr_random_seq extends wrr_base_seq;
         `uvm_fatal("RAND", "randomize failed")
       if (k_load == 3) it.req = {$urandom, $urandom};
       finish_item(it);
+    end
+    drain();
+  endtask
+endclass
+
+// TS-09: directed worst-case wait (REQ-LIVE-01, MAS §4.1 zero-starvation, §6.2, §6.3,
+// §14.2). Every requestor gets the maximum weight (CREDIT_MAX credits). Requestor 0 then
+// spends all of its credits alone, leaving the pointer at 1. Then everybody requests. #0
+// must wait while #1..#N-1 spend (N-1)*CREDIT_MAX credits, then one refill cycle, then it
+// is granted at once (the pointer is back at 0). The scoreboard requires the longest wait to
+// equal exactly WORST_WAIT = (N-1)*CREDIT_MAX + 1 progressing cycles (CHK-WORST-WAIT).
+// A_LIVE / CHK-STARVE check it against the derived bound STARVE_BOUND.
+class wrr_worst_wait_seq extends wrr_base_seq;
+  `uvm_object_utils(wrr_worst_wait_seq)
+  function new(string name = "wrr_worst_wait_seq"); super.new(name); endfunction
+  task body();
+    do_reset(1);
+    for (int i = 0; i < N; i++) set_prio(i, PRIO_MAX);   // idle refills: every credit = CREDIT_MAX
+    drain();
+    cyc(1, ACK_IF_GNT, CREDIT_MAX);                      // #0 spends all credits, pointer -> 1
+    cyc('1, ACK_IF_GNT, (N - 1) * CREDIT_MAX + 1 + 2 * N);
+    // repeat with back-pressure stalls: hold cycles are not progress and must not count
+    do_reset(1);
+    for (int i = 0; i < N; i++) set_prio(i, PRIO_MAX);
+    drain();
+    cyc(1, ACK_IF_GNT, CREDIT_MAX);
+    repeat ((N - 1) * CREDIT_MAX + 1 + 2 * N) begin
+      cyc('1, ACK_NONE, $urandom_range(0, 2));           // 0..2 stalled cycles (n = 0 drives nothing)
+      cyc('1, ACK_IF_GNT, 1);
     end
     drain();
   endtask

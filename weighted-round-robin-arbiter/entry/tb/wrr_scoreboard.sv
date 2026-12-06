@@ -1,5 +1,8 @@
 // wrr_scoreboard.sv - every-cycle grant comparison + independent fairness checker
 //
+//   CHK-GNT-X      gnt_w/gnt_id carry no X/Z out of reset (REQ-GNT-04). The monitor copies the
+//                  pins into 4-state fields, so the check is live on 4-state simulators; on
+//                  2-state Verilator it is structural (see testplan.md §1.4 X-injection plan).
 //   CHK-GNT-W      gnt_w equals the spec model's one-hot grant (or 0) in every cycle
 //   CHK-GNT-ID     gnt_id equals the model's winner whenever a grant is shown
 //   CHK-FAIR       independent of the model: between two refill cycles, a requestor
@@ -8,12 +11,14 @@
 //                  priority weight"; credits = prio + 1). Checked on every refill.
 //   CHK-STARVE     no requestor waits more than STARVE_LIMIT cycles with req held
 //                  high while acks keep being given (MAS §4.1 zero-starvation)
+//   CHK-WORST-WAIT the longest wait observed equals cfg.expect_max_wait (directed TS-09, which
+//                  builds the MAS worst case); the value is always reported
 //   CHK-NONVACUOUS at least cfg.min_grants acked grants were checked
 class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   `uvm_component_utils(wrr_scoreboard)
   wrr_env_cfg cfg;
 
-  int unsigned n_cycles, n_grants_acked, n_refills, n_mismatch, n_fair_checks;
+  int unsigned n_cycles, n_grants_acked, n_refills, n_mismatch, n_fair_checks, n_x;
 
   // fairness bookkeeping (per round = interval between refills)
   int unsigned        round_grants [N];
@@ -21,6 +26,7 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   bit [PRIORITY_W-1:0] round_prio  [N];
   bit                 round_valid;
   int unsigned        wait_cycles  [N];
+  int unsigned        max_wait, max_wait_id;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -41,6 +47,11 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
     wrr_cycle_item t = p.obs;
     n_cycles++;
 
+    // ---------------- CHK-GNT-X (outputs known out of reset; compares below assume 0/1)
+    if (!t.rst && $isunknown({t.gnt_w, t.gnt_id})) begin
+      n_x++; n_mismatch++;
+      `uvm_error("CHK-GNT-X", $sformatf("%s : X/Z on grant outputs out of reset", t.convert2string()))
+    end else
     // ---------------- CHK-GNT-W / CHK-GNT-ID
     if (t.gnt_w !== p.exp_gnt_w) begin
       n_mismatch++;
@@ -83,13 +94,19 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
         if (wait_cycles[i] == cfg.starve_limit)
           `uvm_error("CHK-STARVE", $sformatf("@%0d requestor %0d waited %0d progressing cycles without a grant",
                                              t.cycle, i, wait_cycles[i]))
-      end else wait_cycles[i] = 0;
+      end else begin
+        if (t.req[i] && wait_cycles[i] > max_wait) begin max_wait = wait_cycles[i]; max_wait_id = i; end
+        wait_cycles[i] = 0;
+      end
     end
 
     if (t.prio_upt) shadow_prio[t.prio_id] = t.prio;
   endfunction
 
   function void check_phase(uvm_phase phase);
+    if (cfg.expect_max_wait && max_wait != cfg.expect_max_wait)
+      `uvm_error("CHK-WORST-WAIT", $sformatf("longest wait %0d progressing cycles (requestor %0d), expected %0d (bound %0d)",
+                                             max_wait, max_wait_id, cfg.expect_max_wait, STARVE_BOUND))
     if (n_grants_acked < cfg.min_grants)
       `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d acked grants checked, test requires >= %0d", n_grants_acked, cfg.min_grants))
     if (cfg.min_fair_checks && n_fair_checks < cfg.min_fair_checks)
@@ -97,7 +114,7 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("cycles=%0d acked_grants=%0d refills=%0d mismatches=%0d fairness_checks=%0d",
-                              n_cycles, n_grants_acked, n_refills, n_mismatch, n_fair_checks), UVM_NONE)
+    `uvm_info("SB", $sformatf("cycles=%0d acked_grants=%0d refills=%0d mismatches=%0d x_errors=%0d fairness_checks=%0d max_wait=%0d(id %0d, bound %0d)",
+                              n_cycles, n_grants_acked, n_refills, n_mismatch, n_x, n_fair_checks, max_wait, max_wait_id, STARVE_BOUND), UVM_NONE)
   endfunction
 endclass

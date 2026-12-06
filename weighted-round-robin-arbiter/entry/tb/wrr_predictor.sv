@@ -19,8 +19,9 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
   `uvm_component_utils(wrr_predictor)
   uvm_analysis_port #(wrr_pred_item) ap;
 
-  bit [PRIORITY_W-1:0] prio_m   [N];
-  bit [7:0]            credit_m [N];
+  bit [PRIORITY_W-1:0] prio_m        [N];
+  bit [CREDIT_W-1:0]   credit_m      [N];   // CREDIT_W from the package (WRR_CREDIT_W define)
+  bit [PRIORITY_W-1:0] refill_prio_m [N];   // weight each credit was last refilled from (coverage)
   bit [ID_BITS-1:0]    ptr_m;
 
   function new(string name, uvm_component parent);
@@ -31,7 +32,8 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
 
   function void model_reset();
     foreach (prio_m[i])   prio_m[i]   = '0;
-    foreach (credit_m[i]) credit_m[i] = 8'd1;
+    foreach (credit_m[i]) credit_m[i] = CREDIT_W'(1);
+    foreach (refill_prio_m[i]) refill_prio_m[i] = '0;   // reset credit 1 = prio 0 + 1
     ptr_m = '0;
   endfunction
 
@@ -57,6 +59,12 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
       p.upt_hits_winner  = t.prio_upt && (t.prio_id == idx);
     end
     p.refill = !t.rst && !p.exp_found;
+    // Model-state snapshot for coverage. The predictor never reads the DUT outputs: the
+    // coverage collector looks up the grant the DUT showed in this snapshot.
+    foreach (credit_m[j]) begin
+      p.credit_snap[j]      = credit_m[j];
+      p.refill_prio_snap[j] = refill_prio_m[j];
+    end
     ap.write(p);
 
     // 3. state update at this edge
@@ -70,8 +78,10 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
         ptr_m = (idx + 1) % N;
       end
     end else begin
-      foreach (credit_m[j])
-        credit_m[j] = ((t.prio_upt && t.prio_id == j) ? t.prio : prio_m[j]) + 8'd1;
+      foreach (credit_m[j]) begin
+        refill_prio_m[j] = (t.prio_upt && t.prio_id == j) ? t.prio : prio_m[j];
+        credit_m[j]      = CREDIT_W'(refill_prio_m[j]) + CREDIT_W'(1);
+      end
     end
     if (t.prio_upt) prio_m[t.prio_id] = t.prio;
   endfunction

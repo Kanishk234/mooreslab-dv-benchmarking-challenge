@@ -3,6 +3,7 @@
 +incdir+tb
 +incdir+cov
 +incdir+tests
+tb/wrr_sva_pkg.sv
 tb/wrr_if.sv
 tb/wrr_pkg.sv
 tests/wrr_tests.sv

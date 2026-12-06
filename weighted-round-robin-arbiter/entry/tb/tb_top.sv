@@ -11,7 +11,7 @@ module tb_top;
 
   wrr_if #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) vif (clk);
 
-  weighted_round_robin #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS), .CREDIT_W(8)) dut (
+  weighted_round_robin #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS), .CREDIT_W(CREDIT_W)) dut (
     .clk      (clk),
     .rst      (vif.rst),
     .req      (vif.req),
@@ -27,6 +27,16 @@ module tb_top;
     .clk(clk), .rst(vif.rst), .req(vif.req), .ack(vif.ack), .prio(vif.prio), .prio_id(vif.prio_id),
     .prio_upt(vif.prio_upt), .gnt_w(vif.gnt_w), .gnt_id(vif.gnt_id)
   );
+
+  // CHK-PARAM (TS-11, negative): the configuration must be one the MAS allows. Checked at
+  // time 0, before any stimulus; scripts/param_neg.sh builds illegal values and expects it.
+  initial begin
+    if (!(N inside {4, 8, 16, 32, 64}))
+      $fatal(1, "%m: CHK-PARAM: N=%0d is not a power of two in 4..64 (MAS §3, §15)", N);
+    if (CREDIT_W <= PRIORITY_W)
+      $fatal(1, "%m: CHK-PARAM: CREDIT_W=%0d cannot hold the largest refill 2^PRIORITY_W=%0d (MAS §6.2)",
+             CREDIT_W, 2 ** PRIORITY_W);
+  end
 
   initial begin
     vif.rst = 1'b1; vif.req = '0; vif.ack = 1'b0; vif.prio_upt = 1'b0; vif.prio_id = '0; vif.prio = '0;

@@ -19,6 +19,7 @@ class wrr_env extends uvm_env;
     sb    = wrr_scoreboard::type_id::create("sb", this);
     cov   = wrr_coverage::type_id::create("cov", this);
     sb.cfg = cfg;
+    cov.cfg = cfg;
   endfunction
   function void connect_phase(uvm_phase phase);
     agent.mon.ap.connect(pred.analysis_export);
