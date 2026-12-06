@@ -27,6 +27,11 @@ class serial_driver extends uvm_driver #(serial_item);
   endtask
 
   task run_phase(uvm_phase phase);
+`ifdef SER_LATE_RST
+    // 4-state sign-off (testplan TS-10): reset unknown for 5 edges, so the outputs really
+    // start as X and A_KNOWN / the out monitor's === sampling are exercised.
+    repeat (5) begin @(vif.drv_cb); vif.drv_cb.reset <= 1'bx; vif.drv_cb.in <= 1'b1; end
+`endif
     // Power-on reset (MAS §10.3): line idle-high, reset held for 4 edges.
     repeat (4) drive_cycle(1'b1, 1'b1);
     drive_cycle(1'b0, 1'b1);
@@ -73,7 +78,10 @@ class serial_in_monitor extends uvm_monitor;
   int              idx;
   int unsigned     gap;
   serial_outcome_e prev_outcome = OUT_NONE;
+  int              prev_break   = -1;
   serial_frame_obs cur;
+  serial_frame_obs rst_rec;        // reset record being built while reset stays high
+  bit              in_rst;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -102,15 +110,28 @@ class serial_in_monitor extends uvm_monitor;
 
   function void frame(serial_line_item li);
     if (li.reset) begin
-      // Report the frame (or idle line) that reset interrupted: REQ-RST-02 coverage.
-      serial_frame_obs ab = serial_frame_obs::type_id::create("ab");
-      ab.aborted   = 1;
-      ab.abort_in  = li.in;
-      ab.abort_bit = (st == M_HUNT) ? SER_BIT_IDLE : (st == M_BREAK) ? SER_BIT_BREAK : idx;
-      ab.start_cycle = li.cycle;
-      frame_ap.write(ab);
-      st = M_HUNT; gap = 0; prev_outcome = OUT_NONE;
+      if (!in_rst) begin
+        // First reset sample: record where reset hit (REQ-RST-02 coverage). A frame that
+        // already completed with a bad stop bit and is only waiting out its line break is
+        // a finished frame: publish it before the reset record so coverage keeps it.
+        rst_rec = serial_frame_obs::type_id::create("rst_rec");
+        rst_rec.aborted     = 1;
+        rst_rec.abort_in    = li.in;
+        rst_rec.abort_bit   = (st == M_HUNT) ? SER_BIT_IDLE : (st == M_BREAK) ? SER_BIT_BREAK : idx;
+        rst_rec.start_cycle = li.cycle;
+        rst_rec.rst_len     = 1;
+        if (st == M_BREAK) publish();
+        in_rst = 1;
+      end else begin
+        rst_rec.rst_len++;
+      end
+      st = M_HUNT; gap = 0; prev_outcome = OUT_NONE; prev_break = -1;
       return;
+    end
+    if (in_rst) begin
+      // Reset released: the record now carries the reset width (cg_reset cp_rst_len).
+      frame_ap.write(rst_rec);
+      in_rst = 0;
     end
     case (st)
       M_HUNT: begin
@@ -119,6 +140,7 @@ class serial_in_monitor extends uvm_monitor;
           cur.start_cycle  = li.cycle;
           cur.gap_before   = gap;
           cur.prev_outcome = prev_outcome;
+          cur.prev_break   = prev_break;
           idx = 1;
           st  = M_BITS;
         end else gap++;
@@ -150,6 +172,7 @@ class serial_in_monitor extends uvm_monitor;
   function void publish();
     frame_ap.write(cur);
     prev_outcome = cur.outcome;
+    prev_break   = (cur.outcome == OUT_STOP_ERR || cur.outcome == OUT_BOTH_ERR) ? int'(cur.break_len) : -1;
     gap = 0;
     st  = M_HUNT;
   endfunction
@@ -179,7 +202,6 @@ class serial_out_monitor extends uvm_monitor;
   task run_phase(uvm_phase phase);
     forever begin
       @(vif.mon_cb);
-      if (vif.mon_cb.reset) seen_done = 0;
       if (vif.mon_cb.done === 1'b1) begin
         serial_out_item o = serial_out_item::type_id::create("o");
         o.cycle   = vif.mon_cb.cycle;
@@ -189,6 +211,10 @@ class serial_out_monitor extends uvm_monitor;
         seen_done       = 1;
         ap.write(o);
       end
+      // A reset sampled at this edge restarts the spacing count for the next done. It is
+      // applied after the done above, which was registered before the reset took effect
+      // (same rule as the predictor: the done of this cycle keeps its spacing).
+      if (vif.mon_cb.reset) seen_done = 0;
     end
   endtask
 endclass

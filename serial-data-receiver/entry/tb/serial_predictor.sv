@@ -34,8 +34,8 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   int unsigned last_exp_cycle;
   bit          have_last;
 
-  // statistics (reported by the scoreboard / test)
-  int unsigned n_frames_valid, n_parity_err, n_stop_err, n_resets;
+  // statistics, printed in report_phase (PRED line)
+  int unsigned n_frames_valid, n_parity_err, n_stop_err, n_resets, n_wait_exits;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -80,7 +80,12 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
           st = P_WAIT_STOP;             // MAS §6 diagram: invalid frame -> WAIT_STOP
         end
       end
-      P_WAIT_STOP: if (t.in) st = P_IDLE; // re-sync on a high line (REQ-ERR-04)
+      P_WAIT_STOP: if (t.in) begin st = P_IDLE; n_wait_exits++; end // re-sync on a high line (REQ-ERR-04)
     endcase
+  endfunction
+
+  function void report_phase(uvm_phase phase);
+    `uvm_info("PRED", $sformatf("valid_bytes=%0d parity_errors=%0d stop_errors=%0d wait_stop_exits=%0d frames_cut_by_reset=%0d",
+                                n_frames_valid, n_parity_err, n_stop_err, n_wait_exits, n_resets), UVM_NONE)
   endfunction
 endclass

@@ -115,13 +115,15 @@ class serial_frame_obs extends uvm_object;
   bit              aborted;       // reset hit this frame
   int              abort_bit;     // SER_BIT_* index where reset was seen
   bit              abort_in;      // line level while reset was seen
+  int unsigned     rst_len;       // aborted records: number of consecutive samples with reset high
+  int              prev_break;    // break_len of the previous frame if it ended with a bad stop bit, else -1
   `uvm_object_utils(serial_frame_obs)
   function new(string name = "serial_frame_obs"); super.new(name); endfunction
 endclass
 
 class serial_out_item extends uvm_object;
   int unsigned cycle;    // monitor cycle at which done is (or must be) sampled high
-  bit [7:0]    data;     // out_byte at that cycle
+  logic [7:0]  data;     // out_byte at that cycle (4-state: an X/Z is kept, not coerced to 0)
   int unsigned spacing;  // cycles since previous done (0 = first done since reset)
   `uvm_object_utils(serial_out_item)
   function new(string name = "serial_out_item"); super.new(name); endfunction

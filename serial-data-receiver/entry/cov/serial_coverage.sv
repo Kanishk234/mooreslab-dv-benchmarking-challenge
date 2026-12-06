@@ -2,8 +2,11 @@
 //
 // Sampling events:
 //   cg_frame : every frame completed on the line   (in monitor frame_ap, aborted == 0)
-//   cg_reset : every reset edge, with the frame position it interrupted (aborted == 1)
+//   cg_reset : every reset pulse, sampled when reset is released, with the frame position
+//              it interrupted and its width in cycles (aborted == 1)
 //   cg_out   : every done pulse observed at the outputs (out monitor)
+// Non-vacuity: each group has its own sample counter, and report_phase prints one
+// "FCOV <name> samples=<n> pct=<p>" line per covergroup (the bound cg_fsm prints its own).
 // The covergroups take their values through sample() arguments, so the coverage
 // subscriber below decides exactly when each group samples.
 // The FSM state/transition model is white-box and lives in cov/serial_fsm_cov.sv.
@@ -12,7 +15,8 @@
 // COV-FRM: what was put on the line
 covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
                                                 serial_outcome_e outcome, serial_outcome_e prev_outcome,
-                                                int unsigned gap_before, int unsigned break_len);
+                                                int unsigned gap_before, int unsigned break_len,
+                                                int prev_break);
   option.per_instance = 1;
   // COV-FRM-DATA: data corners for an LSB-first shift register (bit ordering, stuck bits)
   cp_data: coverpoint data {
@@ -24,16 +28,33 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins msb_only  = {8'h80};
     bins walk1[]   = {8'h02, 8'h04, 8'h08, 8'h10, 8'h20, 8'h40};
     bins walk0[]   = {8'hFE, 8'hFD, 8'hFB, 8'hF7, 8'hEF, 8'hDF, 8'hBF, 8'h7F};
+    // value quarters (remaining values): every region of the byte range is exercised,
+    // so a stuck high-order bit cannot hide behind the named corners above
     bins low_q     = {[8'h03:8'h3F]};
     bins mid_q     = {[8'h41:8'h7E]};
     bins high_q    = {[8'h81:8'hBF]};
     bins top_q     = {[8'hC0:8'hFC]};
+  }
+  // COV-FRM-DATAV: the bit-order corners on frames the receiver must accept. cp_data also
+  // counts errored frames; this point only counts valid ones, i.e. bytes that really reach
+  // out_byte (MAS §2.1 LSB first, §3.2), so each corner is proven on the output path.
+  cp_data_valid: coverpoint data iff (outcome == OUT_VALID) {
+    bins zero      = {8'h00};
+    bins all_ones  = {8'hFF};
+    bins alt_55    = {8'h55};
+    bins alt_AA    = {8'hAA};
+    bins lsb_only  = {8'h01};
+    bins msb_only  = {8'h80};
+    bins walk1[]   = {8'h02, 8'h04, 8'h08, 8'h10, 8'h20, 8'h40};
+    bins walk0[]   = {8'hFE, 8'hFD, 8'hFB, 8'hF7, 8'hEF, 8'hDF, 8'hBF, 8'h7F};
   }
   // COV-FRM-ONES: number of ones in D0..D7 -> decides the required parity bit value
   cp_ones: coverpoint $countones(data) {
     bins even_cnt[] = {0, 2, 4, 6, 8};
     bins odd_cnt[]  = {1, 3, 5, 7};
   }
+  // COV-FRM-PBIT: the parity bit itself at 0 and 1 (MAS §4.4); crossed with the verdict
+  // below so both values are seen accepted and rejected
   cp_parity_bit: coverpoint parity_bit;
   // COV-FRM-OUTCOME: every error class (MAS §8.3, §17)
   cp_outcome: coverpoint outcome {
@@ -67,19 +88,34 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
   }
   // COV-X-PARITY: both parity-bit values reach both verdicts
   x_parity_value_vs_outcome: cross cp_parity_bit, cp_outcome;
-  // COV-X-ONES: odd and even data weights, each with good and bad parity
-  x_ones_vs_outcome: cross cp_ones, cp_outcome {
-    ignore_bins stop_classes = binsof(cp_outcome.stop_err) || binsof(cp_outcome.both_err);
+  // COV-X-ONES: every data weight (0..8 ones) with every outcome. Each cell is reachable:
+  // the parity bit and the stop bit are chosen independently of the data, so a stop error
+  // (good parity) and a double error (bad parity) exist for every weight.
+  x_ones_vs_outcome: cross cp_ones, cp_outcome;
+  // COV-FRM-PREVBRK: length of the line break that ended the previous (bad-stop) frame
+  cp_prev_break: coverpoint prev_break iff (prev_break >= 0) {
+    bins none   = {0};
+    bins short_ = {[1:3]};
+    bins long_  = {[4:$]};
   }
   // COV-X-RECOVERY: every error class followed by a back-to-back / short-gap frame
-  // (exercises STOP -> WAIT_STOP -> IDLE, and the RTL's STOP -> IDLE shortcut, BUG-002)
+  // (exercises STOP -> WAIT_STOP -> IDLE, and the RTL's STOP -> IDLE shortcut, BUG-002).
+  // After a bad stop bit the line must be high for at least one sample to leave WAIT_STOP,
+  // so a gap of 0 behind a stop-class error cannot occur on a legal line: illegal, not ignored.
+  // Every gap class is kept: medium/long gaps after each outcome are the idle-recovery case.
   x_prev_vs_gap: cross cp_prev, cp_gap {
-    ignore_bins far = binsof(cp_gap.medium_gap) || binsof(cp_gap.long_gap);
+    illegal_bins b2b_after_break = binsof(cp_gap.back_to_back) &&
+                                   (binsof(cp_prev.after_stop_err) || binsof(cp_prev.after_both_err));
+  }
+  // COV-X-BREAK-GAP: every break length followed by every reachable recovery gap
+  // (WAIT_STOP dwell, then the first idle-high samples before the next start bit)
+  x_break_vs_gap: cross cp_prev_break, cp_gap {
+    illegal_bins b2b_after_break = binsof(cp_gap.back_to_back);   // see x_prev_vs_gap
   }
 endgroup
 
 // COV-RST: reset arriving in every phase of reception (MAS §10.2/10.3)
-covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in);
+covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int unsigned rst_len);
   option.per_instance = 1;
   cp_where: coverpoint abort_bit {
     bins idle        = {SER_BIT_IDLE};
@@ -89,19 +125,33 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in);
     bins wait_stop   = {SER_BIT_BREAK};
     illegal_bins start_bit = {0};    // the monitor never reports bit 0 (reset in place of start = idle)
   }
+  // COV-RST-LINE: line level in the cycle the reset landed (MAS §10.3: reset wins over
+  // a start bit, and over a high line in WAIT_STOP)
   cp_line: coverpoint abort_in;
-  x_where_line: cross cp_where, cp_line {
-    ignore_bins wait_high = binsof(cp_where.wait_stop) && binsof(cp_line) intersect {1};
+  // COV-RST-LEN: reset width (MAS §10.2 gives no minimum; one sampled edge is enough)
+  cp_rst_len: coverpoint rst_len {
+    bins one_cycle = {1};
+    bins two_three = {[2:3]};
+    bins long_rst  = {[4:$]};
   }
+  // Every phase with both line levels. wait_stop x high is reachable: reset lands on the
+  // first high sample after a bad stop bit (TS-07 drives it directly).
+  x_where_line: cross cp_where, cp_line;
+  // COV-X-RST-LEN: every phase hit by short and long resets
+  x_where_len: cross cp_where, cp_rst_len;
 endgroup
 
-// COV-OUT: what the DUT produced
-covergroup serial_out_cg with function sample(bit [7:0] data, int unsigned spacing);
+// COV-OUT: when the DUT produced a byte. Data values are covered on the stimulus side
+// (cg_frame.cp_data); here the occurrence of done is classified by what preceded it.
+covergroup serial_out_cg with function sample(serial_outcome_e after, int unsigned spacing);
   option.per_instance = 1;
-  cp_out_byte: coverpoint data {
-    bins zero = {8'h00}; bins all_ones = {8'hFF};
-    bins alt[] = {8'h55, 8'hAA};
-    bins others = default;
+  // COV-OUT-AFTER: done for a frame that followed a reset, a valid byte or each error class
+  cp_done_after: coverpoint after {
+    bins after_reset      = {OUT_NONE};
+    bins after_valid      = {OUT_VALID};
+    bins after_parity_err = {OUT_PARITY_ERR};
+    bins after_stop_err   = {OUT_STOP_ERR};
+    bins after_both_err   = {OUT_BOTH_ERR};
   }
   // COV-OUT-SPACING: done cadence; back-to-back frames give done every 11 cycles.
   // Anything closer than 11 cycles is impossible for a legal receiver (also asserted).
@@ -111,6 +161,23 @@ covergroup serial_out_cg with function sample(bit [7:0] data, int unsigned spaci
     bins near              = {[12:15]};
     bins far               = {[16:$]};
     illegal_bins too_close = {[1:10]};
+  }
+  // COV-X-OUT: what preceded each done, against its cadence. Cells the frame arithmetic
+  // rules out on a spec-correct receiver are illegal (a hit means a done the spec forbids,
+  // e.g. a byte produced too soon after an error frame), each for a stated reason:
+  //   after_reset  : the out monitor restarts spacing at reset, so only spacing 0 exists;
+  //   after_valid  : spacing 0 needs a valid frame that produced no done (AMB-04 swallow): ignored;
+  //   after error  : the error frame (>= 11 cycles) sits between the two dones, so the spacing
+  //                  is >= 22: back-to-back (11) and 12..15 cannot occur.
+  x_after_spacing: cross cp_done_after, cp_spacing {
+    illegal_bins reset_only_first    = binsof(cp_done_after.after_reset) && !binsof(cp_spacing.first_after_reset);
+    // Not illegal: the input monitor's framer does not model WAIT_STOP, so after a parity
+    // error a frame the spec FSM swallows (AMB-04) is still logged as valid, and the next
+    // done can be the first since reset. Reachable but not a target, so ignored.
+    ignore_bins  valid_never_first   = binsof(cp_done_after.after_valid) &&  binsof(cp_spacing.first_after_reset);
+    illegal_bins error_frame_between = (binsof(cp_done_after.after_parity_err) || binsof(cp_done_after.after_stop_err) ||
+                                       binsof(cp_done_after.after_both_err)) &&
+                                      (binsof(cp_spacing.back_to_back) || binsof(cp_spacing.near));
   }
 endgroup
 
@@ -123,10 +190,12 @@ class serial_coverage extends uvm_component;
   uvm_analysis_imp_frame #(serial_frame_obs, serial_coverage) frame_imp;
   uvm_analysis_imp_out   #(serial_out_item,  serial_coverage) out_imp;
 
-  serial_frame_cg cg_frame;
-  serial_reset_cg cg_reset;
-  serial_out_cg   cg_out;
-  int unsigned    n_frames, n_resets, n_outs;
+  serial_frame_cg  cg_frame;
+  serial_reset_cg  cg_reset;
+  serial_out_cg    cg_out;
+  int unsigned     n_frames, n_resets, n_outs;
+  int unsigned     n_by_outcome[5];   // indexed by serial_outcome_e (OUT_NONE..OUT_BOTH_ERR)
+  serial_outcome_e last_prev = OUT_NONE;   // prev_outcome of the most recent completed frame
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -135,27 +204,43 @@ class serial_coverage extends uvm_component;
     cg_frame  = new();
     cg_reset  = new();
     cg_out    = new();
+    cg_frame.set_inst_name({get_full_name(), ".cg_frame"});
+    cg_reset.set_inst_name({get_full_name(), ".cg_reset"});
+    cg_out.set_inst_name({get_full_name(), ".cg_out"});
   endfunction
 
   function void write_frame(serial_frame_obs t);
     if (t.aborted) begin
       n_resets++;
-      cg_reset.sample(t.abort_bit, t.abort_in);
+      cg_reset.sample(t.abort_bit, t.abort_in, t.rst_len);
+      last_prev = OUT_NONE;
     end else begin
       n_frames++;
-      cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len);
+      n_by_outcome[int'(t.outcome)]++;
+      cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break);
+      last_prev = t.prev_outcome;
     end
   endfunction
 
   function void write_out(serial_out_item t);
+    // The frame that produced this done was published by the input monitor at its stop
+    // bit, one cycle before done, so last_prev is the outcome of the frame before it.
     n_outs++;
-    cg_out.sample(t.data, t.spacing);
+    cg_out.sample(last_prev, t.spacing);
   endfunction
 
+  // One line per covergroup: sample count (non-vacuity) and instance coverage.
   function void report_phase(uvm_phase phase);
-    // Informational only: the coverage model, not this number, is the deliverable.
-    `uvm_info("COV", $sformatf("frames=%0d resets=%0d dones=%0d | cg_frame=%0.1f%% cg_reset=%0.1f%% cg_out=%0.1f%%",
-              n_frames, n_resets, n_outs, cg_frame.get_inst_coverage(),
-              cg_reset.get_inst_coverage(), cg_out.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV cg_frame samples=%0d pct=%0.1f", n_frames, cg_frame.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV cg_reset samples=%0d pct=%0.1f", n_resets, cg_reset.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV cg_out samples=%0d pct=%0.1f",   n_outs,   cg_out.get_inst_coverage()),   UVM_NONE)
+    if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
+    if (n_outs == 0)   `uvm_warning("FCOV-VACUOUS", "cg_out never sampled")
+    if (n_resets == 0) `uvm_info("FCOV-VACUOUS", "cg_reset never sampled (this test applies no mid-run reset)", UVM_NONE)
+    // Measured stimulus mix: shows the error-class distribution the constraints really
+    // produced on this simulator (class-level dist weights are solver dependent).
+    `uvm_info("FCOV", $sformatf("FCOV-MIX frames=%0d valid=%0d parity_err=%0d stop_err=%0d both_err=%0d resets=%0d",
+              n_frames, n_by_outcome[int'(OUT_VALID)], n_by_outcome[int'(OUT_PARITY_ERR)], n_by_outcome[int'(OUT_STOP_ERR)],
+              n_by_outcome[int'(OUT_BOTH_ERR)], n_resets), UVM_NONE)
   endfunction
 endclass

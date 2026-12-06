@@ -12,11 +12,21 @@ module serial_fsm_cov (
   input logic [2:0] state,
   input logic       odd_parity
 );
+  // State encodings follow serial_dp.sv state_t (IDLE=0 ... WAIT_STOP=5); the contract is
+  // checked every edge by WB_ENC_CONTRACT in sva/serial_dp_wb_sva.sv.
   logic [2:0] prev_state;
   logic       reset_q;
+  logic [1:0] stop_dec_q;   // {in, odd_parity} sampled while the FSM was in STOP
+  // Non-vacuity evidence: cg_fsm samples on every clock; n_samples counts the edges on
+  // which its coverpoints were enabled (reset low), and final prints one FCOV line.
+  int unsigned n_samples = 0, n_trans = 0, n_stop_dec = 0;
   always @(posedge clk) begin
     prev_state <= state;
     reset_q    <= reset;
+    stop_dec_q <= {in, odd_parity};
+    if (!reset)                    n_samples++;
+    if (!reset && !reset_q)        n_trans++;
+    if (!reset && state == 3'd4)   n_stop_dec++;
   end
 
   covergroup cg_fsm @(posedge clk);
@@ -54,8 +64,23 @@ module serial_fsm_cov (
       bins stop_err   = {2'b01};
       bins both_err   = {2'b00};
     }
+    // COV-FSM-STOPARC: each STOP decision followed by the arc the FSM really took on the
+    // next edge, {decision, next state}. MAS §6 (and AMB-04): only a valid byte returns to
+    // IDLE; parity, stop and double errors go to WAIT_STOP. The opposite pairings are
+    // illegal, so a parity error that skips WAIT_STOP (BUG-002) is a coverage error too.
+    cp_stop_arc: coverpoint {stop_dec_q, state} iff (!reset && !reset_q && prev_state == 3'd4) {
+      bins valid_to_idle      = {5'b11_000};
+      bins parity_err_to_wait = {5'b10_101};
+      bins stop_err_to_wait   = {5'b01_101};
+      bins both_err_to_wait   = {5'b00_101};
+      illegal_bins valid_to_wait  = {5'b11_101};
+      illegal_bins error_to_idle  = {5'b10_000, 5'b01_000, 5'b00_000};
+    }
   endgroup
   cg_fsm cg = new();
+
+  final $display("FCOV %m.cg_fsm samples=%0d trans_samples=%0d stop_decisions=%0d pct=%0.1f",
+                 n_samples, n_trans, n_stop_dec, cg.get_inst_coverage());
 endmodule
 
 bind serial_dp serial_fsm_cov u_fsm_cov (

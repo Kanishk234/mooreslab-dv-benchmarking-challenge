@@ -1,10 +1,14 @@
 // serial_tests.sv - UVM tests. One test per test-plan scenario (TS-xx).
 //
 // Pass criteria for every test (self-checking):
-//   * zero UVM_ERROR / UVM_FATAL (scoreboard, monitors) and zero SVA failures
-//     (SVA $error is counted by the simulator; the regression script also greps for it)
+//   * zero UVM_ERROR / UVM_FATAL (scoreboard, monitors)
+//   * zero SVA failures: every assertion action block counts into serial_sva_pkg, and
+//     report_phase adds that count to the verdict (the regression script also greps %Error)
 //   * scoreboard compared at least cfg.min_matches bytes (CHK-SB-NONVACUOUS)
-//   * no prediction left pending at end of test (CHK-SB-DRAIN)
+//   * no prediction left pending at end of test (CHK-SB-DRAIN), every prediction accounted
+//     for (CHK-SB-ACCOUNT)
+//   * every cover property named in req_covers was hit (CHK-COVER-REQ): a directed test
+//     fails if it no longer reaches the corner it exists for
 // The test prints "TEST PASSED" / "TEST FAILED" and ends with $fatal on failure so the
 // simulator exit status is non-zero.
 `timescale 1ns/1ps
@@ -19,16 +23,19 @@ package serial_test_pkg;
     serial_env     env;
     serial_env_cfg cfg;
     bit            failed;
+    string         req_covers[$];   // cover properties this test must hit (set in configure_covers)
 
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
     virtual function void configure(serial_env_cfg c); endfunction
+    virtual function void configure_covers(); endfunction
     virtual function serial_base_seq make_seq(); return null; endfunction
 
     function void build_phase(uvm_phase phase);
       super.build_phase(phase);
       cfg = serial_env_cfg::type_id::create("cfg");
       configure(cfg);
+      configure_covers();
       uvm_config_db#(serial_env_cfg)::set(this, "env", "cfg", cfg);
       env = serial_env::type_id::create("env", this);
     endfunction
@@ -41,12 +48,26 @@ package serial_test_pkg;
       phase.drop_objection(this);
     endtask
 
+    // CHK-COVER-REQ: the corners this directed test is for were actually reached.
+    function void check_phase(uvm_phase phase);
+      foreach (req_covers[i])
+        if (serial_sva_pkg::hits(req_covers[i]) == 0)
+          `uvm_error("CHK-COVER-REQ", $sformatf("required cover %s was never hit by %s", req_covers[i], get_type_name()))
+    endfunction
+
     function void report_phase(uvm_phase phase);
       uvm_report_server rs = uvm_report_server::get_server();
-      int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
-      failed = (n_err != 0);
-      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d, bytes checked=%0d)",
-                get_type_name(), failed ? "TEST FAILED" : "TEST PASSED", n_err, env.sb.n_match), UVM_NONE)
+      int n_uvm = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
+      int n_sva = serial_sva_pkg::fail_count;
+      string names[$];
+      // Cover hit table: runtime non-vacuity evidence for every assertion antecedent.
+      foreach (serial_sva_pkg::hit_by_name[nm])
+        `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", nm, serial_sva_pkg::hit_by_name[nm]), UVM_NONE)
+      foreach (serial_sva_pkg::fail_by_name[nm])
+        `uvm_info("SVA-FAIL", $sformatf("SVA-FAIL %s count=%0d", nm, serial_sva_pkg::fail_by_name[nm]), UVM_NONE)
+      failed = (n_uvm != 0) || (n_sva != 0);
+      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d, sva failures=%0d, bytes checked=%0d)",
+                get_type_name(), failed ? "TEST FAILED" : "TEST PASSED", n_uvm, n_sva, env.sb.n_match), UVM_NONE)
     endfunction
 
     function void final_phase(uvm_phase phase);
@@ -58,6 +79,7 @@ package serial_test_pkg;
   class serial_smoke_test extends serial_base_test;
     `uvm_component_utils(serial_smoke_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"C_DONE", "WC_STOP_GOOD", "WC_STOP_PERR", "C_VALID_FRAME"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 3; endfunction
     function serial_base_seq make_seq(); return serial_smoke_seq::type_id::create("seq"); endfunction
   endclass
@@ -66,6 +88,7 @@ package serial_test_pkg;
   class serial_all_data_test extends serial_base_test;
     `uvm_component_utils(serial_all_data_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"C_DONE_DATA_00", "C_DONE_DATA_FF", "WC_BITCNT_MAX"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 256; endfunction
     function serial_base_seq make_seq(); return serial_all_data_seq::type_id::create("seq"); endfunction
   endclass
@@ -74,6 +97,7 @@ package serial_test_pkg;
   class serial_parity_err_test extends serial_base_test;
     `uvm_component_utils(serial_parity_err_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"WC_STOP_PERR", "WC_WAIT_EXIT"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 256; endfunction
     function serial_base_seq make_seq(); return serial_parity_err_seq::type_id::create("seq"); endfunction
   endclass
@@ -82,6 +106,7 @@ package serial_test_pkg;
   class serial_stop_err_test extends serial_base_test;
     `uvm_component_utils(serial_stop_err_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"WC_STOP_SERR", "WC_STOP_BOTH", "WC_WAIT_HOLD", "WC_WAIT_EXIT"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 43; endfunction
     function serial_base_seq make_seq(); return serial_stop_err_seq::type_id::create("seq"); endfunction
   endclass
@@ -90,6 +115,7 @@ package serial_test_pkg;
   class serial_b2b_test extends serial_base_test;
     `uvm_component_utils(serial_b2b_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"C_DONE_B2B"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 64; endfunction
     function serial_base_seq make_seq(); return serial_b2b_seq::type_id::create("seq"); endfunction
   endclass
@@ -98,6 +124,7 @@ package serial_test_pkg;
   class serial_err_recovery_test extends serial_base_test;
     `uvm_component_utils(serial_err_recovery_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"WC_STOP_PERR", "WC_STOP_SERR", "WC_STOP_BOTH", "C_TRK_WAIT_RECOVER"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 9; endfunction
     function serial_base_seq make_seq(); return serial_err_recovery_seq::type_id::create("seq"); endfunction
   endclass
@@ -106,6 +133,7 @@ package serial_test_pkg;
   class serial_reset_test extends serial_base_test;
     `uvm_component_utils(serial_reset_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "C_RST_IN_WAIT", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 15; endfunction
     function serial_base_seq make_seq(); return serial_reset_seq::type_id::create("seq"); endfunction
   endclass
@@ -114,7 +142,13 @@ package serial_test_pkg;
   class serial_line_noise_test extends serial_base_test;
     `uvm_component_utils(serial_line_noise_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 1; endfunction
+    // ~30% of the 200 items are well-formed frames and ~75% of those carry no error, so
+    // about 45 valid bytes are expected; 20 leaves margin for frames swallowed by noise.
+    function void configure(serial_env_cfg c); c.min_matches = 20; endfunction
+    // Gate on the behaviours noise exists to provoke: every STOP verdict, WAIT_STOP dwell
+    // and exit, recovery into a new frame, back-to-back frames (hit on seeds 1-5).
+    function void configure_covers(); req_covers = '{"WC_STOP_GOOD", "WC_STOP_PERR", "WC_STOP_SERR", "WC_STOP_BOTH",
+                                                     "WC_WAIT_HOLD", "WC_WAIT_EXIT", "C_TRK_WAIT_RECOVER", "C_DONE_B2B"}; endfunction
     function serial_base_seq make_seq(); return serial_line_noise_seq::type_id::create("seq"); endfunction
   endclass
 
@@ -123,6 +157,11 @@ package serial_test_pkg;
     `uvm_component_utils(serial_random_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure(serial_env_cfg c); c.min_matches = 500; endfunction
+    // Gate: every error class, WAIT_STOP recovery, back-to-back frames, data corners and
+    // reset in a frame and in WAIT_STOP must occur on every seed (all hit on seeds 1-5).
+    function void configure_covers(); req_covers = '{"WC_STOP_PERR", "WC_STOP_SERR", "WC_STOP_BOTH", "C_TRK_WAIT_RECOVER",
+                                                     "C_DONE_B2B", "C_DONE_DATA_00", "C_DONE_DATA_FF",
+                                                     "C_RST_MID_FRAME", "C_RST_IN_WAIT", "C_DONE_SOON_AFTER_RST"}; endfunction
     function serial_base_seq make_seq(); return serial_random_seq::type_id::create("seq"); endfunction
   endclass
 endpackage

@@ -31,7 +31,7 @@ Stimulus (TS-01, the MAS §17 waveform): idle, then frame 0x4B = `0 | 1 1 0 1 0 
 | 0x62 (valid) | `done` @ cycle 37, `out_byte = 0x62` | no `done`: the shifted window has even parity, so the byte is lost |
 | 0x62, parity bit flipped (invalid) | no `done` | `done`, `out_byte = 0xB1`: **a corrupted frame is accepted** |
 
-Failing checks in the log: `CHK-SB-MISSING`, `CHK-SB-UNEXPECTED`, `A_DONE_START`, `WB_FRAME_TIMING`.
+Failing checks in the log: `CHK-SB-MISSING`, `CHK-SB-UNEXPECTED`, `A_DONE_START`, `WB_FRAME_TIMING`, and the port-level forward rules `A_VALID_FRAME_DONE` (`valid frame: expected done with 4b, got done=0 out_byte=a5`) and `A_DONE_ONLY_VALID`.
 Characterization: the shipped RTL only decodes correctly when the start bit is held low for **2** clocks, which the MAS never allows.
 
 ## Suggested fix (one option)

@@ -3,6 +3,9 @@
 +incdir+tb
 +incdir+cov
 +incdir+tests
++incdir+sva
++define+SER_SVA_COUNT
+tb/serial_sva_pkg.sv
 tb/serial_if.sv
 tb/serial_pkg.sv
 tests/serial_tests.sv

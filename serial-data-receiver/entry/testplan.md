@@ -31,14 +31,17 @@ File references are relative to this `entry/` folder.
 
 ### 1.1 Spec ambiguities and how this plan resolves them
 
-| ID | Ambiguity | Resolution used by predictor and checks |
-|---|---|---|
-| AMB-01 | The §6 diagram has a START state ("next clock") between IDLE and DATA. §5.4, §9.2, §12.2 and the §17 waveform show a 1-clock start bit, data immediately after it, and `done` 10 clocks after the start bit. A literal START cycle that ignores `in` would need a 2-clock start bit. | The I/O timing statements (§5.4/§9.2/§12.2/§17) win. D0 is the sample right after the start bit, and `done` follows the stop bit by one clock. The shipped RTL violates this (BUG-001). |
-| AMB-02 | §5.4 says "10 cycles (1 start + 8 data + 1 parity + 1 stop)", but those bits add up to 11. | A frame is 11 bit-times. "10 cycles" is the start-sample-to-done-edge latency (REQ-TIM-01). The minimum spacing between `done` pulses is 11. |
-| AMB-03 | §6.2 says "8-bit left-shifting register", while §2.1/§3.2 say LSB-first. | The LSB-first contract is checked (`out_byte[0]` = first data bit). The shift direction is an implementation detail. |
-| AMB-04 | Only the diagram defines behavior after a parity error with a good stop bit (→ WAIT_STOP). With a back-to-back next frame, this means the next start bit is not taken. | The diagram is modeled literally (REQ-ERR-03). The shipped RTL returns straight to IDLE (BUG-002). |
-| AMB-05 | `out_byte` value outside the `done` cycle is not specified (the §17 waveform hatches it). Its reset value is not specified either. | `out_byte` is checked only while `done` is high. Its reset value is not checked. |
-| AMB-06 | §8.1/§16.2 mention internal error flags and an FSM debug output, but no ports exist for them (§5.2). | Not verifiable at ports. The FSM is observed white-box through `bind` (sva/serial_dp_wb_sva.sv, cov/serial_fsm_cov.sv). |
+Status values: **Provisional** = the plan commits to this reading and the checks enforce it, but it needs spec-owner confirmation before sign-off; **Closed** = no confirmation needed (the reading follows from unambiguous MAS text or is a non-checkable detail). Owner = who must answer it. Every provisional resolution is enforced by named checks, so a different answer from the spec owner maps to a known set of edits.
+
+| ID | Ambiguity | Resolution used by predictor and checks | Owner | Status | Checks that depend on it |
+|---|---|---|---|---|---|
+| AMB-01 | The §6 diagram has a START state ("next clock") between IDLE and DATA. §5.4, §9.2, §12.2 and the §17 waveform show a 1-clock start bit, data immediately after it, and `done` 10 clocks after the start bit. A literal START cycle that ignores `in` would need a 2-clock start bit. | The I/O timing statements (§5.4/§9.2/§12.2/§17) win. D0 is the sample right after the start bit, and `done` follows the stop bit by one clock. The shipped RTL violates this (BUG-001). | MAS author (spec owner) | Provisional | predictor timing, A_DONE_START, A_VALID_FRAME_DONE, WB_FRAME_TIMING |
+| AMB-02 | §5.4 says "10 cycles (1 start + 8 data + 1 parity + 1 stop)", but those bits add up to 11. | A frame is 11 bit-times. "10 cycles" is the start-sample-to-done-edge latency (REQ-TIM-01). The minimum spacing between `done` pulses is 11. | MAS author | Provisional | A_DONE_PULSE, cp_spacing `too_close`, CHK-SB-SPACING |
+| AMB-03 | §6.2 says "8-bit left-shifting register", while §2.1/§3.2 say LSB-first. | The LSB-first contract is checked (`out_byte[0]` = first data bit). The shift direction is an implementation detail. | Verification lead | Closed | CHK-SB-DATA, A_DONE_DATA |
+| AMB-04 | Only the diagram defines behavior after a parity error with a good stop bit (→ WAIT_STOP). With a back-to-back next frame, this means the next start bit is not taken. | The diagram is modeled literally (REQ-ERR-03). The shipped RTL returns straight to IDLE (BUG-002). | MAS author | Provisional | predictor P_WAIT_STOP, WB_STOP_BAD, A_DONE_ONLY_VALID |
+| AMB-05 | `out_byte` value outside the `done` cycle is not specified (the §17 waveform hatches it). Its reset value is not specified either. | `out_byte` is checked only while `done` is high. Its reset value is not checked. | Verification lead | Closed | CHK-SB-DATA (done cycles only) |
+| AMB-06 | §8.1/§16.2 mention internal error flags and an FSM debug output, but no ports exist for them (§5.2). | Not verifiable at ports. The FSM is observed white-box through `bind` (sva/serial_dp_wb_sva.sv, cov/serial_fsm_cov.sv). | MAS author | Provisional (ports may be added) | WB_* assertions, cg_fsm |
+| AMB-07 | §10.2 gives no minimum reset width. | One sampled edge with `reset` high is a full reset. Widths of 1, 2–3 and ≥4 cycles are all exercised (cg_reset.cp_rst_len). | MAS author | Provisional | A_RST_DONE, WB_RST_IDLE, CHK-SB-RESET |
 
 ## 2. Verification environment (where each function lives)
 
@@ -48,8 +51,9 @@ File references are relative to this `entry/` folder.
 | Input monitor | `serial_in_monitor`: samples `reset`/`in` at every edge (`#1step`) → `line_ap`; frames bytes for coverage → `frame_ap` | tb/serial_agent.sv |
 | Output monitor | `serial_out_monitor`: samples `done`/`out_byte` at every edge → one item per `done` cycle, with spacing | tb/serial_agent.sv |
 | Predictor | `serial_predictor`: cycle-accurate spec FSM (IDLE/DATA/PARITY/STOP/WAIT_STOP), written only from the MAS | tb/serial_predictor.sv |
-| Scoreboard | `serial_scoreboard`: exact-cycle compare, plus missing/unexpected/data/drain/non-vacuous checks | tb/serial_scoreboard.sv |
-| Port assertions | `serial_if_sva`: black-box, implementation-independent | sva/serial_if_sva.sv |
+| Scoreboard | `serial_scoreboard`: exact-cycle compare, plus missing/unexpected/data/spacing/reset-flush/drain/accounting/non-vacuous checks | tb/serial_scoreboard.sv |
+| Port assertions | `serial_if_sva`: black-box, implementation-independent, with a port-level spec-FSM tracker for the forward rule | sva/serial_if_sva.sv |
+| SVA bookkeeping | `serial_sva_pkg`: failure counter for the UVM verdict, cover hit counts | tb/serial_sva_pkg.sv |
 | FSM assertions | `serial_dp_wb_sva`: white-box, bound into `serial_dp` | sva/serial_dp_wb_sva.sv |
 | Coverage | `serial_frame_cg`, `serial_reset_cg`, `serial_out_cg` (transaction); `cg_fsm` (bound, white-box) | cov/serial_coverage.sv, cov/serial_fsm_cov.sv |
 | Tests | `serial_*_test` + sequences | tests/serial_tests.sv, tests/serial_seq_lib.sv |
@@ -59,9 +63,15 @@ File references are relative to this `entry/` folder.
 | Check ID | What fails it | Where |
 |---|---|---|
 | CHK-SB-DATA | `done` at the predicted cycle with the wrong `out_byte` | serial_scoreboard.sv `write_act` |
+| CHK-SB-XDATA | `done` with an X/Z bit on `out_byte` (the output item is 4-state; 4-state simulators only, REQ-OUT-03) | serial_scoreboard.sv `write_act` |
 | CHK-SB-UNEXPECTED | `done` when the model predicts none: a corrupt byte was accepted, a duplicate or extended pulse, early `done`, or `done` from an aborted frame | `write_act` |
 | CHK-SB-MISSING | A predicted `done` that did not occur in its exact cycle: lost byte, or late `done` | `write_tick` / `write_act` |
+| CHK-SB-SPACING | A matched `done` whose spacing from the previous `done` differs from the spec model (cadence, restart after reset) | `write_act` |
+| CHK-SB-RESET | Reset flush: predictions for cycles after a reset sample are cancelled and logged; any that the DUT still produces then fail as CHK-SB-UNEXPECTED | `write_tick` |
 | CHK-SB-DRAIN | A prediction still pending at end of test | `check_phase` |
+| CHK-SB-ACCOUNT | Predictions ≠ matched + data errors + missing + flushed + pending (bookkeeping integrity) | `check_phase` |
+| CHK-COVER-REQ | A directed test finished without hitting the cover properties it exists for | serial_tests.sv `check_phase` |
+| SVA verdict | Any assertion failure; counted by serial_sva_pkg and added to the UVM verdict | serial_tests.sv `report_phase` |
 | CHK-SB-NONVACUOUS | Fewer bytes compared than the test's minimum | `check_phase` |
 | A_RST_DONE | `done` high in the cycle after reset | sva/serial_if_sva.sv |
 | A_RST_NO_EARLY_DONE | `done` sooner than 11 reset-free samples after reset | sva/serial_if_sva.sv |
@@ -69,7 +79,9 @@ File references are relative to this `entry/` folder.
 | A_DONE_START / A_DONE_STOP | `done` without a start bit 11 cycles earlier, or without stop = 1 in the previous cycle | sva/serial_if_sva.sv |
 | A_DONE_PARITY | `done` for a frame with even parity | sva/serial_if_sva.sv |
 | A_DONE_DATA | `out_byte` at `done` ≠ the 8 data samples, LSB first | sva/serial_if_sva.sv |
-| A_KNOWN | X/Z on outputs after reset (4-state simulators) | sva/serial_if_sva.sv |
+| A_VALID_FRAME_DONE | A valid frame (per the port-level spec-FSM tracker) without `done` and the right `out_byte` exactly one cycle after its stop bit | sva/serial_if_sva.sv |
+| A_DONE_ONLY_VALID | `done` in a cycle where the spec FSM accepts no byte (also catches a start bit taken during WAIT_STOP) | sva/serial_if_sva.sv |
+| A_KNOWN | X/Z on outputs after reset (4-state simulators; executed as X4_KNOWN in TS-10) | sva/serial_if_sva.sv |
 | WB_RST_IDLE, WB_LEGAL_STATE | FSM not in IDLE after reset, or in an undefined encoding | sva/serial_dp_wb_sva.sv |
 | WB_IDLE_HOLD / WB_IDLE_START / WB_START_DATA / WB_DATA_NEXT / WB_PARITY_STOP | An arc that is not in the §6 diagram | sva/serial_dp_wb_sva.sv |
 | WB_FRAME_TIMING | PARITY not reached exactly 9 cycles after the start-bit sample | sva/serial_dp_wb_sva.sv |
@@ -79,52 +91,115 @@ File references are relative to this `entry/` folder.
 | WB_WAIT_HOLD / WB_WAIT_EXIT | WAIT_STOP left with the line low, or stuck with the line high | sva/serial_dp_wb_sva.sv |
 | WB_DONE_SRC | `done` not caused by the STOP state | sva/serial_dp_wb_sva.sv |
 
-Every assertion has a cover property on its antecedent (C_* / WC_*) so a vacuous pass is visible.
+Every assertion has a cover property on its antecedent (C_* / WC_*) so a vacuous pass is visible. Each cover reports its hit count through `tb/serial_sva_pkg.sv`, printed at the end of every run as `SVA-COVER <name> hits=<n>`.
+
+| Assertion | Antecedent cover(s) |
+|---|---|
+| A_RST_DONE, A_KNOWN | C_RST_SEEN |
+| A_RST_NO_EARLY_DONE | C_DONE_SOON_AFTER_RST |
+| A_DONE_PULSE | C_DONE_B2B |
+| A_DONE_START / STOP / PARITY, A_DONE_ONLY_VALID | C_DONE |
+| A_DONE_DATA | C_DONE_DATA_00, C_DONE_DATA_FF |
+| A_VALID_FRAME_DONE | C_VALID_FRAME, C_TRK_WAIT_RECOVER |
+| WB_RST_IDLE | WC_RST_ANY_STATE, WC_RST_DATA |
+| WB_LEGAL_STATE | WC_STATE_WAIT |
+| WB_IDLE_HOLD | WC_IDLE_HOLD |
+| WB_IDLE_START, WB_FRAME_TIMING | WC_IDLE_START |
+| WB_START_DATA | WC_START |
+| WB_DATA_NEXT | WC_DATA_STAY, WC_DATA_EXIT |
+| WB_BITCNT_RANGE | WC_BITCNT_MAX |
+| WB_PARITY_STOP | WC_PARITY |
+| WB_PARITY_MODEL, WB_STOP_GOOD, WB_STOP_BAD | WC_STOP_GOOD, WC_STOP_PERR, WC_STOP_SERR, WC_STOP_BOTH |
+| WB_WAIT_HOLD | WC_WAIT_HOLD |
+| WB_WAIT_EXIT | WC_WAIT_EXIT |
+| WB_DONE_SRC | WC_DONE |
 
 ## 4. Test scenarios
 
-| TS | Test (`+UVM_TESTNAME`) | Stimulus | Minimum bytes checked |
-|---|---|---|---|
-| TS-01 | `serial_smoke_test` | The two §17 example waveforms: 0x4B and 0x62 valid, then 0x4B valid and 0x62 with bad parity | 3 |
-| TS-02 | `serial_all_data_test` | All 256 byte values with correct parity, 0–3 idle cycles between frames | 256 |
-| TS-03 | `serial_parity_err_test` | Every value once with the wrong parity bit, each followed by a valid frame | 256 |
-| TS-04 | `serial_stop_err_test` | Stop = 0 with breaks of 0–20 low cycles; parity + stop both bad; stop error running into data-like toggling; each followed by a valid frame | 43 |
-| TS-05 | `serial_b2b_test` | 64 frames with zero idle cycles (00, FF, 55, AA, then random) | 64 |
-| TS-06 | `serial_err_recovery_test` | Each error class (parity, stop, both, none) followed by a valid frame at gap 0/1/2 | 9 |
-| TS-07 | `serial_reset_test` | Reset replacing each frame bit 0..10 (1–3 cycles wide); reset during WAIT_STOP with the line low; 12-cycle reset with the line low; reset on the stop bit; reset right after a `done`; start bit immediately after reset | 15 |
-| TS-08 | `serial_line_noise_test` (seeded) | 200 random items, mostly arbitrary line bit patterns (glitches, short lows, stuck-low) plus random frames and idles | 1 |
-| TS-09 | `serial_random_test` (seeded, `+N_ITEMS`) | 1500 constrained-random items: data, parity/stop errors, gaps 0–40, breaks, mid-frame resets, idle/low periods | 500 |
+Type: **Smoke** = first test after any change, must pass before anything else runs; **Directed** = deterministic stimulus for one feature (seed 1); **CR** = constrained-random, run on every seed of the budget in §6.1; **Sign-off** = planned run on a tool this entry does not ship with. Priority: P1 = required for sign-off, P2 = required for coverage closure. A test passes when it ends with `TEST PASSED`: zero UVM errors, zero SVA failures, at least the listed bytes compared, no pending predictions, and every listed required cover hit (CHK-COVER-REQ).
+
+| TS | Test (`+UVM_TESTNAME`) | Type | Pri | Spec § | REQ | Stimulus | Checks | Coverage targeted | Pass criteria |
+|---|---|---|---|---|---|---|---|---|---|
+| TS-01 | `serial_smoke_test` | Smoke | P1 | §17 | FRM-01..04, OUT-01, TIM-01, ERR-01 | The two §17 waveforms: 0x4B and 0x62 valid, then 0x4B valid and 0x62 with bad parity | CHK-SB-*, A_DONE_*, WB_STOP_* | cg_frame.cp_outcome valid/parity_err | ≥ 3 bytes; covers C_DONE, C_VALID_FRAME, WC_STOP_GOOD, WC_STOP_PERR |
+| TS-02 | `serial_all_data_test` | Directed | P1 | §2.1, §3.2, §7.1 | FRM-02, PAR-01, OUT-01, TIM-01 | All 256 byte values with correct parity, 0–3 idle cycles between frames | CHK-SB-DATA, A_DONE_DATA, WB_BITCNT_RANGE | cg_frame.cp_data, cp_ones | ≥ 256 bytes; covers C_DONE_DATA_00/FF, WC_BITCNT_MAX |
+| TS-03 | `serial_parity_err_test` | Directed | P1 | §8.3, §6 | FRM-03, PAR-01, OUT-01, TIM-01, ERR-01, ERR-03 | Every value once with the wrong parity bit, each followed by a valid frame | CHK-SB-UNEXPECTED, A_DONE_PARITY, WB_STOP_BAD | x_parity_value_vs_outcome, x_ones_vs_outcome | ≥ 256 bytes; covers WC_STOP_PERR, WC_WAIT_EXIT |
+| TS-04 | `serial_stop_err_test` | Directed | P1 | §8.3, §6 | FRM-04, OUT-01, TIM-01, ERR-02..04 | Stop = 0 with breaks of 0–20 low cycles; parity + stop both bad; stop error running into data-like toggling; each followed by a valid frame | A_DONE_STOP, WB_WAIT_HOLD/EXIT, CHK-SB-* | cp_break, x_break_vs_gap | ≥ 43 bytes; covers WC_STOP_SERR/BOTH, WC_WAIT_HOLD/EXIT |
+| TS-05 | `serial_b2b_test` | Directed | P1 | §12.1 | FRM-02, OUT-01..02, TIM-01..02 | 64 frames with zero idle cycles (00, FF, 55, AA, then random) | CHK-SB-MISSING, CHK-SB-SPACING, A_DONE_PULSE | cp_gap back_to_back, cp_spacing back_to_back | ≥ 64 bytes; cover C_DONE_B2B |
+| TS-06 | `serial_err_recovery_test` | Directed | P1 | §6 | FRM-03..04, OUT-01, TIM-01..02, ERR-01..04 | Each error class (parity, stop, both, none) followed by a valid frame at gap 0/1/2 | WB_STOP_BAD, A_DONE_ONLY_VALID, CHK-SB-UNEXPECTED | x_prev_vs_gap, cg_out.cp_done_after | ≥ 9 bytes; covers WC_STOP_PERR/SERR/BOTH, C_TRK_WAIT_RECOVER |
+| TS-07 | `serial_reset_test` | Directed | P1 | §10.2, §10.3 | OUT-01..02, TIM-01, ERR-04, RST-01..03 | Reset replacing each frame bit 0..10 (1–3 cycles wide); reset during WAIT_STOP with the line low and high; 12-cycle reset with the line low; reset on the stop bit; reset right after a `done`; start bit immediately after reset | A_RST_*, WB_RST_IDLE, CHK-SB-RESET | cg_reset x_where_line, x_where_len | ≥ 15 bytes; covers C_RST_MID_FRAME, C_RST_IN_WAIT, WC_RST_DATA, WC_RST_ANY_STATE, C_DONE_SOON_AFTER_RST |
+| TS-08 | `serial_line_noise_test` | CR | P2 | §6, §6.1 | FRM-01, OUT-01, TIM-01, ERR-04 | 200 random items, mostly arbitrary line bit patterns (glitches, short lows, stuck-low) plus random frames and idles | CHK-SB-DATA/MISSING/UNEXPECTED/SPACING/RESET/ACCOUNT; every A_* (sva/serial_if_sva.sv) and WB_* (sva/serial_dp_wb_sva.sv) assertion | cg_fsm.cp_trans, cp_break | ≥ 20 bytes per seed (about 45 expected) |
+| TS-09 | `serial_random_test` (`+N_ITEMS`) | CR | P1 | §2.1, §3.2, §4.4, §5.4, §6, §8.3, §9.2, §10.2, §10.3, §12.1 | FRM-01..04, PAR-01, OUT-01..02, TIM-01..02, ERR-01..04, RST-01..03 | 1500 constrained-random items: data, parity/stop errors, gaps 0–40, breaks, mid-frame resets, idle/low periods | CHK-SB-DATA/MISSING/UNEXPECTED/SPACING/RESET/ACCOUNT; every A_* and WB_* assertion | cg_frame, cg_reset, cg_out, cg_fsm | ≥ 500 bytes per seed |
+| TS-10 | `scripts/run_x4.sh` (Icarus Verilog 12, 4-state) | Sign-off (directed) | P1 | §5.2, §10.2, §17, §18.1 | OUT-03, RST-01, FRM-01..04, ERR-01 | `tests/x4state/serial_x4_tb.sv`. Phase 1: power-up straight into a 2-cycle reset with the line X. §17 frames 4B/62/4B, 62 with bad parity, 00, FF, a mid-frame reset, A5. Phase 2: reset and line X for 5 cycles mid-run, then a real reset and 4B/3C. | X4_KNOWN (= A_KNOWN), X4_RST_DONE (= A_RST_DONE) with `===`, X4_DATA (byte list), X4_PRE_X (non-vacuity) | X4_PRE_X > 0 (outputs really X before reset) | Zero X4_* failures, 8/8 bytes, `TS10 PASSED`. Negative control `run_x4.sh --negative` (M9) must fail. See §4.1 |
+
+Method rationale (why each scenario is directed or constrained-random):
+- **TS-01** directed: the MAS §17 waveforms are exact reference vectors; randomising them would lose the spec cross-check.
+- **TS-02, TS-03** directed sweeps: all 256 values (correct, then wrong parity) is an exhaustive enumeration, cheaper and more certain than random sampling. Only the 0–3 idle gaps are random.
+- **TS-04, TS-06** directed: each error class is followed by a recovery frame at a fixed gap (0/1/2) or break length (0–20), so every WAIT_STOP entry/exit arc is hit by construction. Data payloads are random.
+- **TS-05** directed: the zero-gap cadence (one `done` every 11 cycles) needs a fixed stream; the first four bytes are pinned corners (00, FF, 55, AA).
+- **TS-07** directed: a reset on every frame bit position 0..10 and in WAIT_STOP at both line levels is a finite list that random resets would only approach statistically.
+- **TS-08, TS-09** constrained-random: arbitrary line patterns and mixes of errors, gaps, breaks and resets find interactions no directed list anticipates. Both run on 5 seeds and are gated by required covers (§4 Coverage column).
+- **TS-10** directed on a 4-state simulator: X behaviour is deterministic, so a fixed sequence with a negative control proves it.
+
+Random payload in directed tests: data values, idle gaps and reset widths drawn with `$urandom` are incidental. Each directed test runs on seeds 1–3 (`DIRECTED_SEEDS` in scripts/regress.sh), so a scenario never depends on one particular payload.
+
+The same table, with Status, Owner and Seeds columns, is in `testplan_tests.csv` for tracking tools.
+
+### 4.1 REQ-OUT-03 sign-off (4-state, executed)
+
+Verilator is 2-state, so in the UVM regression A_KNOWN can never fire. REQ-OUT-03 is closed by TS-10 on a 4-state simulator instead:
+1. `tests/x4state/serial_x4_tb.sv` is a standalone directed bench (Icarus has no UVM and no concurrent SVA). It re-states A_KNOWN and A_RST_DONE as clocked immediate checks with `===` on the sampled outputs, and compares the received bytes against an expected list.
+2. Phase 1 powers up straight into reset with the line X, so an output flop that reset does not initialise stays X after reset. Phase 2 follows `SER_LATE_RST` (reset and line X for 5 cycles); the X check re-arms until the next real reset, which must make the outputs known and the receiver work again.
+3. X4_PRE_X proves the run is not vacuous: the outputs are X before the first reset.
+4. Negative control: `scripts/run_x4.sh --negative` applies mutant M9 (reset does not clear `done`) to a copy of `fixed_rtl`. TS-10 must fail, through X4_KNOWN and X4_RST_DONE.
+
+Result (Icarus Verilog 12.0): fixed RTL **pass** (1 pre-reset X sample, 136 checked edges, 8/8 bytes, 0 failures); shipped RTL **fail** on X4_DATA only (4/8 bytes, BUG-001/BUG-002; no X after reset); M9 negative control **caught** (X4_KNOWN and X4_RST_DONE fire in the first cycle after reset). The UVM flow keeps `+define+SER_LATE_RST` for a 4-state simulator that runs UVM (Questa, Xcelium, VCS).
 
 ## 5. Requirement → test → check → coverage traceability
 
 | REQ | Tests | Checks | Coverage |
 |---|---|---|---|
-| REQ-FRM-01 | TS-01..09 (TS-08 glitches) | CHK-SB-UNEXPECTED, A_DONE_START, WB_IDLE_HOLD, WB_IDLE_START | cg_fsm.cp_trans idle_idle/idle_start; cg_frame.cp_gap |
-| REQ-FRM-02 | TS-02, TS-05, TS-09 | CHK-SB-DATA, A_DONE_DATA, WB_FRAME_TIMING, WB_DATA_NEXT, WB_BITCNT_RANGE | cg_frame.cp_data (walk1/walk0, lsb_only/msb_only, 00/FF/55/AA); cg_out.cp_out_byte |
-| REQ-FRM-03 | TS-03, TS-06 | A_DONE_PARITY, WB_PARITY_STOP, WB_FRAME_TIMING | cg_frame.cp_parity_bit, cg_fsm data_parity/parity_stop |
-| REQ-FRM-04 | TS-04, TS-06 | A_DONE_STOP, WB_STOP_GOOD/BAD | cg_frame.cp_outcome stop_err/both_err; cg_fsm.cp_stop_decision |
+| REQ-FRM-01 | TS-01..09 (TS-08 glitches); also TS-09, TS-10 | CHK-SB-UNEXPECTED, A_DONE_START, WB_IDLE_HOLD, WB_IDLE_START | cg_fsm.cp_trans idle_idle/idle_start; cg_frame.cp_gap |
+| REQ-FRM-02 | TS-02, TS-05, TS-09; also TS-01, TS-10 | CHK-SB-DATA, A_DONE_DATA, WB_FRAME_TIMING, WB_DATA_NEXT, WB_BITCNT_RANGE | cg_frame.cp_data (walk1/walk0, lsb_only/msb_only, 00/FF/55/AA) |
+| REQ-FRM-03 | TS-03, TS-06; also TS-01, TS-09, TS-10 | A_DONE_PARITY, WB_PARITY_STOP, WB_FRAME_TIMING | cg_frame.cp_parity_bit, cg_fsm data_parity/parity_stop |
+| REQ-FRM-04 | TS-04, TS-06; also TS-01, TS-09, TS-10 | A_DONE_STOP, WB_STOP_GOOD/BAD | cg_frame.cp_outcome stop_err/both_err; cg_fsm.cp_stop_decision |
 | REQ-PAR-01 | TS-02, TS-03, TS-09 | CHK-SB-UNEXPECTED/MISSING, A_DONE_PARITY, WB_PARITY_MODEL | cg_frame.x_ones_vs_outcome, x_parity_value_vs_outcome |
-| REQ-OUT-01 | all | CHK-SB-DATA/MISSING, WB_STOP_GOOD, WB_DONE_SRC | cg_out.cp_out_byte; cg_fsm stop_idle |
-| REQ-OUT-02 | TS-05, TS-07, TS-09 | A_DONE_PULSE, CHK-SB-UNEXPECTED | cg_out.cp_spacing (illegal_bins too_close) |
-| REQ-OUT-03 | all | A_KNOWN | — |
-| REQ-TIM-01 | all | CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), A_DONE_START (11-cycle window), WB_FRAME_TIMING | cg_out.cp_spacing |
-| REQ-TIM-02 | TS-05, TS-06, TS-09 | CHK-SB-MISSING | cg_frame.cp_gap back_to_back; cg_out.cp_spacing back_to_back (11) |
-| REQ-ERR-01 | TS-01, TS-03, TS-06, TS-09 | CHK-SB-UNEXPECTED, A_DONE_PARITY, WB_STOP_BAD | cg_frame.cp_outcome parity_err; cg_fsm.cp_stop_decision parity_err |
+| REQ-OUT-01 | TS-01..TS-09 (every test produces bytes) | CHK-SB-DATA/MISSING, A_VALID_FRAME_DONE, WB_STOP_GOOD, WB_DONE_SRC | cg_out.cp_done_after; cg_fsm stop_idle |
+| REQ-OUT-02 | TS-05, TS-07, TS-09 | A_DONE_PULSE, CHK-SB-UNEXPECTED, CHK-SB-SPACING | cg_out.cp_spacing (illegal_bins too_close) |
+| REQ-OUT-03 | TS-10 (executed, §4.1) | A_KNOWN; X4_KNOWN, X4_RST_DONE in TS-10 | X4_PRE_X non-vacuity count |
+| REQ-TIM-01 | TS-01..TS-09 (every byte is checked at its exact cycle) | CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), A_DONE_START (11-cycle window), A_VALID_FRAME_DONE, WB_FRAME_TIMING | cg_out.cp_spacing |
+| REQ-TIM-02 | TS-05, TS-06, TS-09 | CHK-SB-MISSING, CHK-SB-SPACING | cg_frame.cp_gap back_to_back; cg_out.cp_spacing back_to_back (11); cg_out.x_after_spacing |
+| REQ-ERR-01 | TS-01, TS-03, TS-06, TS-09; also TS-10 | CHK-SB-UNEXPECTED, A_DONE_PARITY, WB_STOP_BAD | cg_frame.cp_outcome parity_err; cg_fsm.cp_stop_decision parity_err |
 | REQ-ERR-02 | TS-04, TS-06, TS-09 | CHK-SB-UNEXPECTED, A_DONE_STOP, WB_STOP_BAD | cg_frame.cp_outcome stop_err/both_err |
-| REQ-ERR-03 | TS-06, TS-03 | WB_STOP_BAD, CHK-SB-MISSING/UNEXPECTED on the following frame | cg_fsm stop_wait; cg_frame.x_prev_vs_gap |
-| REQ-ERR-04 | TS-04, TS-07, TS-08 | WB_WAIT_HOLD, WB_WAIT_EXIT, CHK-SB-* on the recovery frame | cg_fsm wait_wait/wait_idle; cg_frame.cp_break |
-| REQ-RST-01 | TS-07, TS-09, every test (power-on) | A_RST_DONE, WB_RST_IDLE | cg_reset.cp_where |
-| REQ-RST-02 | TS-07, TS-09 | A_RST_NO_EARLY_DONE, CHK-SB-UNEXPECTED (predictor drops the frame) | cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop × cp_line |
-| REQ-RST-03 | TS-07 | CHK-SB-MISSING on the post-reset frame | cg_frame.cp_prev after_reset × cp_gap |
+| REQ-ERR-03 | TS-06, TS-03; also TS-04, TS-09 | WB_STOP_BAD, A_DONE_ONLY_VALID, CHK-SB-MISSING/UNEXPECTED on the following frame | cg_fsm stop_wait; cg_frame.x_prev_vs_gap; cg_out.cp_done_after |
+| REQ-ERR-04 | TS-04, TS-07, TS-08; also TS-06, TS-09 | WB_WAIT_HOLD, WB_WAIT_EXIT, A_DONE_ONLY_VALID, CHK-SB-* on the recovery frame | cg_fsm wait_wait/wait_idle; cg_frame.cp_break, x_break_vs_gap |
+| REQ-RST-01 | TS-07, TS-09, every test (power-on); also TS-10 | A_RST_DONE, WB_RST_IDLE | cg_reset.cp_where, cp_rst_len, x_where_len |
+| REQ-RST-02 | TS-07, TS-09 | A_RST_NO_EARLY_DONE, CHK-SB-RESET + CHK-SB-UNEXPECTED (predictor drops the frame) | cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop × cp_line |
+| REQ-RST-03 | TS-07; also TS-09 | CHK-SB-MISSING on the post-reset frame | cg_frame.cp_prev after_reset × cp_gap |
 
 ## 6. Coverage model
 
+Every group prints one line at the end of each run: `FCOV <group> samples=<n> pct=<p>` (the bound `cg_fsm` prints from its own `final` block). A group with zero samples is a vacuous result and is reported as `FCOV-VACUOUS`.
+
 | Group (sampling event) | Coverpoints / crosses | Why it matters |
 |---|---|---|
-| `serial_frame_cg` (each completed frame on the line) | `cp_data` (zero, ones, 55/AA, LSB/MSB-only, walking 1/0, value quarters), `cp_ones` (popcount 0..8), `cp_parity_bit`, `cp_outcome` (valid / parity / stop / both; `illegal_bins none`), `cp_gap` (0, 1, 2–4, 5–15, 16+), `cp_prev` (outcome of the previous frame, or reset), `cp_break` (WAIT_STOP dwell); crosses `x_parity_value_vs_outcome`, `x_ones_vs_outcome`, `x_prev_vs_gap` | Bit-order and stuck-bit faults; both parity-bit values reaching both verdicts; each error class followed by a back-to-back frame (the WAIT_STOP recovery corner) |
-| `serial_reset_cg` (each reset edge) | `cp_where` (idle, D0..D7, parity, stop, WAIT_STOP; `illegal_bins start_bit`) × `cp_line` | Reset in every phase, with both line levels |
-| `serial_out_cg` (each `done`) | `cp_out_byte`, `cp_spacing` (first, 11 = back-to-back, 12–15, 16+; `illegal_bins too_close` 1–10) | Output cadence; any spacing under 11 is a protocol violation |
+| `serial_frame_cg` (each completed frame on the line, at its stop bit or at the end of its line break) | `cp_data` (zero, ones, 55/AA, LSB/MSB-only, walking 1/0, value quarters), `cp_ones` (popcount 0..8), `cp_parity_bit`, `cp_outcome` (valid / parity / stop / both; `illegal_bins none`), `cp_gap` (0, 1, 2–4, 5–15, 16+), `cp_prev` (outcome of the previous frame, or reset), `cp_break` (WAIT_STOP dwell), `cp_prev_break` (break length that ended the previous frame); crosses `x_parity_value_vs_outcome`, `x_ones_vs_outcome`, `x_prev_vs_gap` (gap 0 after a stop-class error is `illegal`: WAIT_STOP needs a high sample), `x_break_vs_gap` (every break length × every reachable recovery gap) | Bit-order and stuck-bit faults; both parity-bit values reaching both verdicts; each error class followed by a back-to-back frame; WAIT_STOP dwell followed by the shortest legal recovery |
+| `serial_reset_cg` (each reset pulse, sampled at release) | `cp_where` (idle, D0..D7, parity, stop, WAIT_STOP; `illegal_bins start_bit`), `cp_line`, `cp_rst_len` (1, 2–3, ≥4 cycles); crosses `x_where_line` (full: WAIT_STOP × line high is reachable on the first high sample after a break), `x_where_len` | Reset in every phase, with both line levels and with short and long pulses (AMB-07) |
+| `serial_out_cg` (each `done`) | `cp_done_after` (the `done` followed a reset, a valid byte, or each error class), `cp_spacing` (first, 11 = back-to-back, 12–15, 16+; `illegal_bins too_close` 1–10); cross `x_after_spacing` with three documented unreachable regions | When a byte is produced, not just which: recovery after every error class at every cadence. Data values are covered on the stimulus side (`cp_data`), so the output group no longer repeats them |
 | `serial_fsm_cov.cg_fsm` (every clock, bound) | `cp_state` (`illegal_bins` 6,7), `cp_trans` (all 10 diagram arcs; every other arc `illegal_bins`), `cp_stop_decision` (stop bit × parity verdict) | MAS §16.1 ("FSM transitions are trackable for test coverage") |
+
+### 6.1 Closure targets and seed budget
+
+| Group | Closure target | Primary contributors |
+|---|---|---|
+| `cg_fsm` | 100 % (every legal state, arc and STOP decision) | TS-01..07 |
+| `serial_frame_cg` | 100 % of coverpoints; 100 % of reachable cross cells | TS-02, TS-03, TS-04, TS-06, TS-09 |
+| `serial_reset_cg` | 100 % (all 11 positions × 2 line levels × 3 widths) | TS-07, TS-09 |
+| `serial_out_cg` | 100 % of reachable cells | TS-05, TS-06, TS-09 |
+| SVA covers | every C_* / WC_* hit at least once across the regression | TS-01..TS-09 (union of SVA-COVER lines) |
+
+Seed budget: the regression runs TS-08 and TS-09 on seeds 1–5 (`SEEDS` in scripts/regress.sh). If a group is below target after 5 seeds, add seeds in steps of 5, up to 25; a cell still missing after 25 seeds gets a directed sequence or a documented exclusion in this section, not more seeds. Merged coverage is read from the per-run `coverage.dat` files with `verilator_coverage`.
+
+Tool note: Verilator 5.049 ignores explicit cross bins (`ignore_bins` / `illegal_bins` with `binsof`, reported as COVERIGN), so locally the crosses count every cell and the illegal cross bins cannot fire; on a full-featured simulator they apply as written. Coverpoint-level `illegal_bins` are honored locally.
 
 ## 7. Failure modes and the check that catches each
 
@@ -140,6 +215,8 @@ Every assertion has a cover property on its antecedent (C_* / WC_*) so a vacuous
 | Wrong data-bit count | CHK-SB-*, WB_FRAME_TIMING | Mutant M7 |
 | Parity bit excluded from the parity check | WB_PARITY_MODEL, CHK-SB-* | Mutant M8 |
 | Reset does not clear `done` | A_RST_DONE, CHK-SB-UNEXPECTED | Mutant M9 |
+| A valid byte lost or delayed while the FSM looks legal | A_VALID_FRAME_DONE, CHK-SB-MISSING | Shipped RTL (BUG-001), mutants |
+| Stop-error frame dropped from coverage when reset hits during its line break | in-monitor publishes the finished frame before the reset record | TS-07 reset-in-WAIT_STOP case |
 | Invalid frame goes to IDLE instead of WAIT_STOP | WB_STOP_BAD, CHK-SB-UNEXPECTED (TS-06) | Shipped RTL, BUG-002 |
 
 Mutation results come from `scripts/mutate.sh`; see README.md for the latest table.

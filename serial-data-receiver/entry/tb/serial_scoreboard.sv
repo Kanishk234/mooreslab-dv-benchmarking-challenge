@@ -6,7 +6,11 @@
 //   CHK-SB-UNEXPECTED done with no prediction for that cycle: corrupt byte accepted,
 //                     duplicate/extended done, early done, done after reset   (REQ-ERR-*, REQ-OUT-02, REQ-RST-*)
 //   CHK-SB-MISSING    predicted done never seen at its cycle: valid byte lost or late (REQ-OUT-01, REQ-TIM-01)
+//   CHK-SB-SPACING    matched done whose spacing from the previous done differs from the
+//                     spec model's (cadence after reset / back-to-back)          (REQ-TIM-02, REQ-OUT-02)
 //   CHK-SB-DRAIN      predictions still pending at end of test                 (end-of-test accounting)
+//   CHK-SB-ACCOUNT    every prediction ends as exactly one of matched / data error / missing / pending
+//   CHK-SB-RESET      a reset sample flushes predictions the reset cancelled  (REQ-RST-02)
 //   CHK-SB-NONVACUOUS at least cfg.min_matches bytes compared (test-specific)
 `uvm_analysis_imp_decl(_exp)
 `uvm_analysis_imp_decl(_act)
@@ -22,7 +26,8 @@ class serial_scoreboard extends uvm_component;
   serial_env_cfg  cfg;
   serial_out_item exp_q[$];
 
-  int unsigned n_match, n_data_err, n_unexpected, n_missing;
+  int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed, n_resets;
+  bit          in_rst;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -32,13 +37,28 @@ class serial_scoreboard extends uvm_component;
   endfunction
 
   function void write_exp(serial_out_item e);
+    n_exp++;
     exp_q.push_back(e);
   endfunction
 
   // Every edge: anything predicted for an earlier cycle and still queued was missed.
   // (Predictions for cycle N are queued at cycle N-1, so by the tick of N+1 the
   //  done of cycle N has been reported regardless of analysis-write ordering.)
+  // A reset sample at cycle R flushes every prediction for a cycle after R: a synchronous
+  // reset at R cancels any frame still in flight (REQ-RST-02). A done predicted for R itself
+  // was registered before the reset took effect, so it stays and must be seen.
   function void write_tick(serial_line_item t);
+    if (t.reset) begin
+      if (!in_rst) n_resets++;
+      in_rst = 1;
+      for (int i = exp_q.size() - 1; i >= 0; i--)
+        if (exp_q[i].cycle > t.cycle) begin
+          `uvm_info("CHK-SB-RESET", $sformatf("reset @%0d cancels predicted done@%0d out_byte=%02h",
+                                             t.cycle, exp_q[i].cycle, exp_q[i].data), UVM_MEDIUM)
+          exp_q.delete(i);
+          n_flushed++;
+        end
+    end else in_rst = 0;
     while (exp_q.size() && exp_q[0].cycle < t.cycle) begin
       serial_out_item e = exp_q.pop_front();
       n_missing++;
@@ -48,6 +68,7 @@ class serial_scoreboard extends uvm_component;
   endfunction
 
   function void write_act(serial_out_item a);
+    n_act++;
     // drop stale predictions first (reported as missing)
     while (exp_q.size() && exp_q[0].cycle < a.cycle) begin
       serial_out_item e = exp_q.pop_front();
@@ -63,12 +84,23 @@ class serial_scoreboard extends uvm_component;
     end
     begin
       serial_out_item e = exp_q.pop_front();
-      if (e.data !== a.data) begin
+      // CHK-SB-XDATA (REQ-OUT-03): out_byte must be known whenever done is high. The item
+      // keeps 4-state data, so an X/Z is reported as such and never compares equal below.
+      if ($isunknown(a.data)) begin
+        n_data_err++;
+        `uvm_error("CHK-SB-XDATA", $sformatf("done@%0d with unknown out_byte=%b", a.cycle, a.data))
+      end else if (e.data !== a.data) begin
         n_data_err++;
         `uvm_error("CHK-SB-DATA", $sformatf("done@%0d out_byte=%02h, expected %02h", a.cycle, a.data, e.data))
       end else begin
         n_match++;
         `uvm_info("CHK-SB-MATCH", a.convert2string(), UVM_HIGH)
+      end
+      // Cadence: both sides count spacing from the previous done and restart it at reset.
+      if (e.spacing != a.spacing) begin
+        n_spacing_err++;
+        `uvm_error("CHK-SB-SPACING", $sformatf("done@%0d spacing=%0d cycles, spec model expects %0d",
+                                               a.cycle, a.spacing, e.spacing))
       end
     end
   endfunction
@@ -77,13 +109,18 @@ class serial_scoreboard extends uvm_component;
     foreach (exp_q[i])
       `uvm_error("CHK-SB-DRAIN", $sformatf("end of test with predicted done@%0d out_byte=%02h never observed",
                                            exp_q[i].cycle, exp_q[i].data))
+    // Every prediction is accounted for exactly once (flushed ones were cancelled by reset).
+    if (n_exp != n_match + n_data_err + n_missing + n_flushed + exp_q.size())
+      `uvm_error("CHK-SB-ACCOUNT", $sformatf("predictions=%0d but matched=%0d data_err=%0d missing=%0d flushed=%0d pending=%0d",
+                                             n_exp, n_match, n_data_err, n_missing, n_flushed, exp_q.size()))
     if (n_match < cfg.min_matches)
       `uvm_error("CHK-SB-NONVACUOUS", $sformatf("only %0d bytes compared, test requires >= %0d",
                                                 n_match, cfg.min_matches))
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("matched=%0d data_err=%0d unexpected=%0d missing=%0d pending=%0d",
-                              n_match, n_data_err, n_unexpected, n_missing, exp_q.size()), UVM_NONE)
+    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d",
+                              n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed,
+                              n_resets, exp_q.size()), UVM_NONE)
   endfunction
 endclass

@@ -1,0 +1,29 @@
+// serial_sva_pkg.sv - bookkeeping shared by the SVA checkers and the UVM tests.
+//
+// Assertion action blocks call fail(): the failure still prints %Error through
+// $error (the regression scripts grep for it), and it is also counted here, so the
+// UVM test adds SVA failures to its own verdict (serial_base_test::report_phase).
+// Cover properties call hit(): the per-cover hit counts are printed at the end of every
+// run ("SVA-COVER <name> hits=<n>"), and a directed test can require named covers to be
+// hit (serial_base_test::check_phase, CHK-COVER-REQ).
+`timescale 1ns/1ps
+package serial_sva_pkg;
+  int unsigned fail_count = 0;
+  int unsigned fail_by_name[string];
+  int unsigned hit_by_name[string];
+
+  function automatic void fail(string name);
+    fail_count++;
+    if (fail_by_name.exists(name)) fail_by_name[name]++; else fail_by_name[name] = 1;
+  endfunction
+
+  function automatic void hit(string name);
+    if (hit_by_name.exists(name)) hit_by_name[name]++; else hit_by_name[name] = 1;
+  endfunction
+
+  function automatic int unsigned hits(string name);
+    return hit_by_name.exists(name) ? hit_by_name[name] : 0;
+  endfunction
+endpackage
+
+// The action-block macros (`SER_SVA_FAIL, `SER_SVA_HIT) live in sva/serial_sva_defs.svh.

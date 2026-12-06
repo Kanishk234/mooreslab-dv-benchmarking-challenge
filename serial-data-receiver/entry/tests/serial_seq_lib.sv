@@ -142,6 +142,12 @@ class serial_reset_seq extends serial_base_seq;
     send_reset(2, 1'b0);
     send_idle(1);
     send_frame(8'hE1, 0);
+    // reset on the first high sample after a line break (WAIT_STOP x line high): the
+    // stop-error frame is complete and must still reach coverage before the reset record
+    send_frame(8'h3C, 2, 0, 1, 0);
+    send_idle(2, 1'b0);
+    send_reset(1, 1'b1);
+    send_frame(8'hC3, 1);
     // long reset with the line low: no start bit may be taken during reset
     send_reset(12, 1'b0);
     send_frame(8'h18, 1);

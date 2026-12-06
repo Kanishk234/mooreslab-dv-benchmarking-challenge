@@ -1,14 +1,26 @@
 // serial_if_sva.sv - black-box protocol assertions on the serial_dp ports
 //
-// Pure port-level checker: it uses only clk/reset/in/done/out_byte, so it is valid for
-// any implementation of MAS-SERIAL-RX-001. Instantiated by tb_top on the DUT ports.
-// Every assertion is reset-aware; each has a cover property proving its antecedent
-// is reached (no vacuous pass). IDs are referenced from testplan.md.
+// Pure port-level checker: it uses only clk/reset/in/done/out_byte, so it holds for any
+// implementation of MAS-SERIAL-RX-001. It binds itself to every serial_dp instance (bind
+// at the end of this file), so any bench that compiles this file gets the checks.
+// The spec-FSM tracker below is an intentional second, independent model of MAS §6: it is
+// written from the spec only, shares no code with tb/serial_predictor.sv, and lets the
+// port checker state forward rules on its own (it also works without the UVM bench).
+// Every assertion is reset-aware and has a paired cover property on its antecedent
+// (C_*), so a vacuous pass shows up as a zero hit count in the SVA-COVER report.
+// Failures go through `SER_SVA_FAIL: they print %Error with %m and the sampled operands,
+// and they are counted into the UVM test verdict (tb/serial_sva_pkg.sv).
 //
-// Frame timing used below (MAS §5.4, §9.2, §17; see AMB-01): if done is high at
-// sample k, then the stop bit was sampled at k-1, the parity bit at k-2,
-// D7..D0 at k-3..k-10 and the start bit at k-11.
+// Doc template for every property:
+//   Intent  what the rule guarantees      Spec  MAS section / REQ ID
+//   How     how the property encodes it   Fail  what a failure means
+//   Cover   the antecedent cover that proves the property was exercised
+//
+// Frame timing used below (MAS §5.4, §9.2, §17; AMB-01): if done is high at sample k,
+// the stop bit was sampled at k-1, the parity bit at k-2, D7..D0 at k-3..k-10 and the
+// start bit at k-11.
 `timescale 1ns/1ps
+`include "serial_sva_defs.svh"
 module serial_if_sva (
   input logic       clk,
   input logic       reset,
@@ -24,57 +36,149 @@ module serial_if_sva (
     else if (since_rst < 1000) since_rst <= since_rst + 1;
   end
 
-  // ---------------------------------------------------------------- reset
-  // A_RST_DONE (REQ-RST-01): synchronous reset forces done low in the next cycle.
-  A_RST_DONE: assert property (@(posedge clk) reset |=> !done)
-    else $error("A_RST_DONE: done high in the cycle after reset");
+  // ---------------------------------------------------------------- spec-FSM tracker
+  // A port-level model of the MAS §6 receive FSM, written from the spec only:
+  // IDLE -> (in==0) DATA x8 -> PARITY -> STOP -> IDLE with done (stop==1 and odd
+  // parity) or WAIT_STOP (otherwise) -> IDLE once the line is high. It is independent of
+  // the RTL state encoding and gives the forward rule "valid frame => done, on time,
+  // with the right byte" that the done-triggered assertions below cannot express.
+  typedef enum logic [2:0] {T_IDLE, T_DATA, T_PARITY, T_STOP, T_WAIT} trk_e;
+  trk_e       t_st     = T_IDLE;
+  logic [2:0] t_n      = '0;
+  logic [7:0] t_byte   = '0;
+  logic       t_par    = 1'b0;
+  logic       exp_done = 1'b0;   // high in exactly the cycle the spec requires done
+  logic [7:0] exp_byte = '0;
+  always @(posedge clk) begin
+    if (reset) begin
+      t_st <= T_IDLE; exp_done <= 1'b0;
+    end else begin
+      exp_done <= 1'b0;
+      case (t_st)
+        T_IDLE:   if (!in) begin t_st <= T_DATA; t_n <= '0; t_par <= 1'b0; end
+        T_DATA:   begin
+                    t_byte[t_n] <= in; t_par <= t_par ^ in; t_n <= t_n + 3'd1;
+                    if (t_n == 3'd7) t_st <= T_PARITY;
+                  end
+        T_PARITY: begin t_par <= t_par ^ in; t_st <= T_STOP; end
+        T_STOP:   if (in && t_par) begin exp_done <= 1'b1; exp_byte <= t_byte; t_st <= T_IDLE; end
+                  else t_st <= T_WAIT;
+        T_WAIT:   if (in) t_st <= T_IDLE;
+        default:  t_st <= T_IDLE;
+      endcase
+    end
+  end
 
-  // A_RST_NO_EARLY_DONE (REQ-RST-02): a byte needs 11 reset-free samples (start..stop)
-  // before done, so no done may reflect a frame that reset interrupted.
-  A_RST_NO_EARLY_DONE: assert property (@(posedge clk) disable iff (reset)
-                                        done |-> since_rst >= 11)
-    else $error("A_RST_NO_EARLY_DONE: done only %0d cycles after reset", since_rst);
+  // ---------------------------------------------------------------- reset
+  // A_RST_DONE
+  //   Intent: synchronous reset forces done low.   Spec: MAS §10.2/§10.3, REQ-RST-01
+  //   How: reset sampled at an edge |=> done low in the following cycle.
+  //   Fail: done survives a reset (reset not wired to the done flop).   Cover: C_RST_SEEN
+  A_RST_DONE: assert property (@(posedge clk) reset |=> !done)
+    else `SER_SVA_FAIL("A_RST_DONE", $sformatf("done=%0b in the cycle after reset", $sampled(done)))
+
+  // A_RST_NO_EARLY_DONE
+  //   Intent: no done can come from a frame that reset interrupted.   Spec: MAS §10.3, REQ-RST-02
+  //   How: a frame needs 11 reset-free samples (start..stop), so done |-> since_rst >= 11.
+  //   Fail: a half-received frame completed across the reset.   Cover: C_DONE_SOON_AFTER_RST
+  A_RST_NO_EARLY_DONE: assert property (@(posedge clk) disable iff (reset) done |-> since_rst >= 11)
+    else `SER_SVA_FAIL("A_RST_NO_EARLY_DONE", $sformatf("done only %0d cycles after reset (need >= 11)", $sampled(since_rst)))
 
   // ---------------------------------------------------------------- done pulse
-  // A_DONE_PULSE (REQ-OUT-02): done is a single-cycle pulse, and two bytes are at
-  // least one full frame (11 bit times) apart, so done stays low for 10 cycles.
-  A_DONE_PULSE: assert property (@(posedge clk) disable iff (reset)
-                                 done |=> !done [*10])
-    else $error("A_DONE_PULSE: done re-asserted within 10 cycles");
+  // A_DONE_PULSE
+  //   Intent: done is a single-cycle pulse, at most one per frame time.   Spec: MAS §3.2, §5.4, REQ-OUT-02
+  //   How: done |=> !done for the next 10 cycles (a frame is 11 bit times, AMB-02).
+  //   Fail: stretched or duplicated done.   Cover: C_DONE_B2B (two dones exactly 11 apart)
+  A_DONE_PULSE: assert property (@(posedge clk) disable iff (reset) done |=> !done [*10])
+    else `SER_SVA_FAIL("A_DONE_PULSE", $sformatf("done re-asserted within 10 cycles (out_byte=%02h)", $sampled(out_byte)))
 
   // ---------------------------------------------------------------- frame validity at done
-  // A_DONE_STOP (REQ-ERR-02): done only after a stop bit of 1.
-  A_DONE_STOP: assert property (@(posedge clk) disable iff (reset)
-                                done |-> $past(in, 1))
-    else $error("A_DONE_STOP: done after a stop bit of 0");
+  // A_DONE_STOP
+  //   Intent: done only after a stop bit of 1.   Spec: MAS §4.4, §8.3, REQ-ERR-02, REQ-FRM-04
+  //   How: done |-> the line sample one cycle earlier (the stop bit) was 1.
+  //   Fail: a frame with a bad stop bit was accepted.   Cover: C_DONE
+  A_DONE_STOP: assert property (@(posedge clk) disable iff (reset) done |-> $past(in, 1))
+    else `SER_SVA_FAIL("A_DONE_STOP", $sformatf("done after a stop bit of %0b", $past(in, 1)))
 
-  // A_DONE_START (REQ-FRM-01): the frame that produced done began with a 0 start bit.
-  A_DONE_START: assert property (@(posedge clk) disable iff (reset)
-                                 done |-> !$past(in, 11))
-    else $error("A_DONE_START: no start bit 11 cycles before done");
+  // A_DONE_START
+  //   Intent: the frame behind done began with a 0 start bit, 11 cycles earlier.
+  //   Spec: MAS §2.1, §5.4, §9.2, REQ-FRM-01, REQ-TIM-01
+  //   How: done |-> the line sample 11 cycles earlier was 0.
+  //   Fail: wrong latency or a frame taken without a start bit (BUG-001 fires here).   Cover: C_DONE
+  A_DONE_START: assert property (@(posedge clk) disable iff (reset) done |-> !$past(in, 11))
+    else `SER_SVA_FAIL("A_DONE_START", $sformatf("line was %0b, not a start bit, 11 cycles before done", $past(in, 11)))
 
-  // A_DONE_PARITY (REQ-PAR-01): D0..D7 + parity bit contain an odd number of ones.
+  // A_DONE_PARITY
+  //   Intent: done only for odd parity over D0..D7 and P.   Spec: MAS §4.4, §6.3, REQ-PAR-01, REQ-ERR-01
+  //   How: XOR of the 9 samples k-2..k-10 must be 1.
+  //   Fail: even-parity frame accepted (inverted or missing parity check).   Cover: C_DONE
   A_DONE_PARITY: assert property (@(posedge clk) disable iff (reset)
                                   done |-> ^{$past(in, 2), $past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
                                              $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)})
-    else $error("A_DONE_PARITY: done for a frame with even parity");
+    else `SER_SVA_FAIL("A_DONE_PARITY", $sformatf("done for an even-parity frame (data+P samples=%09b)",
+                         {$past(in, 2), $past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
+                          $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)}))
 
-  // A_DONE_DATA (REQ-FRM-02, REQ-OUT-01): out_byte is the 8 data samples, LSB first.
+  // A_DONE_DATA
+  //   Intent: out_byte is the 8 data samples, LSB first.   Spec: MAS §2.1, §3.2, REQ-FRM-02, REQ-OUT-01
+  //   How: done |-> out_byte == {samples k-3 .. k-10}.
+  //   Fail: bit order, dropped bit or stale byte.   Cover: C_DONE_DATA_00 / C_DONE_DATA_FF
   A_DONE_DATA: assert property (@(posedge clk) disable iff (reset)
                                 done |-> out_byte == {$past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
                                                       $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)})
-    else $error("A_DONE_DATA: out_byte=%02h does not match the serial data", out_byte);
+    else `SER_SVA_FAIL("A_DONE_DATA", $sformatf("out_byte=%02h, expected %02h from the line", $sampled(out_byte),
+                         {$past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
+                          $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)}))
 
-  // A_KNOWN (REQ-OUT-03): outputs never X/Z once reset has been applied.
-  // (Meaningful on 4-state simulators; Verilator is 2-state, see README.)
+  // ---------------------------------------------------------------- forward (liveness) rules
+  // A_VALID_FRAME_DONE
+  //   Intent: every valid frame produces done in the cycle after its stop bit, with its byte.
+  //   Spec: MAS §5.4, §6 (STOP -> IDLE "Valid Byte: done asserted"), §9.2, REQ-OUT-01, REQ-TIM-01
+  //   How: the spec-FSM tracker raises exp_done in exactly that cycle; done and out_byte must match.
+  //   Fail: a valid byte lost or late (BUG-001, BUG-002 on the shipped RTL).   Cover: C_VALID_FRAME
+  A_VALID_FRAME_DONE: assert property (@(posedge clk) disable iff (reset || !seen_rst)
+                                       exp_done |-> done && out_byte == exp_byte)
+    else `SER_SVA_FAIL("A_VALID_FRAME_DONE", $sformatf("valid frame: expected done with %02h, got done=%0b out_byte=%02h",
+                         $sampled(exp_byte), $sampled(done), $sampled(out_byte)))
+
+  // A_DONE_ONLY_VALID
+  //   Intent: done appears only where the spec FSM accepts a byte (also covers WAIT_STOP recovery).
+  //   Spec: MAS §6 diagram, §8.3, REQ-ERR-01..04
+  //   How: done |-> exp_done from the tracker.
+  //   Fail: a corrupt frame, or a start bit taken during WAIT_STOP, was accepted.   Cover: C_DONE
+  A_DONE_ONLY_VALID: assert property (@(posedge clk) disable iff (reset || !seen_rst) done |-> exp_done)
+    else `SER_SVA_FAIL("A_DONE_ONLY_VALID", $sformatf("done (out_byte=%02h) where the spec FSM accepts no byte (tracker state=%s)",
+                         $sampled(out_byte), t_st.name()))
+
+  // A_KNOWN
+  //   Intent: outputs never X/Z once reset has been applied.   Spec: MAS §5.2, §18.1, REQ-OUT-03
+  //   How: after the first reset, !$isunknown on done and out_byte at every edge.
+  //   Fail: uninitialised flop or X propagation. Meaningful on 4-state simulators only
+  //   (Verilator is 2-state; testplan TS-10 plans the 4-state sign-off run).   Cover: C_RST_SEEN
   A_KNOWN: assert property (@(posedge clk) seen_rst |-> !$isunknown({done, out_byte}))
-    else $error("A_KNOWN: X/Z on done/out_byte");
+    else `SER_SVA_FAIL("A_KNOWN", $sformatf("X/Z on outputs: done=%b out_byte=%b", $sampled(done), $sampled(out_byte)))
 
   // ---------------------------------------------------------------- antecedent coverage
-  C_RST_SEEN:       cover property (@(posedge clk) reset ##1 !reset);
-  C_DONE:           cover property (@(posedge clk) disable iff (reset) done);
-  C_DONE_B2B:       cover property (@(posedge clk) disable iff (reset) done ##11 done);
-  C_RST_MID_FRAME:  cover property (@(posedge clk) !reset && !in ##[1:9] reset);
-  C_DONE_DATA_00:   cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'h00);
-  C_DONE_DATA_FF:   cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'hFF);
+  // Each cover reports into serial_sva_pkg, so the end-of-run SVA-COVER table shows the
+  // hit count of every antecedent, and directed tests can require specific covers.
+  C_RST_SEEN:            cover property (@(posedge clk) reset ##1 !reset)                      `SER_SVA_HIT("C_RST_SEEN")
+  C_DONE:                cover property (@(posedge clk) disable iff (reset) done)              `SER_SVA_HIT("C_DONE")
+  C_DONE_B2B:            cover property (@(posedge clk) disable iff (reset) done ##11 done)    `SER_SVA_HIT("C_DONE_B2B")
+  C_DONE_SOON_AFTER_RST: cover property (@(posedge clk) disable iff (reset) done && since_rst <= 12) `SER_SVA_HIT("C_DONE_SOON_AFTER_RST")
+  C_RST_MID_FRAME:       cover property (@(posedge clk) reset && t_st inside {T_DATA, T_PARITY, T_STOP}) `SER_SVA_HIT("C_RST_MID_FRAME")
+  C_RST_IN_WAIT:         cover property (@(posedge clk) reset && t_st == T_WAIT)               `SER_SVA_HIT("C_RST_IN_WAIT")
+  C_DONE_DATA_00:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'h00) `SER_SVA_HIT("C_DONE_DATA_00")
+  C_DONE_DATA_FF:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'hFF) `SER_SVA_HIT("C_DONE_DATA_FF")
+  C_VALID_FRAME:         cover property (@(posedge clk) disable iff (reset) exp_done)          `SER_SVA_HIT("C_VALID_FRAME")
+  C_TRK_WAIT_RECOVER:    cover property (@(posedge clk) disable iff (reset) t_st == T_WAIT ##1 t_st == T_IDLE ##1 !in)
+                                                                                                `SER_SVA_HIT("C_TRK_WAIT_RECOVER")
 endmodule
+
+// Self-bind on the DUT type: one checker per serial_dp instance, connected by port name.
+bind serial_dp serial_if_sva u_if_sva (
+  .clk      (clk),
+  .reset    (reset),
+  .in       (in),
+  .done     (done),
+  .out_byte (out_byte)
+);
