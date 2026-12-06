@@ -24,6 +24,7 @@ class dma_env extends uvm_env;
   function void connect_phase(uvm_phase phase);
     host.mon.apb_ap.connect(sb.apb_imp);
     host.mon.irq_ap.connect(sb.irq_imp);
+    host.mon.irq_ap.connect(cov.irq_imp);           // interrupt-pin and reset coverage
     axi.mon.ap.connect(sb.axi_imp);
     sb.xfer_ap.connect(cov.xfer_export);
     sb.burst_ap.connect(cov.burst_imp);

@@ -1,13 +1,14 @@
 // dma_items.sv - stimulus and observation types
 //
 //   dma_host_item : one host-side operation: APB register access, external start pulse,
-//                   wait, reset, reset glitch, wait-for-interrupt (sequence -> host driver)
+//                   wait, reset, reset glitch, wait-for-interrupt, reset during an APB write
+//                   (sequence -> host driver)
 //   dma_apb_evt   : one completed APB access (host monitor -> scoreboard)
 //   dma_irq_evt   : interrupt outputs at an edge where any is high (host monitor -> scoreboard)
 //   dma_axi_evt   : one AXI4 handshake or reset edge (AXI monitor -> scoreboard)
 //   dma_xfer      : one expected transfer and what was observed for it (scoreboard -> coverage)
 
-typedef enum { H_WRITE, H_READ, H_SYNC, H_WAIT, H_RESET, H_GLITCH, H_WAIT_IRQ } dma_host_kind_e;
+typedef enum { H_WRITE, H_READ, H_SYNC, H_WAIT, H_RESET, H_GLITCH, H_WAIT_IRQ, H_RESET_APB } dma_host_kind_e;
 
 class dma_host_item extends uvm_sequence_item;
   dma_host_kind_e   kind;
@@ -42,6 +43,7 @@ class dma_irq_evt extends uvm_object;
   bit              dma_irq;
   bit [N_CH-1:0]   sync;      // external start inputs sampled at this edge
   bit              rst;       // rstn low at this edge
+  bit              apb_busy;  // an APB transfer (PSEL) was in progress at this edge
   `uvm_object_utils(dma_irq_evt)
   function new(string name = "dma_irq_evt"); super.new(name); endfunction
 endclass
@@ -60,6 +62,7 @@ class dma_axi_evt extends uvm_object;
   bit [3:0]      strb;
   bit            last;
   bit [1:0]      resp;
+  int unsigned   wait_cyc;      // cycles VALID was high before this handshake (READY low / DUT back-pressure)
   `uvm_object_utils(dma_axi_evt)
   function new(string name = "dma_axi_evt"); super.new(name); endfunction
   function string convert2string();
@@ -104,6 +107,15 @@ class dma_xfer extends uvm_object;
   bit              rd_err, wr_err;
   bit [1:0]        rd_err_resp, wr_err_resp;
   dma_outcome_e    outcome;
+  // arbitration, latency and error-position observations (coverage + CHK-ARB-WAIT)
+  int unsigned     first_ar_cycle, complete_cycle;
+  int unsigned     waiters_at_grant;   // other started transfers still waiting for their first AR
+  int unsigned     max_served_while_waiting;  // most descriptors one other channel started while this one waited
+  int unsigned     served_by[N_CH];    // descriptors each other channel started while this one waited
+  int unsigned     rd_ok_bytes;        // source bytes read with OKAY before the first read error
+  int unsigned     wr_err_burst;       // index (0-based) of the write burst whose B carried the first error
+  int unsigned     wr_err_out;         // write bursts still outstanding when that error B arrived
+  bit              retriggered;        // started by a request made while the previous transfer was busy
   `uvm_object_utils(dma_xfer)
   function new(string name = "dma_xfer"); super.new(name); endfunction
   function string convert2string();

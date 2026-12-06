@@ -45,9 +45,9 @@ package dma_test_pkg;
     function void report_phase(uvm_phase phase);
       uvm_report_server rs = uvm_report_server::get_server();
       int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
-      failed = (n_err != 0);
-      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d)", get_type_name(),
-                failed ? "TEST FAILED" : "TEST PASSED", n_err), UVM_NONE)
+      failed = (n_err != 0) || (sva_errors != 0);      // SVA failures count toward the verdict
+      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d, sva failures=%0d)", get_type_name(),
+                failed ? "TEST FAILED" : "TEST PASSED", n_err, sva_errors), UVM_NONE)
     endfunction
 
     function void final_phase(uvm_phase phase);
@@ -63,19 +63,24 @@ package dma_test_pkg;
       function dma_base_seq make_seq(); SEQ s = SEQ::type_id::create("seq"); return s; endfunction \
     endclass
 
-  `DMA_TEST(dma_smoke_test,  dma_smoke_seq,  c.min_xfers = 2;  c.min_bytes = 84; c.min_reg_rd = 2;)
-  `DMA_TEST(dma_reg_test,    dma_reg_seq,    c.min_xfers = 0;  c.min_reg_rd = 200;)
-  `DMA_TEST(dma_len_test,    dma_len_seq,    c.min_xfers = 26; c.min_bytes = 18409;)
-  `DMA_TEST(dma_4k_test,     dma_4k_seq,     c.min_xfers = 8;  c.min_bytes = 8000; c.b_lat_max = 2;)
-  `DMA_TEST(dma_multi_test,  dma_multi_seq,  c.min_xfers = 32; c.min_bytes = 2000;)
-  `DMA_TEST(dma_err_test,    dma_err_seq,    c.min_xfers = 30; c.min_err = 13;)
-  `DMA_TEST(dma_zero_test,   dma_zero_seq,   c.min_xfers = 8;  c.min_err = 4; c.min_bytes = 128;)
-  `DMA_TEST(dma_sync_test,   dma_sync_seq,   c.min_xfers = 17; c.min_bytes = 200;)
-  `DMA_TEST(dma_irq_test,    dma_irq_seq,    c.min_xfers = 16; c.min_err = 4;)
-  `DMA_TEST(dma_reset_test,  dma_reset_seq,  c.min_xfers = 16; c.min_reg_rd = 100;)
-  `DMA_TEST(dma_glitch_test, dma_glitch_seq, c.min_xfers = 24; c.min_bytes = 1536;)
-  `DMA_TEST(dma_fifo_test,   dma_fifo_seq,   c.min_xfers = 24; c.min_bytes = 29000; c.ready_pct = 100; c.r_gap_max = 0;
+  `DMA_TEST(dma_smoke_test,  dma_smoke_seq,  c.min_xfers = 2;  c.min_bytes = 84; c.min_reg_rd = 2; c.req_cov.push_back("dma_irq");)
+  `DMA_TEST(dma_reg_test,    dma_reg_seq,    c.min_xfers = 0;  c.min_reg_rd = 200; c.req_cov.push_back("len_saturating"); c.req_cov.push_back("apb_b2b");)
+  `DMA_TEST(dma_len_test,    dma_len_seq,    c.min_xfers = 26; c.min_bytes = 18409; c.req_cov.push_back("tail"); c.req_cov.push_back("strb_tail"); c.req_cov.push_back("burst_16");)
+  `DMA_TEST(dma_4k_test,     dma_4k_seq,     c.min_xfers = 8;  c.min_bytes = 8000; c.b_lat_max = 2; c.req_cov.push_back("burst_4k_end");)
+  `DMA_TEST(dma_multi_test,  dma_multi_seq,  c.min_xfers = 32; c.min_bytes = 2000; c.req_cov.push_back("arb_wait"); c.req_cov.push_back("aw_while_b");)
+  `DMA_TEST(dma_err_test,    dma_err_seq,    c.min_xfers = 30; c.min_err = 13; c.req_cov.push_back("rd_err"); c.req_cov.push_back("wr_err");)
+  `DMA_TEST(dma_zero_test,   dma_zero_seq,   c.min_xfers = 8;  c.min_err = 4; c.min_bytes = 128; c.req_cov.push_back("zero_len");)
+  `DMA_TEST(dma_sync_test,   dma_sync_seq,   c.min_xfers = 17; c.min_bytes = 200; c.req_cov.push_back("start_ext"); c.req_cov.push_back("start_sync_latch"); c.req_cov.push_back("start_ctrl");)
+  `DMA_TEST(dma_irq_test,    dma_irq_seq,    c.min_xfers = 16; c.min_err = 4; c.req_cov.push_back("dma_irq"); c.req_cov.push_back("rd_err");)
+  `DMA_TEST(dma_reset_test,  dma_reset_seq,  c.min_xfers = 16; c.min_reg_rd = 100; c.req_cov.push_back("rst"); c.req_cov.push_back("rst_mid_xfer"); c.req_cov.push_back("rst_in_apb"); c.req_cov.push_back("rst_irq_pending");)
+  `DMA_TEST(dma_glitch_test, dma_glitch_seq, c.min_xfers = 24; c.min_bytes = 1536; c.req_cov.push_back("arb_wait");)
+  `DMA_TEST(dma_fifo_test,   dma_fifo_seq,   c.min_xfers = 24; c.min_bytes = 29000; c.ready_pct = 100; c.r_gap_max = 0; c.req_cov.push_back("r_backpressure"); c.req_cov.push_back("aw_while_b");
                                               c.w_ready_pct = 15; c.b_lat_min = 4; c.b_lat_max = 16;)
   `DMA_TEST(dma_random_test, dma_random_seq, c.min_xfers = 30; c.min_bytes = 2000; c.ready_pct = $urandom_range(30, 100);
                                              c.r_gap_max = $urandom_range(0, 3); c.b_lat_max = $urandom_range(0, 12);)
+  `DMA_TEST(dma_max_test,    dma_max_seq,    c.min_xfers = 2;  c.min_bytes = 1048580; c.req_cov.push_back("len_1MiB"); c.ready_pct = 100; c.r_gap_max = 0; c.b_lat_max = 3;)
+  `DMA_TEST(dma_busy_test,   dma_busy_seq,   c.min_xfers = 12; c.min_retrig = 6; c.min_bytes = 12288; c.req_cov.push_back("retrig");)
+  `DMA_TEST(dma_errpos_test, dma_errpos_seq, c.min_xfers = 24; c.min_err = 12; c.b_lat_min = 6; c.b_lat_max = 14;
+                                              c.req_cov.push_back("wr_err_out2"); c.req_cov.push_back("wr_err_after_progress"); c.req_cov.push_back("rd_err_after_progress");)
+  `DMA_TEST(dma_arb_test,    dma_arb_seq,    c.min_xfers = 20; c.min_arb = 20; c.req_cov.push_back("arb_wait");)
 endpackage

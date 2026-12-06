@@ -1,7 +1,8 @@
 // dma_env_cfg.sv - AXI memory slave behaviour and test floors.
 //
 // AXI slave address regions (responses chosen by address, so sequences control errors):
-//   0xE000_0000-0xE0FF_FFFF  RRESP = SLVERR on reads
+//   0xE000_0000-0xE0FF_FFFF  RRESP = SLVERR on reads (decided per beat address, so a transfer whose
+//                            source starts below 0xE000_0000 reads OKAY data first, then errors)
 //   0xE100_0000-0xE1FF_FFFF  RRESP = DECERR on reads
 //   0xE200_0000-0xE2FF_FFFF  BRESP = SLVERR on writes (memory not updated)
 //   0xE300_0000-0xE3FF_FFFF  BRESP = DECERR on writes (memory not updated)
@@ -18,5 +19,8 @@ class dma_env_cfg extends uvm_object;
   int unsigned min_bytes   = 0;    // bytes compared in destination memory
   int unsigned min_reg_rd  = 0;    // register reads compared
   int unsigned min_err     = 0;    // transfers completed with an error
+  int unsigned min_retrig  = 0;    // starts accepted while the channel was busy (AMB-06 path)
+  int unsigned min_arb     = 0;    // arbitration-wait observations (a descriptor granted while another channel waited)
+  string       req_cov[$];         // named coverage events this test must reach (COV-REQ, cov/dma_coverage.sv)
   function new(string name = "dma_env_cfg"); super.new(name); endfunction
 endclass

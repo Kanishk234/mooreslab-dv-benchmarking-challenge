@@ -34,6 +34,12 @@ module tb_top;
     .ch_irq(ctl.ch_irq), .dma_irq(ctl.dma_irq)
   );
 
+  // APB3 protocol checker on the register port (stimulus legality + DUT PREADY/PRDATA rules)
+  dma_apb_sva u_apb_sva (
+    .clk(clk), .presetn(ctl.rstn), .psel(apb.Psel), .penable(apb.Penable), .pwrite(apb.Pwrite), .pready(apb.Pready),
+    .paddr(apb.Paddr), .pwdata(apb.Pwdata), .prdata(apb.Prdata)
+  );
+
   // +TRACE=<n>: print the AXI/IRQ pins for the first n cycles (debug aid)
   int unsigned trace_n = 0;
   initial void'($value$plusargs("TRACE=%d", trace_n));

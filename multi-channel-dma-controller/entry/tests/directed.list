@@ -10,4 +10,8 @@ dma_irq_test
 dma_reset_test
 dma_glitch_test
 dma_fifo_test
+dma_max_test
+dma_busy_test
+dma_errpos_test
+dma_arb_test
 dma_random_test

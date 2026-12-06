@@ -46,6 +46,13 @@ class dma_host_driver extends uvm_driver #(dma_host_item);
           repeat (req.cycles) @(posedge ctl.clk);
           #1 ctl.rstn = 1'b1;
         end
+        H_RESET_APB: begin                         // APB write whose ACCESS cycle meets a synchronous reset
+          apb.Paddr = req.addr; apb.Pwrite = 1; apb.Pwdata = req.data; apb.Psel = 1; apb.Penable = 0;
+          @(posedge ctl.clk); #1 apb.Penable = 1; ctl.rstn = 1'b0;
+          @(posedge ctl.clk); #1 apb_idle();      // the ACCESS edge saw rstn low: reset wins, write lost
+          repeat ((req.cycles > 1) ? req.cycles - 1 : 1) @(posedge ctl.clk);
+          #1 ctl.rstn = 1'b1;
+        end
         H_GLITCH: begin                            // 2 ns low pulse that covers no rising edge
           #3 ctl.rstn = 1'b0; #2 ctl.rstn = 1'b1;
           @(posedge ctl.clk); #1;
@@ -62,11 +69,21 @@ class dma_host_driver extends uvm_driver #(dma_host_item);
     end
   endtask
 
+  // Called 1 ns after a rising edge (every driver item ends there), so SETUP starts edge-aligned.
+  // ACCESS is held until PREADY; a slave that never answers ends the wait after APB_TIMEOUT cycles.
+  localparam int unsigned APB_TIMEOUT = 64;
   task apb_xfer(dma_host_item it);
+    int unsigned waits = 0;
     apb.Paddr = it.addr; apb.Pwrite = (it.kind == H_WRITE); apb.Pwdata = it.data;
     apb.Psel = 1; apb.Penable = 0;
     @(posedge ctl.clk); #1 apb.Penable = 1;
-    do @(posedge ctl.clk); while (!apb.Pready);
+    do begin
+      @(posedge ctl.clk);
+      if (!apb.Pready && ++waits >= APB_TIMEOUT) begin
+        `uvm_error("APB-TIMEOUT", $sformatf("PREADY low for %0d ACCESS cycles at %03h", waits, it.addr))
+        break;
+      end
+    end while (!apb.Pready);
     it.rdata = apb.Prdata;
     #1 apb_idle();
   endtask
@@ -96,7 +113,7 @@ class dma_host_monitor extends uvm_monitor;
       @(posedge ctl.clk);
       if (!ctl.rstn || ctl.ch_irq != 0 || ctl.dma_irq || ctl.ch_sync != 0) begin
         dma_irq_evt e = dma_irq_evt::type_id::create("e");
-        e.cycle = ctl.cycle; e.ch_irq = ctl.ch_irq; e.dma_irq = ctl.dma_irq; e.sync = ctl.ch_sync; e.rst = !ctl.rstn;
+        e.cycle = ctl.cycle; e.ch_irq = ctl.ch_irq; e.dma_irq = ctl.dma_irq; e.sync = ctl.ch_sync; e.rst = !ctl.rstn; e.apb_busy = apb.Psel;
         irq_ap.write(e);
       end
       if (ctl.rstn && apb.Psel && apb.Penable && apb.Pready) begin

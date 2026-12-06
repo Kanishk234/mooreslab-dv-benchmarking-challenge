@@ -34,6 +34,10 @@ class dma_base_seq extends uvm_sequence #(dma_host_item);
   task pulse_sync(bit [N_CH-1:0] m); dma_host_item it; op(H_SYNC, 0, 0, 1, m, it); endtask
   task do_reset(int unsigned n = 3); dma_host_item it; op(H_RESET, 0, 0, n, 0, it); endtask
   task glitch(); dma_host_item it; op(H_GLITCH, 0, 0, 1, 0, it); endtask
+  task reset_in_apb_write(bit [11:0] a, bit [31:0] d, int unsigned n = 3); dma_host_item it; op(H_RESET_APB, a, d, n, 0, it); endtask
+  task wait_irq(int unsigned timeout, output bit [N_CH-1:0] seen);
+    dma_host_item it; op(H_WAIT_IRQ, 0, 0, timeout, 0, it); seen = it.irq_seen;
+  endtask
 
   // Fill a source buffer with random bytes (memory backdoor).
   function void fill(bit [31:0] a, int unsigned n);
@@ -111,6 +115,11 @@ class dma_reg_seq extends dma_base_seq;
       wr(ra(c, R_SRC), $urandom); wr(ra(c, R_DST), $urandom);
       wr(ra(c, 12'h018), $urandom);                                     // reserved: ignored
       foreach (offs[i]) rd_(ra(c, offs[i]));
+    end
+    for (int c = 0; c < N_CH; c++) begin                               // saturation boundary: kept as written
+      wr(ra(c, R_LEN), 32'd1048576);     rd_(ra(c, R_LEN));
+      wr(ra(c, R_LEN), 32'd1048575);     rd_(ra(c, R_LEN));
+      wr(ra(c, R_LEN), 32'd1048577);     rd_(ra(c, R_LEN));             // first saturating value
     end
     for (int c = N_CH; c < 15; c++) begin wr(ra(c, R_SRC), $urandom); rd_(ra(c, R_SRC)); end   // unmapped windows
     repeat (4) begin wr(R_IRQ_MASK, $urandom); rd_(R_IRQ_MASK); end
@@ -304,6 +313,31 @@ class dma_reset_seq extends dma_base_seq;
       for (int c = 0; c < N_CH; c += 2) xfer(c, src_base(c), dst_base(c), $urandom_range(1, 300));
       wait_all(8'h55);
     end
+    // Reset with completions pending: IRQ_STATUS and DONE set but never read. After reset
+    // both read 0 (sticky state is cleared by reset, MAS §10).
+    wr(R_IRQ_MASK, '1);
+    for (int c = 0; c < N_CH; c += 3) xfer(c, src_base(c), dst_base(c), $urandom_range(8, 64));
+    idle(800);                                            // completions happen; nothing read
+    do_reset(2);
+    rd_(R_IRQ_STATUS);
+    for (int c = 0; c < N_CH; c += 3) rd_(ra(c, R_STATUS));
+    // Reset in the ACCESS cycle of an APB write: the write is lost (reset wins at that edge).
+    // A lost LENGTH write reads back 0; a lost ENABLE|START write must not start a transfer
+    // (CHK-AXI-UNEXPECTED if the DUT issues AXI requests).
+    reset_in_apb_write(ra(1, R_LEN), 32'h0000_1234, 3);
+    rd_(ra(1, R_LEN));
+    prog_ch(2, src_base(2), dst_base(2), 64, C_IRQ | C_BLK);
+    reset_in_apb_write(ra(2, R_CTRL), C_EN | C_IRQ | C_BLK | C_START, 2);
+    idle(200);
+    rd_(ra(2, R_CTRL)); rd_(ra(2, R_STATUS)); rd_(ra(2, R_LEN));
+    // Reset in an APB write while a transfer runs.
+    xfer(3, src_base(3), dst_base(3), 1500);
+    idle($urandom_range(20, 200));
+    reset_in_apb_write(ra(3, R_DST), 32'h2FFF_0000, 1);
+    rd_(ra(3, R_DST)); rd_(ra(3, R_STATUS));
+    wr(R_IRQ_MASK, '1);
+    xfer(3, src_base(3), dst_base(3), 100);                 // channel works after reset
+    wait_all(8'h08);
   endtask
 endclass
 
@@ -337,12 +371,13 @@ class dma_random_seq extends dma_base_seq;
       wr(R_IRQ_MASK, $urandom);
       for (int c = 0; c < N_CH; c++) if (m[c]) begin
         bit [31:0] ctrl = C_EN | ($urandom_range(0, 1) ? C_IRQ : 0) | ($urandom_range(0, 5) ? C_BLK : 0);
-        bit [31:0] s = src_base(c) + 4 * $urandom_range(0, 2048), d = dst_base(c) + 4 * $urandom_range(0, 2048);
+        bit [31:0] s = src_base(c) + 4 * $urandom_range(0, 2048), d = dst_base(c) + 4 * $urandom_range(0, 2048);   // + 12000 stays in the 1 MiB window
         int unsigned len;
         randcase
           2: len = $urandom_range(1, 16);
           4: len = $urandom_range(17, 400);
           1: len = $urandom_range(401, 3000);
+          1: len = $urandom_range(3001, 12000);      // several 4 KB pages
           1: len = 0;
         endcase
         randcase
@@ -384,6 +419,136 @@ class dma_fifo_seq extends dma_base_seq;
       int c = (i * 3) % N_CH;
       xfer(c, src_base(c) + 4 * $urandom_range(0, 1023), dst_base(c) + 4 * $urandom_range(0, 1023), lens[i]);
       wait_all(1 << c);
+    end
+  endtask
+endclass
+
+// TS-14 maximum length: LENGTH_BYTES = 0xFFFF_FFFF in block mode saturates to 1 MiB, and
+// exactly 1 MiB is copied: no byte past DESTINATION + 1 MiB is written (CHK-WR-RANGE), the
+// whole megabyte matches the source (CHK-WDATA, CHK-COPY) and DONE follows the last B
+// (MAS §7.2). The source is the slave's address pattern (no backdoor fill), which is
+// distinct for every byte offset within the window.
+class dma_max_seq extends dma_base_seq;
+  `uvm_object_utils(dma_max_seq)
+  function new(string name = "dma_max_seq"); super.new(name); endfunction
+  task body();
+    bit [N_CH-1:0] seen;
+    int c = 1;
+    wr(R_IRQ_MASK, 1 << c);
+    prog_ch(c, src_base(c), dst_base(c), 32'hFFFF_FFFF, C_EN | C_IRQ | C_BLK);
+    rd_(ra(c, R_LEN));                                         // reads 0x0010_0000
+    wr(ra(c, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
+    wait_irq(1_500_000, seen);
+    if (!seen[c]) `uvm_error("SEQ-TIMEOUT", "1 MiB transfer did not complete within 1.5 M cycles")
+    wait_all(1 << c);
+    rd_(R_IRQ_STATUS);
+    // the byte just past the window was never written: a 4-byte transfer from there reads the pattern
+    xfer(c, dst_base(c) + 32'd1048576, dst_base(c) + 32'd1048576 + 32'h100, 4);
+    wait_all(1 << c);
+  endtask
+endclass
+
+// TS-15 busy channel: while a transfer runs, the channel's LENGTH/SOURCE/DESTINATION are
+// reprogrammed (the running transfer must keep the values latched at its start), then the
+// channel is re-triggered by START, SYNC_LATCH or an external pulse. AMB-06 resolution: the
+// request is latched and runs once after the current transfer, with the new values
+// (CHK-RETRIGGER, CHK-AW-ADDR, CHK-COPY on both transfers).
+class dma_busy_seq extends dma_base_seq;
+  `uvm_object_utils(dma_busy_seq)
+  function new(string name = "dma_busy_seq"); super.new(name); endfunction
+  task body();
+    wr(R_IRQ_MASK, '1);
+    for (int k = 0; k < 6; k++) begin
+      int c = (k * 3) % N_CH;
+      bit [31:0] s2 = src_base(c) + 32'h8_0000, d2 = dst_base(c) + 32'h8_0000;
+      int unsigned len2 = 4 * $urandom_range(16, 300) + $urandom_range(0, 3);
+      bit [31:0] s;
+      int unsigned polls = 0;
+      fill(s2, len2 + 4);
+      xfer(c, src_base(c), dst_base(c), 2048 + 4 * $urandom_range(0, 256), C_EN | C_IRQ | C_BLK | C_SYNC);
+      do begin rd(ra(c, R_STATUS), s); polls++; end while (!s[0] && polls < 200);   // wait for BUSY
+      if (!s[0]) begin `uvm_error("SEQ-BUSY", $sformatf("ch%0d never showed BUSY", c)) continue; end
+      wr(ra(c, R_LEN), len2); wr(ra(c, R_SRC), s2); wr(ra(c, R_DST), d2);   // reprogram while busy
+      case (k % 3)
+        0: wr(ra(c, R_CTRL), C_EN | C_IRQ | C_BLK | C_SYNC | C_START);
+        1: wr(ra(c, R_SYNC), 1);
+        2: pulse_sync(1 << c);
+      endcase
+      rd_(ra(c, R_SYNC));                                     // latched request (value open, AMB-11)
+      wait_all(1 << c);                                       // first transfer
+      wait_all(1 << c);                                       // the latched one
+    end
+  endtask
+endclass
+
+// TS-16 error position: the first error response arrives after progress was made.
+//  * write: DESTINATION placed k bursts below the write-SLVERR region with long B latency, so
+//    the error B arrives for burst k while >= 2 write bursts are outstanding;
+//  * read: SOURCE placed n words below the read-SLVERR region, so n words are read with OKAY
+//    (and must be written correctly, CHK-WDATA) before the error beat.
+// Each error transfer must end with ERROR after draining (MAS §8.3) and is followed by a
+// recovery transfer on the same channel.
+class dma_errpos_seq extends dma_base_seq;
+  `uvm_object_utils(dma_errpos_seq)
+  function new(string name = "dma_errpos_seq"); super.new(name); endfunction
+  task body();
+    bit [N_CH-1:0] e;
+    wr(R_IRQ_MASK, '1);
+    for (int i = 0; i < 12; i++) begin
+      int c = i % N_CH;
+      if (i % 2 == 0) begin
+        int unsigned k = (i / 2) % 6 + 1;                     // 1..6 full bursts before the error region
+        xfer(c, src_base(c), 32'hE200_0000 - 64 * k, 64 * k + 64 * $urandom_range(2, 6), C_EN | C_BLK | (i[1] ? C_IRQ : 0));
+      end else begin
+        int unsigned n = $urandom_range(1, 120);
+        xfer(c, 32'hE000_0000 - 4 * n, dst_base(c), 4 * n + 4 * $urandom_range(1, 60), C_EN | C_BLK | (i[1] ? C_IRQ : 0));
+      end
+      wait_done(1 << c, e);
+      if (!e[c]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: error after partial progress reported DONE without ERROR", c))
+      rd_(ra(c, R_STATUS));
+      xfer(c, src_base(c), dst_base(c) + 32'h1000, 4 * $urandom_range(1, 64));   // recovery
+      wait_all(1 << c);
+    end
+  endtask
+endclass
+
+// TS-17 arbitration bound: all channels start together with long transfers (one external
+// pulse); channel 0 has short transfers and is re-started each time it reports DONE. With
+// round-robin (MAS §9.3) channel 0 gets at most one descriptor while any other channel waits
+// (CHK-ARB-WAIT); every channel drains (CHK-DRAIN, SEQ-TIMEOUT).
+class dma_arb_seq extends dma_base_seq;
+  `uvm_object_utils(dma_arb_seq)
+  function new(string name = "dma_arb_seq"); super.new(name); endfunction
+  task body();
+    bit [N_CH-1:0] left;
+    bit [31:0] s;
+    int unsigned restarts = 0, t0;
+    bit busy0;
+    wr(R_IRQ_MASK, '1);
+    for (int round = 0; round < 2; round++) begin
+      for (int c = 0; c < N_CH; c++) begin
+        int unsigned len = (c == 0) ? 64 : 1024 + 4 * $urandom_range(0, 128);
+        fill(src_base(c), len);
+        prog_ch(c, src_base(c), dst_base(c), len, C_EN | C_IRQ | C_BLK | C_SYNC);
+      end
+      pulse_sync('1);
+      busy0 = 1;
+      left = '1; left[0] = 0;
+      t0 = env.host.drv.ctl.cycle;
+      while (left != 0 && env.host.drv.ctl.cycle - t0 < poll_timeout) begin
+        rd(ra(0, R_STATUS), s);
+        if (s[1]) begin
+          busy0 = 0;
+          if (restarts < 12) begin pulse_sync(1); restarts++; busy0 = 1; end   // channel 0 back in the queue
+        end
+        for (int c = 1; c < N_CH; c++) if (left[c]) begin
+          rd(ra(c, R_STATUS), s);
+          if (s[1] || s[2]) left[c] = 0;
+        end
+        idle($urandom_range(5, 20));
+      end
+      if (left != 0) `uvm_error("SEQ-TIMEOUT", $sformatf("channels %b did not complete", left))
+      if (busy0) wait_all(1);
     end
   endtask
 endclass

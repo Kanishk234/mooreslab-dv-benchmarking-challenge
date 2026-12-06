@@ -1,13 +1,22 @@
 // dma_scoreboard.sv - end-to-end transfer checking, AXI burst rules, register and
 // interrupt checks against dma_predictor.
 //
-// Once per clock the scoreboard processes that edge's events in a fixed order: reset,
-// APB accesses (register model, software starts), external starts, AXI handshakes,
-// interrupts.
+// Once per clock the scoreboard processes that edge's events in a fixed order:
+//   1. reset
+//   2. external starts, evaluated against the register state *before* this edge's APB
+//      write (the DUT samples ENABLE/SYNC_ENABLE/LENGTH/SOURCE/DESTINATION at the same edge
+//      the APB write updates them, so a same-edge write cannot affect the external start)
+//   3. APB accesses (register model, software starts, completion seen in CHANNEL_STATUS)
+//   4. AXI handshakes
+//   5. interrupts
 //
 // Checks (IDs used in testplan.md):
 //   CHK-REG            APB read data vs the register model (masked where timing is open)
-//   CHK-ERRCODE        ERR_CODE non-zero after an error completion
+//   CHK-STATUS-OUTCOME the CHANNEL_STATUS read that reports a completion shows DONE for a
+//                      clean transfer and ERROR for a failed one (and not the other bit,
+//                      unless it was already sticky from an earlier completion)
+//   CHK-ERRCODE        ERR_CODE non-zero after an error completion; zero from reset until
+//                      the channel's first error (reset value, REQ-REG-06)
 //   CHK-AXI-UNEXPECTED AXI traffic for a channel with no started transfer
 //   CHK-ONE-DESC       all outstanding AXI transactions belong to one descriptor (addendum §23.3)
 //   CHK-ID             ARID/AWID/RID/BID = channel index (addendum §23.3)
@@ -17,15 +26,21 @@
 //   CHK-AW-ADDR        each write burst starts where the previous one ended (addendum §24.2)
 //   CHK-WLAST          WLAST exactly on the last beat of each burst
 //   CHK-WR-RANGE       no byte written outside [DESTINATION, DESTINATION + length) (§6.4, §7.2)
-//   CHK-WDATA          every written byte equals the source byte at the same offset
+//   CHK-WDATA          every written byte equals the source byte at the same offset (after a
+//                      read error: every byte whose source was read with OKAY)
 //   CHK-COMPLETE       completion only after all bytes written and all responses
 //                      received (§6.4, §8.3); DONE vs ERROR from the AXI responses seen
 //   CHK-COPY           destination memory equals the source snapshot at completion
-//   CHK-IRQ            per-channel interrupt only on completion with IRQ_ENABLE; global
-//                      interrupt = OR of completion events masked by IRQ_ENABLE_MASK (§8.1)
+//   CHK-IRQ            per-channel interrupt only on completion with IRQ_ENABLE (rising
+//                      edge = completion, AMB-05); global interrupt predicted from the model:
+//                      high with every masked-in IRQ_ENABLE completion, otherwise only inside
+//                      the AMB-02 window of a masked-in IRQ_ENABLE = 0 completion
 //   CHK-IRQ-LATE       completion reported within 64 cycles of the last AXI response
-//   CHK-ZERO-LEN       zero length: no AXI traffic, reported as an error (§6.1)
-//   CHK-DRAIN          every started transfer completed by the end of the test
+//   CHK-ARB-WAIT       round-robin bound (MAS §9.3): while a started channel waits for its
+//                      first AXI request, no other channel starts two descriptors
+//   CHK-RETRIGGER      a start accepted while the channel is busy runs once, after the
+//                      current transfer, with the parameters latched at the re-trigger (AMB-06)
+//   CHK-DRAIN          every started (or latched) transfer completed by the end of the test
 //   CHK-NONVACUOUS     per-test floors
 `uvm_analysis_imp_decl(_apb)
 `uvm_analysis_imp_decl(_irq)
@@ -40,6 +55,9 @@ class dma_scoreboard extends uvm_component;
   uvm_analysis_port #(dma_axi_evt) burst_ap;   // AR/AW bursts and R/B responses -> coverage
   uvm_analysis_port #(dma_apb_evt) reg_ap;     // register accesses -> coverage
 
+  localparam int unsigned STATUS_WIN = 16;     // AMB-08: completion visible up to 16 cycles after the last response
+  localparam int unsigned IRQ_LATE   = 64;     // CHK-IRQ-LATE bound
+
   dma_ctl_vif_t  ctl;
   dma_env_cfg    cfg;
   dma_axi_slave  mem;          // memory model (backdoor) for snapshots and CHK-COPY
@@ -50,7 +68,10 @@ class dma_scoreboard extends uvm_component;
   dma_axi_evt    axi_q[$];
 
   dma_xfer       active[N_CH];         // started, not yet reported complete
-  int unsigned   axi_done_cyc[N_CH];   // cycle the transfer's AXI work finished (0: not yet)
+  dma_xfer       pend[N_CH];           // start accepted while active[] was busy (runs next, AMB-06)
+  dma_xfer       closing[N_CH];        // AXI work done, completion not yet reported, successor already running
+  int unsigned   axi_done_cyc[N_CH];   // cycle the active transfer's AXI work finished (0: not yet)
+  int unsigned   closing_done_cyc[N_CH];
   int unsigned   last_complete[N_CH];  // cycle of the last completion report
   dma_xfer       wq[$];                // owner of each AW burst still expecting W beats (AW order)
   dma_xfer       bq[$];                // owner of each AW burst still expecting B (AW order)
@@ -58,9 +79,13 @@ class dma_scoreboard extends uvm_component;
   int unsigned   rq_beats[$];
   int            out_id = -1;          // ID of outstanding AXI transactions
   int unsigned   n_out;                // outstanding bursts (AR not fully returned, AW without B)
-  int unsigned   last_irq_free_cyc[N_CH];  // irq_en = 0 completion: global IRQ may pulse until then
+  int unsigned   irq_free_until[N_CH]; // AMB-02 window end for a masked-in IRQ_ENABLE = 0 completion
+  bit [N_CH-1:0] prev_ch_irq;          // ch_irq at the previous edge (rising-edge detection)
+  bit            prev_dma_irq;
+  int unsigned   prev_irq_cyc;
+  int unsigned   dma_irq_run;          // consecutive cycles dma_irq has been high
 
-  int unsigned   n_xfers, n_bytes, n_reg_rd, n_err, n_mism, n_bursts;
+  int unsigned   n_xfers, n_bytes, n_reg_rd, n_err, n_mism, n_bursts, n_retrig, n_arb_chk;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -99,14 +124,28 @@ class dma_scoreboard extends uvm_component;
     dma_apb_evt a[$]; dma_irq_evt q[$]; dma_axi_evt x[$];
     a = apb_q; apb_q.delete(); q = irq_q; irq_q.delete(); x = axi_q; axi_q.delete();
     foreach (q[i]) if (q[i].rst) begin on_reset(q[i].cycle); return; end
-    foreach (a[i]) on_apb(a[i]);
+    // External starts first: pre-write ENABLE / SYNC_ENABLE and channel parameters.
     foreach (q[i]) for (int c = 0; c < N_CH; c++)
       if (q[i].sync[c] && model.en[c] && model.sync_en[c]) start_xfer(c, S_EXT, q[i].cycle);
+    foreach (a[i]) on_apb(a[i]);
     foreach (x[i]) on_axi(x[i]);
     foreach (q[i]) on_irq(q[i]);
     // completion watchdog (channels with IRQ_ENABLE = 1; others complete when CHANNEL_STATUS shows it)
-    for (int c = 0; c < N_CH; c++) if (active[c] != null && axi_done_cyc[c] != 0 && model.irq_en[c]) begin
-      if (cyc > axi_done_cyc[c] + 64) begin
+    for (int c = 0; c < N_CH; c++) begin
+      // A zero-length start has no AXI work of its own, but is only granted when the engine is
+      // free: while another channel's transfer is unfinished its completion window restarts.
+      if (active[c] != null && active[c].len == 0) begin
+        bit engine_busy;
+        engine_busy = 0;
+        for (int o = 0; o < N_CH; o++) if (o != c && active[o] != null && active[o].len != 0 && axi_done_cyc[o] == 0) engine_busy = 1;
+        if (engine_busy) axi_done_cyc[c] = cyc;
+      end
+      if (closing[c] != null && model.irq_en[c] && cyc > closing_done_cyc[c] + IRQ_LATE) begin
+        err("CHK-IRQ-LATE", $sformatf("%s: AXI work finished at %0d, no completion interrupt by %0d",
+            closing[c].convert2string(), closing_done_cyc[c], cyc));
+        closing[c] = null;
+      end
+      if (active[c] != null && axi_done_cyc[c] != 0 && model.irq_en[c] && cyc > axi_done_cyc[c] + IRQ_LATE) begin
         err("CHK-IRQ-LATE", $sformatf("%s: AXI work finished at %0d, no completion interrupt by %0d",
             active[c].convert2string(), axi_done_cyc[c], cyc));
         active[c] = null; axi_done_cyc[c] = 0;
@@ -115,28 +154,52 @@ class dma_scoreboard extends uvm_component;
   endfunction
 
   function void on_reset(int unsigned cyc);
-    foreach (active[c]) begin active[c] = null; axi_done_cyc[c] = 0; last_complete[c] = cyc; end
+    foreach (active[c]) begin
+      active[c] = null; pend[c] = null; closing[c] = null; axi_done_cyc[c] = 0; last_complete[c] = cyc;
+      irq_free_until[c] = 0;
+    end
     wq.delete(); bq.delete(); rq.delete(); rq_beats.delete(); out_id = -1; n_out = 0;
+    prev_ch_irq = '0; prev_dma_irq = 0; dma_irq_run = 0;
     model.reset();
   endfunction
 
   // ---------------- transfers ----------------
-  function void start_xfer(int c, dma_start_src_e how, int unsigned cyc);
-    dma_xfer t;
-    if (active[c] != null) begin
-      `uvm_warning("TB-RETRIGGER", $sformatf("ch%0d restarted while %s is in progress; not modelled (AMB-06)", c, active[c].convert2string()))
-      return;
-    end
-    t = dma_xfer::type_id::create("t");
+  function dma_xfer new_xfer(int c, dma_start_src_e how, int unsigned cyc);
+    dma_xfer t = dma_xfer::type_id::create("t");
     t.ch = c; t.len = model.eff_len(c); t.src = model.src[c]; t.dst = model.dst[c];
     t.block_mode = model.mode_blk[c]; t.start_src = how; t.trigger_cycle = cyc;
     t.concurrent = n_active();
     t.ar_next = t.src; t.aw_next = t.dst;
     t.snap = new[t.len];
     foreach (t.snap[i]) t.snap[i] = mem.rd_byte(t.src + i);
+    return t;
+  endfunction
+
+  function void start_xfer(int c, dma_start_src_e how, int unsigned cyc);
+    if (active[c] != null) begin
+      if (active[c].trigger_cycle == cyc) return;      // START write and external pulse at the same edge: one start
+      if (!active[c].first_ar_seen && active[c].len != 0) begin
+        // Between start and grant the DUT holds one pending descriptor; whether a second
+        // request replaces it or is dropped is not specified (AMB-06) and not modelled.
+        `uvm_warning("TB-RETRIGGER", $sformatf("ch%0d re-started before its first AXI request (%s); not modelled (AMB-06)",
+                     c, active[c].convert2string()))
+        return;
+      end
+      // Busy: the request is latched and runs after the current transfer (AMB-06 resolution).
+      // A later request before that replaces the latched parameters.
+      pend[c] = new_xfer(c, how, cyc);
+      pend[c].retriggered = 1;
+      n_retrig++;
+      `uvm_info("SB", $sformatf("latched re-trigger %s behind %s", pend[c].convert2string(), active[c].convert2string()), UVM_MEDIUM)
+      return;
+    end
+    activate(c, new_xfer(c, how, cyc));
+  endfunction
+
+  function void activate(int c, dma_xfer t);
     active[c] = t; axi_done_cyc[c] = 0;
     model.on_start(c);
-    if (t.len == 0) axi_done_cyc[c] = cyc + 1;      // nothing to move: completion expected (as an error)
+    if (t.len == 0) axi_done_cyc[c] = t.trigger_cycle + 1;   // nothing to move: completion expected (as an error)
     `uvm_info("SB", $sformatf("start %s", t.convert2string()), UVM_MEDIUM)
   endfunction
 
@@ -146,14 +209,20 @@ class dma_scoreboard extends uvm_component;
     return t.bytes_written >= t.len;
   endfunction
 
+  // The transfer whose completion the DUT reports next on channel c.
+  function dma_xfer reporting(int c); return (closing[c] != null) ? closing[c] : active[c]; endfunction
+  function int unsigned reporting_done_cyc(int c); return (closing[c] != null) ? closing_done_cyc[c] : axi_done_cyc[c]; endfunction
+
   function void finish(int c, int unsigned cyc, int unsigned unsure);
-    dma_xfer t = active[c];
+    dma_xfer t = reporting(c);
+    int unsigned done_cyc = reporting_done_cyc(c);
     bit is_err;
     if (t.len == 0)       t.outcome = OUT_ZERO_LEN;
     else if (t.rd_err)    t.outcome = (t.rd_err_resp == 2'b11) ? OUT_RD_DECERR : OUT_RD_SLVERR;
     else if (t.wr_err)    t.outcome = (t.wr_err_resp == 2'b11) ? OUT_WR_DECERR : OUT_WR_SLVERR;
     else                  t.outcome = OUT_DONE;
     is_err = (t.outcome != OUT_DONE);
+    t.complete_cycle = cyc;
     if (!is_err) begin
       int unsigned bad = 0;
       if (t.bytes_written != t.len)
@@ -166,11 +235,14 @@ class dma_scoreboard extends uvm_component;
       if (bad == 0) n_bytes += t.len;
     end else n_err++;
     model.on_complete(c, is_err, unsure);
-    if (!model.irq_en[c]) last_irq_free_cyc[c] = unsure;
+    if (!model.irq_en[c] && model.mask[c] && done_cyc != 0) irq_free_until[c] = done_cyc + STATUS_WIN;
     n_xfers++;
     xfer_ap.write(t);
     `uvm_info("SB", $sformatf("complete %s -> %s", t.convert2string(), t.outcome.name()), UVM_MEDIUM)
-    active[c] = null; axi_done_cyc[c] = 0; last_complete[c] = cyc;
+    last_complete[c] = cyc;
+    if (closing[c] == t) closing[c] = null;
+    else begin active[c] = null; axi_done_cyc[c] = 0; end
+    if (active[c] == null && pend[c] != null) begin activate(c, pend[c]); pend[c] = null; end
   endfunction
 
   // ---------------- APB ----------------
@@ -183,32 +255,54 @@ class dma_scoreboard extends uvm_component;
     end else begin
       bit [31:0] exp, chk;
       int busy = 2; bit idle = 1;
-      // A CHANNEL_STATUS read showing DONE or ERROR completes the channel's transfer (the only
-      // completion indication when IRQ_ENABLE = 0).
-      if (dma_predictor::is_ch(e.addr) && e.addr[7:0] == 8'h10 && active[c] != null && (e.data[1] || e.data[2])) begin
-        if (!active[c].rd_err && !active[c].wr_err && active[c].len != 0 && axi_done_cyc[c] == 0)
+      // With IRQ_ENABLE = 0, a CHANNEL_STATUS read showing DONE or ERROR is the completion event.
+      // (With IRQ_ENABLE = 1 the ch_irq rising edge is, and a DONE seen before it fails CHK-REG.)
+      if (dma_predictor::is_ch(e.addr) && e.addr[7:0] == 8'h10 && !model.irq_en[c] && reporting(c) != null && (e.data[1] || e.data[2])) begin
+        dma_xfer t = reporting(c);
+        bit prior_done = model.done_st[c] || (e.cycle <= model.st_unsure[c]);
+        bit prior_err  = model.err_st[c]  || (e.cycle <= model.st_unsure[c]);
+        if (!t.rd_err && !t.wr_err && t.len != 0 && reporting_done_cyc(c) == 0)
           err("CHK-COMPLETE", $sformatf("CHANNEL_STATUS=%08h at %0d reports completion of %s before its AXI work finished (%0d of %0d bytes, %0d B pending)",
-              e.data, e.cycle, active[c].convert2string(), active[c].bytes_written, active[c].len, bq.size()));
+              e.data, e.cycle, t.convert2string(), t.bytes_written, t.len, bq.size()));
         finish(c, e.cycle, e.cycle);
+        // Outcome on the completing read itself, before the sticky model takes over.
+        if (t.outcome == OUT_DONE) begin
+          if (!e.data[1]) err("CHK-STATUS-OUTCOME", $sformatf("CHANNEL_STATUS=%08h at %0d: %s completed cleanly but DONE is 0", e.data, e.cycle, t.convert2string()));
+          if (e.data[2] && !prior_err) err("CHK-STATUS-OUTCOME", $sformatf("CHANNEL_STATUS=%08h at %0d: ERROR set for clean transfer %s", e.data, e.cycle, t.convert2string()));
+        end else begin
+          if (!e.data[2]) err("CHK-STATUS-OUTCOME", $sformatf("CHANNEL_STATUS=%08h at %0d: %s ended with %s but ERROR is 0", e.data, e.cycle, t.convert2string(), t.outcome.name()));
+          if (e.data[1] && !prior_done) err("CHK-STATUS-OUTCOME", $sformatf("CHANNEL_STATUS=%08h at %0d: DONE set for failed transfer %s (%s)", e.data, e.cycle, t.convert2string(), t.outcome.name()));
+        end
       end
       // Likewise an IRQ_STATUS bit for a channel whose transfer is still open (IRQ_ENABLE = 0).
-      if (e.addr == 12'hF00) for (int k = 0; k < N_CH; k++) if (e.data[k] && active[k] != null) begin
-        if (!active[k].rd_err && !active[k].wr_err && active[k].len != 0 && axi_done_cyc[k] == 0)
-          err("CHK-COMPLETE", $sformatf("IRQ_STATUS=%08h at %0d reports completion of %s before its AXI work finished", e.data, e.cycle, active[k].convert2string()));
+      if (e.addr == 12'hF00) for (int k = 0; k < N_CH; k++) if (e.data[k] && !model.irq_en[k] && reporting(k) != null) begin
+        dma_xfer t;
+        t = reporting(k);
+        if (!t.rd_err && !t.wr_err && t.len != 0 && reporting_done_cyc(k) == 0)
+          err("CHK-COMPLETE", $sformatf("IRQ_STATUS=%08h at %0d reports completion of %s before its AXI work finished", e.data, e.cycle, t.convert2string()));
         finish(k, e.cycle, e.cycle);
       end
       if (dma_predictor::is_ch(e.addr)) begin
-        idle = (active[c] == null) && (e.cycle > last_complete[c] + 16);
-        if (active[c] != null && active[c].first_ar_seen && axi_done_cyc[c] == 0) busy = 1;
+        idle = (active[c] == null) && (pend[c] == null) && (e.cycle > last_complete[c] + STATUS_WIN);
+        // AMB-06: BUSY is open for a transfer latched while the previous one was busy (the MAS does not
+        // define BUSY for a second queued descriptor; the RTL drops it when the first one completes).
+        if (active[c] != null && active[c].retriggered) busy = 2;
+        else if (active[c] != null && active[c].first_ar_seen && axi_done_cyc[c] == 0) busy = 1;
         else if (idle) busy = 0;
       end
       model.read(e.addr, e.cycle, busy, idle, exp, chk);
       n_reg_rd++;
       if ((e.data & chk) !== (exp & chk))
         err("CHK-REG", $sformatf("read %03h = %08h, expected %08h (checked bits %08h)", e.addr, e.data, exp, chk));
-      if (dma_predictor::is_ch(e.addr) && e.addr[7:0] == 8'h10 && model.code_nz[c] && e.cycle > model.st_unsure[c]
-          && e.data[11:4] == 0)
-        err("CHK-ERRCODE", $sformatf("ch%0d CHANNEL_STATUS=%08h: ERR_CODE is 0 after an error completion", c, e.data));
+      if (dma_predictor::is_ch(e.addr) && e.addr[7:0] == 8'h10) begin
+        if (model.code_nz[c] && e.cycle > model.st_unsure[c] && e.data[11:4] == 0)
+          err("CHK-ERRCODE", $sformatf("ch%0d CHANNEL_STATUS=%08h: ERR_CODE is 0 after an error completion", c, e.data));
+        // From reset until the first error the field keeps its reset value 0. A transfer that is
+        // already failing (error response seen, or zero length) may update it before ERROR shows.
+        if (!model.err_ever[c] && e.data[11:4] != 0 &&
+            !(active[c] != null && (active[c].rd_err || active[c].wr_err || active[c].len == 0)))
+          err("CHK-ERRCODE", $sformatf("ch%0d CHANNEL_STATUS=%08h: ERR_CODE non-zero with no error since reset (reset value 0)", c, e.data));
+      end
       model.after_read(e.addr, e.data, e.cycle);
     end
   endfunction
@@ -235,14 +329,43 @@ class dma_scoreboard extends uvm_component;
     burst_ap.write(e);
   endfunction
 
+  // A new AR/AW on a channel whose transfer has finished its AXI work, with a latched
+  // re-trigger: the DUT has started the latched transfer before the old completion was
+  // reported. The old one moves to closing[] until its interrupt / status read.
+  function dma_xfer owner_for_request(dma_axi_evt e);
+    int c = e.id;
+    if (e.id >= N_CH) return null;
+    if (active[c] != null && axi_done_cyc[c] != 0 && pend[c] != null) begin
+      closing[c] = active[c]; closing_done_cyc[c] = axi_done_cyc[c];
+      activate(c, pend[c]); pend[c] = null;
+    end
+    return active[c];
+  endfunction
+
+  // Round-robin bound at the first request of a descriptor (MAS §9.3, CHK-ARB-WAIT).
+  function void arb_first_request(dma_xfer t, int unsigned cyc);
+    t.first_ar_seen = 1; t.first_ar_cycle = cyc;
+    for (int w = 0; w < N_CH; w++) begin
+      dma_xfer o = active[w];
+      if (w == t.ch || o == null || o.first_ar_seen || o.len == 0 || o.trigger_cycle >= cyc) continue;
+      t.waiters_at_grant++;
+      o.served_by[t.ch]++;
+      if (o.served_by[t.ch] > o.max_served_while_waiting) o.max_served_while_waiting = o.served_by[t.ch];
+      n_arb_chk++;
+      if (o.served_by[t.ch] > 1)
+        err("CHK-ARB-WAIT", $sformatf("ch%0d started its %0d-th descriptor (%s) while %s has been waiting since %0d: round-robin bound broken",
+            t.ch, o.served_by[t.ch], t.convert2string(), o.convert2string(), o.trigger_cycle));
+    end
+  endfunction
+
   function void on_axi(dma_axi_evt e);
     dma_xfer t;
     case (e.kind)
       AX_AR: begin
-        t = (e.id < N_CH) ? active[e.id] : null;
+        t = owner_for_request(e);
         if (t == null) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s: no transfer started on that channel", e.convert2string())); return; end
         note_out(e); burst_rules(e, t);
-        t.first_ar_seen = 1;
+        if (!t.first_ar_seen) arb_first_request(t, e.cycle);
         axi_done_cyc[t.ch] = 0;
         if (e.addr != t.ar_next)
           err("CHK-RD-ADDR", $sformatf("%s: expected ARADDR %08h for %s", e.convert2string(), t.ar_next, t.convert2string()));
@@ -256,15 +379,18 @@ class dma_scoreboard extends uvm_component;
         if (rq.size() == 0) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s with no outstanding read", e.convert2string())); return; end
         burst_ap.write(e);   // response coverage (dma_resp_cg)
         t = rq[0];
+        if (e.id != t.ch) err("CHK-ID", $sformatf("%s: RID must be %0d (the slave echoes ARID)", e.convert2string(), t.ch));
         t.rd_beats_got++;
+        if (e.resp == 2'b00 && !t.rd_err) t.rd_ok_bytes += 4;
         if (e.resp != 2'b00 && !t.rd_err) begin t.rd_err = 1; t.rd_err_resp = e.resp; end
         if (--rq_beats[0] == 0) begin void'(rq.pop_front()); void'(rq_beats.pop_front()); n_out--; end
       end
       AX_AW: begin
-        t = (e.id < N_CH) ? active[e.id] : null;
+        t = owner_for_request(e);
         if (t == null) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s: no transfer started on that channel", e.convert2string())); return; end
         axi_done_cyc[t.ch] = 0;
         note_out(e); burst_rules(e, t);
+        if (!t.first_ar_seen) arb_first_request(t, e.cycle);
         if (e.addr != t.aw_next)
           err("CHK-AW-ADDR", $sformatf("%s: expected AWADDR %08h (destination + bytes already issued) for %s",
               e.convert2string(), t.aw_next, t.convert2string()));
@@ -277,6 +403,7 @@ class dma_scoreboard extends uvm_component;
       AX_W: begin
         bit [31:0] base;
         if (wq.size() == 0) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s before its AW", e.convert2string())); return; end
+        burst_ap.write(e);   // strobe-shape coverage (dma_wbeat_cg)
         t = wq[0];
         base = {t.wbursts[0].addr[31:2], 2'b00} + t.wbursts[0].seen * 4;
         t.wbursts[0].seen++;
@@ -289,7 +416,7 @@ class dma_scoreboard extends uvm_component;
                 e.convert2string(), ba, t.dst, t.dst + t.len, t.convert2string()));
           else begin
             t.bytes_written++;
-            if (!t.rd_err && e.data[i*8 +: 8] !== t.snap[ba - t.dst] && t.n_bad_wdata++ < 8)
+            if ((!t.rd_err || (ba - t.dst) < t.rd_ok_bytes) && e.data[i*8 +: 8] !== t.snap[ba - t.dst] && t.n_bad_wdata++ < 8)
               err("CHK-WDATA", $sformatf("%s: byte %08h = %02h, source byte = %02h (%s)", e.convert2string(), ba,
                   e.data[i*8 +: 8], t.snap[ba - t.dst], t.convert2string()));
           end
@@ -301,8 +428,10 @@ class dma_scoreboard extends uvm_component;
         burst_ap.write(e);   // response coverage (dma_resp_cg)
         t = bq.pop_front();
         if (e.id != t.ch) err("CHK-ID", $sformatf("%s: BID must be %0d", e.convert2string(), t.ch));
+        if (e.resp != 2'b00 && !t.wr_err) begin
+          t.wr_err = 1; t.wr_err_resp = e.resp; t.wr_err_burst = t.b_count; t.wr_err_out = bq.size() + 1;
+        end
         t.b_count++; n_out--;
-        if (e.resp != 2'b00 && !t.wr_err) begin t.wr_err = 1; t.wr_err_resp = e.resp; end
       end
       default: ;
     endcase
@@ -313,40 +442,67 @@ class dma_scoreboard extends uvm_component;
 
   // ---------------- interrupts ----------------
   function void on_irq(dma_irq_evt e);
-    bit [N_CH-1:0] masked_events = e.ch_irq & model.mask;
-    bit            free = 0;
-    for (int c = 0; c < N_CH; c++) if (e.ch_irq[c]) begin
+    bit            contiguous;
+    bit [N_CH-1:0] rising;
+    bit [N_CH-1:0] exp_global;      // model: masked-in completions with IRQ_ENABLE at this edge
+    bit            free;
+    dma_xfer       t;
+    int unsigned   d;
+    contiguous = (e.cycle == prev_irq_cyc + 1);
+    rising     = e.ch_irq & ~(contiguous ? prev_ch_irq : {N_CH{1'b0}});
+    exp_global = '0;
+    free       = 0;
+    for (int c = 0; c < N_CH; c++) if (rising[c]) begin
+      t = reporting(c);
       if (!model.irq_en[c])
         err("CHK-IRQ", $sformatf("ch_irq[%0d] at %0d with IRQ_ENABLE = 0", c, e.cycle));
-      else if (active[c] == null)
+      else if (t == null)
         err("CHK-IRQ", $sformatf("ch_irq[%0d] at %0d with no transfer in progress", c, e.cycle));
-      else if (axi_done_cyc[c] == 0)
+      else if (reporting_done_cyc(c) == 0)
         err("CHK-COMPLETE", $sformatf("ch_irq[%0d] at %0d before the transfer's AXI work finished: %s (reads %0d/%0d, %0d W bursts and %0d B pending, %0d of %0d bytes)",
-            c, e.cycle, active[c].convert2string(), active[c].rd_beats_got, active[c].rd_beats_req, wq.size(), bq.size(),
-            active[c].bytes_written, active[c].len));
-      if (active[c] != null && model.irq_en[c]) finish(c, e.cycle, e.cycle + 2);
+            c, e.cycle, t.convert2string(), t.rd_beats_got, t.rd_beats_req, wq.size(), bq.size(), t.bytes_written, t.len));
+      if (t != null && model.irq_en[c]) finish(c, e.cycle, e.cycle + 2);
     end
-    // AMB-02: a masked-in completion on a channel with IRQ_ENABLE = 0 may also pulse dma_irq.
-    for (int c = 0; c < N_CH; c++)
-      if (model.mask[c] && (e.cycle <= last_irq_free_cyc[c] || (active[c] != null && !model.irq_en[c]))) free = 1;
-    if (masked_events != 0 && !e.dma_irq)
-      err("CHK-IRQ", $sformatf("dma_irq low at %0d although ch_irq=%b and IRQ_ENABLE_MASK=%b", e.cycle, e.ch_irq, model.mask));
-    if (masked_events == 0 && e.dma_irq && !free)
-      err("CHK-IRQ", $sformatf("dma_irq high at %0d without a masked-in completion (ch_irq=%b mask=%b)", e.cycle, e.ch_irq, model.mask));
+    // Model prediction: every masked-in IRQ_ENABLE completion at this edge must raise dma_irq.
+    for (int c = 0; c < N_CH; c++) if (rising[c] && model.irq_en[c] && model.mask[c]) exp_global = exp_global | (N_CH'(1) << c);
+    // AMB-02: a masked-in completion on a channel with IRQ_ENABLE = 0 may also pulse dma_irq,
+    // but only around that completion: from the end of its AXI work for STATUS_WIN cycles.
+    for (int c = 0; c < N_CH; c++) if (model.mask[c] && !model.irq_en[c]) begin
+      d = reporting_done_cyc(c);
+      if (d != 0 && e.cycle >= d && e.cycle <= d + STATUS_WIN) free = 1;
+      if (e.cycle <= irq_free_until[c]) free = 1;
+    end
+    // AMB-05: the pulse width is open, so a high level continuing from an accepted pulse is
+    // allowed for up to STATUS_WIN cycles.
+    if (contiguous && prev_dma_irq && dma_irq_run < STATUS_WIN) free = 1;
+    if (exp_global != 0 && !e.dma_irq)
+      err("CHK-IRQ", $sformatf("dma_irq low at %0d although channels %b completed with IRQ_ENABLE and IRQ_ENABLE_MASK=%b", e.cycle, exp_global, model.mask));
+    if (exp_global == 0 && e.dma_irq && !free)
+      err("CHK-IRQ", $sformatf("dma_irq high at %0d without a masked-in completion (ch_irq=%b rising=%b irq_en0=%0b mask=%b)", e.cycle, e.ch_irq, rising, model.irq_en[0], model.mask));
+    dma_irq_run  = (e.dma_irq && contiguous && prev_dma_irq) ? dma_irq_run + 1 : (e.dma_irq ? 1 : 0);
+    prev_ch_irq  = e.ch_irq; prev_dma_irq = e.dma_irq; prev_irq_cyc = e.cycle;
   endfunction
 
   function void check_phase(uvm_phase phase);
-    foreach (active[c]) if (active[c] != null)
-      `uvm_error("CHK-DRAIN", $sformatf("%s never completed (AXI work %s)", active[c].convert2string(),
-                 axi_done_cyc[c] ? "finished" : "unfinished"))
+    foreach (active[c]) begin
+      if (active[c] != null)
+        `uvm_error("CHK-DRAIN", $sformatf("%s never completed (AXI work %s)", active[c].convert2string(),
+                   axi_done_cyc[c] ? "finished" : "unfinished"))
+      if (closing[c] != null)
+        `uvm_error("CHK-DRAIN", $sformatf("%s finished its AXI work but its completion was never reported", closing[c].convert2string()))
+      if (pend[c] != null)
+        `uvm_error("CHK-RETRIGGER", $sformatf("%s was accepted while the channel was busy but never ran", pend[c].convert2string()))
+    end
     if (n_xfers   < cfg.min_xfers)  `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d transfers checked, need %0d", n_xfers, cfg.min_xfers))
     if (n_bytes   < cfg.min_bytes)  `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d bytes compared, need %0d", n_bytes, cfg.min_bytes))
     if (n_reg_rd  < cfg.min_reg_rd) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d register reads checked, need %0d", n_reg_rd, cfg.min_reg_rd))
     if (n_err     < cfg.min_err)    `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d error completions, need %0d", n_err, cfg.min_err))
+    if (n_retrig  < cfg.min_retrig) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d busy re-triggers, need %0d", n_retrig, cfg.min_retrig))
+    if (n_arb_chk < cfg.min_arb)    `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d arbitration-wait observations, need %0d", n_arb_chk, cfg.min_arb))
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("transfers=%0d bytes_compared=%0d error_completions=%0d bursts=%0d register_reads=%0d mismatches=%0d",
-              n_xfers, n_bytes, n_err, n_bursts, n_reg_rd, n_mism), UVM_NONE)
+    `uvm_info("SB", $sformatf("transfers=%0d bytes_compared=%0d error_completions=%0d bursts=%0d register_reads=%0d retriggers=%0d arb_waits=%0d mismatches=%0d",
+              n_xfers, n_bytes, n_err, n_bursts, n_reg_rd, n_retrig, n_arb_chk, n_mism), UVM_NONE)
   endfunction
 endclass

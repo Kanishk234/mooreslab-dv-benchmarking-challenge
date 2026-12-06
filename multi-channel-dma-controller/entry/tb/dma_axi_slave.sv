@@ -108,7 +108,7 @@ class dma_axi_slave extends uvm_component;
         else begin
           bit [31:0] a = {ar_q[0].addr[31:2], 2'b00} + 32'(r_beat) * 4;
           r_on = 1;
-          vif.RDATA = rd_word(a); vif.RID = ar_q[0].id; vif.RRESP = rresp_for(ar_q[0].addr);
+          vif.RDATA = rd_word(a); vif.RID = ar_q[0].id; vif.RRESP = rresp_for(a);   // per beat: a burst can start below an error region and run into it
           vif.RLAST = (r_beat == ar_q[0].beats - 1);
         end
       end
@@ -143,26 +143,34 @@ class dma_axi_monitor extends uvm_monitor;
     return e;
   endfunction
 
+  // VALID-without-READY counters per channel (stall / back-pressure lengths for coverage)
+  int unsigned ar_w, aw_w, w_w, r_w, b_w;
+
   task run_phase(uvm_phase phase);
     forever begin
       dma_axi_evt e;
       @(posedge ctl.clk);
-      if (!ctl.rstn) begin ap.write(mk(AX_RST)); continue; end
+      if (!ctl.rstn) begin ap.write(mk(AX_RST)); ar_w = 0; aw_w = 0; w_w = 0; r_w = 0; b_w = 0; continue; end
       if (vif.ARVALID && vif.ARREADY) begin
-        e = mk(AX_AR); e.addr = vif.ARADDR; e.len = vif.ARLEN; e.size = vif.ARSIZE; e.burst = vif.ARBURST; e.id = vif.ARID; ap.write(e);
+        e = mk(AX_AR); e.addr = vif.ARADDR; e.len = vif.ARLEN; e.size = vif.ARSIZE; e.burst = vif.ARBURST; e.id = vif.ARID; e.wait_cyc = ar_w; ap.write(e);
       end
       if (vif.AWVALID && vif.AWREADY) begin
-        e = mk(AX_AW); e.addr = vif.AWADDR; e.len = vif.AWLEN; e.size = vif.AWSIZE; e.burst = vif.AWBURST; e.id = vif.AWID; ap.write(e);
+        e = mk(AX_AW); e.addr = vif.AWADDR; e.len = vif.AWLEN; e.size = vif.AWSIZE; e.burst = vif.AWBURST; e.id = vif.AWID; e.wait_cyc = aw_w; ap.write(e);
       end
       if (vif.WVALID && vif.WREADY) begin
-        e = mk(AX_W); e.data = vif.WDATA; e.strb = vif.WSTRB; e.last = vif.WLAST; ap.write(e);
+        e = mk(AX_W); e.data = vif.WDATA; e.strb = vif.WSTRB; e.last = vif.WLAST; e.wait_cyc = w_w; ap.write(e);
       end
       if (vif.RVALID && vif.RREADY) begin
-        e = mk(AX_R); e.data = vif.RDATA; e.resp = vif.RRESP; e.last = vif.RLAST; e.id = vif.RID; ap.write(e);
+        e = mk(AX_R); e.data = vif.RDATA; e.resp = vif.RRESP; e.last = vif.RLAST; e.id = vif.RID; e.wait_cyc = r_w; ap.write(e);
       end
       if (vif.BVALID && vif.BREADY) begin
-        e = mk(AX_B); e.resp = vif.BRESP; e.id = vif.BID; ap.write(e);
+        e = mk(AX_B); e.resp = vif.BRESP; e.id = vif.BID; e.wait_cyc = b_w; ap.write(e);
       end
+      ar_w = (vif.ARVALID && !vif.ARREADY) ? ar_w + 1 : 0;
+      aw_w = (vif.AWVALID && !vif.AWREADY) ? aw_w + 1 : 0;
+      w_w  = (vif.WVALID  && !vif.WREADY)  ? w_w + 1  : 0;
+      r_w  = (vif.RVALID  && !vif.RREADY)  ? r_w + 1  : 0;
+      b_w  = (vif.BVALID  && !vif.BREADY)  ? b_w + 1  : 0;
     end
   endtask
 endclass

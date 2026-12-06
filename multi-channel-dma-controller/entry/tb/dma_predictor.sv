@@ -27,6 +27,7 @@ class dma_predictor extends uvm_object;
   bit            done_st[N_CH], err_st[N_CH];
   int unsigned   st_unsure[N_CH];         // DONE/ERROR may still be settling until this cycle
   bit            code_nz[N_CH];           // ERR_CODE must be non-zero (error since last start)
+  bit            err_ever[N_CH];          // an error completion since reset (ERR_CODE may leave its reset value 0)
   bit            irq_pend[N_CH];
   int unsigned   irq_unsure[N_CH];
 
@@ -35,7 +36,7 @@ class dma_predictor extends uvm_object;
   function void reset();
     foreach (en[c]) begin
       en[c] = 0; irq_en[c] = 0; mode_blk[c] = 0; sync_en[c] = 0; len[c] = 0; src[c] = 0; dst[c] = 0;
-      done_st[c] = 0; err_st[c] = 0; st_unsure[c] = 0; code_nz[c] = 0; irq_pend[c] = 0; irq_unsure[c] = 0;
+      done_st[c] = 0; err_st[c] = 0; st_unsure[c] = 0; code_nz[c] = 0; err_ever[c] = 0; irq_pend[c] = 0; irq_unsure[c] = 0;
     end
     mask = '0;
   endfunction
@@ -74,7 +75,7 @@ class dma_predictor extends uvm_object;
 
   // Completion event (done or error) for channel c, settling until cycle 'unsure'.
   function void on_complete(int c, bit is_err, int unsigned unsure);
-    if (is_err) begin err_st[c] = 1; code_nz[c] = 1; end
+    if (is_err) begin err_st[c] = 1; code_nz[c] = 1; err_ever[c] = 1; end
     else        done_st[c] = 1;
     st_unsure[c] = unsure;
     irq_pend[c] = 1; irq_unsure[c] = unsure;
@@ -108,7 +109,7 @@ class dma_predictor extends uvm_object;
         if (busy_exp == 2) chk[0] = 0;
         exp[1] = done_st[c]; exp[2] = err_st[c];
         if (cyc <= st_unsure[c]) begin chk[1] = 0; chk[2] = 0; chk[11:4] = '0; end
-        chk[11:4] = '0;                         // ERR_CODE checked separately (non-zero rule)
+        chk[11:4] = '0;                         // ERR_CODE checked separately (CHK-ERRCODE: non-zero after an error, 0 before the first)
       end
       8'h14: begin exp = 0; if (!idle) chk[0] = 0; end
       default: ;

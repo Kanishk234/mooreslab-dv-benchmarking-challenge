@@ -4,7 +4,14 @@ package dma_pkg;
   import uvm_pkg::*;
   `include "uvm_macros.svh"
 
-  localparam int N_CH = 8;
+`ifdef DMA_N_CH
+  localparam int N_CH = `DMA_N_CH;     // variant build: DEFINES=+define+DMA_N_CH=<1..15>
+`else
+  localparam int N_CH = 8;             // RTL default
+`endif
+
+  // SVA failure count (incremented by sva/dma_sva.sv action blocks; added to the UVM verdict)
+  int unsigned sva_errors = 0;
 
   `include "dma_items.sv"
   `include "dma_env_cfg.sv"

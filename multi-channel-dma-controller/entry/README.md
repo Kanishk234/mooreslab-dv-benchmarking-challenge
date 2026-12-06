@@ -6,7 +6,7 @@ It contains:
 - a reactive AXI4 memory slave with random back-pressure, several outstanding writes and error regions;
 - a register model and per-transfer predictor written from the MAS and the register XML;
 - a scoreboard that checks every AXI burst and every written byte, completion, status and interrupts;
-- black-box SVA, functional coverage and 13 tests;
+- black-box SVA on the AXI4 master port, the interrupts and the APB3 register port, ten covergroups and 17 tests;
 - confirmed RTL bugs, and a mutation script that shows the checks catch faults.
 
 Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds the bug reports and a reference-fixed RTL copy.
@@ -15,17 +15,18 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 
 | Path | What it is |
 |---|---|
+| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`dma_v2_mas.pdf`, `dma_v2_register.xml`); every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), environment, checks (CHK-*/A_*), tests (TS-*), traceability, coverage, failure-mode table |
 | `tb/dma_ctl_if.sv` | Clock/reset, external start inputs, interrupt outputs, cycle counter. The AXI4 and APB pins use the bundle's own `AXI4_if` / `APB_if`. |
 | `tb/dma_items.sv` | Host operation item, APB / interrupt / AXI observation items, transfer record |
-| `tb/dma_host_agent.sv` | APB3 master driver (also external start pulses, synchronous reset, reset glitch), APB/interrupt monitor, agent |
+| `tb/dma_host_agent.sv` | APB3 master driver (edge-aligned SETUP, PREADY timeout; also external start pulses, synchronous reset, reset during an APB write, reset glitch), APB/interrupt monitor, agent |
 | `tb/dma_axi_slave.sv` | Reactive AXI4 memory slave, AXI monitor, agent |
 | `tb/dma_predictor.sv` | Register model and start rules, written from the MAS and `dma_v2_register.xml` only |
-| `tb/dma_scoreboard.sv` | Per-transfer tracking, AXI burst rules, byte-level write checking, completion, status, interrupts, drain, non-vacuity floors |
+| `tb/dma_scoreboard.sv` | Per-transfer tracking (including starts latched while busy), AXI burst rules, byte-level write checking, completion and outcome, status, interrupts, round-robin bound, drain, non-vacuity floors |
 | `tb/dma_env.sv`, `dma_env_cfg.sv`, `dma_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config (slave behaviour and test floors), package, top, filelist |
-| `sva/dma_sva.sv` | AXI4 handshake / burst / reset assertions plus covers (instantiated in `tb_top`) |
-| `cov/dma_coverage.sv` | Transfer / burst / register / interrupt covergroups |
-| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-13) |
+| `sva/dma_sva.sv` | `dma_sva`: AXI4 handshake, WLAST framing (AWLEN FIFO), liveness, burst, ID, X and reset assertions plus covers. `dma_apb_sva`: APB3 sequencing, stability, PREADY/PRDATA rules plus covers. Both instantiated in `tb_top` |
+| `cov/dma_coverage.sv` | Ten covergroups (transfer, arbitration, error position, burst, W strobe, response, register fields, interrupt routing, interrupt pins, reset); one `FCOV` line per group at the end of each run |
+| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-17) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (edits marked `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |

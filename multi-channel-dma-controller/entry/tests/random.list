@@ -3,3 +3,6 @@ dma_multi_test
 dma_reset_test
 dma_err_test
 dma_fifo_test
+dma_busy_test
+dma_errpos_test
+dma_arb_test
