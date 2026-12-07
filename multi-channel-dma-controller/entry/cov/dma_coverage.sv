@@ -143,7 +143,14 @@ covergroup dma_resp_cg with function sample(bit is_write, bit [1:0] resp, int un
                                   bins wr_slverr_rgn = {3}; bins wr_decerr_rgn = {4}; }
   cp_pos  : coverpoint (beats == 1) ? 0 : (beat == 0) ? 1 : (beat == beats - 1) ? 3 : 2 {
     bins single = {0}; bins first = {1}; bins middle = {2}; bins last = {3}; }
-  cp_rbp  : coverpoint wait_cyc iff (!is_write) { bins none = {0}; bins short = {[1:3]}; bins moderate = {[4:31]}; bins long = {[32:$]}; }
+  // Read-data back-pressure (RVALID high, RREADY low). MAS §6.4 ("issues read bursts while
+  // respecting ... buffer headroom") and §9.3 ("buffer headroom checks avoid read-induced
+  // overflow"): an AR is only issued when the buffer has room for every beat of it, so a
+  // spec-correct engine never has to hold off read data and wait_cyc is always 0. The waits
+  // are legal AXI, so they are ignore_bins (not illegal); the shipped RTL can reach them only
+  // through BUG-005 (headroom off by the beat in the FIFO write register), which CHK-COMPLETE
+  // and CHK-COPY catch on the data side (TS-13, mutant M18).
+  cp_rbp  : coverpoint wait_cyc iff (!is_write) { bins none = {0}; ignore_bins headroom_bp = {[1:$]}; }
   cp_bstall : coverpoint wait_cyc iff (is_write) { bins none = {0}; bins stalled = {[1:$]}; }
   cp_blat : coverpoint b_lat iff (is_write) { bins quick = {[0:1]}; bins short = {[2:5]}; bins moderate = {[6:15]}; bins long = {[16:$]}; }
   x_dir_resp   : cross cp_dir, cp_resp;
