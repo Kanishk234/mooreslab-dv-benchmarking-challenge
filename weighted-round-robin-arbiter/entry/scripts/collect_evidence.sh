@@ -14,8 +14,8 @@ trim() { sed -e "s#${HOME}#~#g" | cut -c1-300; }
 for tag in fixed baseline; do
   out="$E/regress_${tag}.txt"
   {
-    echo "# scripts/regress.sh, tag '$tag': per-run verdicts (copied from build/reg_${tag/baseline/base}_v4.out)"
-    grep -a -E '^(PASS|FAIL) |^REGRESSION' "build/reg_${tag/baseline/base}_v4.out" 2>/dev/null
+    echo "# scripts/regress.sh, tag '$tag': per-run verdicts (copied from build/reg_${tag/baseline/base}.out)"
+    grep -a -E '^(PASS|FAIL) |^REGRESSION' "build/reg_${tag/baseline/base}.out" 2>/dev/null
     echo
     echo "# Final TEST line of every UVM log (build/${tag}*/logs/*.log)"
     for f in build/${tag}*/logs/*.log; do
@@ -36,8 +36,8 @@ for tag in fixed baseline; do
 done
 
 {
-  echo "# SVA cover hits: union over build/fixed*/logs/*.log (max hits per label)"
-  grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[0-9]+' build/fixed*/logs/*.log 2>/dev/null |
+  echo "# SVA cover hits: union over build/fixed*/logs/*.log (max hits per label; LABEL[i] = per-requestor hits of a generate-loop cover)"
+  grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+(\[[0-9]+\])? hits=[0-9]+' build/fixed*/logs/*.log 2>/dev/null |
     awk '{split($3,h,"="); if (h[2] > m[$2]) m[$2] = h[2]; seen[$2] = 1}
          END {for (k in seen) printf "%-28s max_hits=%d\n", k, m[k]}' | sort
   echo
@@ -54,7 +54,7 @@ done
   done
 } | trim > "$E/fcov.txt"
 
-[[ -f build/mutate_v4.out ]] && { echo "# scripts/mutate.sh output (build/mutate_v4.out)"; cat build/mutate_v4.out; } | trim > "$E/mutation.txt"
+[[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 [[ -f build/param_neg.out ]] && { echo "# scripts/param_neg.sh output (TS-11, build/param_neg.out)"; cat build/param_neg.out; } | trim > "$E/param_neg.txt"
 
 ls -l "$E"

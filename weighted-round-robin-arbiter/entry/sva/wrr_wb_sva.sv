@@ -9,6 +9,11 @@
 // values are checked by WB_RST_*. WB_SYNC_RST checks the synchronous-reset contract
 // itself (MAS §5, §10.2) while rst is high or pulsing.
 //
+// WB_ELIGIBLE and WB_FIRST_ELIGIBLE_RST also cover reset cycles after the first reset edge
+// (init_done): a grant shown while rst is high must still go to a requestor with credit, the
+// first eligible one from the pointer. They do not require a grant during reset, which the
+// MAS leaves open.
+//
 // Each assertion has an antecedent cover (WC_*). The per-requestor ones are inside g_req,
 // so coverage is reported per index. Failure messages carry %m and sampled values.
 `timescale 1ns/1ps
@@ -35,6 +40,9 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // It is computed from the DUT's own state registers, so it checks the arbitration
   // function independently of how the next state is derived.
   // ------------------------------------------------------------------------------------
+  logic init_done = 1'b0;   // a reset edge has been seen (see wrr_if_sva.sv)
+  always @(posedge clk) if (rst === 1'b1) init_done <= 1'b1;
+
   logic               ref_found;
   logic [ID_BITS-1:0] ref_id;
   logic [N-1:0]       eligible;
@@ -61,6 +69,17 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   WB_FIRST_ELIGIBLE: assert property (@(posedge clk) !rst && ref_found |-> gnt_w != '0 && gnt_id == ref_id)
     else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_FIRST_ELIGIBLE: exp gnt_id=%0d act gnt_w=%h gnt_id=%0d (pointer_r=%0d eligible=%h)",
                 $sampled(ref_id), $sampled(gnt_w), $sampled(gnt_id), $sampled(pointer_r), $sampled(eligible)); end
+
+  // WB_FIRST_ELIGIBLE_RST
+  //   Intent: a grant shown during reset (after the first reset edge) is still the first eligible
+  //   Spec:   MAS §6.3 selection rule; §5/§10.2 leave the reset-cycle output open, so a grant is not required
+  //   How:    init_done && rst && gnt_w!=0 -> ref_found && gnt_id == ref_id
+  //   Fail:   a reset-cycle grant to a requestor that is not the first eligible one
+  //   Cover:  WC_GNT_IN_RST
+  WB_FIRST_ELIGIBLE_RST: assert property (@(posedge clk) init_done && rst && gnt_w != '0 |-> ref_found && gnt_id == ref_id)
+    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_FIRST_ELIGIBLE_RST: exp gnt_id=%0d (found=%0b) act gnt_w=%h gnt_id=%0d (pointer_r=%0d eligible=%h)",
+                $sampled(ref_id), $sampled(ref_found), $sampled(gnt_w), $sampled(gnt_id), $sampled(pointer_r), $sampled(eligible)); end
+  WC_GNT_IN_RST: cover property (@(posedge clk) init_done && rst && gnt_w != '0) wrr_sva_pkg::sva_hit("WC_GNT_IN_RST");
 
   // WB_NO_GRANT_IDLE
   //   Intent: a grant-free cycle happens only when nobody is eligible
@@ -98,13 +117,19 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_ADVANCE: exp pointer_r=%0d act=%0d", ($past(gnt_id) + 1) % N, $sampled(pointer_r)); end
 
   // WB_PTR_HOLD
-  //   Intent: without an acked grant the pointer does not move
-  //   Spec:   MAS §6.2/§6.3; REQ-CRD-02; AMB-02 (closed, DV decision: the pointer moves only on an accepted grant)
-  //   How:    !rst && !(grant && ack) |=> pointer_r == past(pointer_r)
-  //   Fail:   pointer moved on a hold or refill cycle
+  //   Intent: without an acked grant the pointer does not move (hold cycles; refill cycles too
+  //           under the default AMB-02 decision)
+  //   Spec:   MAS §6.2/§6.3; REQ-CRD-02; AMB-02 (switch wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL)
+  //   How:    !rst && grant && !ack |=> pointer_r == past(pointer_r)   (hold)
+  //           !rst && no grant      |=> pointer_r == past(pointer_r) [+1 mod N if the AMB-02 switch is set]   (refill, WB_PTR_REFILL)
+  //   Fail:   pointer moved on a hold cycle, or wrong pointer after a refill
   //   Cover:  WC_GNT_HOLD[i], WC_NO_ELIG_REQ
-  WB_PTR_HOLD: assert property (@(posedge clk) !rst && !(gnt_w != '0 && ack) |=> pointer_r == $past(pointer_r))
-    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_HOLD: pointer moved %0d -> %0d without an acked grant", $past(pointer_r), $sampled(pointer_r)); end
+  WB_PTR_HOLD: assert property (@(posedge clk) !rst && gnt_w != '0 && !ack |=> pointer_r == $past(pointer_r))
+    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_HOLD: pointer moved %0d -> %0d on a held grant", $past(pointer_r), $sampled(pointer_r)); end
+  WB_PTR_REFILL: assert property (@(posedge clk) !rst && gnt_w == '0 |=>
+                                  pointer_r == ID_BITS'((int'($past(pointer_r)) + int'(wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL)) % N))
+    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_REFILL: pointer %0d -> %0d across a refill (AMB-02 switch = %0b)",
+                $past(pointer_r), $sampled(pointer_r), wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL); end
 
   // WB_RST_PTR
   //   Intent: pointer is 0 after a sampled reset
@@ -177,10 +202,10 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     // WB_ELIGIBLE
     //   Intent: the winner has credit
     //   Spec:   MAS §6.3; REQ-GNT-03
-    //   How:    !rst && gnt_w[i] -> credit_r[i] != 0
+    //   How:    init_done && gnt_w[i] -> credit_r[i] != 0   (reset cycles included)
     //   Fail:   grant with zero credit
-    //   Cover:  WC_GNT_ACK[i]
-    WB_ELIGIBLE: assert property (@(posedge clk) !rst && gnt_w[i] |-> credit_r[i] != '0)
+    //   Cover:  WC_GNT_ACK[i], WC_GNT_IN_RST
+    WB_ELIGIBLE: assert property (@(posedge clk) init_done && gnt_w[i] |-> credit_r[i] != '0)
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_ELIGIBLE[%0d]: granted with credit=%0d", i, $sampled(credit_r[i])); end
 
     // WB_CREDIT_DEC
@@ -208,9 +233,9 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     //   Fail:   wrong refill value or stale priority
     //   Cover:  WC_REFILL_UPT[i], WC_NO_ELIG_REQ
     WB_REFILL: assert property (@(posedge clk) !rst && gnt_w == '0 |=>
-                                credit_r[i] == CREDIT_W'((($past(prio_upt) && $past(prio_id) == i) ? $past(prio) : $past(prio_reg[i]))) + 1'b1)
+                                credit_r[i] == CREDIT_W'(((wrr_sva_pkg::UPT_REFILL_USES_NEW && $past(prio_upt) && $past(prio_id) == i) ? $past(prio) : $past(prio_reg[i]))) + 1'b1)
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_REFILL[%0d]: exp %0d act %0d", i,
-                  ((($past(prio_upt) && $past(prio_id) == i) ? $past(prio) : $past(prio_reg[i])) + 1), $sampled(credit_r[i])); end
+                  (((wrr_sva_pkg::UPT_REFILL_USES_NEW && $past(prio_upt) && $past(prio_id) == i) ? $past(prio) : $past(prio_reg[i])) + 1), $sampled(credit_r[i])); end
 
     // WB_PRIO_WRITE
     //   Intent: an update lands in prio_reg[prio_id] only
@@ -233,13 +258,13 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_CREDIT_MAX[%0d]: credit=%0d max=%0d", i, $sampled(credit_r[i]), CREDIT_MAX); end
 
     // Per-index antecedent covers
-    WC_GNT_ACK:   cover property (@(posedge clk) !rst && gnt_w[i] && ack) wrr_sva_pkg::sva_hit("WC_GNT_ACK");                         // WB_CREDIT_DEC, WB_PTR_ADVANCE
-    WC_GNT_HOLD:  cover property (@(posedge clk) !rst && gnt_w[i] && !ack) wrr_sva_pkg::sva_hit("WC_GNT_HOLD");                        // WB_PTR_HOLD / CREDIT_KEEP
-    WC_LAST_CRED: cover property (@(posedge clk) !rst && gnt_w[i] && ack && credit_r[i] == CREDIT_W'(1)) wrr_sva_pkg::sva_hit("WC_LAST_CRED"); // credit reaches 0
-    WC_SKIPPED:   cover property (@(posedge clk) !rst && req[i] && credit_r[i] == '0 && gnt_w != '0) wrr_sva_pkg::sva_hit("WC_SKIPPED");    // WB_FIRST_ELIGIBLE skip
+    WC_GNT_ACK:   cover property (@(posedge clk) !rst && gnt_w[i] && ack) begin wrr_sva_pkg::sva_hit("WC_GNT_ACK"); wrr_sva_pkg::sva_hit($sformatf("WC_GNT_ACK[%0d]", i)); end                         // WB_CREDIT_DEC, WB_PTR_ADVANCE
+    WC_GNT_HOLD:  cover property (@(posedge clk) !rst && gnt_w[i] && !ack) begin wrr_sva_pkg::sva_hit("WC_GNT_HOLD"); wrr_sva_pkg::sva_hit($sformatf("WC_GNT_HOLD[%0d]", i)); end                        // WB_PTR_HOLD / CREDIT_KEEP
+    WC_LAST_CRED: cover property (@(posedge clk) !rst && gnt_w[i] && ack && credit_r[i] == CREDIT_W'(1)) begin wrr_sva_pkg::sva_hit("WC_LAST_CRED"); wrr_sva_pkg::sva_hit($sformatf("WC_LAST_CRED[%0d]", i)); end // credit reaches 0
+    WC_SKIPPED:   cover property (@(posedge clk) !rst && req[i] && credit_r[i] == '0 && gnt_w != '0) begin wrr_sva_pkg::sva_hit("WC_SKIPPED"); wrr_sva_pkg::sva_hit($sformatf("WC_SKIPPED[%0d]", i)); end    // WB_FIRST_ELIGIBLE skip
     WC_REFILL_UPT:cover property (@(posedge clk) !rst && gnt_w == '0 && prio_upt && prio_id == i) wrr_sva_pkg::sva_hit("WC_REFILL_UPT");       // WB_REFILL pending value
     WC_PRIO_UPT:  cover property (@(posedge clk) !rst && prio_upt && prio_id == i) wrr_sva_pkg::sva_hit("WC_PRIO_UPT");                      // WB_PRIO_WRITE
-    WC_RST_BUSY:  cover property (@(posedge clk) rst && credit_r[i] != CREDIT_W'(1)) wrr_sva_pkg::sva_hit("WC_RST_BUSY");                    // WB_RST_VALUES non-trivial
+    WC_RST_BUSY:  cover property (@(posedge clk) rst && credit_r[i] != CREDIT_W'(1)) begin wrr_sva_pkg::sva_hit("WC_RST_BUSY"); wrr_sva_pkg::sva_hit($sformatf("WC_RST_BUSY[%0d]", i)); end                    // WB_RST_VALUES non-trivial
   end
 
   // Global antecedent covers

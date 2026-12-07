@@ -23,7 +23,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/wrr_predictor.sv` | Reference model, written from the MAS only |
 | `tb/wrr_scoreboard.sv` | Per-cycle grant compare (CHK-GNT-W/ID), X check (CHK-GNT-X), pin-only fairness (CHK-FAIR), starvation against the derived bound (CHK-STARVE), worst-case wait (CHK-WORST-WAIT), non-vacuity floors |
 | `tb/wrr_env.sv`, `wrr_env_cfg.sv`, `wrr_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config, package (N, PRIORITY_W, CREDIT_W from `WRR_N` / `WRR_PRIORITY_W` / `WRR_CREDIT_W`; STARVE_BOUND), top, filelist |
-| `sva/wrr_if_sva.sv` | Port assertions plus antecedent covers (instantiated in `tb_top`) |
+| `sva/wrr_if_sva.sv` | Port assertions plus antecedent covers, `bind weighted_round_robin` (black-box, port names only) |
 | `sva/wrr_wb_sva.sv` | Credit/pointer/priority bookkeeping assertions, `bind weighted_round_robin` |
 | `cov/wrr_coverage.sv` | Cycle, grant, priority, reset, hold, wait and refill covergroups; one `FCOV` line per group |
 | `tests/wrr_seq_lib.sv`, `tests/wrr_tests.sv` | Sequences and tests (TS-01..TS-09) |
@@ -58,7 +58,9 @@ The DUT is read from the bundle's own filelist, `<RTL_DIR>/rtl.vf`. `RTL_DIR` de
 bash scripts/regress.sh /path/to/weighted-round-robin-arbiter/rtl baseline
 ```
 
-DUT configuration comes from `+define+WRR_N=<n>` / `+define+WRR_PRIORITY_W=<w>` through the `DEFINES` environment variable. The defaults are N=32, PRIORITY_W=4, CREDIT_W=8. `regress.sh` builds N = 32, 4, 8, 16 and 64 (`CONFIGS="32 4"` selects a subset).
+DUT configuration comes from `+define+WRR_N=<n>` / `+define+WRR_PRIORITY_W=<w>` through the `DEFINES` environment variable. The defaults are N=32, PRIORITY_W=4, CREDIT_W=8. `regress.sh` builds N = 32, 4, 8, 16 and 64 (`CONFIGS="32 4"` selects a subset), PRIORITY_W = 2 and 5 at N = 8 (`PW_CONFIGS`), and two CREDIT_W corners through `+define+WRR_CREDIT_W` (`CW_CONFIGS="N:PW:CW ..."`, default `8:4:5 64:5:16`: the narrowest legal CREDIT_W for PRIORITY_W = 4, and a wide counter at N = 64). Two AMB switches (`+define+WRR_AMB02_PTR_ADV_ON_REFILL=1`, `+define+WRR_UPT_REFILL_USES_NEW=0`) re-target the predictor, the white-box SVA and STARVE_BOUND at the other reading of AMB-02 / AMB-08 (testplan §1.1).
+
+`wrr_corner_test` (TS-07) runs seven named scenarios in sequence and logs `CORNER-BEGIN <name>` before each one, so a failure is attributed to its scenario. `+CORNER=<name>` (idle_ack, single, wrap, all_req, long_idle, held, load_classes) runs one scenario for triage.
 
 ### Verilator NBA-delay workaround
 The shipped RTL updates `credit_r[i]` with an intra-assignment-delayed non-blocking assignment (`<= #2`) inside a `for` loop.
@@ -87,8 +89,8 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 ## Results (local, Verilator 5.049)
 
 `bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` runs seven configurations, then the non-UVM checks:
-- N=32 (default) and N=4: 8 directed tests (seed 1) plus 2 random tests × 3 seeds (14 runs each);
-- N=8, N=16, N=64, and PRIORITY_W=2 and 5 at N=8: 8 directed plus 2 random tests at seed 1 (10 runs each);
+- N=32 (default) and N=4: 8 directed tests (seed 1), the four hybrid tests of `tests/hybrid.list` (randomised weights, loads and ack patterns) at seeds 2 and 3, and 2 random tests × 3 seeds;
+- N=8, N=16, N=64, PRIORITY_W=2 and 5 at N=8, and the CREDIT_W corners (N=8 CW=5, N=64 PW=5 CW=16): 8 directed plus 2 random tests at seed 1 (10 runs each);
 - TS-10 (4-state X/reset bench on Icarus) and its negative control, and TS-11 (illegal parameters rejected, `scripts/param_neg.sh`).
 
 | DUT | Result | Notes |
@@ -115,7 +117,7 @@ bash scripts/build.sh ../sample/rtl baseline && bash scripts/run.sh wrr_reset_te
 
 ### Checker efficacy (mutation testing, `bash scripts/mutate.sh`)
 
-Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run against the 8 directed tests and `wrr_random_test` (seed 1). "Killed" means at least one test failed. `MUTANTS="M03 M07" bash scripts/mutate.sh` runs a subset.
+Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run against the 8 directed tests and `wrr_random_test` (seed 1). "Killed" means at least one test failed. The script also records, per mutant, whether a transaction-level check (a scoreboard `CHK-*` error or a coverage `illegal_bins` hit) fails without help from the white-box SVA, and prints a `SCOREBOARD-ONLY: k / n` line, so the black-box checkers are shown to stand on their own. M12 forces the RTL's `+bug` path on: a refill that coincides with a priority update reloads the old weight (the AMB-08 alternative reading). `MUTANTS="M03 M07" bash scripts/mutate.sh` runs a subset.
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
@@ -138,7 +140,7 @@ Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped 
 ## What is not verified locally / known limitations
 
 - **Cross pruning:** the model avoids `binsof` cross selects (Verilator 5.049 ignores them): pruned crosses are written as single coverpoints whose bins are only the legal cells (for example `cp_prio_rel`).
-- **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire in the UVM regression. TS-10 (`bash scripts/run_x4.sh`) runs the X/reset rules on Icarus Verilog 12 (4-state) as a directed bench: fixed RTL passes and its negative control is caught. Icarus lacks `break` and whole-array assignment, so the script runs a temporary copy of the RTL with those two constructs rewritten (semantics-preserving; the source is untouched). Running the full UVM flow 4-state needs a commercial simulator.
+- **X/Z checks:** Verilator is 2-state, so `A_KNOWN`, `A_KNOWN_IN`, `A_KNOWN_UPT`, CHK-RST-X and CHK-IN-X cannot fire in the UVM regression. TS-10 (`bash scripts/run_x4.sh`) runs the X/reset rules on Icarus Verilog 12 (4-state) as a directed bench, in three phases: X inputs into the first reset, X on `rst` mid-run, and X on `req`, `ack` and the priority-update payload out of reset (exactly 3 detections required). Fixed RTL passes and the negative control is caught. Icarus lacks `break` and whole-array assignment, so the script runs a temporary copy of the RTL with those two constructs rewritten (semantics-preserving; the source is untouched). Running the full UVM flow 4-state needs a commercial simulator.
 - **Clocking blocks:** with this Verilator version, clocking-block inputs of a parameterized virtual interface read as 0. The monitor therefore samples pins directly at the rising edge, which gives the same pre-edge values.
 - **Configurations:** every legal N (4, 8, 16, 32, 64) at PRIORITY_W = 4, plus PRIORITY_W = 2 and 5 at N = 8, are in the regression (`scripts/regress.sh`). Other PRIORITY_W/CREDIT_W pairs compile through the same defines; illegal pairs are rejected by CHK-PARAM (TS-11).
 - **Coverage percentages** are printed for information only. The deliverable is the coverage model itself.

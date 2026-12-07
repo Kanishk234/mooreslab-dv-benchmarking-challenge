@@ -244,22 +244,35 @@ endclass
 // single requestor at each index, pointer wrap from N-1 to 0, all requesting.
 class wrr_corner_seq extends wrr_base_seq;
   `uvm_object_utils(wrr_corner_seq)
+  // Scenario selection for failure locality. Every scenario starts with a CORNER-BEGIN
+  // marker in the log, so a failure in the full run is attributed to its scenario.
+  // +CORNER=<name> runs one scenario after the power-on reset (debug and triage). Names:
+  // idle_ack, single, wrap, all_req, long_idle, held, load_classes. Default "all" (regression).
+  // CHK-COVER lists the events of the full test, so a single-scenario run is for triage only.
+  string corner = "all";
   function new(string name = "wrr_corner_seq"); super.new(name); endfunction
+  function bit sel(string nm);
+    if (corner != "all" && corner != nm) return 0;
+    `uvm_info("CORNER", $sformatf("CORNER-BEGIN %s", nm), UVM_LOW)
+    return 1;
+  endfunction
   task body();
     bit [N-1:0] r;
+    void'($value$plusargs("CORNER=%s", corner));
     do_reset(1);
-    cyc('0, ACK_FORCE, 10);                        // ack while idle: no effect
-    for (int i = 0; i < N; i++) begin r = '0; r[i] = 1; cyc(r, ACK_IF_GNT, 3); end
-    r = '0; r[N-1] = 1; r[0] = 1;                  // wrap: N-1 then 0
-    cyc(r, ACK_IF_GNT, 12);
-    cyc('1, ACK_FORCE, 40);                        // all requesting, ack every cycle
-    cyc('0, ACK_NONE, 20);                         // long idle
-    r = '0; r[N/2] = 1;
-    cyc(r, ACK_FORCE, 6);
-    cyc(r, ACK_NONE, 6);                           // held forever while not accepted
+    if (sel("idle_ack")) cyc('0, ACK_FORCE, 10);                       // ack while idle: no effect
+    if (sel("single")) for (int i = 0; i < N; i++) begin r = '0; r[i] = 1; cyc(r, ACK_IF_GNT, 3); end
+    if (sel("wrap")) begin r = '0; r[N-1] = 1; r[0] = 1; cyc(r, ACK_IF_GNT, 12); end   // wrap: N-1 then 0
+    if (sel("all_req")) cyc('1, ACK_FORCE, 40);                        // all requesting, ack every cycle
+    if (sel("long_idle")) cyc('0, ACK_NONE, 20);                       // long idle
+    if (sel("held")) begin
+      r = '0; r[N/2] = 1;
+      cyc(r, ACK_FORCE, 6);
+      cyc(r, ACK_NONE, 6);                                             // held forever while not accepted
+    end
     // COV-CYC-LOADxEV: each load class (one, few, all-but-one, all) in each outcome:
     // held grant, accepted grants until the credits run out (refill with requests), reset.
-    for (int c = 0; c < 4; c++) begin
+    if (sel("load_classes")) for (int c = 0; c < 4; c++) begin
       case (c)
         0: begin r = '0; r[1] = 1'b1; end
         1: begin r = '0; r[0] = 1'b1; r[N-1] = 1'b1; end
@@ -279,9 +292,17 @@ class wrr_random_seq extends wrr_base_seq;
   `uvm_object_utils(wrr_random_seq)
   int unsigned n_items = 3000;
   bit          with_glitches = 0;
+  // stream_salt != 0 reseeds this thread from (its seeded value XOR salt), so a test that
+  // reuses this sequence (TS-08b) walks a different random trajectory from TS-08 at the same
+  // +SEED, while each test stays reproducible from its seed.
+  int unsigned stream_salt = 0;
   function new(string name = "wrr_random_seq"); super.new(name); endfunction
   task body();
     void'($value$plusargs("N_ITEMS=%d", n_items));
+    if (stream_salt != 0) begin
+      process pr = process::self();
+      pr.srandom($urandom ^ stream_salt);
+    end
     do_reset(1);
     repeat (n_items) begin
       wrr_item       it = wrr_item::type_id::create("it");

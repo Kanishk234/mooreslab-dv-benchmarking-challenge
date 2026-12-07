@@ -1,0 +1,7 @@
+# Hybrid tests: directed scaffolding with random weights, loads or ack patterns. They are
+# also in directed.list (seed 1 on every configuration); regress.sh additionally runs them
+# over $SEEDS on N=32 and N=4, so their random portions are not limited to one seed.
+wrr_saturate_test        # TS-03
+wrr_backpressure_test    # TS-04
+wrr_prio_update_test     # TS-05
+wrr_reset_test           # TS-06

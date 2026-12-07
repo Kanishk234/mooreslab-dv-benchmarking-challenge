@@ -89,6 +89,7 @@ package wrr_test_pkg;
     function wrr_base_seq make_seq();
       wrr_random_seq s = wrr_random_seq::type_id::create("seq");
       s.with_glitches = 1;
+      s.stream_salt   = 32'h7362_0008;   // own random trajectory, not TS-08's (same +SEED)
       return s;
     endfunction
     function void configure(wrr_env_cfg c); super.configure(c); c.set_covers("glitch"); endfunction

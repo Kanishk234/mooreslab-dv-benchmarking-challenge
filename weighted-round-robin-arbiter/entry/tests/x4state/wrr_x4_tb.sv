@@ -10,6 +10,10 @@
 //   X4_GRANT     (= CHK-GNT-W/ID) the grant sequence matches the MAS §6 rules (expected list)
 //   X4_STATE_KNOWN                after reset the arbiter state (pointer, credits, weights)
 //                                 is 0/1 [white-box: hierarchical reads of dut.*]
+//   X4_IN_X      (= A_KNOWN_IN, A_KNOWN_UPT)  out of reset, req/ack/prio_upt are 0/1, and
+//                                 prio_id/prio are 0/1 while prio_upt = 1. Phase 3 injects
+//                                 exactly X4_IN_X_EXP such cycles; the run requires exactly that
+//                                 many detections (the check fires, and only on injected cycles).
 //   X4_PRE_X     (non-vacuity)    before the first reset that state really is X. The grant
 //                                 outputs themselves read 0 there, because the RTL's
 //                                 `if (req[idx] && credit != 0)` takes the else branch on X,
@@ -25,7 +29,11 @@
 //   1. power-up straight into a 2-cycle reset with req/ack/prio_upt X: any state flop that
 //      reset does not initialise stays X past reset (negative control: pointer reset removed);
 //   2. reset X for 5 cycles in mid-run (WRR_LATE_RST semantics), then a real reset must
-//      restore known outputs and the same grant sequence.
+//      restore known outputs and the same grant sequence;
+//   3. X on the inputs out of reset: one cycle each of X on req, X on ack, and X on
+//      prio_id/prio with prio_upt = 1. Output and state checks are suspended from the first
+//      injected cycle until the next real reset (the X legitimately propagates into the
+//      grant and the credits); a real reset must then restore the full grant sequence.
 // The run prints "TS10 PASSED" or "TS10 FAILED" and calls $fatal on failure.
 `timescale 1ns/1ps
 module wrr_x4_tb;
@@ -52,6 +60,9 @@ module wrr_x4_tb;
   logic        rst_q    = 1'b0;
   int          got [$];             // granted id per progressing cycle, -1 = refill
   bit          record   = 1'b0;
+  bit          x_phase  = 1'b0;     // phase 3: X inputs injected; output/state checks off until reset
+  int unsigned n_in_x   = 0;
+  localparam int X4_IN_X_EXP = 3;   // injected input-X cycles in phase 3
 
   // XOR-reduce over the whole arbiter state: X if any bit of it is X/Z
   function automatic logic state_x();
@@ -65,7 +76,7 @@ module wrr_x4_tb;
     // Values read here are the pre-edge (sampled) values, like $sampled in SVA.
     if (!seen_rst) begin
       if (state_x() === 1'bx) n_pre_x++;                     // arbiter state X before reset
-    end else if (rst === 1'b0) begin
+    end else if (rst === 1'b0 && !x_phase) begin
       n_checked++;
       if ((^{gnt_w, gnt_id}) === 1'bx) begin                 // A_KNOWN (Icarus 12 $isunknown is unreliable)
         n_err++;
@@ -85,6 +96,13 @@ module wrr_x4_tb;
         $display("%0t %m: X4_GRANT FAILED: gnt_id=%0d does not match gnt_w=%b", $time, gnt_id, gnt_w);
       end
       if (record && (ack === 1'b1 || gnt_w === '0)) got.push_back(gnt_w === '0 ? -1 : int'(gnt_id));
+    end
+    // X4_IN_X: input legality out of reset (same rule as A_KNOWN_IN / A_KNOWN_UPT)
+    if (seen_rst && rst === 1'b0 &&
+        ((^{req, ack, prio_upt}) === 1'bx || (prio_upt === 1'b1 && (^{prio_id, prio}) === 1'bx))) begin
+      n_in_x++;
+      $display("%0t %m: X4_IN_X detected: req=%b ack=%b prio_upt=%b prio_id=%b prio=%b%s", $time,
+               req, ack, prio_upt, prio_id, prio, x_phase ? " (injected)" : " (NOT injected)");
     end
     if (rst === 1'b1)      seen_rst <= 1'b1;
     else if (rst !== 1'b0) seen_rst <= 1'b0;    // unknown reset re-arms the check (phase 2)
@@ -126,8 +144,22 @@ module wrr_x4_tb;
     rst = 1'b1; req = '0; ack = 1'b0; tick(2);
     rst = 1'b0;
     round();
+    // Phase 3: X on the inputs out of reset (REQ-GNT-04, environment side), then recovery.
+    req = 4'b1111; ack = 1'b1; prio_upt = 1'b0; tick(2);           // known traffic, not recorded
+    x_phase = 1'b1;
+    req = 4'bx1x1; tick(1);                                          // X on req
+    req = 4'b1111; ack = 1'bx; tick(1);                              // X on ack
+    ack = 1'b1; prio_upt = 1'b1; prio_id = 2'bxx; prio = 4'bxxxx; tick(1);   // X payload on an update
+    prio_upt = 1'b0; prio_id = '0; prio = '0;
+    rst = 1'b1; req = '0; ack = 1'b0; tick(2);
+    x_phase = 1'b0; rst = 1'b0;
+    round();
 
     // ---------------------------------------------------------------- verdict
+    if (n_in_x != X4_IN_X_EXP) begin
+      n_err++;
+      $display("%m: X4_IN_X FAILED: %0d input-X cycles detected, %0d injected", n_in_x, X4_IN_X_EXP);
+    end
     if (got.size() != exp.size()) begin
       n_err++;
       $display("%m: X4_GRANT FAILED: %0d progressing cycles observed, %0d expected", got.size(), exp.size());
@@ -140,8 +172,8 @@ module wrr_x4_tb;
       n_err++;
       $display("%m: X4_PRE_X FAILED: arbiter state never X before the first reset (test would be vacuous)");
     end
-    $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, progressing cycles=%0d/%0d, failures=%0d",
-             n_pre_x, n_checked, got.size(), exp.size(), n_err);
+    $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, input-X detections=%0d/%0d, progressing cycles=%0d/%0d, failures=%0d",
+             n_pre_x, n_checked, n_in_x, X4_IN_X_EXP, got.size(), exp.size(), n_err);
     if (n_err == 0) $display("TS10 PASSED");
     else begin $display("TS10 FAILED"); $fatal(1, "TS-10 failed"); end
     $finish;

@@ -8,12 +8,20 @@
 #   <TAG>_n64  N=64 (largest)         directed (seed 1) + random (seed 1)
 #   <TAG>_n8_pw2 / <TAG>_n8_pw5   N=8 with PRIORITY_W = 2 / 5 (CREDIT_W = 8)
 #                                 directed (seed 1) + random (seed 1): weight width corners
+#   <TAG>_n8_pw4_cw5              N=8, PRIORITY_W=4, CREDIT_W=5: the tightest legal credit
+#                                 width (largest refill 2^PW = 16 needs PW+1 bits, MAS §6.2)
+#   <TAG>_n64_pw5_cw16            N=64, PRIORITY_W=5, CREDIT_W=16: widest weight at the largest
+#                                 N with a credit counter wider than the default
+#                                 (both: directed (seed 1) + random (seed 1))
+#   Hybrid tests (tests/hybrid.list: TS-03..TS-06, directed scaffolding with random weights,
+#   loads and ack patterns) run over SEEDS on N=32 and N=4, like the random tests.
 #   then TS-10 (4-state X sign-off, scripts/run_x4.sh) when iverilog is on PATH
 #
 #   scripts/regress.sh [RTL_DIR] [TAG]
 #
 # Environment: SEEDS (default "1 2 3"), CONFIGS (default "32 4 8 16 64"),
-# PW_CONFIGS (default "2 5", N=8) to run a subset; PW_CONFIGS="" skips them.
+# PW_CONFIGS (default "2 5", N=8), CW_CONFIGS (default "8:4:5 64:5:16" as N:PW:CW) to run a
+# subset; PW_CONFIGS="" / CW_CONFIGS="" skip them.
 # Exit status is non-zero if any build or test fails.
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,7 +30,9 @@ TAG="${2:-${TAG:-baseline}}"
 SEEDS="${SEEDS:-1 2 3}"
 CONFIGS="${CONFIGS:-32 4 8 16 64}"
 PW_CONFIGS="${PW_CONFIGS-2 5}"
-list() { sed -e 's/#.*//' -e '/^\s*$/d' "$ENTRY/tests/$1"; }
+CW_CONFIGS="${CW_CONFIGS-8:4:5 64:5:16}"
+cw_tag() { local n pw cw; IFS=: read -r n pw cw <<< "$1"; echo "${TAG}_n${n}_pw${pw}_cw${cw}"; }
+list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$ENTRY/tests/$1"; }
 tag_of() { if [[ "$1" == 32 ]]; then echo "$TAG"; else echo "${TAG}_n$1"; fi; }
 
 for n in $CONFIGS; do
@@ -31,17 +41,28 @@ done
 for pw in $PW_CONFIGS; do
   DEFINES="+define+WRR_N=8 +define+WRR_PRIORITY_W=$pw" bash "$ENTRY/scripts/build.sh" "$RTL_DIR" "${TAG}_n8_pw$pw" || exit 2
 done
+for c in $CW_CONFIGS; do
+  IFS=: read -r cn cpw ccw <<< "$c"
+  DEFINES="+define+WRR_N=$cn +define+WRR_PRIORITY_W=$cpw +define+WRR_CREDIT_W=$ccw"     bash "$ENTRY/scripts/build.sh" "$RTL_DIR" "$(cw_tag "$c")" || exit 2
+done
 
 pass=0; fail=0; failed=()
 runone() { if bash "$ENTRY/scripts/run.sh" "$1" "$2" "$3"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$3:$1:$2"); fi; }
 for n in $CONFIGS; do
   T="$(tag_of "$n")"
   case "$n" in 32|4) RS="$SEEDS";; *) RS="1";; esac
-  for t in $(list directed.list); do runone "$t" 1 "$T"; done
+  for t in $(list directed.list); do
+    if grep -qx "$t" <(list hybrid.list); then for s in $RS; do runone "$t" "$s" "$T"; done
+    else runone "$t" 1 "$T"; fi
+  done
   for t in $(list random.list);   do for s in $RS; do runone "$t" "$s" "$T"; done; done
 done
 for pw in $PW_CONFIGS; do
   T="${TAG}_n8_pw$pw"
+  for t in $(list directed.list) $(list random.list); do runone "$t" 1 "$T"; done
+done
+for c in $CW_CONFIGS; do
+  T="$(cw_tag "$c")"
   for t in $(list directed.list) $(list random.list); do runone "$t" 1 "$T"; done
 done
 if command -v iverilog > /dev/null; then
@@ -67,6 +88,6 @@ if [[ "${NEGATIVES:-1}" == 1 ]]; then
   if bash "$ENTRY/scripts/param_neg.sh" "$RTL_DIR"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-11:param_neg"); fi
 fi
 echo "=================================================="
-echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 +TS-10(+neg) +TS-11 : $pass passed, $fail failed"
+echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 CW{$CW_CONFIGS} +TS-10(+neg) +TS-11 : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
 [[ $fail -eq 0 ]]

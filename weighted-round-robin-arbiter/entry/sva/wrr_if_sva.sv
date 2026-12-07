@@ -9,6 +9,12 @@
 // a normal one. With a sampled antecedent that cycle is still checked. Reset behaviour
 // itself is checked by A_RST_STATE here and by WB_RST_* / WB_SYNC_RST in wrr_wb_sva.sv.
 //
+// Grant structure (A_GNT_ONEHOT, A_GNT_ID, A_GNT_REQ) is gated by init_done instead of
+// !rst: it is checked in every cycle after the first reset edge, reset cycles included. The
+// MAS (§5, §10.2) defines reset values but no output behaviour while rst is high, so these
+// assertions check only properties that hold whether or not an implementation gates its
+// grant during reset. C_GNT_IN_RST shows the reset-cycle case was exercised.
+//
 // Every assertion has at least one cover (C_*) on its antecedent, so a pass is never
 // vacuous. Failure messages carry %m and the sampled values involved.
 `timescale 1ns/1ps
@@ -29,7 +35,8 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // other N-1 requestors spend at most CREDIT_MAX credits each. Then comes one refill
   // cycle (MAS §6.2, §12.2 "credit refill: 2"). Then the pointer reaches the requestor
   // within N-1 grants (MAS §6.3, §14.2 "no starvation due to pointer advancement").
-  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 2);   // = wrr_pkg::STARVE_BOUND, testplan §1.2
+  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 2)
+                              + int'(wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL);   // = wrr_pkg::STARVE_BOUND, testplan §1.2
 
   // lowest set bit of req: the winner when the pointer is 0 and every credit is non-zero
   wire [N-1:0] req_lsb = req & (~req + 1'b1);
@@ -42,6 +49,12 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   //  wait_q[i]       : progressing cycles (acked grant or refill) that requestor i has
   //                    waited with req[i] held and no acked grant.
   // ------------------------------------------------------------------------------------
+  // init_done: a reset edge has been seen, so the state behind the grant is defined. Read
+  // in properties as its sampled value: the first edge with rst = 1 is not checked (state
+  // still unknown in that cycle), every later edge is, whatever rst is.
+  logic init_done = 1'b0;
+  always @(posedge clk) if (rst === 1'b1) init_done <= 1'b1;
+
   logic [N-1:0] credit_known = '1;
   int unsigned  wait_q [N];
   always @(posedge clk) begin
@@ -94,28 +107,28 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // A_GNT_ONEHOT
   //   Intent: at most one requestor is granted
   //   Spec:   MAS §5 "one-hot vector"; REQ-GNT-01
-  //   How:    !rst -> $onehot0(gnt_w)
+  //   How:    init_done -> $onehot0(gnt_w)   (reset cycles included)
   //   Fail:   two or more gnt_w bits set
-  //   Cover:  C_GRANT, C_MULTI_REQ
-  A_GNT_ONEHOT: assert property (@(posedge clk) !rst |-> $onehot0(gnt_w))
+  //   Cover:  C_GRANT, C_MULTI_REQ, C_GNT_IN_RST
+  A_GNT_ONEHOT: assert property (@(posedge clk) init_done |-> $onehot0(gnt_w))
     else begin wrr_sva_pkg::sva_fail(); $error("%m: A_GNT_ONEHOT: gnt_w=%h", $sampled(gnt_w)); end
 
   // A_GNT_ID
   //   Intent: the encoded ID names the granted requestor
   //   Spec:   MAS §16.1 gnt_w[gnt_id]==1; REQ-GNT-02
-  //   How:    !rst && gnt_w!=0 -> gnt_w[gnt_id]
+  //   How:    init_done && gnt_w!=0 -> gnt_w[gnt_id]   (reset cycles included)
   //   Fail:   gnt_id points at a bit that is 0
-  //   Cover:  C_GRANT
-  A_GNT_ID: assert property (@(posedge clk) !rst && gnt_w != '0 |-> gnt_w[gnt_id])
+  //   Cover:  C_GRANT, C_GNT_IN_RST
+  A_GNT_ID: assert property (@(posedge clk) init_done && gnt_w != '0 |-> gnt_w[gnt_id])
     else begin wrr_sva_pkg::sva_fail(); $error("%m: A_GNT_ID: gnt_id=%0d gnt_w=%h", $sampled(gnt_id), $sampled(gnt_w)); end
 
   // A_GNT_REQ
   //   Intent: only a requesting requestor is granted
   //   Spec:   MAS §6.3; REQ-GNT-03
-  //   How:    !rst -> (gnt_w & ~req) == 0
+  //   How:    init_done -> (gnt_w & ~req) == 0   (reset cycles included)
   //   Fail:   a grant to a requestor whose req is 0
-  //   Cover:  C_GNT_PARTIAL
-  A_GNT_REQ: assert property (@(posedge clk) !rst |-> (gnt_w & ~req) == '0)
+  //   Cover:  C_GNT_PARTIAL, C_GNT_IN_RST
+  A_GNT_REQ: assert property (@(posedge clk) init_done |-> (gnt_w & ~req) == '0)
     else begin wrr_sva_pkg::sva_fail(); $error("%m: A_GNT_REQ: gnt_w=%h req=%h", $sampled(gnt_w), $sampled(req)); end
 
   // A_WORK_CONSERVE
@@ -192,8 +205,8 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
       else begin wrr_sva_pkg::sva_fail(); $error("%m: A_LIVE[%0d]: waited %0d progressing cycles, bound %0d",
                   i, $sampled(wait_q[i]), STARVE_BOUND); end
     // antecedent covers: requestor i was granted after waiting, and was granted at all
-    C_LIVE_WAITED: cover property (@(posedge clk) !rst && req[i] && gnt_w[i] && ack && wait_q[i] > 0) wrr_sva_pkg::sva_hit("C_LIVE_WAITED");
-    C_GNT_IDX:     cover property (@(posedge clk) !rst && gnt_w[i] && ack) wrr_sva_pkg::sva_hit("C_GNT_IDX");
+    C_LIVE_WAITED: cover property (@(posedge clk) !rst && req[i] && gnt_w[i] && ack && wait_q[i] > 0) begin wrr_sva_pkg::sva_hit("C_LIVE_WAITED"); wrr_sva_pkg::sva_hit($sformatf("C_LIVE_WAITED[%0d]", i)); end
+    C_GNT_IDX:     cover property (@(posedge clk) !rst && gnt_w[i] && ack) begin wrr_sva_pkg::sva_hit("C_GNT_IDX"); wrr_sva_pkg::sva_hit($sformatf("C_GNT_IDX[%0d]", i)); end
   end
 
   // ---------------- Antecedent covers (one or more per assertion above)
@@ -208,9 +221,22 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   C_WORK_CONSERVE: cover property (@(posedge clk) !rst && (req & credit_known) != '0 && $countones(req) > 1) wrr_sva_pkg::sva_hit("C_WORK_CONSERVE"); // A_WORK_CONSERVE
   C_NO_KNOWN_CRED: cover property (@(posedge clk) !rst && req != '0 && (req & credit_known) == '0) wrr_sva_pkg::sva_hit("C_NO_KNOWN_CRED");
   C_RST_RELEASE:   cover property (@(posedge clk) rst ##1 !rst && $countones(req) > 1) wrr_sva_pkg::sva_hit("C_RST_RELEASE");          // A_RST_STATE, non-trivial lsb
+  // C_ACK_NO_GNT: ack with no grant shown (MAS §16.2 lists "illegal_ack" as an optional
+  // integrator check). This environment's contract allows it (REQ-ACK-01: no effect beyond the
+  // refill the no-grant cycle performs anyway), so it is a cover, not an assertion. Its effect
+  // is checked by WB_REFILL / WB_PTR_HOLD (wrr_wb_sva.sv) and CHK-GNT-W, and TS-07 drives it.
+  C_ACK_NO_GNT:    cover property (@(posedge clk) !rst && ack && gnt_w == '0) wrr_sva_pkg::sva_hit("C_ACK_NO_GNT");
+  C_GNT_IN_RST:    cover property (@(posedge clk) init_done && rst && gnt_w != '0) wrr_sva_pkg::sva_hit("C_GNT_IN_RST");           // grant structure checked in a reset cycle
   C_RST_UNDER_LOAD:cover property (@(posedge clk) !rst && gnt_w != '0 && ack ##1 rst) wrr_sva_pkg::sva_hit("C_RST_UNDER_LOAD");          // reset in a busy cycle
   C_UPT_ACK:       cover property (@(posedge clk) !rst && prio_upt && ack && gnt_w != '0) wrr_sva_pkg::sva_hit("C_UPT_ACK");      // MAS §17 C
   C_UPT_KNOWN:     cover property (@(posedge clk) !rst && prio_upt) wrr_sva_pkg::sva_hit("C_UPT_KNOWN");                            // A_KNOWN_UPT
   C_MULTI_REQ:     cover property (@(posedge clk) !rst && $countones(req) > 1 && gnt_w != '0) wrr_sva_pkg::sva_hit("C_MULTI_REQ");
   C_ALL_REQ:       cover property (@(posedge clk) !rst && req == '1 && gnt_w != '0 && ack) wrr_sva_pkg::sva_hit("C_ALL_REQ");
 endmodule
+
+// Self-binding: every instance of the RTL gets the port checker, connected to its own port
+// names. Black-box only: no internal signal is referenced (internal state is wrr_wb_sva's job).
+bind weighted_round_robin wrr_if_sva #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) u_if_sva (
+  .clk(clk), .rst(rst), .req(req), .ack(ack), .prio(prio), .prio_id(prio_id), .prio_upt(prio_upt),
+  .gnt_w(gnt_w), .gnt_id(gnt_id)
+);

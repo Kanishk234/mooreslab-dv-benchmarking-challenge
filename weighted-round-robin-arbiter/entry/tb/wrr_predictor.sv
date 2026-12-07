@@ -43,6 +43,14 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
     p.obs        = t;
     p.ptr_before = ptr_m;
     p.exp_found  = 0;
+    // 0. Input legality (MAS §5). The model cannot predict from an unknown reset or an
+    // unknown handshake, so the cycle is flagged here rather than read as 0. An unknown rst
+    // also resynchronises the model to the reset state (the DUT state is undefined after it),
+    // so a single X does not cascade into a CHK-GNT-* error on every later cycle.
+    if ($isunknown(t.rst))
+      `uvm_error("CHK-RST-X", $sformatf("rst is X/Z at cycle %0d: model state undefined, resynchronised to reset", t.cycle))
+    else if (!t.rst && $isunknown({t.req, t.ack, t.prio_upt}))
+      `uvm_error("CHK-IN-X", $sformatf("unknown input out of reset at cycle %0d: req=%h ack=%b prio_upt=%b", t.cycle, t.req, t.ack, t.prio_upt))
     // 1. combinational grant from the current state
     for (int k = 0; k < N; k++) begin
       idx = (ptr_m + k) % N;
@@ -68,7 +76,7 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
     ap.write(p);
 
     // 3. state update at this edge
-    if (t.rst) begin
+    if (t.rst !== 1'b0) begin   // 1 or X/Z (X/Z already reported as CHK-RST-X above)
       model_reset();
       return;
     end
@@ -78,10 +86,12 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
         ptr_m = (idx + 1) % N;
       end
     end else begin
+      // Refill. Both spec-decision switches live in wrr_sva_pkg (testplan §1.1).
       foreach (credit_m[j]) begin
-        refill_prio_m[j] = (t.prio_upt && t.prio_id == j) ? t.prio : prio_m[j];
+        refill_prio_m[j] = (wrr_sva_pkg::UPT_REFILL_USES_NEW && t.prio_upt && t.prio_id == j) ? t.prio : prio_m[j];
         credit_m[j]      = CREDIT_W'(refill_prio_m[j]) + CREDIT_W'(1);
       end
+      if (wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL) ptr_m = (ptr_m + 1) % N;   // AMB-02 override
     end
     if (t.prio_upt) prio_m[t.prio_id] = t.prio;
   endfunction

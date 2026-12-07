@@ -85,14 +85,8 @@ class wrr_pred_item extends uvm_object;
   // Model state during this cycle (input-only predictor; no DUT output is read)
   bit [CREDIT_W-1:0]     credit_snap      [N];
   bit [PRIORITY_W-1:0]   refill_prio_snap [N];
-  // The OBSERVED grant, looked up in the snapshot by wrr_coverage::write (the coverage
-  // collector fills these from the pins). Coverage samples them, so its illegal bins fire
-  // on what the DUT did, not on what the model predicted.
-  bit                    obs_found;          // DUT showed a (one-hot) grant
-  bit [ID_BITS-1:0]      obs_id;
-  bit [CREDIT_W-1:0]     credit_of_obs;      // model credit of the requestor the DUT granted
-  bit [PRIORITY_W-1:0]   refill_prio_of_obs; // weight its credit was last refilled from
-  bit                    obs_req;            // the requestor the DUT granted was requesting
+  // The observed grant is not stored here: wrr_coverage derives it from obs.gnt_w into its
+  // own locals, so this item stays read-only for every subscriber (scoreboard and coverage).
   `uvm_object_utils(wrr_pred_item)
   function new(string name = "wrr_pred_item"); super.new(name); endfunction
 endclass

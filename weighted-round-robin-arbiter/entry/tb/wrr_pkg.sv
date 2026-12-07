@@ -27,7 +27,9 @@ package wrr_pkg;
   // credits each, then one refill cycle, then at most N-2 grants before the pointer reaches
   // it (the pointer sits just past the last pre-refill winner j != i, so only the N-2
   // requestors other than i and j can lie between). The bound is tight: TS-09 reaches it.
-  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 2);
+  // Under the AMB-02 override (pointer also advances on a refill) the post-refill scan starts
+  // at j+2, so up to N-1 requestors can precede i: one cycle more.
+  localparam int STARVE_BOUND = (N - 1) * CREDIT_MAX + 1 + (N - 2) + int'(wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL);
 
   // Bench timing (ns). The clock period and every driver delay come from here, so a
   // different period needs one edit. Constraint: drv_cb output skew (1 ns) < ACK_DLY_NS and

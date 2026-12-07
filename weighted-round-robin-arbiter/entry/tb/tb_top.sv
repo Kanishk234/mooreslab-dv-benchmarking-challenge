@@ -1,5 +1,5 @@
 // tb_top.sv - clock, interface, DUT, black-box SVA, UVM start-up.
-// White-box SVA attaches through `bind weighted_round_robin` (sva/wrr_wb_sva.sv).
+// Both SVA modules attach through `bind weighted_round_robin` (sva/wrr_if_sva.sv, sva/wrr_wb_sva.sv).
 `timescale 1ns/1ps
 module tb_top;
   import uvm_pkg::*;
@@ -25,10 +25,9 @@ module tb_top;
     .prio_upt (vif.prio_upt)
   );
 
-  wrr_if_sva #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) u_if_sva (
-    .clk(clk), .rst(vif.rst), .req(vif.req), .ack(vif.ack), .prio(vif.prio), .prio_id(vif.prio_id),
-    .prio_upt(vif.prio_upt), .gnt_w(vif.gnt_w), .gnt_id(vif.gnt_id)
-  );
+  // Port SVA (wrr_if_sva) attaches itself with `bind weighted_round_robin` at the end of
+  // sva/wrr_if_sva.sv, on the DUT's own port names, so any bench that compiles that file
+  // and instantiates the RTL gets the port checks without wiring them here.
 
   // CHK-PARAM (TS-11, negative): the configuration must be one the MAS allows. Checked at
   // time 0, before any stimulus; scripts/param_neg.sh builds illegal values and expects it.

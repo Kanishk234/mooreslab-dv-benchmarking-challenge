@@ -6,6 +6,7 @@ typedef virtual wrr_if #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) wrr_
 class wrr_driver extends uvm_driver #(wrr_item);
   `uvm_component_utils(wrr_driver)
   wrr_vif_t vif;
+  bit       busy;   // an item is being driven (set from get_next_item to item_done)
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -19,20 +20,39 @@ class wrr_driver extends uvm_driver #(wrr_item);
     // Power-on reset (MAS §10.3): 3 cycles, no requests, no updates.
     vif.ack = 0;
     repeat (3) drive_cycle(1, '0, 0, 0, '0, ACK_NONE, 0, 0);
+    fork idle_guard(); join_none
     forever begin
       seq_item_port.get_next_item(req);
+      busy = 1;
       `uvm_info("DRV", req.convert2string(), UVM_HIGH)
       for (int c = 0; c < req.cycles; c++)
         drive_cycle(req.rst, req.req, (c == 0) && req.prio_upt, req.prio_id, req.prio,
                     req.ack_mode, req.ack_pct, (c == 0) && req.rst_glitch);
       seq_item_port.item_done();
+      busy = 0;
+    end
+  endtask
+
+  // Idle between items. Sequences hand over the next item in zero time, so busy is normally
+  // set again before the next edge and this thread does nothing. If no item is being driven
+  // in a cycle (a sequence that consumes time between items, or the end of the run), the
+  // one-cycle strobes return to idle: prio_upt = 0 (an update must not repeat) and ack = 0
+  // (no acceptance without a responder decision). req and rst keep their last level: a
+  // requestor holds its request until it is granted (MAS §6.2). The check runs at
+  // +ACK_DLY_NS, after drive_cycle has issued that cycle's drives, so it never races them.
+  task idle_guard();
+    forever begin
+      @(vif.drv_cb);
+      #(ACK_DLY_NS);
+      if (!busy) begin
+        vif.prio_upt = 1'b0;
+        vif.ack      = 1'b0;
+      end
     end
   endtask
 
   // One clock: inputs change 1 ns after the edge (drv_cb skew); the responder reads the
   // settled combinational grant at +ACK_DLY_NS and drives ack for this same cycle.
-  // (ack is driven per item cycle; between items the driver blocks in get_next_item and ack
-  // keeps its last value, which only matters if a sequence stalls mid-run, which none do.)
   task drive_cycle(bit r, bit [N-1:0] rq, bit upt, bit [ID_BITS-1:0] id, bit [PRIORITY_W-1:0] p,
                    wrr_ack_mode_e am, int unsigned pct, bit glitch);
     @(vif.drv_cb);
