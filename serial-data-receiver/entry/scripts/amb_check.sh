@@ -5,7 +5,9 @@
 # AMB-04: after a parity error with a good stop bit, MAS §6's diagram goes STOP -> WAIT_STOP
 # (default reading, checked by the regression). The alternative reading (STOP -> IDLE, what
 # the shipped RTL does) is selected at run time with +AMB04_IDLE, which switches the
-# predictor, the port-level tracker in serial_if_sva and WB_STOP_BAD together.
+# predictor, the port-level tracker in serial_if_sva and WB_STOP_BAD together. Runs B and D
+# also pass +AMB04_ACK: without it the predictor raises AMB04-ALT as a uvm_error, so a run on
+# the alternative reading can never pass by accident ("+AMB04_IDLE" below means both).
 #
 # Four runs of every test (seed 1):
 #   A  fixed RTL,              default reading      expected: all pass
@@ -45,9 +47,9 @@ run_set() {   # $1 label, $2 tag, $3 extra plusarg (or empty) -> prints "pass fa
   echo "$p $f $lst"
 }
 read -r pa fa la <<< "$(run_set A fix "")"
-read -r pb fb lb <<< "$(run_set B fix +AMB04_IDLE)"
+read -r pb fb lb <<< "$(run_set B fix "+AMB04_IDLE +AMB04_ACK")"
 read -r pc fc lc <<< "$(run_set C m11 "")"
-read -r pd fd ld <<< "$(run_set D m11 +AMB04_IDLE)"
+read -r pd fd ld <<< "$(run_set D m11 "+AMB04_IDLE +AMB04_ACK")"
 # Split D's failures into checker failures and required-cover-gate-only failures.
 chk_fail=""; cov_only=""
 for t in $ld; do

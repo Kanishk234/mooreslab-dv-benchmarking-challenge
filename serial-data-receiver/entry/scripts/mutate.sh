@@ -30,7 +30,7 @@ SED[M10]="0,/if (in == 1'b1)\$/s//if (in == 1'b1 \&\& odd_parity == 1'b1)/"
 DESC[M11]="BUG-002 back: parity error returns to IDLE instead of WAIT_STOP"; SED[M11]="s/if (in == 1'b1 \&\& odd_parity == 1'b1)\$/if (in == 1'b1)/"
 
 IDS=("$@"); [[ ${#IDS[@]} -eq 0 ]] && IDS=(M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11)
-killed=0; survived=0; rows=()
+killed=0; survived=0; sbkilled=0; rows=()
 for id in "${IDS[@]}"; do
   dir="$ROOT/$id/rtl"; rm -rf "$ROOT/$id"; mkdir -p "$dir"
   cp "$BASE"/* "$dir/"
@@ -46,10 +46,19 @@ for id in "${IDS[@]}"; do
   done
   if [[ -n "$fails" ]]; then
     first=$(grep -h -m1 -oE '(Assertion failed in [^:]+|CHK-SB-[A-Z]+)' "$ROOT/$id"/sim/logs/*.log | sort | uniq -c | sort -rn | head -4 | awk '{print $NF"("$1")"}' | tr '\n' ' ')
-    # Scoreboard-only efficacy: which CHK-SB-* checks fired for this mutant (independent of the
-    # SVA that usually fires first), so each kill shows whether the scoreboard alone catches it.
-    sb=$(grep -h -oE 'UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[CHK-SB-[A-Z]+\]' "$ROOT/$id"/sim/logs/*.log | grep -oE 'CHK-SB-[A-Z]+' | sort | uniq -c | awk '{print $2"("$1")"}' | tr '\n' ' ')
-    rows+=("$id | ${DESC[$id]} | KILLED by: $fails| first checks: $first| scoreboard: ${sb:-none (killed by SVA only)}"); killed=$((killed+1))
+    # Scoreboard-only efficacy: rerun every test on the same binary with +SB_ONLY, which mutes
+    # the SVA and the coverage illegal bins (their first hit can end a run before the
+    # scoreboard has compared anything). The column lists the CHK-SB-* checks that fired and
+    # how many tests the black-box scoreboard fails on its own.
+    mv "$ROOT/$id/sim/logs" "$ROOT/$id/sim/logs_full"
+    sbfails=0
+    for t in $TESTS; do
+      BUILD_ROOT="$ROOT/$id" bash "$ENTRY/scripts/run.sh" "$t" 1 sim +SB_ONLY > /dev/null || sbfails=$((sbfails+1))
+    done
+    mv "$ROOT/$id/sim/logs" "$ROOT/$id/sim/logs_sb_only"; mv "$ROOT/$id/sim/logs_full" "$ROOT/$id/sim/logs"
+    sb=$(grep -h -oE 'UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[CHK-SB-[A-Z]+\]' "$ROOT/$id"/sim/logs_sb_only/*.log | grep -oE 'CHK-SB-[A-Z]+' | sort | uniq -c | awk '{print $2"("$1")"}' | tr '\n' ' ')
+    [[ -n "$sb" ]] && sbkilled=$((sbkilled+1))
+    rows+=("$id | ${DESC[$id]} | KILLED by: $fails| first checks: $first| scoreboard alone (+SB_ONLY): $sbfails/$(wc -w <<< "$TESTS") tests fail, ${sb:-no CHK-SB check fired}"); killed=$((killed+1))
   else
     rows+=("$id | ${DESC[$id]} | SURVIVED"); survived=$((survived+1))
   fi
@@ -57,4 +66,5 @@ done
 echo "=================================================="
 printf '%s\n' "${rows[@]}"
 echo "MUTATION: $killed killed, $survived survived"
+echo "SCOREBOARD-ONLY: $sbkilled of $killed killed mutants are also caught with the SVA and coverage muted (+SB_ONLY)"
 [[ $survived -eq 0 ]]

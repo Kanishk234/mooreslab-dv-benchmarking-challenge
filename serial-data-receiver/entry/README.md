@@ -36,7 +36,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 - **Verilator 5.049** (oss-cad-suite build `v5.048-343`), `--binary --timing --assert --coverage-user`. UVM needs Verilator ≥ 5.036 or so.
 - **UVM:** Accellera `uvm-core` 2020.3.1 (IEEE 1800.2-2020), compiled with `+define+UVM_NO_DPI`.
 - **z3** on `PATH` for Verilator constrained randomization (oss-cad-suite ships it).
-- **Icarus Verilog 12.0** (`iverilog -g2012`, 4-state) for TS-10 only (`scripts/run_x4.sh`).
+- **Icarus Verilog 12.0** (`iverilog -g2012`, 4-state) for TS-10 only (`scripts/run_x4.sh`). `scripts/regress.sh` reports TS-10 as NOT-RUN and fails if `iverilog` is not on PATH.
 - bash, sed, grep.
 
 ```bash
@@ -80,7 +80,7 @@ Runs are reproducible: the same TEST + SEED + RTL gives the same log (`+verilato
 | DUT | Result | Notes |
 |---|---|---|
 | Shipped RTL (`sample/rtl`) | **0 / 32 pass** (expected) | Every test fails on BUG-001. First checks to fire: `WB_FRAME_TIMING`, then the port-level `A_VALID_FRAME_DONE` (`valid frame: expected done with 4b, got done=0 out_byte=a5`), `A_DONE_ONLY_VALID` and `A_DONE_START`, then `CHK-SB-MISSING`/`CHK-SB-UNEXPECTED`. BUG-002 is shown in isolation by mutant M11 (BUG-001 fixed, BUG-002 restored) and by `scripts/amb_check.sh`; on the shipped RTL it is entangled with BUG-001's one-bit window shift (see the bug report). See `dut_bugs/`. |
-| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **32 / 32 pass** | Zero UVM errors, zero SVA failures, every test above its floor (TS-02 256/256 bytes, TS-08 ≥ 20 per seed, TS-09 ≥ 500 per seed), all 27 SVA cover labels hit across the regression (`SVA-COVER` lines); TS-10 passes on Icarus. Full numbers: `results/regression_summary.md`. |
+| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **32 / 32 pass** | Zero UVM errors, zero SVA failures, every test above its floor (TS-02 256/256 bytes, TS-08 ≥ 55 per seed (observed 107–139), TS-06 exactly the 13 hand-derived bytes (CHK-SB-GOLDEN), TS-09 ≥ 500 per seed), all 27 SVA cover labels hit across the regression (`SVA-COVER` lines); TS-10 passes on Icarus. Full numbers: `results/regression_summary.md`. |
 
 Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 baseline` after `bash scripts/build.sh ../sample/rtl baseline`.
 
@@ -104,21 +104,21 @@ No group is ever unsampled. The percentages printed next to each count are not u
 
 `bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs 6 tests against it. A mutant is killed if any test fails. M10 and M11 restore one reported bug each (M10 starts from the shipped datapath with only the BUG-002 fix applied), so each bug is shown to be caught on its own.
 
-| Mutant | Fault | Result | Tests that failed | First check to fire (failing tests) |
-|---|---|---|---|---|
-| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(4) A_DONE_ONLY_VALID(2) |
-| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(6) |
-| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random | A_DONE_ONLY_VALID(6) |
-| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random | A_DONE_STOP(4) |
-| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random | WB_WAIT_HOLD(4) |
-| M6 | reset does not return the FSM to IDLE | **killed** | reset random | WB_RST_IDLE(2) |
-| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) |
-| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random | WB_PARITY_MODEL(6) |
-| M9 | reset does not clear done | **killed** | reset random | A_RST_DONE(2) |
-| M10 | BUG-001 back: first data bit dropped | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) |
-| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random | `cg_fsm` illegal STOP arc (`u_fsm_cov`, first), then WB_STOP_BAD |
+| Mutant | Fault | Result | Tests that failed | First check to fire (failing tests) | Scoreboard alone |
+|---|---|---|---|---|---|
+| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(4) A_DONE_ONLY_VALID(2) | CHK-SB-MISSING, CHK-SB-UNEXPECTED |
+| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(6) | CHK-SB-DATA |
+| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random | A_DONE_ONLY_VALID(6) | — (SVA only: `done` stays high for extra cycles while IDLE; the monitor samples one output event per `done` rising edge, so a held level is invisible at transaction level) |
+| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random | A_DONE_STOP(4) | CHK-SB-SPACING, CHK-SB-UNEXPECTED |
+| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random | WB_WAIT_HOLD(4) | CHK-SB-MISSING, CHK-SB-SPACING, CHK-SB-UNEXPECTED |
+| M6 | reset does not return the FSM to IDLE | **killed** | reset random | WB_RST_IDLE(2) | CHK-SB-MISSING, CHK-SB-SPACING, CHK-SB-UNEXPECTED |
+| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) | CHK-SB-MISSING, CHK-SB-UNEXPECTED |
+| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random | WB_PARITY_MODEL(6) | CHK-SB-MISSING, CHK-SB-SPACING, CHK-SB-UNEXPECTED |
+| M9 | reset does not clear done | **killed** | reset random | A_RST_DONE(2) | CHK-SB-SPACING, CHK-SB-UNEXPECTED |
+| M10 | BUG-001 back: first data bit dropped | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) | CHK-SB-MISSING, CHK-SB-UNEXPECTED |
+| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random | `cg_fsm` illegal STOP arc (`u_fsm_cov`, first), then WB_STOP_BAD | — (white-box `cg_fsm` illegal arc and WB_STOP_* only: see note) |
 
-**Score: 11 / 11 killed.**
+**Score: 11 / 11 killed.** 9 of the 11 are also caught by the black-box scoreboard on its own (the "Scoreboard alone" column lists the `CHK-SB-*` checks that fired; `scripts/mutate.sh` records them per mutant). M3 is a level-hold fault that only the port SVA (A_DONE_ONLY_VALID) can see. M11 changes only where the FSM waits after a parity error; in these runs no output event differed, so the transaction-level scoreboard did not flag it and the white-box checks (the illegal `cg_fsm` arc, WB_STOP_*) caught it; the AMB-04 check (`scripts/amb_check.sh`) shows the tests still distinguish the two readings.
 
 ### Simulator notes found while building this entry
 - Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights (gap class, item kind, reset rate) with `randcase` and pin them through inline constraints. The error-class mix of a frame (parity/stop flips) still comes from the class-level `dist` in `serial_items.sv`; the measured mix in `results/regression_summary.md` (931 valid, 178 parity, 129 stop, 46 both) shows it is applied.
@@ -126,8 +126,8 @@ No group is ever unsampled. The percentages printed next to each count are not u
 
 ## What is not verified locally / known limitations
 
-- **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ...`) with a COVERIGN warning. Its local cross percentages therefore count cells the model marks `ignore_bins`, and the cross-level `illegal_bins` (gap 0 after a stop-class error) cannot fire locally; the scoreboard and `A_DONE_ONLY_VALID` cover the same behavior. The coverage source is standard IEEE 1800 and is meant for any simulator.
-- **X/Z checks (REQ-OUT-03):** Verilator is 2-state, so `A_KNOWN` cannot fire in the UVM regression. REQ-OUT-03 is closed by TS-10 (`bash scripts/run_x4.sh`) on Icarus Verilog 12 (4-state): fixed RTL passes, and the M9 negative control (`--negative`) is caught. Icarus has no UVM, so TS-10 is a directed bench that restates A_KNOWN/A_RST_DONE as immediate checks; running the full UVM suite with `+define+SER_LATE_RST` needs a commercial 4-state simulator.
+- **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ...`) with a COVERIGN warning. The model therefore puts no exclusion on any cross: each combination with unreachable or illegal cells is a point-level code (`cp_prev_gap`, `cp_break_gap`, `cp_after_spacing`), whose `ignore_bins`/`illegal_bins` Verilator honors, so local percentages count only reachable cells and the illegal combinations fire locally. The coverage source is standard IEEE 1800.
+- **X/Z checks (REQ-OUT-03):** Verilator is 2-state, so `A_KNOWN_DONE/DATA` cannot fire in the UVM regression. REQ-OUT-03 is closed by TS-10 (`bash scripts/run_x4.sh`) on Icarus Verilog 12 (4-state): fixed RTL passes, and the M9 negative control (`--negative`) is caught. Icarus has no UVM, so TS-10 is a directed bench that restates A_KNOWN_DONE/DATA/A_RST_DONE as immediate checks; running the full UVM suite with `+define+SER_LATE_RST` needs a commercial 4-state simulator.
 - **CHK-SB-RESET:** the reset flush is defensive. The predictor never queues a prediction past a reset sample, so `flushed_by_reset` stays 0 on a spec-correct run; the CHK-SB-ACCOUNT balance check covers the bookkeeping.
 - **`out_byte` outside `done`, and its reset value:** not specified by the MAS (AMB-05), so not checked.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. The UVM command-line processor and HDL backdoor are unused. `tb_top` reads `+UVM_TESTNAME` itself.
