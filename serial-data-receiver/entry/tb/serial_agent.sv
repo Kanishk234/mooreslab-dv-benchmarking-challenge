@@ -10,6 +10,11 @@
 class serial_driver extends uvm_driver #(serial_item);
   `uvm_component_utils(serial_driver)
   virtual serial_if vif;
+  // Idle-high cycles the driver inserted because no item was pending (try_next_item null).
+  // Reported in report_phase, so a sequence that breaks the zero-time contract below (and
+  // so turns an intended gap-0 pair into gap 1) is visible in the log, not silent.
+  int unsigned n_null_idle, n_items;
+  bit          in_seq;   // an item has been driven and the sequence has not gone idle yet
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -29,7 +34,7 @@ class serial_driver extends uvm_driver #(serial_item);
   task run_phase(uvm_phase phase);
 `ifdef SER_LATE_RST
     // 4-state sign-off (testplan TS-10): reset unknown for 5 edges, so the outputs really
-    // start as X and A_KNOWN / the out monitor's === sampling are exercised.
+    // start as X and A_KNOWN_DONE/DATA / the out monitor's === sampling are exercised.
     repeat (5) begin @(vif.drv_cb); vif.drv_cb.reset <= 1'bx; vif.drv_cb.in <= 1'b1; end
 `endif
     // Power-on reset (MAS §10.3): line idle-high, reset held for 4 edges.
@@ -45,9 +50,13 @@ class serial_driver extends uvm_driver #(serial_item);
       // costs exactly one idle-high cycle (never a held level).
       seq_item_port.try_next_item(req);
       if (req == null) begin
+        if (in_seq)
+          `uvm_info("DRV-IDLE", "no item pending: one idle-high cycle inserted", UVM_HIGH)
+        n_null_idle++;
         drive_cycle(1'b0, 1'b1);
         continue;
       end
+      n_items++; in_seq = 1;
       `uvm_info("DRV", req.convert2string(), UVM_HIGH)
       case (req.kind)
         SER_FRAME: drive_frame(req);
@@ -58,6 +67,11 @@ class serial_driver extends uvm_driver #(serial_item);
       seq_item_port.item_done();
     end
   endtask
+
+  function void report_phase(uvm_phase phase);
+    `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included)",
+                               n_items, n_null_idle), UVM_NONE)
+  endfunction
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop
   task drive_frame(serial_item t);
@@ -231,7 +245,7 @@ class serial_out_monitor extends uvm_monitor;
     forever begin
       @(vif.mon_cb);
       // CHK-SB-XDONE (REQ-OUT-03): done must be 0/1 out of reset. On a 4-state simulator an
-      // X/Z done would otherwise be skipped silently by the === test below (A_KNOWN covers it
+      // X/Z done would otherwise be skipped silently by the === test below (A_KNOWN_DONE/DATA covers it
       // at the SVA level as well; Verilator is 2-state, so this is structural locally).
       if (!vif.mon_cb.reset && $isunknown(vif.mon_cb.done))
         `uvm_error("CHK-SB-XDONE", $sformatf("cycle %0d: done=%b out of reset", vif.mon_cb.cycle, vif.mon_cb.done))

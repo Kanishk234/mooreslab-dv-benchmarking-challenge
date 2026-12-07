@@ -125,7 +125,14 @@ package serial_test_pkg;
     `uvm_component_utils(serial_err_recovery_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure_covers(); req_covers = '{"WC_STOP_PERR", "WC_STOP_SERR", "WC_STOP_BOTH", "C_TRK_WAIT_RECOVER"}; endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 10; endfunction   // exact: 15 valid sent, 10 accepted by the spec model
+    // 13 bytes, exactly (derivation in serial_seq_lib.sv TS-06 and testplan.md TS-06): the
+    // floor and the hand-derived golden list agree, and CHK-SB-GOLDEN pins the exact sequence.
+    function void configure(serial_env_cfg c);
+      c.min_matches  = 13;
+      c.golden_bytes = '{8'hF9, 8'h44, 8'h3C,                       // gap 0 (0x96 mis-framed -> F9)
+                         8'h96, 8'h69, 8'hC3, 8'h44, 8'h3C,         // gap 1
+                         8'h96, 8'h69, 8'hC3, 8'h44, 8'h3C};        // gap 2
+    endfunction
     function serial_base_seq make_seq(); return serial_err_recovery_seq::type_id::create("seq"); endfunction
   endclass
 
@@ -142,8 +149,8 @@ package serial_test_pkg;
   class serial_line_noise_test extends serial_base_test;
     `uvm_component_utils(serial_line_noise_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
-    // ~30% of the 200 items are well-formed frames and ~75% of those carry no error, so
-    // about 45 valid bytes are expected; 20 leaves margin for frames swallowed by noise.
+    // Floor: about half the lowest valid-byte count observed on seeds 1-5 (107), so a
+    // receiver that silently drops a large share of frames fails while seed variation passes.
     function void configure(serial_env_cfg c); c.min_matches = 55; endfunction   // ~50% of the lowest observed count (107, seeds 1-5)
     // Gate on the behaviours noise exists to provoke: every STOP verdict, WAIT_STOP dwell
     // and exit, recovery into a new frame, back-to-back frames (hit on seeds 1-5).

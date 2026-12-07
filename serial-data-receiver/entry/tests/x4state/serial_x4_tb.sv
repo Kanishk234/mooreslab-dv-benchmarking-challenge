@@ -1,11 +1,13 @@
 // serial_x4_tb.sv - TS-10: 4-state X/reset sign-off for REQ-OUT-03 (MAS §5.2, §10.2, §18.1)
 //
 // Why a separate bench: the UVM environment runs on Verilator, which is 2-state, so the
-// A_KNOWN assertion can never fire there. This bench runs on Icarus Verilog (4-state,
+// A_KNOWN_DONE/A_KNOWN_DATA assertions can never fire there. This bench runs on Icarus Verilog (4-state,
 // `iverilog -g2012`), which has no UVM and no concurrent SVA, so the same rules are written
 // as clocked immediate checks with the same IDs:
-//   X4_KNOWN    (= A_KNOWN)     after the first sampled reset, done and out_byte are 0/1
-//                               at every clock edge, including the cycle after reset
+//   X4_KNOWN    (= A_KNOWN_DONE, A_KNOWN_DATA) after the first sampled reset, done is 0/1 at
+//                               every clock edge (including the cycle after reset), and
+//                               out_byte is 0/1 whenever done = 1 (AMB-05: out_byte is only
+//                               defined with done)
 //   X4_RST_DONE (= A_RST_DONE)  reset sampled high |=> done == 0 (checked with ===)
 //   X4_DATA     (= CHK-SB-DATA) the §17 frames give exactly the expected bytes, in order
 //   X4_PRE_X    (non-vacuity)   before the first reset the outputs really are X, so the
@@ -42,7 +44,7 @@ module serial_x4_tb;
       if ((^{done, out_byte}) === 1'bx) n_pre_x++;          // XOR-reduce is X if any bit is X/Z
     end else begin
       n_checked++;
-      if ((^{done, out_byte}) === 1'bx) begin   // same rule as A_KNOWN; Icarus 12 $isunknown is unreliable
+      if ((^done) === 1'bx || (done === 1'b1 && (^out_byte) === 1'bx)) begin   // A_KNOWN_DONE/DATA; Icarus 12 $isunknown is unreliable
         n_err++;
         $display("%0t %m: X4_KNOWN FAILED: done=%b out_byte=%b after reset", $time, done, out_byte);
       end
@@ -52,7 +54,7 @@ module serial_x4_tb;
       end
       if (done === 1'b1) got.push_back(out_byte);
     end
-    // A_KNOWN applies once a real reset has been sampled. An unknown reset line re-arms it
+    // A_KNOWN_DONE/DATA applies once a real reset has been sampled. An unknown reset line re-arms it
     // (phase 2): the outputs may legitimately go X until the next real reset.
     if (reset === 1'b1)      seen_rst <= 1'b1;
     else if (reset !== 1'b0) seen_rst <= 1'b0;

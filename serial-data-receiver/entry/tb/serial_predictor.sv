@@ -33,6 +33,9 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   // the alternative reading (back to IDLE, as the shipped RTL does). It exists to show that
   // BUG-002 is exactly this one arc: scripts/amb_check.sh runs both readings.
   bit          amb04_idle = $test$plusargs("AMB04_IDLE");
+  // +AMB04_ACK acknowledges that a +AMB04_IDLE run is an ambiguity study (scripts/amb_check.sh).
+  // Without it, +AMB04_IDLE is a uvm_error, so a run on the alternative golden can never pass.
+  bit          amb04_ack  = $test$plusargs("AMB04_ACK");
   int          nbits;
   bit [7:0]    shreg;
   bit          ones_odd;
@@ -48,6 +51,15 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   endfunction
 
   function void write(serial_line_item t);
+    // CHK-SB-XIN (REQ-RST-01, MAS §10): the model is only defined for 0/1 inputs. An X/Z
+    // on reset or on the line (4-state simulators; Verilator is 2-state) is reported, and
+    // the model treats the cycle as a reset, so no prediction is built on an unknown bit.
+    if ($isunknown({t.reset, t.in})) begin
+      `uvm_error("CHK-SB-XIN", $sformatf("cycle %0d: reset=%b in=%b, the spec model needs known inputs",
+                                         t.cycle, t.reset, t.in))
+      st = P_IDLE; have_last = 0;
+      return;
+    end
     if (t.reset) begin
       // REQ-RST-01/02: sync reset returns to IDLE, an in-flight frame is discarded.
       if (st != P_IDLE) n_resets++;
@@ -93,8 +105,10 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   function void report_phase(uvm_phase phase);
     // A run with the alternative AMB-04 reading can never pass as sign-off: it is tagged here
     // (and printed again by the test next to its verdict line).
-    if (amb04_idle)
-      `uvm_warning("AMB04-ALT", "+AMB04_IDLE active: golden model follows the alternative AMB-04 reading (parity error with good stop -> IDLE). NOT a sign-off run; the spec-default verdict needs a run without +AMB04_IDLE.")
+    if (amb04_idle && !amb04_ack)
+      `uvm_error("AMB04-ALT", "+AMB04_IDLE active without +AMB04_ACK: golden model follows the alternative AMB-04 reading (parity error with good stop -> IDLE). This run cannot pass; the spec-default verdict needs a run without +AMB04_IDLE.")
+    else if (amb04_idle)
+      `uvm_warning("AMB04-ALT", "+AMB04_IDLE +AMB04_ACK: ambiguity study on the alternative AMB-04 reading (parity error with good stop -> IDLE). NOT a sign-off run.")
     `uvm_info("PRED", $sformatf("valid_bytes=%0d parity_errors=%0d stop_errors=%0d wait_stop_exits=%0d frames_cut_by_reset=%0d",
                                 n_frames_valid, n_parity_err, n_stop_err, n_wait_exits, n_resets), UVM_NONE)
   endfunction

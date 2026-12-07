@@ -12,7 +12,9 @@
 //   CHK-SB-ACCOUNT    every prediction ends as exactly one of matched / data error / missing / pending,
 //                     and every observed done as exactly one of matched / data error / unexpected
 //   CHK-SB-RESET      a reset sample flushes predictions the reset cancelled  (REQ-RST-02)
-//   CHK-SB-NONVACUOUS at least cfg.min_matches bytes compared (test-specific)
+//   CHK-SB-NONVACUOUS at least cfg.min_matches bytes compared (test-specific floor)
+//   CHK-SB-GOLDEN     the bytes the DUT emitted, in order, equal cfg.golden_bytes exactly (when the
+//                     test sets it): hand-derived oracle, independent of the predictor  (TS-06)
 `uvm_analysis_imp_decl(_exp)
 `uvm_analysis_imp_decl(_act)
 `uvm_analysis_imp_decl(_tick)
@@ -26,6 +28,7 @@ class serial_scoreboard extends uvm_component;
 
   serial_env_cfg  cfg;
   serial_out_item exp_q[$];
+  logic [7:0]     act_bytes[$];   // every observed done's out_byte, in order (CHK-SB-GOLDEN)
 
   int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed, n_resets;
   bit          in_rst;
@@ -70,6 +73,7 @@ class serial_scoreboard extends uvm_component;
 
   function void write_act(serial_out_item a);
     n_act++;
+    act_bytes.push_back(a.data);
     // drop stale predictions first (reported as missing)
     while (exp_q.size() && exp_q[0].cycle < a.cycle) begin
       serial_out_item e = exp_q.pop_front();
@@ -121,6 +125,20 @@ class serial_scoreboard extends uvm_component;
     if (n_match < cfg.min_matches)
       `uvm_error("CHK-SB-NONVACUOUS", $sformatf("only %0d bytes compared, test requires >= %0d",
                                                 n_match, cfg.min_matches))
+    if (cfg.golden_bytes.size() > 0) begin
+      string got = "", exp = "";
+      bit    same = (act_bytes.size() == cfg.golden_bytes.size());
+      foreach (act_bytes[i])        got = {got, $sformatf(" %02h", act_bytes[i])};
+      foreach (cfg.golden_bytes[i]) begin
+        exp = {exp, $sformatf(" %02h", cfg.golden_bytes[i])};
+        if (i < act_bytes.size() && act_bytes[i] !== cfg.golden_bytes[i]) same = 0;
+      end
+      if (!same)
+        `uvm_error("CHK-SB-GOLDEN", $sformatf("DUT emitted %0d bytes {%s }, the spec derivation requires exactly %0d {%s }",
+                                              act_bytes.size(), got, cfg.golden_bytes.size(), exp))
+      else
+        `uvm_info("CHK-SB-GOLDEN", $sformatf("DUT emitted exactly the %0d hand-derived bytes {%s }", act_bytes.size(), got), UVM_NONE)
+    end
   endfunction
 
   function void report_phase(uvm_phase phase);
