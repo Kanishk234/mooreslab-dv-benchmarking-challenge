@@ -33,7 +33,7 @@ FAIL  br_error_test seed=2 rc=1 sva_errors=12  log=./build/baseline/logs/br_erro
 FAIL  br_error_test seed=3 rc=1 sva_errors=16  log=./build/baseline/logs/br_error_test_s3.log
 FAIL  br_error_test seed=4 rc=1 sva_errors=13  log=./build/baseline/logs/br_error_test_s4.log
 FAIL  br_error_test seed=5 rc=1 sva_errors=16  log=./build/baseline/logs/br_error_test_s5.log
-REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 34 failed
+REGRESSION [baseline] RTL=./../sample/rtl : 0 passed, 34 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
 br_apb_rw_test_s1: br_apb_rw_test: TEST FAILED (uvm errors=5)
