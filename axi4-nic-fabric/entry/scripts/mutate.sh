@@ -52,7 +52,9 @@ for m in "${MUTANTS[@]}"; do
     if ! out=$(bash "$ENTRY/scripts/run.sh" "$t" 1 "$tag"); then
       log="${BUILD_ROOT:-$ENTRY/build}/$tag/logs/${t}_s1.log"
       # functional checks that fired (coverage-goal misses excluded)
-      chk=$(grep -a -h -oE '\[(CHK|SEQ)[A-Z0-9_-]*\]|Assertion failed in [^ :]+' "$log" 2>/dev/null | grep -v 'CHK-COV-GOAL' |
+      # (SVA failures are UVM errors with the assertion name as ID, e.g. [A_ARB_RR_ORDER]; the
+      # closing $fatal of a failed test, "Assertion failed in ...final_phase", is not a check)
+      chk=$(grep -a -h -oE '\[(CHK|SEQ)[A-Z0-9_-]*\]|\[A_[A-Z0-9_]+\]|Assertion failed in [^ :]+' "$log" 2>/dev/null | grep -v -e 'CHK-COV-GOAL' -e 'final_phase' |
             sed -E 's/Assertion failed in .*\.//' | sort | uniq -c | sort -rn | head -3 | awk '{print $2"("$1")"}' | tr '
 ' ' ')
       if [[ -n "$chk" ]]; then res="KILLED"; by="$t"; first="$chk"; break; fi
