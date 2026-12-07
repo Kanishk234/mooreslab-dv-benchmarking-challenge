@@ -5,7 +5,8 @@
 // A_KNOWN* assertions can never fire there. This bench runs on Icarus Verilog 12 (4-state,
 // `iverilog -g2012`), which has no UVM and no concurrent SVA, so the same rules are written
 // as clocked immediate checks with the same IDs:
-//   X4_KNOWN     (= A_KNOWN)      rst sampled low after a real reset |-> gnt_w, gnt_id are 0/1
+//   X4_KNOWN     (= A_KNOWN, A_KNOWN_ID) rst sampled low after a real reset |-> gnt_w is 0/1,
+//                                 and gnt_id is 0/1 whenever gnt_w != 0 (AMB-04)
 //   X4_RST_STATE (= A_RST_STATE)  first cycle after reset grants the lowest requestor
 //   X4_GRANT     (= CHK-GNT-W/ID) the grant sequence matches the MAS §6 rules (expected list)
 //   X4_STATE_KNOWN                after reset the arbiter state (pointer, credits, weights)
@@ -78,7 +79,7 @@ module wrr_x4_tb;
       if (state_x() === 1'bx) n_pre_x++;                     // arbiter state X before reset
     end else if (rst === 1'b0 && !x_phase) begin
       n_checked++;
-      if ((^{gnt_w, gnt_id}) === 1'bx) begin                 // A_KNOWN (Icarus 12 $isunknown is unreliable)
+      if ((^gnt_w) === 1'bx || (gnt_w != '0 && (^gnt_id) === 1'bx)) begin   // A_KNOWN / A_KNOWN_ID (Icarus 12 $isunknown is unreliable)
         n_err++;
         $display("%0t %m: X4_KNOWN FAILED: gnt_w=%b gnt_id=%b out of reset", $time, gnt_w, gnt_id);
       end

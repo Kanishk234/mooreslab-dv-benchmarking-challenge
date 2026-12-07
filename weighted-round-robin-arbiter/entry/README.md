@@ -6,7 +6,7 @@ It contains:
 - fairness and starvation checkers that work from the pins only, independent of the predictor;
 - port-level SVA (work conservation, per-requestor bounded liveness, X checks), plus white-box SVA bound to the debug-visible state the MAS names (§14.1): first-eligible selection, no grant-free cycle while eligible, a live synchronous-reset check;
 - functional coverage in seven covergroups, with bins derived from N/PRIORITY_W, plus transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage;
-- 10 tests, run in seven DUT configurations (N = 4, 8, 16, 32, 64 at PRIORITY_W = 4, plus PRIORITY_W = 2 and 5 at N = 8);
+- 10 tests, run in nine DUT configurations (N = 4, 8, 16, 32, 64 at PRIORITY_W = 4; PRIORITY_W = 2 and 5 at N = 8; and the CREDIT_W corners N = 8 / CREDIT_W = 5 and N = 64 / PRIORITY_W = 5 / CREDIT_W = 16);
 - one confirmed RTL bug.
 
 Document map: `testplan.md` holds the requirement → test → check → coverage traceability and the spec ambiguities. `dut_bugs/` holds the bug report and a reference-fixed RTL copy.
@@ -88,7 +88,7 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 
 ## Results (local, Verilator 5.049)
 
-`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` runs seven configurations, then the non-UVM checks:
+`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` runs nine configurations, then the non-UVM checks:
 - N=32 (default) and N=4: 8 directed tests (seed 1), the four hybrid tests of `tests/hybrid.list` (randomised weights, loads and ack patterns) at seeds 2 and 3, and 2 random tests × 3 seeds;
 - N=8, N=16, N=64, PRIORITY_W=2 and 5 at N=8, and the CREDIT_W corners (N=8 CW=5, N=64 PW=5 CW=16): 8 directed plus 2 random tests at seed 1 (10 runs each);
 - TS-10 (4-state X/reset bench on Icarus) and its negative control, and TS-11 (illegal parameters rejected, `scripts/param_neg.sh`).
@@ -143,5 +143,5 @@ Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped 
 - **Cross pruning:** the model avoids `binsof` cross selects (Verilator 5.049 ignores them): pruned crosses are written as single coverpoints whose bins are only the legal cells (for example `cp_prio_rel`).
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN`, `A_KNOWN_IN`, `A_KNOWN_UPT`, CHK-RST-X and CHK-IN-X cannot fire in the UVM regression. TS-10 (`bash scripts/run_x4.sh`) runs the X/reset rules on Icarus Verilog 12 (4-state) as a directed bench, in three phases: X inputs into the first reset, X on `rst` mid-run, and X on `req`, `ack` and the priority-update payload out of reset (exactly 3 detections required). Fixed RTL passes and the negative control is caught. Icarus lacks `break` and whole-array assignment, so the script runs a temporary copy of the RTL with those two constructs rewritten (semantics-preserving; the source is untouched). Running the full UVM flow 4-state needs a commercial simulator.
 - **Clocking blocks:** with this Verilator version, clocking-block inputs of a parameterized virtual interface read as 0. The monitor therefore samples pins directly at the rising edge, which gives the same pre-edge values.
-- **Configurations:** every legal N (4, 8, 16, 32, 64) at PRIORITY_W = 4, plus PRIORITY_W = 2 and 5 at N = 8, are in the regression (`scripts/regress.sh`). Other PRIORITY_W/CREDIT_W pairs compile through the same defines; illegal pairs are rejected by CHK-PARAM (TS-11).
+- **Configurations:** nine configurations are in the regression: every legal N (4, 8, 16, 32, 64) at PRIORITY_W = 4, PRIORITY_W = 2 and 5 at N = 8, and the CREDIT_W corners N = 8 / CW = 5 and N = 64 / PW = 5 / CW = 16 (`scripts/regress.sh`). Other PRIORITY_W/CREDIT_W pairs compile through the same defines; illegal pairs are rejected by CHK-PARAM (TS-11).
 - **Coverage percentages** are printed for information only. The deliverable is the coverage model itself.

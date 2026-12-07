@@ -124,8 +124,12 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   //           !rst && no grant      |=> pointer_r == past(pointer_r) [+1 mod N if the AMB-02 switch is set]   (refill, WB_PTR_REFILL)
   //   Fail:   pointer moved on a hold cycle, or wrong pointer after a refill
   //   Cover:  WC_GNT_HOLD[i], WC_NO_ELIG_REQ
-  WB_PTR_HOLD: assert property (@(posedge clk) !rst && gnt_w != '0 && !ack |=> pointer_r == $past(pointer_r))
-    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_HOLD: pointer moved %0d -> %0d on a held grant", $past(pointer_r), $sampled(pointer_r)); end
+  //   AMB-09 (switch wrr_sva_pkg::AMB09_PTR_ON_UNACKED): under the override the pointer moves
+  //   to past(gnt_id)+1 on an unaccepted grant as well, and that is what is checked instead.
+  WB_PTR_HOLD: assert property (@(posedge clk) !rst && gnt_w != '0 && !ack |=>
+                                pointer_r == (wrr_sva_pkg::AMB09_PTR_ON_UNACKED ? ID_BITS'(($past(gnt_id) + 1) % N) : $past(pointer_r)))
+    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_HOLD: pointer %0d -> %0d on an unaccepted grant (AMB-09 switch = %0b)",
+                $past(pointer_r), $sampled(pointer_r), wrr_sva_pkg::AMB09_PTR_ON_UNACKED); end
   WB_PTR_REFILL: assert property (@(posedge clk) !rst && gnt_w == '0 |=>
                                   pointer_r == ID_BITS'((int'($past(pointer_r)) + int'(wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL)) % N))
     else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_REFILL: pointer %0d -> %0d across a refill (AMB-02 switch = %0b)",
@@ -184,6 +188,28 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
                     rst, pre_ptr, pointer_r); end
     end
   end
+  // Scheduling assumptions of WB_SYNC_RST (simulation form): the RTL updates state only from
+  // its clocked block, whose results land in the NBA region (or after the RTL's own #2
+  // intra-assignment delay, i.e. at edge + 2 ns). The bench moves rst only at edge + 1 ns
+  // (driver) or inside [edge + ACK_DLY_NS, edge + ACK_DLY_NS + GLITCH_NS] (glitches), and
+  // TIMING_OK (wrr_pkg) guarantees those windows sit strictly inside the cycle, so a state
+  // change seen 1 ps after a rst change can only be caused by rst.
+  //
+  // WB_SYNC_RST_F: the same property in a clocked, formal-friendly form. A formal tool with
+  // a global clock (SymbiYosys/Jasper/VC Formal: multiclock / $global_clock) proves "state
+  // changes only on a rising clk edge", whatever rst does. It needs $global_clock, which this
+  // entry's 5.049 simulation flow does not provide, so it is compiled only with +define+WRR_FORMAL;
+  // it has not been run in this entry (README "Not validated").
+`ifdef WRR_FORMAL
+  logic [N*(CREDIT_W+PRIORITY_W)+ID_BITS-1:0] state_vec;
+  always_comb begin
+    state_vec[ID_BITS-1:0] = pointer_r;
+    for (int i = 0; i < N; i++)
+      state_vec[ID_BITS + i*(CREDIT_W+PRIORITY_W) +: CREDIT_W+PRIORITY_W] = {credit_r[i], prio_reg[i]};
+  end
+  WB_SYNC_RST_F: assert property (@($global_clock) !$rising_gclk(clk) |-> $steady_gclk(state_vec))
+    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_SYNC_RST_F: state changed away from a rising clk edge"); end
+`endif
   // Antecedent of WB_SYNC_RST: rst changed mid-cycle while the state was not already the
   // reset state, so an asynchronous reset would visibly change it.
   WC_RST_MIDCYCLE: cover property (@(posedge clk) n_rst_midcycle != $past(n_rst_midcycle)) wrr_sva_pkg::sva_hit("WC_RST_MIDCYCLE");
@@ -253,11 +279,12 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     //   Spec:   MAS §15 CREDIT_W wide enough
     //   How:    !rst -> credit_r[i] <= 2**PRIORITY_W
     //   Fail:   credit above 2**PRIORITY_W
-    //   Cover:  WC_LAST_CRED[i]
+    //   Cover:  WC_CREDIT_AT_MAX[i] (the bound itself is reached), WC_LAST_CRED[i]
     WB_CREDIT_MAX: assert property (@(posedge clk) !rst |-> credit_r[i] <= CREDIT_W'(CREDIT_MAX))
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_CREDIT_MAX[%0d]: credit=%0d max=%0d", i, $sampled(credit_r[i]), CREDIT_MAX); end
 
     // Per-index antecedent covers
+    WC_CREDIT_AT_MAX: cover property (@(posedge clk) !rst && credit_r[i] == CREDIT_W'(CREDIT_MAX)) begin wrr_sva_pkg::sva_hit("WC_CREDIT_AT_MAX"); wrr_sva_pkg::sva_hit($sformatf("WC_CREDIT_AT_MAX[%0d]", i)); end // WB_CREDIT_MAX boundary
     WC_GNT_ACK:   cover property (@(posedge clk) !rst && gnt_w[i] && ack) begin wrr_sva_pkg::sva_hit("WC_GNT_ACK"); wrr_sva_pkg::sva_hit($sformatf("WC_GNT_ACK[%0d]", i)); end                         // WB_CREDIT_DEC, WB_PTR_ADVANCE
     WC_GNT_HOLD:  cover property (@(posedge clk) !rst && gnt_w[i] && !ack) begin wrr_sva_pkg::sva_hit("WC_GNT_HOLD"); wrr_sva_pkg::sva_hit($sformatf("WC_GNT_HOLD[%0d]", i)); end                        // WB_PTR_HOLD / CREDIT_KEEP
     WC_LAST_CRED: cover property (@(posedge clk) !rst && gnt_w[i] && ack && credit_r[i] == CREDIT_W'(1)) begin wrr_sva_pkg::sva_hit("WC_LAST_CRED"); wrr_sva_pkg::sva_hit($sformatf("WC_LAST_CRED[%0d]", i)); end // credit reaches 0
@@ -274,6 +301,32 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   WC_REFILL_IDLE:     cover property (@(posedge clk) !rst && gnt_w == '0 && req == '0) wrr_sva_pkg::sva_hit("WC_REFILL_IDLE");
   WC_PTR_WRAP:        cover property (@(posedge clk) !rst && gnt_w != '0 && ack && gnt_id == ID_BITS'(N - 1)) wrr_sva_pkg::sva_hit("WC_PTR_WRAP");
   WC_RST_PTR_BUSY:    cover property (@(posedge clk) rst && pointer_r != '0) wrr_sva_pkg::sva_hit("WC_RST_PTR_BUSY");                     // WB_RST_PTR non-trivial
+
+  // ------------------------------------------------------------------------------------
+  // COV-WB: functional coverage of the DUT's own state registers (white-box, bound). The
+  // class-based model (cov/wrr_coverage.sv) bins the predictor's state snapshot; this group
+  // bins the RTL registers directly, so the two can be compared. Sampled at each rising
+  // edge out of reset. Per-requestor credit levels are tracked for requestors 0 and N-1
+  // (the pointer wrap neighbours); every requestor's credit range is bounded by WB_CREDIT_MAX.
+  // ------------------------------------------------------------------------------------
+  covergroup wb_state_cg @(posedge clk);
+    option.per_instance = 1;
+    option.name = "cg_wb_state";
+    cp_pointer: coverpoint pointer_r iff (!rst) { bins ptr[] = {[0:N-1]}; }          // every pointer position
+    cp_credit_first: coverpoint credit_r[0] iff (!rst) {
+      bins zero = {0}; bins one = {1}; bins mid = {[2:CREDIT_MAX-1]}; bins at_max = {CREDIT_MAX};
+    }
+    cp_credit_last: coverpoint credit_r[N-1] iff (!rst) {
+      bins zero = {0}; bins one = {1}; bins mid = {[2:CREDIT_MAX-1]}; bins at_max = {CREDIT_MAX};
+    }
+    cp_ptr_move: coverpoint {gnt_w != '0, ack} iff (!rst) {
+      bins refill = {2'b00, 2'b01};   // no grant: pointer held (AMB-02)
+      bins hold   = {2'b10};          // unaccepted grant: pointer held (AMB-09)
+      bins move   = {2'b11};          // accepted grant: pointer -> gnt_id + 1
+    }
+  endgroup
+  wb_state_cg cg_wb = new();
+  final $display("FCOV-WB %m cg_wb_state pct=%0.1f", cg_wb.get_inst_coverage());
 endmodule
 
 bind weighted_round_robin wrr_wb_sva #(.N(N), .PRIORITY_W(PRIORITY_W), .CREDIT_W(CREDIT_W), .ID_BITS(ID_BITS)) u_wb_sva (

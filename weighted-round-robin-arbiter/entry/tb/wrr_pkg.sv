@@ -18,7 +18,11 @@ package wrr_pkg;
 
   localparam int N          = `WRR_N;
   localparam int PRIORITY_W = `WRR_PRIORITY_W;
+`ifdef WRR_ID_BITS
+  localparam int ID_BITS    = `WRR_ID_BITS;               // only for TS-11: CHK-PARAM must reject it
+`else
   localparam int ID_BITS    = $clog2(N);
+`endif
   localparam int CREDIT_W   = `WRR_CREDIT_W;
   localparam int CREDIT_MAX = 2 ** PRIORITY_W;        // largest refill value, prio_max + 1 (MAS §6.2)
   localparam int PRIO_MAX   = 2 ** PRIORITY_W - 1;

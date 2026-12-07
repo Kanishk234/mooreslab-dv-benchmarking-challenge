@@ -6,7 +6,7 @@ typedef virtual wrr_if #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) wrr_
 class wrr_driver extends uvm_driver #(wrr_item);
   `uvm_component_utils(wrr_driver)
   wrr_vif_t vif;
-  bit       busy;   // an item is being driven (set from get_next_item to item_done)
+  int unsigned n_idle_cycles;   // cycles driven idle because no item was ready (reported)
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -20,36 +20,41 @@ class wrr_driver extends uvm_driver #(wrr_item);
     // Power-on reset (MAS §10.3): 3 cycles, no requests, no updates.
     vif.ack = 0;
     repeat (3) drive_cycle(1, '0, 0, 0, '0, ACK_NONE, 0, 0);
-    fork idle_guard(); join_none
+    // One thread owns every pin. Each cycle either drives the next item or, when no item is
+    // ready, an explicit idle cycle (drive_idle). try_next_item waits out the zero-time
+    // hand-over of a sequence that issues items back to back, so an item that follows
+    // immediately is never displaced by an idle cycle, and an idle cycle can never overwrite
+    // the strobes of the last cycle of the previous item (the race a separate guard thread
+    // had at edge + ACK_DLY_NS).
     forever begin
-      seq_item_port.get_next_item(req);
-      busy = 1;
+      seq_item_port.try_next_item(req);
+      if (req == null) begin
+        drive_idle();
+        n_idle_cycles++;
+        continue;
+      end
       `uvm_info("DRV", req.convert2string(), UVM_HIGH)
       for (int c = 0; c < req.cycles; c++)
         drive_cycle(req.rst, req.req, (c == 0) && req.prio_upt, req.prio_id, req.prio,
                     req.ack_mode, req.ack_pct, (c == 0) && req.rst_glitch);
       seq_item_port.item_done();
-      busy = 0;
     end
   endtask
 
-  // Idle between items. Sequences hand over the next item in zero time, so busy is normally
-  // set again before the next edge and this thread does nothing. If no item is being driven
-  // in a cycle (a sequence that consumes time between items, or the end of the run), the
-  // one-cycle strobes return to idle: prio_upt = 0 (an update must not repeat) and ack = 0
-  // (no acceptance without a responder decision). req and rst keep their last level: a
-  // requestor holds its request until it is granted (MAS §6.2). The check runs at
-  // +ACK_DLY_NS, after drive_cycle has issued that cycle's drives, so it never races them.
-  task idle_guard();
-    forever begin
-      @(vif.drv_cb);
-      #(ACK_DLY_NS);
-      if (!busy) begin
-        vif.prio_upt = 1'b0;
-        vif.ack      = 1'b0;
-      end
-    end
+  // Idle cycle (no item ready): the one-cycle strobes return to idle. prio_upt = 0 (an update
+  // must not repeat) and ack = 0 (no acceptance without a responder decision). req and rst
+  // keep their last level: a requestor holds its request until it is granted (MAS §6.2).
+  // Same timing as drive_cycle: drives 1 ns after the edge, ack at +ACK_DLY_NS.
+  task drive_idle();
+    @(vif.drv_cb);
+    vif.drv_cb.prio_upt <= 1'b0;
+    #(ACK_DLY_NS);
+    vif.ack = 1'b0;
   endtask
+
+  function void report_phase(uvm_phase phase);
+    `uvm_info("DRV-IDLE", $sformatf("idle cycles driven between items: %0d", n_idle_cycles), UVM_LOW)
+  endfunction
 
   // One clock: inputs change 1 ns after the edge (drv_cb skew); the responder reads the
   // settled combinational grant at +ACK_DLY_NS and drives ack for this same cycle.
@@ -101,9 +106,24 @@ class wrr_monitor extends uvm_monitor;
       // region and every testbench drive happens >= 1 ns after the edge, so these are
       // the values the DUT captures at this edge (same as a #1step clocking input).
       // The local simulator (v5.049) returned zeros for mon_cb inputs of this parameterized virtual
-      // interface, so the pins are read directly (see README "Simulator notes").
-      @(posedge vif.clk);
+      // interface, so by default the pins are read directly (see README "Simulator notes").
+      // Two guards keep that equal to #1step sampling: TIMING_OK (wrr_pkg, time 0) proves the
+      // bench drives only >= 1 ns after an edge, and CHK-MON-RACE (wrr_if) fails the run if
+      // any input changes in an edge's time step. +define+WRR_MON_CB restores mon_cb sampling.
       t = wrr_cycle_item::type_id::create("t");
+`ifdef WRR_MON_CB
+      @(vif.mon_cb);
+      t.cycle    = vif.mon_cb.cycle;
+      t.rst      = vif.mon_cb.rst;
+      t.req      = vif.mon_cb.req;
+      t.ack      = vif.mon_cb.ack;
+      t.prio_upt = vif.mon_cb.prio_upt;
+      t.prio_id  = vif.mon_cb.prio_id;
+      t.prio     = vif.mon_cb.prio;
+      t.gnt_w    = vif.mon_cb.gnt_w;
+      t.gnt_id   = vif.mon_cb.gnt_id;
+`else
+      @(posedge vif.clk);
       t.cycle    = vif.cycle;
       t.rst      = vif.rst;
       t.req      = vif.req;
@@ -113,6 +133,7 @@ class wrr_monitor extends uvm_monitor;
       t.prio     = vif.prio;
       t.gnt_w    = vif.gnt_w;    // 4-state copy (wrr_cycle_item fields are logic)
       t.gnt_id   = vif.gnt_id;
+`endif
       // rst rose and fell inside the cycle that ends at this edge (wrr_if detector, read
       // before the interface clears it in the NBA region of this edge)
       t.rst_glitch = vif.rst_seen_hi && !vif.rst;

@@ -5,6 +5,7 @@
 # the log contains no TEST PASSED (no stimulus phase completed).
 #   N=12                     not a power of two (MAS §3, §15)
 #   PRIORITY_W=8, CREDIT_W=8 the largest refill 2^8 = 256 does not fit in CREDIT_W (MAS §6.2)
+#   N=8, ID_BITS=4           ID_BITS != $clog2(N): prio_id / gnt_id could name a requestor >= N (MAS §15, §16.1)
 #
 #   scripts/param_neg.sh [RTL_DIR]
 set -uo pipefail
@@ -25,5 +26,6 @@ check() {   # $1 tag, $2 defines
 }
 check neg_n12  "+define+WRR_N=12"
 check neg_pw8  "+define+WRR_N=8 +define+WRR_PRIORITY_W=8 +define+WRR_CREDIT_W=8"
+check neg_id4  "+define+WRR_N=8 +define+WRR_ID_BITS=4"
 echo "PARAM-NEG: $pass rejected as expected, $fail not"
 [[ $fail -eq 0 ]]

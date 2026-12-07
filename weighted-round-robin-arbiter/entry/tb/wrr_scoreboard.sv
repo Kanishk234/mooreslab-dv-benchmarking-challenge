@@ -40,11 +40,13 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
   function void start_round(wrr_pred_item p);
-    // Priorities for the new round are the values the refill used.
+    // Priorities for the new round are the values the refill used: a same-cycle update to i
+    // counts only under the default AMB-08 decision (wrr_sva_pkg::UPT_REFILL_USES_NEW = 1);
+    // with the switch at 0 the refill used the old weight, and so does the fairness check.
     foreach (round_grants[i]) begin
       round_grants[i] = 0;
       round_steady[i] = 1;
-      round_prio[i]   = (p.obs.prio_upt && p.obs.prio_id == i) ? p.obs.prio : shadow_prio[i];
+      round_prio[i]   = (wrr_sva_pkg::UPT_REFILL_USES_NEW && p.obs.prio_upt && p.obs.prio_id == i) ? p.obs.prio : shadow_prio[i];
     end
     round_valid = 1;
   endfunction
@@ -58,7 +60,8 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
     last_gnt_w = t.gnt_w; last_rst = t.rst;
 
     // ---------------- CHK-GNT-X (outputs known out of reset; compares below assume 0/1)
-    if (!t.rst && $isunknown({t.gnt_w, t.gnt_id})) begin
+    // gnt_id is checked only while a grant is shown (AMB-04, same rule as A_KNOWN_ID)
+    if (!t.rst && ($isunknown(t.gnt_w) || (t.gnt_w != '0 && $isunknown(t.gnt_id)))) begin
       n_x++; n_mismatch++;
       `uvm_error("CHK-GNT-X", $sformatf("%s : X/Z on grant outputs out of reset", t.convert2string()))
     end else

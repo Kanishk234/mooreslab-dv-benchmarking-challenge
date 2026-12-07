@@ -5,6 +5,7 @@
 #
 #   scripts/mutate.sh            # all mutants
 #   MUTANTS="M02 M05" scripts/mutate.sh
+#   MATRIX=1 scripts/mutate.sh   # run every test on every mutant (per-test kill matrix)
 #
 # M01 undoes the BUG-001 fix, so it also shows the reported RTL bug is caught on its own.
 # Each killed row also lists the scoreboard (CHK-*) errors and illegal coverage bins that
@@ -34,7 +35,7 @@ M12|weighted_round_robin.sv|s/if \(\$test\$plusargs\("bug"\)\)/if (1'b1)/|refill
 TBL
 
 mkdir -p "$WORK"
-killed=0; total=0; sbk=0; sb=""; rows=()
+killed=0; total=0; sbk=0; sb=""; rows=(); mrows=()
 while IFS='|' read -r id file sub desc; do
   [[ -z "$id" ]] && continue
   [[ -n "${MUTANTS:-}" && " $MUTANTS " != *" $id "* ]] && continue
@@ -49,18 +50,27 @@ while IFS='|' read -r id file sub desc; do
   if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/build.sh" "$D" sim > "$MD/build.out" 2>&1; then
     rows+=("| $id | $desc | build failed | |"); echo "${rows[-1]}"; continue
   fi
-  first=""
+  first=""; killers=(); passers=()
   for t in $TESTS; do
     if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$MD/$t.out" 2>&1; then
       chk=$(grep -a -m1 -oE 'Assertion failed in [^:]*|\[(CHK|SEQ)-[A-Z-]+\]|[A-Z][A-Z0-9_]+: ' "$MD/sim/logs/${t}_s1.log" | grep -v '^UVM' | head -1 | sed 's/.*\.//; s/: $//')
       [[ "$chk" == sample ]] && chk=$(grep -a -m1 -oE "Illegal bin '[^']*' hit in coverpoint '[^']*'" "$MD/sim/logs/${t}_s1.log" | sed -E "s/Illegal bin '(.*)' hit in coverpoint '(.*)'/illegal_bins \2.\1/")
+      if [[ -z "$first" ]]; then   # the first killing test is the one reported
       first="$t ($chk)"
       sb=$( { grep -a -oE 'UVM_ERROR[^[]*\[CHK-[A-Z-]+\]' "$MD/sim/logs/${t}_s1.log" | grep -oE 'CHK-[A-Z-]+';
               grep -a -oE "Illegal bin '[^']*' hit in coverpoint '[^']*'" "$MD/sim/logs/${t}_s1.log" | sed -E "s/Illegal bin '(.*)' hit in coverpoint '(.*)'/illegal:\2.\1/"; } |
             sort | uniq -c | awk '{printf "%s(%d) ", $2, $1}')
-      break
+      fi
+      [[ "${MATRIX:-0}" == 1 ]] || break
+      killers+=("$t")
+    elif [[ "${MATRIX:-0}" == 1 ]]; then
+      passers+=("$t")
     fi
   done
+  if [[ "${MATRIX:-0}" == 1 ]]; then
+    mrows+=("| $id | ${#killers[@]} / $(wc -w <<< "$TESTS") | ${killers[*]:-none} | ${passers[*]:-none} |")
+    killers=(); passers=()
+  fi
   if [[ -n "$first" ]]; then killed=$((killed+1)); [[ -n "${sb// /}" ]] && sbk=$((sbk+1)); rows+=("| $id | $desc | **killed** | $first | ${sb:-none} |")
   else rows+=("| $id | $desc | survived | | |"); fi
   sb=""
@@ -73,6 +83,14 @@ echo "| Mutant | Fault | Result | First failing test (check) | Scoreboard / cove
 echo "|---|---|---|---|---|"
 printf '%s\n' "${rows[@]}"
 echo
+if [[ "${MATRIX:-0}" == 1 ]]; then
+  echo "Mutant x test matrix (MATRIX=1: every test is run on every mutant)"
+  echo "| Mutant | Tests that kill it | Killing tests | Tests that pass on it |"
+  echo "|---|---|---|---|"
+  printf '%s
+' "${mrows[@]}"
+  echo
+fi
 echo "MUTATION SCORE: $killed / $total killed"
 echo "SCOREBOARD-ONLY: $sbk / $total killed mutants also raised a CHK-* error or an illegal coverage bin in the killing test"
 [[ $killed -eq $total ]]

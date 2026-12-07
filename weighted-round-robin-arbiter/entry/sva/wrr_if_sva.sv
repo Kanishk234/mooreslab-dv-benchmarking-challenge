@@ -96,13 +96,17 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
 
   // ---------------- Output checks
   // A_KNOWN
-  //   Intent: grant outputs are never X/Z out of reset
-  //   Spec:   MAS §5 timing; REQ-GNT-04
-  //   How:    !rst -> !$isunknown({gnt_w,gnt_id})
-  //   Fail:   X/Z on gnt_w or gnt_id
-  //   Cover:  C_GRANT
-  A_KNOWN: assert property (@(posedge clk) !rst |-> !$isunknown({gnt_w, gnt_id}))
-    else begin wrr_sva_pkg::sva_fail(); $error("%m: A_KNOWN: gnt_w=%h gnt_id=%h", $sampled(gnt_w), $sampled(gnt_id)); end
+  //   Intent: gnt_w is never X/Z out of reset; gnt_id is never X/Z while a grant is shown
+  //   Spec:   MAS §5 timing; REQ-GNT-04; AMB-04 (gnt_id is a don't-care when gnt_w == 0)
+  //   How:    !rst -> !$isunknown(gnt_w)                       (A_KNOWN)
+  //           !rst && gnt_w != 0 -> !$isunknown(gnt_id)        (A_KNOWN_ID)
+  //   Fail:   X/Z on gnt_w, or on gnt_id during a grant
+  //   Cover:  C_GRANT (A_KNOWN_ID antecedent), C_NO_GRANT (gnt_id not checked)
+  A_KNOWN: assert property (@(posedge clk) !rst |-> !$isunknown(gnt_w))
+    else begin wrr_sva_pkg::sva_fail(); $error("%m: A_KNOWN: gnt_w=%h out of reset", $sampled(gnt_w)); end
+  A_KNOWN_ID: assert property (@(posedge clk) !rst && gnt_w != '0 |-> !$isunknown(gnt_id))
+    else begin wrr_sva_pkg::sva_fail(); $error("%m: A_KNOWN_ID: gnt_id=%h with gnt_w=%h", $sampled(gnt_id), $sampled(gnt_w)); end
+  C_NO_GRANT: cover property (@(posedge clk) !rst && gnt_w == '0) wrr_sva_pkg::sva_hit("C_NO_GRANT");
 
   // A_GNT_ONEHOT
   //   Intent: at most one requestor is granted
@@ -158,7 +162,9 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   //           unchanged, the winner is still the first eligible requestor from the pointer.
   //   Fail:   the grant moves without an ack
   //   Cover:  C_HOLD, C_HOLD_WITHDRAW (others withdrew during the hold), C_HOLD_RST
-  A_HOLD_NO_ACK: assert property (@(posedge clk)
+  //   AMB-09: under the override (pointer moves on an unaccepted grant) a held grant may move,
+  //   so the property is switched off there; WB_PTR_HOLD and the predictor check the move.
+  A_HOLD_NO_ACK: assert property (@(posedge clk) disable iff (wrr_sva_pkg::AMB09_PTR_ON_UNACKED)
                                   !rst && gnt_w != '0 && !ack ##1
                                   !rst && (req & $past(gnt_w)) != '0 && (req & ~$past(req)) == '0
                                   |-> gnt_w == $past(gnt_w))

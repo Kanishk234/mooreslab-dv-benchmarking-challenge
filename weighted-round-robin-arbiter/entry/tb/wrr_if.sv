@@ -11,7 +11,9 @@
 // same cycle (a consumer can only accept a grant it has seen). The monitor reads the pins
 // at the rising edge in the active region, before the DUT's NBA updates and >= 1 ns before
 // any testbench drive, i.e. the values the DUT flops capture (equivalent to a #1step
-// clocking input; mon_cb is kept but not used, see README "Simulator notes").
+// clocking input; mon_cb is kept but not used, see README "Simulator notes"; CHK-MON-RACE
+// below proves at run time that the direct read is race-free; +define+WRR_MON_CB makes the
+// monitor sample through mon_cb instead on a simulator where that works).
 `timescale 1ns/1ps
 interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
                    parameter int ID_BITS = $clog2(N)) (input logic clk);
@@ -47,4 +49,19 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
     default input #1step;
     input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle;
   endclocking
+
+  // CHK-MON-RACE: the monitor reads the pins directly at the rising edge instead of through
+  // mon_cb (simulator workaround, README "Simulator notes"). That equals #1step sampling only
+  // if no DUT input changes in the time step of a rising edge. TIMING_OK (wrr_pkg) proves
+  // the bench's own drive times satisfy this; this check enforces it at run time for every
+  // input change, whoever makes it. #0 lets a same-step posedge update t_edge first.
+  realtime t_edge = -1.0;
+  always @(posedge clk) t_edge = $realtime;
+  always @(rst or req or ack or prio or prio_id or prio_upt) begin
+    #0;
+    if ($realtime == t_edge && $realtime > 0) begin
+      wrr_sva_pkg::sva_fail();
+      $error("%m: CHK-MON-RACE: an input changed in the time step of a rising clk edge (t=%0t); direct pin sampling would race", $realtime);
+    end
+  end
 endinterface

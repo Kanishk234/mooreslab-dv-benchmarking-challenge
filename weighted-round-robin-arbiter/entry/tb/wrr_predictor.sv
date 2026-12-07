@@ -7,14 +7,16 @@
 //   3. State update at the edge:
 //        rst             -> prio = 0, credit = 1, ptr = 0         (MAS §10.2/§10.3, synchronous)
 //        found && ack    -> credit[i]--, ptr = (i+1) % N          (MAS §6.2, §6.3)
-//        found && !ack   -> nothing changes; the grant is held    (MAS §6.2 "only ... upon ack=1")
+//        found && !ack   -> nothing changes; the grant is held    (MAS §6.2 "only ... upon ack=1"; AMB-09)
 //        !found          -> credit[j] = prio_cur[j] + 1 for all j (MAS §6.2, §7.1 step 4, §8.2 REPLENISH)
 //        prio_upt        -> prio[prio_id] = prio                  (MAS §6.1)
 //      prio_cur includes a priority update arriving in the same cycle (MAS §5: updates
 //      "can be asserted simultaneously without functional hazard"; §11.1 "at any time").
 //
 // Resolved ambiguities (see testplan.md): AMB-02 pointer is unchanged on a refill
-// cycle (§6.3 only defines the move on a match); AMB-03 a priority of 0 refills to 1.
+// cycle (§6.3 only defines the move on a match); AMB-03 a priority of 0 refills to 1;
+// AMB-09 the pointer holds on an unaccepted grant (switch WRR_AMB09_PTR_ON_UNACKED moves it).
+// Every switch lives in wrr_sva_pkg, so the model and the assertions change together.
 class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
   `uvm_component_utils(wrr_predictor)
   uvm_analysis_port #(wrr_pred_item) ap;
@@ -84,6 +86,8 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
       if (t.ack) begin
         credit_m[idx]--;
         ptr_m = (idx + 1) % N;
+      end else if (wrr_sva_pkg::AMB09_PTR_ON_UNACKED) begin
+        ptr_m = (idx + 1) % N;             // AMB-09 override: pointer moves, credit kept
       end
     end else begin
       // Refill. Both spec-decision switches live in wrr_sva_pkg (testplan §1.1).

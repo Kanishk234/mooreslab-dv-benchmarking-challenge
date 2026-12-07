@@ -37,7 +37,7 @@ typedef enum {CR_FULL, CR_PARTIAL, CR_LAST, CR_SINGLE, CR_ZERO, CR_OVER} wrr_cre
 // ---------------------------------------------------------------------------------------
 covergroup wrr_cycle_cg with function sample(wrr_event_e ev, int unsigned evi, int unsigned nreq, int unsigned load_ev,
                                              wrr_upt_ev_e upt_ev, bit upt_hits_winner, bit ack_without_gnt,
-                                             int unsigned gnt_shape, bit gnt_id_match);
+                                             int unsigned gnt_shape, bit gnt_id_match, bit elig_ungranted);
   option.per_instance = 1;
   option.name = "cg_cycle";
   // COV-CYC-EVENT: per-cycle outcome (MAS §6.3 ARBITRATION / REPLENISH)
@@ -109,6 +109,13 @@ covergroup wrr_cycle_cg with function sample(wrr_event_e ev, int unsigned evi, i
   cp_gnt_id_match: coverpoint gnt_id_match {
     bins match = {1};
     illegal_bins mismatch = {0};
+  }
+  // COV-CYC-RR02: a cycle out of reset with no grant while some requestor has req = 1 and
+  // credit > 0 in the model state (credit_snap). MAS §6.3 grants the first such requestor,
+  // so the cycle is illegal (REQ-RR-02; also CHK-GNT-W and WB_FIRST_ELIGIBLE).
+  cp_elig_ungranted: coverpoint elig_ungranted {
+    bins granted_or_none_eligible = {0};
+    illegal_bins no_grant_while_eligible = {1};
   }
 endgroup
 
@@ -288,6 +295,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
 
   // temporal trackers
   int unsigned  hold_run;          // consecutive hold cycles on the current grant
+  bit [ID_BITS-1:0] hold_id;       // requestor the current hold run belongs to
   int unsigned  wait_prog [N];     // progressing cycles waited per requestor (same rule as A_LIVE)
   int unsigned  since_refill;      // cycles since the last refill cycle
   bit           refill_seen;
@@ -341,9 +349,12 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       int unsigned nc = (nr == 0) ? 0 : (nr == 1) ? 1 : (nr == N) ? 4 : (nr == N-1) ? 3 : 2;
       // Shape and id-match are sampled out of reset only; id-match only with a one-hot grant
       // (the bins of a reset cycle would describe the reset values, which A_RST_OUT checks).
+      bit elig = 1'b0;
+      for (int k = 0; k < N; k++) if (t.req[k] && p.credit_snap[k] != 0) elig = 1'b1;
       cg_cycle.sample(ev, int'(ev), nr, int'(ev) * 5 + nc, ue, upt_hits_obs && !t.rst,
                       t.ack && !obs_found && !t.rst,
-                      t.rst ? 0 : gshape, t.rst || !obs_found || (t.gnt_id == obs_id));
+                      t.rst ? 0 : gshape, t.rst || !obs_found || (t.gnt_id == obs_id),
+                      !t.rst && gshape == 0 && elig);
     end
     n_cycle++;
     case (ev)
@@ -432,9 +443,13 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       foreach (wait_prog[i]) wait_prog[i] = 0;
     end else begin
       // hold duration, sampled when a held grant is finally accepted
-      if (obs_found && !t.ack) begin hold_run++; if (hold_run == 4) hit("long_hold"); end
+      // A hold run belongs to one requestor: if the held grant moves to another requestor
+      // (a request withdrawn, or the AMB-09 override), the old run ends unsampled (it was
+      // never accepted) and a new run starts for the new requestor.
+      if (obs_found && !t.ack && hold_run != 0 && obs_id != hold_id) begin hold_run = 0; hit("hold_moved"); end
+      if (obs_found && !t.ack) begin hold_run++; hold_id = obs_id; if (hold_run == 4) hit("long_hold"); end
       else begin
-        if (obs_found && t.ack && hold_run != 0) begin cg_hold.sample(hold_run); n_hold++; end
+        if (obs_found && t.ack && hold_run != 0 && obs_id == hold_id) begin cg_hold.sample(hold_run); n_hold++; end
         hold_run = 0;
       end
       // wait latency, sampled on each acked grant
@@ -472,8 +487,30 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
         `uvm_error("CHK-COVER", $sformatf("required coverage event '%s' was never reached", cfg.req_covers[k]))
   endfunction
 
+  static wrr_coverage inst;   // read by tb_top's final block (dump_fcov)
+  bit dumped;
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    inst = this;
+  endfunction
+
+  // Same FCOV lines as report_phase, printed with $display from tb_top's final block when the
+  // report phase did not run (a $fatal or a timeout ends the run before it).
+  function void dump_fcov(string where);
+    if (dumped) return;
+    $display("FCOV[%s] cg_cycle samples=%0d pct=%0.1f",  where, n_cycle,  cg_cycle.get_inst_coverage());
+    $display("FCOV[%s] cg_grant samples=%0d pct=%0.1f",  where, n_grant,  cg_grant.get_inst_coverage());
+    $display("FCOV[%s] cg_prio samples=%0d pct=%0.1f",   where, n_prio,   cg_prio.get_inst_coverage());
+    $display("FCOV[%s] cg_reset samples=%0d pct=%0.1f",  where, n_reset,  cg_reset.get_inst_coverage());
+    $display("FCOV[%s] cg_hold samples=%0d pct=%0.1f",   where, n_hold,   cg_hold.get_inst_coverage());
+    $display("FCOV[%s] cg_wait samples=%0d pct=%0.1f",   where, n_wait,   cg_wait.get_inst_coverage());
+    $display("FCOV[%s] cg_refill samples=%0d pct=%0.1f", where, n_refill, cg_refill.get_inst_coverage());
+  endfunction
+
   function void report_phase(uvm_phase phase);
     string ev_list = "";
+    dumped = 1;   // report_phase printed the FCOV lines; the final block stays quiet
     foreach (hits[k]) ev_list = {ev_list, $sformatf(" %s=%0d", k, hits[k])};
     `uvm_info("COV", {"EVENTS", ev_list}, UVM_NONE)
     `uvm_info("COV", $sformatf("FCOV cg_cycle samples=%0d pct=%0.1f",  n_cycle,  cg_cycle.get_inst_coverage()),  UVM_NONE)

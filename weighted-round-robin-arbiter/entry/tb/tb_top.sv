@@ -34,6 +34,9 @@ module tb_top;
   initial begin
     if (!(N inside {4, 8, 16, 32, 64}))
       $fatal(1, "%m: CHK-PARAM: N=%0d is not a power of two in 4..64 (MAS §3, §15)", N);
+    if (ID_BITS != $clog2(N))
+      $fatal(1, "%m: CHK-PARAM: ID_BITS=%0d must equal $clog2(N)=%0d (MAS §15), so every prio_id / gnt_id value names a requestor",
+             ID_BITS, $clog2(N));
     if (CREDIT_W <= PRIORITY_W)
       $fatal(1, "%m: CHK-PARAM: CREDIT_W=%0d cannot hold the largest refill 2^PRIORITY_W=%0d (MAS §6.2)",
              CREDIT_W, 2 ** PRIORITY_W);
@@ -64,4 +67,7 @@ module tb_top;
     repeat (max_cycles) @(posedge clk);
     `uvm_fatal("WATCHDOG", $sformatf("simulation exceeded %0d cycles", max_cycles))
   end
+  // FCOV lines are also printed from a final block, so they appear even when the UVM
+  // report phase is cut short (a $fatal, a timeout); see wrr_coverage::dump_fcov.
+  final if (wrr_coverage::inst != null) wrr_coverage::inst.dump_fcov("final");
 endmodule
