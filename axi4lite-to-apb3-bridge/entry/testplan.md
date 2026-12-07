@@ -225,7 +225,7 @@ Every 100th item re-enables the bridge; 25 % of addresses are random window addr
 | REQ-TO-02 | TS-06 | CHK-TO, A_WAIT_HOLD, A_ABORT_ONLY_ON_TIMEOUT (abort with TO_EN = 0 is an error) | COV-TO-OFF x_thr_waits, illegal timeout_while_disabled |
 | REQ-TO-03 | TS-06 | CHK-TO, CHK-APB-UNEXPECTED | COV-ERR timeout × rmw_read / write |
 | REQ-CSR-01/02 | TS-02, TS-08 | CHK-RDATA | COV-CSR x_reg_dir, x_reg_wstrb |
-| REQ-CSR-03 | TS-05, TS-06 | CHK-RDATA on STATUS/ERR_ADDR/ERR_INFO after each error | COV-ERR |
+| REQ-CSR-03 | TS-05, TS-06 | CHK-RDATA on STATUS/ERR_ADDR/ERR_INFO after each error, A_RESP_MAP | COV-ERR, COV-ERRREC cp_status, cp_info |
 | REQ-PERF-01 | all with APB traffic | CHK-APB-TIMING, CHK-RESP-TIMING | COV-TXN cp_waits, cp_bp |
 | REQ-PERF-02 | TS-05, TS-10 | CHK-RESP-TIMING | COV-TXN dec_* |
 
@@ -235,13 +235,14 @@ Sampling: COV-REQ at each AXI request handshake (AXI monitor); COV-RST at each r
 
 | ID | Covergroup | Content |
 |---|---|---|
-| COV-TXN | `br_txn_cg` | kind (7) × observed response (illegal: EXOKAY; register SLVERR/DECERR; DECERR from APB; OKAY/SLVERR on DECERR kinds), × wait class (0/1/2-4/5-15/16+), × AW/W order, response × back-pressure (x_resp_bp), × address low bits, × B/R back-pressure; queued flag (request presented while the previous one was in service, REQ-ORD-03); decode region (control-block base/top word, APB base/top word, middles) × enabled |
+| COV-TXN | `br_txn_cg` | kind (7) × observed response (illegal: EXOKAY; register SLVERR/DECERR; DECERR from APB; OKAY/SLVERR on DECERR kinds), × wait class (0/1/2-4/5-15/16+), × AW/W order, response × back-pressure (x_resp_bp), × address low bits, × B/R back-pressure; queued flag (request presented while the previous one was in service, REQ-ORD-03); decode region (control-block base/top word, APB base/top word, middles) × enabled; × CTRL configuration (kind × ENABLE × TO_EN, `x_kind_cfg`; illegal: an APB transfer while disabled, DECERR while enabled) |
 | COV-STRB | `br_strb_cg` | The SW-bit WSTRB sampled per 4-lane chunk (chunk 0 = lanes 3..0, chunk 1 = lanes 7..4 at 64-bit): all 16 patterns per chunk in named groups (full, none, byte, half, three-byte, sparse) × chunk, × observed OKAY/SLVERR; whole-strobe shape (full / none / chunk-wise / partial) so a half-full 64-bit strobe is never counted as full |
 | COV-APB | `br_apb_phase_cg`, `br_apb_xfer_cg` | Fed by the APB monitor. Every clock: phase arc prev → cur (IDLE→SETUP, SETUP→ACCESS, ACCESS wait, ACCESS→IDLE, ACCESS→SETUP back-to-back); illegal bins IDLE→ACCESS, SETUP→IDLE, SETUP→SETUP, PENABLE without PSEL. Every transfer: direction × wait class × PSLVERR, direction × gap to the previous transfer (back-to-back / 2-4 / 5+; a gap of 1 and read × back-to-back are `ignore_bins`, unreachable because only the RMW write leg follows ACCESS directly and independent transfers are separated by response, IDLE and CAPTURE cycles; the first transfer after reset has no predecessor and is not sampled into the gap), completed vs timeout-aborted |
 | COV-ERR | `br_err_cg` | Error source (PSLVERR/timeout/DECERR) × leg (read, RMW read, write) |
 | COV-TO | `br_to_cg` | TO_CYCLES class (0 / 1 / 2-15 / 16+ / reset value 0x1000 / maximum 0xFFFF) × outcome (below limit / exactly at limit / aborted); zero × below pruned as unreachable; the at-limit cells of 0x1000 and 0xFFFF are reached through the 16-bit wait window 0xD1 (TS-06) |
 | COV-TO-OFF | `br_to_off_cg` | TO_EN = 0: TO_CYCLES zero/non-zero × wait states (none / 1-15 / 16+); illegal bin for any timeout while disabled |
 | COV-CSR | `br_csr_cg` | Each register and the reserved space × read/write, × enabled/disabled, × write strobe class (full / none / partial) |
+| COV-ERRREC | `br_errrec_cg` | Error record read back (sampled on every checked STATUS / ERR_INFO read): STATUS no error / PSLVERR / DECERR / TIMEOUT code; ERR_INFO none and each source × read/write. Illegal bins: valid with code 00, a code without valid, IS_WRITE alone, more than one source bit |
 | COV-RST | `br_rst_cg` | Phase hit by reset (idle / half-captured write / captured / APB / RMW write-back / response) × on-edge vs mid-cycle, × kind in service |
 | COV-REQ | `br_req_cg` | AW / W / AR handshake × cycles held off with READY low (0 / 1 / 2-4 / 5+) |
 | SVA covers | `C_*` in br_sva.sv | Every handshake (C_AW/W/AR/B/R_HS); request stalls (C_AW/W/AR_STALL, C_AR_WAITS_FOR_WRITE); response dependency (C_B_DEP, C_R_DEP); APB phases (C_SETUP, C_ACCESS, C_ACCESS_DONE, C_WAIT_STATE, C_LONG_WAIT, C_TIMEOUT_ABORT, C_PSLVERR, C_RMW); long service; race; AW-before-W; W-before-AW; DECERR; unaligned; TO_EN shadow; reset held / during APB / during response |

@@ -7,7 +7,7 @@ It includes:
 - a spec-derived predictor (register model, decode, read-modify-write, timeout, error recording);
 - a cycle-timing scoreboard;
 - protocol, response-dependency, liveness and reset assertions, each with an antecedent cover;
-- ten covergroups, with a per-covergroup `FCOV` line in every log;
+- eleven covergroups, with a per-covergroup `FCOV` line in every log;
 - 10 tests;
 - 5 confirmed RTL bugs;
 - a mutation script that shows each check catches its fault.
@@ -29,7 +29,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/br_scoreboard.sv` | Transfer, data, response and cycle-timing checks |
 | `tb/br_env.sv`, `tb/br_env_cfg.sv`, `tb/br_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
 | `sva/br_sva.sv` | Reset, APB, AXI and ordering assertions plus covers |
-| `cov/br_coverage.sv` | Transaction / strobe / APB phase / APB transfer / error / timeout / timeout-off / register / reset / request-handshake covergroups |
+| `cov/br_coverage.sv` | Transaction / strobe / APB phase / APB transfer / error / error-record readback / timeout / timeout-off / register / reset / request-handshake covergroups |
 | `cov/fcov_exclusions.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) |
 | `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10) |
 | `tests/directed.list`, `tests/random.list` | Regression lists (32-bit) |

@@ -15,7 +15,7 @@
 // AW/W arrival order, response back-pressure and address alignment.
 covergroup br_txn_cg with function sample(br_txn_kind_e kind, bit [1:0] resp, int unsigned waits,
                                           br_order_e order, int unsigned resp_wait, bit [2:0] lowbits,
-                                          bit queued, bit [31:0] addr, bit enabled);
+                                          bit queued, bit [31:0] addr, bit enabled, bit to_en);
   option.per_instance = 1;
   // Intent: every transaction class the bridge distinguishes (register / APB read / full
   // write / partial write via RMW / DECERR). Vacuity: one sample per checked response.
@@ -88,6 +88,38 @@ covergroup br_txn_cg with function sample(br_txn_kind_e kind, bit [1:0] resp, in
   // COV-TXN-RESPBP: every response code held under master back-pressure, so the
   // A_BVALID_HOLD / A_RVALID_HOLD rule is exercised on OKAY, SLVERR and DECERR alike.
   x_resp_bp  : cross cp_resp, cp_bp;
+  // Intent: every transaction class under each CTRL configuration it can run in (§9.3):
+  // ENABLE x TO_EN at planning time. An APB transfer with ENABLE = 0, or a DECERR with
+  // ENABLE = 1, is a DUT error (illegal); register accesses run in all four configurations.
+  cp_to_en : coverpoint to_en { bins off = {0}; bins on = {1}; }
+  x_kind_cfg : cross cp_kind, cp_en, cp_to_en {
+    illegal_bins apb_while_disabled = binsof(cp_kind) intersect {K_APB_RD, K_APB_WR_FULL, K_APB_WR_PART} && binsof(cp_en.disabled);
+    illegal_bins decerr_while_enabled = binsof(cp_kind) intersect {K_DEC_RD, K_DEC_WR} && binsof(cp_en.enabled);
+  }
+endgroup
+
+// COV-ERRREC: the error record read back through the control block (§9.5, §9.6; REQ-CSR-03).
+// Sampled on every checked STATUS and ERR_INFO read with the value the register returned.
+// Intent: the record is read back as "no error yet" and after each error class; ERR_INFO is
+// read back for each source on reads and on writes. Records the spec does not allow (valid
+// with code 00, a code without valid, more than one source bit, IS_WRITE alone) are illegal.
+covergroup br_errrec_cg with function sample(bit is_info, bit [3:0] v);
+  option.per_instance = 1;
+  // STATUS[3:1] = {LAST_ERR_CODE, LAST_ERR_VALID}
+  cp_status : coverpoint v[3:1] iff (!is_info) {
+    bins no_error = {3'b000}; bins pslverr = {3'b011}; bins decerr = {3'b101}; bins timeout = {3'b111};
+    illegal_bins valid_no_code = {3'b001};
+    illegal_bins code_no_valid = {3'b010, 3'b100, 3'b110};
+  }
+  // ERR_INFO[3:0] = {TIMEOUT, DECODE_ERR, APB_PSLVERR, IS_WRITE}
+  cp_info : coverpoint v iff (is_info) {
+    bins none = {4'b0000};
+    bins pslverr_rd = {4'b0010}; bins pslverr_wr = {4'b0011};
+    bins decerr_rd  = {4'b0100}; bins decerr_wr  = {4'b0101};
+    bins timeout_rd = {4'b1000}; bins timeout_wr = {4'b1001};
+    illegal_bins write_no_source = {4'b0001};
+    illegal_bins several_sources = {4'b0110, 4'b0111, 4'b1010, 4'b1011, 4'b1100, 4'b1101, 4'b1110, 4'b1111};
+  }
 endgroup
 
 // COV-STRB: every WSTRB pattern on APB-window writes, with the outcome (§5.1). The full
@@ -290,7 +322,8 @@ class br_coverage extends uvm_subscriber #(br_txn);
   br_req_cg  req_cg;
   br_apb_phase_cg apb_phase_cg;
   br_apb_xfer_cg  apb_xfer_cg;
-  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req, n_apb_arc, n_apb_xfer;   // samples per covergroup
+  br_errrec_cg    errrec_cg;
+  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req, n_apb_arc, n_apb_xfer, n_errrec;   // samples per covergroup
   int unsigned last_apb_end;  bit have_apb_end;
   // Named target behaviours, counted where they are sampled. Each test lists the targets
   // it exists to exercise in cfg.need_cov; check_phase fails the test (CHK-COV) if one of
@@ -305,7 +338,7 @@ class br_coverage extends uvm_subscriber #(br_txn);
     apb_imp = new("apb_imp", this);
     arc_imp = new("arc_imp", this);
     txn_cg = new(); strb_cg = new(); err_cg = new(); to_cg = new(); to_off_cg = new(); csr_cg = new(); rst_cg = new();
-    req_cg = new(); apb_phase_cg = new(); apb_xfer_cg = new();
+    req_cg = new(); apb_phase_cg = new(); apb_xfer_cg = new(); errrec_cg = new();
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -341,7 +374,7 @@ class br_coverage extends uvm_subscriber #(br_txn);
     if ((t.addr & ~32'(SW - 1)) == (32'hFFFF_FFFF & ~32'(SW - 1))) hit(t.enabled ? "edge_apb_top_en" : "edge_apb_top_dis");
     if ((t.kind == K_CSR_WR) && t.strb[3:0] == 4'h0) hit("csr_wstrb_none");
     if ((t.kind == K_CSR_WR) && t.strb[3:0] != 4'h0 && t.strb[3:0] != 4'hF) hit("csr_wstrb_partial");
-    txn_cg.sample(t.kind, t.obs_resp, t.max_waits, t.order, t.resp_wait, 3'(t.addr & (SW - 1)), t.queued, t.addr, t.enabled);
+    txn_cg.sample(t.kind, t.obs_resp, t.max_waits, t.order, t.resp_wait, 3'(t.addr & (SW - 1)), t.queued, t.addr, t.enabled, t.to_en);
     n_txn++;
     if (t.kind == K_APB_WR_FULL || t.kind == K_APB_WR_PART) begin
       br_strb_shape_e sh = strb_shape(t.strb);
@@ -361,6 +394,12 @@ class br_coverage extends uvm_subscriber #(br_txn);
       csr_cg.sample(t.addr[11:0] & 12'hFFC, t.is_write, t.enabled,
                     !t.is_write ? 3 : (t.strb[3:0] == 4'hF) ? 0 : (t.strb[3:0] == 4'h0) ? 1 : 2);
       n_csr++;
+      if (t.kind == K_CSR_RD && t.rdata_known && (t.addr[11:0] & 12'hFFC) inside {12'h00C, 12'h014}) begin
+        bit info = (t.addr[11:0] & 12'hFFC) == 12'h014;
+        errrec_cg.sample(info, t.exp_rdata[3:0]);   // the checked value (CHK-RDATA compares it with RDATA)
+        n_errrec++;
+        if (info && t.exp_rdata[3:0] != 0) hit("errinfo_readback");
+      end
     end
   endfunction
 
@@ -431,6 +470,7 @@ class br_coverage extends uvm_subscriber #(br_txn);
     fcov("br_req_cg",    n_req,    req_cg.get_inst_coverage());
     fcov("br_apb_phase_cg", n_apb_arc,  apb_phase_cg.get_inst_coverage());
     fcov("br_apb_xfer_cg",  n_apb_xfer, apb_xfer_cg.get_inst_coverage());
+    fcov("br_errrec_cg",    n_errrec,   errrec_cg.get_inst_coverage());
     begin
       string l = "";
       foreach (hits[k]) l = {l, $sformatf(" %s=%0d", k, hits[k])};

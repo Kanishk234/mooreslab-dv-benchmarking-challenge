@@ -211,6 +211,12 @@ class br_error_seq extends br_base_seq;
     wr(32'h5000_0008, rnd_data(), 4'b0100); read_err_regs();
     rd(32'hE000_0000);             read_err_regs();          // DECERR wins: no APB transfer at all
     rd(32'h000);                                             // register block still OK
+    // disabled with the timeout enabled (CTRL = 0x2): still DECERR, no APB transfer, no timeout
+    // (COV-TXN x_kind_cfg dec_*_x_disabled_x_on)
+    wr(32'h004, 32'h2);
+    rd(32'h5000_0010);             read_err_regs();
+    wr(32'h5000_0014, rnd_data()); read_err_regs();
+    wr(32'h5000_0018, rnd_data(), 4'b0001);
     wr(32'h004, 32'h1);
     rd(32'h5000_0000);                                       // enabled again: OKAY
     // random PSLVERR in the normal region

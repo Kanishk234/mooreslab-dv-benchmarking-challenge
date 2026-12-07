@@ -11,6 +11,9 @@
 illegal ^br_txn_cg\.x_kind_resp\.csr_(rd|wr)_x_(slverr|decerr)$                csr_err: register accesses always answer OKAY (MAS §9)
 illegal ^br_txn_cg\.x_kind_resp\.dec_(rd|wr)_x_(okay|slverr)$                  dec_ok: an unmapped access always answers DECERR (MAS §8.1)
 illegal ^br_txn_cg\.x_kind_resp\.apb_(rd|wr_full|wr_part)_x_decerr$            apb_dec: APB-window accesses never answer DECERR (MAS §8.1)
+# COV-TXN x_kind_cfg (kind x ENABLE x TO_EN)
+illegal ^br_txn_cg\.x_kind_cfg\.apb_(rd|wr_full|wr_part)_x_disabled_x_(off|on)$   apb_while_disabled: an APB-window access with ENABLE = 0 is DECERR (§8.1)
+illegal ^br_txn_cg\.x_kind_cfg\.dec_(rd|wr)_x_enabled_x_(off|on)$                decerr_while_enabled: DECERR only while ENABLE = 0 (§8.1)
 # COV-TXN x_kind_waits / x_kind_order
 ignore  ^br_txn_cg\.x_kind_waits\.(csr_rd|csr_wr|dec_rd|dec_wr)_x_(one|few|many|long)$   no_apb: register and DECERR accesses have no APB leg, so no wait states
 ignore  ^br_txn_cg\.x_kind_order\.(csr_rd|apb_rd|dec_rd)_x_(same|aw_first|w_first)$      rd: AW/W arrival order does not apply to reads
