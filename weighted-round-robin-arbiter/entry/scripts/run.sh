@@ -14,7 +14,9 @@ OUT="${BUILD_ROOT:-$ENTRY/build}/$TAG"
 LOG="$OUT/logs/${TEST}_s${SEED}.log"
 mkdir -p "$OUT/logs"
 if [[ "${KEEP_RTL_DISPLAY:-0}" == 1 ]]; then FILTER=(cat); else FILTER=(grep -av ' RTL: '); fi
-"$OUT/simv" +UVM_TESTNAME="$TEST" +verilator+seed+"$SEED" +verilator+error+limit+1000 "$@" 2>&1 \
+# covergroup bins of this run go to logs/TEST_sSEED.fcov (merged by scripts/fcov_union.py)
+"$OUT/simv" +UVM_TESTNAME="$TEST" +verilator+seed+"$SEED" +verilator+error+limit+1000 \
+  +verilator+coverage+file+"$OUT/logs/${TEST}_s${SEED}.fcov" "$@" 2>&1 \
   | "${FILTER[@]}" > "$LOG"
 RC=${PIPESTATUS[0]}
 NERR=$(grep -c '%Error' "$LOG")
