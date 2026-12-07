@@ -86,9 +86,11 @@ First failing check per directed test on the shipped RTL (seed 1):
 | `dma_zero_test` | `CHK-IRQ`: a second completion (DONE) after the zero-length ERROR | BUG-003 |
 | `dma_reg_test` | passes | |
 
-BUG-001 masks the other bugs in most tests. BUG-002 and BUG-005 are therefore shown in isolation by the mutants that restore them on top of the fixed RTL:
+BUG-001 masks the other bugs in most tests. BUG-002, BUG-005, BUG-006 and BUG-007 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
 - M02: `dma_glitch_test`, `A_W_HOLD`.
 - M18: `dma_fifo_test`, `CHK-COMPLETE` (DONE with one word never written) and `CHK-COPY`.
+- M24: BUG-006, read outstanding limit counted in beats (`CHK-OUTS`).
+- M25: BUG-007, round-robin pointer advanced by one instead of past the winner (`A_ARB_RR_ORDER`, `dma_sync_test`). On the shipped RTL, `dma_sync_test` seed 1 also fails `A_ARB_RR_ORDER` directly (see the BUG-007 report).
 
 BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) on the RTL with BUG-001..004 fixed.
 
@@ -121,8 +123,8 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 
 ## What is not verified locally / known limitations
 
-- **Arbitration order** is not predicted cycle by cycle (AMB-10). The entry checks fairness through draining, timeouts and the one-descriptor-at-a-time rule instead.
-- **1 MiB transfers:** LENGTH_BYTES saturation is checked through register read-back (TS-02). A full 1 MiB copy is not run, for simulation-time reasons.
+- **Arbitration order** is checked inside the arbiter, not at the AXI port: `A_ARB_RR_ORDER` (bound into `dma_rr_arbiter`) predicts every accepted grant from the classic round-robin rule (AMB-10). From the pins alone the order is only partly observable, because a grant enters an 8-deep descriptor queue before any AXI traffic.
+- **1 MiB transfers:** TS-14 `dma_max_test` (directed list) copies the full saturated 1 MiB and checks every byte (CHK-COPY) and the end of the written range (CHK-WR-RANGE). It runs on one seed per regression, because the copy is long; the seeded random tests use shorter descriptors.
 - **Cross-bin exclusions:** Verilator 5.049 ignores `binsof ... intersect` cross selects (COVERIGN), so local cross percentages include excluded bins. The coverage source is standard IEEE 1800.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.

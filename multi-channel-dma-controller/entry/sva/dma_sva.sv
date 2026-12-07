@@ -382,7 +382,7 @@ module dma_arb_sva #(parameter int N = 8) (
   // where the winner is not the lowest requester (the pointer skipped lower channels); an accept
   // that wraps from a high channel to a lower one.
   C_ARB_CONTEND: cover property (accept && $countones(req) >= 2) dma_pkg::sva_hit("C_ARB_CONTEND");
-  C_ARB_PASS: cover property (accept && $countones(req) >= 2 && (grant & (grant - 1'b1) & req) != '0) dma_pkg::sva_hit("C_ARB_PASS");
+  C_ARB_PASS: cover property (accept && $countones(req) >= 2 && ((grant - 1'b1) & req) != '0) dma_pkg::sva_hit("C_ARB_PASS");
   C_ARB_WRAP: cover property (accept && $countones(req) >= 2 && grant < (1 << last_acc)) dma_pkg::sva_hit("C_ARB_WRAP");
 endmodule
 `undef DMA_SVA_FAIL

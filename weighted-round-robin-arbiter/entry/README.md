@@ -128,15 +128,15 @@ Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run
 | M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none in the smoke test (see note) |
 | M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero: grant with zero credit) | illegal cp_credit.zero (1) |
 | M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W (5), illegal cp_credit.zero (1) |
-| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR (4), CHK-GNT-W (4), illegal cp_credit.zero (1) |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | illegal cp_elig_ungranted.no_grant_while_eligible (1) |
 | M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal cp_credit.zero (1) |
-| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test ([CHK-GNT-W]) | CHK-GNT-W (2), illegal cp_credit.zero (1) |
-| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | CHK-FAIR (13), CHK-GNT-W (7), illegal cp_credit.zero (1) |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (illegal_bins cp_elig_ungranted.no_grant_while_eligible) | illegal cp_elig_ungranted.no_grant_while_eligible (1) |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | illegal cp_elig_ungranted.no_grant_while_eligible (1) |
 | M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal cp_credit.zero (1) |
 | M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (illegal_bins cp_gnt_id_match.mismatch) | illegal cp_gnt_id_match.mismatch (1) |
 | M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W (7), illegal cp_credit.zero (1) |
 | M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test ([CHK-GNT-W]) | CHK-GNT-W (9), illegal cp_credit.zero (1) |
-| M12 | refill ignores a same-cycle priority update (the RTL's `+bug` path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-GNT-W (3), illegal cp_credit.zero (1) |
+| M12 | refill ignores a same-cycle priority update (the RTL's `+bug` path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-GNT-W (2), illegal cp_elig_ungranted.no_grant_while_eligible (1) |
 
 **Score: 12 / 12 killed**, including M01 (BUG-001 restored). `SCOREBOARD-ONLY: 11 / 12`: in 11 mutants the killing test also raised a black-box error. M01 is the exception by construction: the smoke test only resets on a clock edge, where an asynchronous and a synchronous reset agree, so only the white-box timing rule `WB_SYNC_RST` sees it there. The tests that move `rst` between edges (`wrr_reset_test`, `wrr_random_glitch_test`) catch the same fault at the transaction level with `CHK-GNT-W`, exactly as they do on the shipped RTL (table above).
 
