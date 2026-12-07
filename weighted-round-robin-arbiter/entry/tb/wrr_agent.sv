@@ -102,16 +102,14 @@ class wrr_monitor extends uvm_monitor;
   task run_phase(uvm_phase phase);
     forever begin
       wrr_cycle_item t;
-      // Sample at the rising edge, in the active region: DUT flops update in the NBA
-      // region and every testbench drive happens >= 1 ns after the edge, so these are
-      // the values the DUT captures at this edge (same as a #1step clocking input).
-      // The local simulator (v5.049) returned zeros for mon_cb inputs of this parameterized virtual
-      // interface, so by default the pins are read directly (see README "Simulator notes").
-      // Two guards keep that equal to #1step sampling: TIMING_OK (wrr_pkg, time 0) proves the
-      // bench drives only >= 1 ns after an edge, and CHK-MON-RACE (wrr_if) fails the run if
-      // any input changes in an edge's time step. +define+WRR_MON_CB restores mon_cb sampling.
+      // Sample through the monitor clocking block: #1step inputs at the rising edge, i.e. the
+      // values the DUT flops capture at this edge. CHK-MON-CB (wrr_if) cross-checks every
+      // sample against the pins, TIMING_OK (wrr_pkg, time 0) proves the bench drives only
+      // >= 1 ns after an edge, and CHK-MON-RACE (wrr_if) fails the run if any input changes in
+      // an edge's time step. +define+WRR_MON_PINS reads the pins directly instead (same values
+      // under those guards; kept for simulators without clocking-block support).
       t = wrr_cycle_item::type_id::create("t");
-`ifdef WRR_MON_CB
+`ifndef WRR_MON_PINS
       @(vif.mon_cb);
       t.cycle    = vif.mon_cb.cycle;
       t.rst      = vif.mon_cb.rst;

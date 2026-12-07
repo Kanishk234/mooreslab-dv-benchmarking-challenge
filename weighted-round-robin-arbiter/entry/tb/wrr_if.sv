@@ -10,10 +10,10 @@
 // looks at the settled grant ACK_DLY_NS (wrr_pkg) after the edge and drives ack for that
 // same cycle (a consumer can only accept a grant it has seen). The monitor reads the pins
 // at the rising edge in the active region, before the DUT's NBA updates and >= 1 ns before
-// any testbench drive, i.e. the values the DUT flops capture (equivalent to a #1step
-// clocking input; mon_cb is kept but not used, see README "Simulator notes"; CHK-MON-RACE
-// below proves at run time that the direct read is race-free; +define+WRR_MON_CB makes the
-// monitor sample through mon_cb instead on a simulator where that works).
+// any testbench drive. The monitor samples through mon_cb (#1step inputs). CHK-MON-CB below
+// compares every mon_cb sample with the pins at the same edge; it is also the reference from
+// inside the interface that Verilator needs to build mon_cb's sampling logic (see README
+// "Simulator notes"). +define+WRR_MON_PINS makes the monitor read the pins directly instead.
 `timescale 1ns/1ps
 interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
                    parameter int ID_BITS = $clog2(N)) (input logic clk);
@@ -50,9 +50,23 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
     input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle;
   endclocking
 
-  // CHK-MON-RACE: the monitor reads the pins directly at the rising edge instead of through
-  // mon_cb (simulator workaround, README "Simulator notes"). That equals #1step sampling only
-  // if no DUT input changes in the time step of a rising edge. TIMING_OK (wrr_pkg) proves
+  // CHK-MON-CB: at each rising edge, in the active region, the pins still hold the values from
+  // before the edge (DUT flops update in the NBA region; the bench drives >= 1 ns later), so
+  // every #1step mon_cb input must equal the pin. A mismatch means the clocking block sampled
+  // something else (for example the all-zero samples Verilator 5.049 returns when no code in
+  // the interface scope refers to the clocking block; this block is that reference).
+  always @(mon_cb) begin
+    if ({mon_cb.rst, mon_cb.req, mon_cb.ack, mon_cb.prio, mon_cb.prio_id, mon_cb.prio_upt,
+         mon_cb.gnt_w, mon_cb.gnt_id, mon_cb.cycle} !==
+        {rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle}) begin
+      wrr_sva_pkg::sva_fail();
+      $error("%m: CHK-MON-CB: mon_cb sample differs from the pins at t=%0t (cb req=%h gnt_w=%h cycle=%0d, pins req=%h gnt_w=%h cycle=%0d)",
+             $realtime, mon_cb.req, mon_cb.gnt_w, mon_cb.cycle, req, gnt_w, cycle);
+    end
+  end
+
+  // CHK-MON-RACE: #1step sampling (mon_cb) and the pin value at the edge agree only if no DUT
+  // input changes in the time step of a rising edge. TIMING_OK (wrr_pkg) proves
   // the bench's own drive times satisfy this; this check enforces it at run time for every
   // input change, whoever makes it. #0 lets a same-step posedge update t_edge first.
   realtime t_edge = -1.0;

@@ -145,6 +145,7 @@ Every DV decision that departs from, or chooses between, literal MAS wordings is
 | CHK-RST-X | `rst` is X/Z in a sampled cycle (the model is resynchronised to reset so one X does not cascade) | wrr_predictor.sv |
 | CHK-IN-X | `req`, `ack` or `prio_upt` is X/Z out of reset | wrr_predictor.sv |
 | CHK-PARAM | N not a power of two in 4..64, ID_BITS ≠ $clog2(N), or CREDIT_W too narrow for the largest refill 2^PRIORITY_W (time-0 fatal) | tb_top.sv; TS-11 |
+| CHK-MON-CB | A `mon_cb` (#1step) sample differs from the pin value at the same rising edge: the monitor would see something other than what the DUT captured | tb/wrr_if.sv; every test |
 | CHK-GNT-W | `gnt_w` ≠ model grant in any cycle (wrong winner, missing grant, spurious grant) | wrr_scoreboard.sv |
 | CHK-GNT-ID | `gnt_id` ≠ model winner while a grant is shown | wrr_scoreboard.sv |
 | CHK-FAIR | A requestor that requested for a whole refill period received a count ≠ prio + 1. Computed from the pins and an observed-priority shadow only, not from the model. Held grants do not exempt a round (credits change only on ack or refill, so the count is exact under any ack pattern); only the requestor dropping `req`, a priority write to it, or a reset exempts it. | wrr_scoreboard.sv |

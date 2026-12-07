@@ -22,7 +22,7 @@ Dimensions: testplan 94.4, drv-mon 94.7, sb-pred 96, SVA 100, FCOV 88, testcases
 | 4 | TP | Minor | §14.2 per-requestor refill wording not logged | AMB-03 extended with (b) and a decision record; waiver W-04 | testplan §1.1, §1.5 |
 | 5 | TP | Minor | No per-test rationale for directed/random | Method-rationale table, one row per TS | testplan §4 |
 | 6 | DM | Major | idle_guard races drive_cycle at edge+ACK_DLY_NS | idle_guard/busy removed; one thread owns every pin, `try_next_item` + explicit `drive_idle()` | tb/wrr_agent.sv |
-| 7 | DM | Minor | Monitor samples pins instead of mon_cb | `+define+WRR_MON_CB` restores mon_cb sampling; default kept with TIMING_OK plus a new run-time guard CHK-MON-RACE (fails if any input changes in an edge's time step) | tb/wrr_agent.sv, tb/wrr_if.sv |
+| 7 | DM | Minor | Monitor samples pins instead of mon_cb | Monitor now samples through `mon_cb` by default. Root cause found: Verilator 5.049 builds clocking-block sampling only when the interface scope refers to the block; `wrr_if` now does, through CHK-MON-CB, which compares every `mon_cb` sample with the pins at the edge. `+define+WRR_MON_PINS` keeps the pin path; TIMING_OK and CHK-MON-RACE kept | tb/wrr_agent.sv, tb/wrr_if.sv, testplan §5, README |
 | 8 | SB | Minor | CHK-FAIR ignores the AMB-08 override | start_round gates the new-value weight on `UPT_REFILL_USES_NEW` | tb/wrr_scoreboard.sv |
 | 9 | SB | Obs | AMB-02 ruling pending | Spec-owner question table §1.5 (W-01) | testplan §1.5 |
 | 10 | SVA | Minor | A_KNOWN requires gnt_id known with no grant | Split: A_KNOWN (gnt_w) + A_KNOWN_ID (gnt_id while gnt_w != 0) + C_NO_GRANT; CHK-GNT-X and X4_KNOWN aligned | sva/wrr_if_sva.sv, tb/wrr_scoreboard.sv, tests/x4state/wrr_x4_tb.sv |
