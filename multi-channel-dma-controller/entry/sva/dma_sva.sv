@@ -140,6 +140,9 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   // Intent : the DMA eventually accepts read data - buffer back-pressure is bounded.
   // Spec   : MAS §7.3, §9.3.     How: r_bp_cyc counts consecutive RVALID && !RREADY cycles.
   // Fail   : read path deadlock.                       Cover: C_RREADY_LOW
+  // On a spec-correct engine RREADY is never low against RVALID (MAS §6.4/§9.3: reads are
+  // issued only with buffer headroom for every beat), so C_RREADY_LOW stays at 0 on the
+  // fixed RTL and this assertion is a deadlock guard for an engine that breaks that rule.
   A_R_LIVE: assert property (disable iff (!rstn) r_bp_cyc < R_LIVE_MAX)
     else `DMA_SVA_FAIL(("%m A_R_LIVE: RVALID high with RREADY low for %0d cycles (limit %0d)", r_bp_cyc, R_LIVE_MAX))
   // Intent : the DMA accepts write responses within B_LIVE_MAX cycles.
