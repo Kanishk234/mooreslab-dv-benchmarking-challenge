@@ -34,6 +34,10 @@ module tb_top;
     .ch_irq(ctl.ch_irq), .dma_irq(ctl.dma_irq)
   );
 
+  // Round-robin order checker inside the arbiter (white-box: req/grant/accept are internal,
+  // the descriptor queue hides unfair rotation from the AXI port unless it is full).
+  bind dma_rr_arbiter dma_arb_sva #(.N(N)) u_arb_sva (.clk(clk), .rstn(rstn), .accept(accept), .req(req), .grant(grant));
+
   // APB3 protocol checker on the register port (stimulus legality + DUT PREADY/PRDATA rules)
   dma_apb_sva u_apb_sva (
     .clk(clk), .presetn(ctl.rstn), .psel(apb.Psel), .penable(apb.Penable), .pwrite(apb.Pwrite), .pready(apb.Pready),

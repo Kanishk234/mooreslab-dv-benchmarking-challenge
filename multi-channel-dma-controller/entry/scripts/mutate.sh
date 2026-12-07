@@ -7,7 +7,7 @@
 #   scripts/mutate.sh            # all mutants
 #   MUTANTS="M06 M08" scripts/mutate.sh
 #
-# M01-M04 and M18 undo one bug fix each, so they also show that every reported RTL bug is caught
+# M01-M04, M18, M24 and M25 undo one bug fix each, so they also show that every reported RTL bug is caught
 # on its own, with the others fixed. A file field of "*" applies the edit to every .sv file.
 # The table is split on "|", so a literal | inside a pattern is written \x7c.
 set -uo pipefail
@@ -41,6 +41,7 @@ M21|dma_channel.sv|s/if \(enable && sync_event\) begin/if (enable \&\& sync_even
 M22|dma_channel.sv|s/error <= 1'b0; last_err_code <= 8'd0; sync_latched <= 1'b0;/error <= 1'b0; last_err_code <= 8'h05; sync_latched <= 1'b0;/|ERR_CODE reset value not 0
 M24|dma_axi_mm_engine.sv|s/ \&\& \(rd_out_bursts < OUTS_MAX\)\) begin/) begin/|BUG-006 back: read transactions limited by beats only
 M23|dma_axi_mm_engine.sv|s/assign write_fault_now = axi\.BVALID && axi\.BREADY && \(axi\.BRESP != AXI_RESP_OKAY\);/assign write_fault_now = axi.BVALID \&\& axi.BREADY \&\& (axi.BRESP != AXI_RESP_OKAY) \&\& (wr_out_bursts <= 1);/|write error dropped while other write bursts are outstanding
+M25|dma_rr_arbiter.sv|s/else if \(accept\) rr_ptr <= \(grant_idx == N-1\) \? '0 : grant_idx \+ 1'b1;/else if (accept) rr_ptr <= (rr_ptr == N-1) ? '0 : rr_ptr + 1'b1;/|BUG-007 back: arbiter pointer advances by one, not past the winner
 TBL
 
 mkdir -p "$WORK"

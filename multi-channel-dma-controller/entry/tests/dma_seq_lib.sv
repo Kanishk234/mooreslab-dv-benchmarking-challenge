@@ -505,6 +505,10 @@ endclass
 // TS-16 error position: the first error response arrives after progress was made.
 //  * write: DESTINATION placed k bursts below the write-SLVERR region with long B latency, so
 //    the error B arrives for burst k while >= 2 write bursts are outstanding;
+//  * write, single error burst (every other write case): DESTINATION k bursts below the 64-byte
+//    SLVERR window at 0xE400_0000, so exactly one burst errors and 2-6 OKAY bursts follow it.
+//    The only error B arrives while later bursts are outstanding, so an engine that drops an
+//    error unless it is the last response (mutant M23) reports DONE and fails SEQ-ERR/CHK-COMPLETE;
 //  * read: SOURCE placed n words below the read-SLVERR region, so n words are read with OKAY
 //    (and must be written correctly, CHK-WDATA) before the error beat.
 // Each error transfer must end with ERROR after draining (MAS §8.3) and is followed by a
@@ -519,7 +523,8 @@ class dma_errpos_seq extends dma_base_seq;
       int c = i % N_CH;
       if (i % 2 == 0) begin
         int unsigned k = (i / 2) % 6 + 1;                     // 1..6 full bursts before the error region
-        xfer(c, src_base(c), 32'hE200_0000 - 64 * k, 64 * k + 64 * $urandom_range(2, 6), C_EN | C_BLK | (i[1] ? C_IRQ : 0));
+        bit [31:0] edge_a = ((i / 2) % 2) ? 32'hE400_0000 : 32'hE200_0000;   // one-burst window / whole region
+        xfer(c, src_base(c), edge_a - 64 * k, 64 * k + 64 * $urandom_range(2, 6), C_EN | C_BLK | (i[1] ? C_IRQ : 0));
       end else begin
         int unsigned n = $urandom_range(1, 120);
         xfer(c, 32'hE000_0000 - 4 * n, dst_base(c), 4 * n + 4 * $urandom_range(1, 60), C_EN | C_BLK | (i[1] ? C_IRQ : 0));

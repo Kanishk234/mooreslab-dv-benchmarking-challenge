@@ -6,6 +6,10 @@
 //   0xE100_0000-0xE1FF_FFFF  RRESP = DECERR on reads
 //   0xE200_0000-0xE2FF_FFFF  BRESP = SLVERR on writes (memory not updated)
 //   0xE300_0000-0xE3FF_FFFF  BRESP = DECERR on writes (memory not updated)
+//   0xE400_0000-0xE400_003F  BRESP = SLVERR for a write burst whose address is in this 64-byte
+//                            window only; the rest of 0xE4xx_xxxx is normal memory. A 4 KB
+//                            boundary sits at 0xE400_0000, so exactly one burst of a transfer
+//                            across it errors while the later bursts get OKAY (TS-16, M23)
 //   anything else: OKAY, memory model
 class dma_env_cfg extends uvm_object;
   `uvm_object_utils(dma_env_cfg)

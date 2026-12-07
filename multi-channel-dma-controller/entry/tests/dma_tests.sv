@@ -92,7 +92,7 @@ package dma_test_pkg;
   `DMA_TEST(dma_max_test,    dma_max_seq,    c.min_xfers = 2;  c.min_bytes = 1048580; c.req_cov.push_back("len_1MiB"); c.ready_pct = 100; c.r_gap_max = 0; c.b_lat_max = 3;)
   `DMA_TEST(dma_busy_test,   dma_busy_seq,   c.min_xfers = 12; c.min_retrig = 6; c.min_bytes = 12288; c.req_cov.push_back("retrig");)
   `DMA_TEST(dma_errpos_test, dma_errpos_seq, c.min_xfers = 24; c.min_err = 12; c.b_lat_min = 6; c.b_lat_max = 14;
-                                              c.req_cov.push_back("wr_err_out2"); c.req_cov.push_back("wr_err_after_progress"); c.req_cov.push_back("rd_err_after_progress");)
+                                              c.req_cov.push_back("wr_err_out2"); c.req_cov.push_back("wr_err_then_okay"); c.req_cov.push_back("wr_err_after_progress"); c.req_cov.push_back("rd_err_after_progress");)
   `DMA_TEST(dma_outs_test,   dma_outs_seq,   c.min_xfers = 6;  c.min_bytes = 1500; c.ready_pct = 100; c.r_gap_max = 8; c.b_lat_max = 2; c.req_cov.push_back("burst_4k_end");)   // TS-18
   `DMA_TEST(dma_arb_test,    dma_arb_seq,    c.min_xfers = 16; c.min_arb = 20; c.req_cov.push_back("arb_wait");)
 endpackage

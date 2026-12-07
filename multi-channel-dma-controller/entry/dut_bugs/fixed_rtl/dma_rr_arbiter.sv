@@ -34,6 +34,7 @@ module dma_rr_arbiter #(
 
   always_ff @(posedge clk) begin   // [FIX BUG-002] synchronous reset
     if (!rstn) rr_ptr <= '0;
-    else if (accept) rr_ptr <= (rr_ptr == N-1) ? '0 : rr_ptr + 1'b1;
+    // [FIX BUG-007] move the priority pointer past the channel just served (was rr_ptr + 1)
+    else if (accept) rr_ptr <= (grant_idx == N-1) ? '0 : grant_idx + 1'b1;
   end
 endmodule

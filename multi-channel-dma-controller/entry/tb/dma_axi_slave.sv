@@ -57,6 +57,7 @@ class dma_axi_slave extends uvm_component;
     case (a[31:24]) 8'hE0: return 2'b10; 8'hE1: return 2'b11; default: return 2'b00; endcase
   endfunction
   static function bit [1:0] bresp_for(bit [31:0] a);
+    if (a[31:6] == 26'(32'hE400_0000 >> 6)) return 2'b10;   // one-burst SLVERR window (TS-16)
     case (a[31:24]) 8'hE2: return 2'b10; 8'hE3: return 2'b11; default: return 2'b00; endcase
   endfunction
 

@@ -115,6 +115,7 @@ class dma_xfer extends uvm_object;
   int unsigned     rd_ok_bytes;        // source bytes read with OKAY before the first read error
   int unsigned     wr_err_burst;       // index (0-based) of the write burst whose B carried the first error
   int unsigned     wr_err_out;         // write bursts still outstanding when that error B arrived
+  int unsigned     b_ok_after_err;     // OKAY B responses received after the first error B
   bit              retriggered;        // started by a request made while the previous transfer was busy
   `uvm_object_utils(dma_xfer)
   function new(string name = "dma_xfer"); super.new(name); endfunction

@@ -1,5 +1,6 @@
 // dma_sva.sv - black-box assertions on the DMA's AXI4 master port and interrupt outputs
-// (module dma_sva) and on its APB3 register port (module dma_apb_sva).
+// (module dma_sva), on its APB3 register port (module dma_apb_sva) and white-box round-robin
+// order checks bound into the arbiter (module dma_arb_sva).
 // Sources: AMBA AXI4 handshake/burst rules, MAS §5-§10, §17.2, addendum §23-§24, APB3 §3.
 // All clocked properties are disabled while reset is low, except the reset properties.
 //
@@ -322,5 +323,66 @@ module dma_apb_sva #(parameter int READY_MAX = 16) (
   C_APB_RST_IN_ACCESS: cover property (@(posedge clk) disable iff (1'b0) access && !presetn) dma_pkg::sva_hit("C_APB_RST_IN_ACCESS");   // reset hits an ACCESS cycle (TS-10)
   // PREADY is tied high in this DUT (MAS §5.2: zero-wait register block), so wait states cannot
   // occur; the bound above still guards a DUT that stalls. No wait-state cover is listed.
+endmodule
+// Round-robin order checks inside the arbiter (white-box, bound to dma_rr_arbiter by tb_top).
+// The descriptor queue (depth 8) only back-pressures the channels when it is full, so the
+// black-box check CHK-ARB-WAIT sees unfair rotation only under saturation; these properties
+// check every accepted grant.
+// AMB-10 decision: classic round-robin, the priority pointer moves to the channel after the
+// one just served (MAS §6.3 "fair service ... rotates only when a request is accepted",
+// §14 "bounded wait"). Override +define+DMA_ARB_ROTATE_PLUS1 checks the alternative reading
+// (pointer advances by one position per accept, whoever won).
+module dma_arb_sva #(parameter int N = 8) (
+  input logic clk, rstn, accept,
+  input logic [N-1:0] req, grant
+);
+  default clocking cb @(posedge clk); endclocking
+  default disable iff (!rstn);
+
+  int unsigned last_acc;     // channel served by the last accepted grant (N-1 after reset: channel 0 first)
+  int unsigned ptr_m;        // model pointer: first channel with priority
+  always_ff @(posedge clk)
+    if (!rstn) begin last_acc <= N - 1; ptr_m <= 0; end
+    else if (accept) begin
+      for (int i = 0; i < N; i++) if (grant[i]) last_acc <= i;
+`ifdef DMA_ARB_ROTATE_PLUS1
+      ptr_m <= (ptr_m + 1) % N;
+`else
+      for (int i = 0; i < N; i++) if (grant[i]) ptr_m <= (i + 1) % N;
+`endif
+    end
+
+  function automatic logic [N-1:0] rr_pick(logic [N-1:0] r, int unsigned p);
+    rr_pick = '0;
+    for (int k = 0; k < N; k++) if (r[(p + k) % N]) begin rr_pick[(p + k) % N] = 1'b1; break; end
+  endfunction
+
+  logic [N-1:0] exp_grant;
+  assign exp_grant = rr_pick(req, ptr_m);
+
+  // Intent : an accepted grant goes to the first requesting channel after the one served last.
+  // Spec   : MAS §6.3, §12.2, §14 (AMB-10 decision above).
+  // How    : ptr_m = (last accepted channel + 1) mod N; exp_grant = first set bit of req from ptr_m.
+  // Fail   : rotation wrong (e.g. pointer not moved past the winner, fixed priority): a channel can
+  //          be served repeatedly while another one waits.          Cover: C_ARB_PASS, C_ARB_WRAP
+  A_ARB_RR_ORDER: assert property (accept |-> grant == exp_grant)
+    else `DMA_SVA_FAIL(("%m A_ARB_RR_ORDER: req=%b last served ch%0d -> grant=%b, expected %b", $sampled(req), last_acc, $sampled(grant), exp_grant))
+  // Intent : at most one grant, only to a requester.   Spec: MAS §6.3, §23.3 (one descriptor per grant).
+  // How    : grant is one-hot or zero and a subset of req.    Fail: two descriptors pushed at once.
+  // Cover  : C_ARB_CONTEND
+  A_ARB_ONEHOT: assert property ($onehot0(grant) && (grant & ~req) == '0)
+    else `DMA_SVA_FAIL(("%m A_ARB_ONEHOT: grant=%b req=%b", $sampled(grant), $sampled(req)))
+  // Intent : work conserving - a request is always granted.   Spec: MAS §6.3, §7.1 step 2.
+  // How    : req != 0 implies grant != 0 (the queue decides whether the grant is accepted).
+  // Fail   : a channel can be starved by the arbiter itself.     Cover: C_ARB_CONTEND
+  A_ARB_WORK_CONSERVING: assert property (req != '0 |-> grant != '0)
+    else `DMA_SVA_FAIL(("%m A_ARB_WORK_CONSERVING: req=%b but no grant", $sampled(req)))
+
+  // Non-vacuity of the rotation check: two or more channels requesting at an accept; an accept
+  // where the winner is not the lowest requester (the pointer skipped lower channels); an accept
+  // that wraps from a high channel to a lower one.
+  C_ARB_CONTEND: cover property (accept && $countones(req) >= 2) dma_pkg::sva_hit("C_ARB_CONTEND");
+  C_ARB_PASS: cover property (accept && $countones(req) >= 2 && (grant & (grant - 1'b1) & req) != '0) dma_pkg::sva_hit("C_ARB_PASS");
+  C_ARB_WRAP: cover property (accept && $countones(req) >= 2 && grant < (1 << last_acc)) dma_pkg::sva_hit("C_ARB_WRAP");
 endmodule
 `undef DMA_SVA_FAIL

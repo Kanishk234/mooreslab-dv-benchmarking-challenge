@@ -298,6 +298,7 @@ class dma_coverage extends uvm_component;
   endfunction
 
   static function int unsigned region_of(bit [31:0] a);
+    if (a[31:6] == 26'(32'hE400_0000 >> 6)) return 3;   // one-burst write-SLVERR window
     case (a[31:24]) 8'hE0: return 1; 8'hE1: return 2; 8'hE2: return 3; 8'hE3: return 4; default: return 0; endcase
   endfunction
   // Regions that affect each direction (read regions only for R beats, write regions only for B).
@@ -330,6 +331,7 @@ class dma_coverage extends uvm_component;
       end
       if (t.outcome == OUT_WR_SLVERR || t.outcome == OUT_WR_DECERR) begin err_cg.sample(1, t.wr_err_burst, t.wr_err_out, 0); n_err++;
         if (t.wr_err_out >= 2) hit("wr_err_out2");
+        if (t.b_ok_after_err >= 1) hit("wr_err_then_okay");   // single error burst, later bursts OKAY
         if (t.wr_err_burst != 0) hit("wr_err_after_progress"); end
       if (t.outcome == OUT_RD_SLVERR || t.outcome == OUT_RD_DECERR) begin err_cg.sample(0, 0, 0, t.rd_ok_bytes); n_err++;
         if (t.rd_ok_bytes != 0) hit("rd_err_after_progress"); end

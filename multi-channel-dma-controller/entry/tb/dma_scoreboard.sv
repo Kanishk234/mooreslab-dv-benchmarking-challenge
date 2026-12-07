@@ -439,7 +439,7 @@ class dma_scoreboard extends uvm_component;
         if (e.id != t.ch) err("CHK-ID", $sformatf("%s: BID must be %0d", e.convert2string(), t.ch));
         if (e.resp != 2'b00 && !t.wr_err) begin
           t.wr_err = 1; t.wr_err_resp = e.resp; t.wr_err_burst = t.b_count; t.wr_err_out = bq.size() + 1;
-        end
+        end else if (e.resp == 2'b00 && t.wr_err) t.b_ok_after_err++;   // error was not the last response
         t.b_count++; n_out--;
       end
       default: ;
