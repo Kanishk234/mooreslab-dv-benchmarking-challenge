@@ -6,6 +6,21 @@ DUT configurations verified:
 - `ADDR_WIDTH = 32`, `DATA_WIDTH = 32` (MAS default): every requirement, every test.
 - `DATA_WIDTH = 64` (`+define+BR_DW=64`): the APB-window requirements, through TS-03/04/07/08/09/10 (`tests/dw64.list`, `tests/dw64_random.list`). Register-block requirements (REQ-CSR-*, REQ-ERR-03) are excluded because the 64-bit register layout is not specified (AMB-11). Register accesses still made by those tests are checked against the 32-bit layout applied per aligned word. These checks are live (a mismatch is a UVM_ERROR and fails the test): the 32-bit layout per aligned word is the DV interim rule for AMB-11, and the 64-bit runs pass under it.
 
+### Register map (golden values, quoted from `axi2apb_bridge_registers.xml`, MAS §9.2-§9.6)
+
+The register model `tb/br_reg_model.sv` (`br_reg_block`) is built from this table, field for field.
+
+| Offset | Register | Reset | Fields (bit offset : width, access) |
+|---|---|---|---|
+| 0x000 | ID | 0xA2B3_0001 | ID_VALUE [0:32] RO |
+| 0x004 | CTRL | 0x0000_0001 | ENABLE [0:1] RW, TO_EN [1:1] RW, RSVD0 [2:6] RO, RSVD1 [8:24] RO |
+| 0x008 | TIMEOUT | 0x0000_1000 | TO_CYCLES [0:16] RW, RSVD [16:16] RO |
+| 0x00C | STATUS | 0x0000_0000 | BUSY [0:1] RO, LAST_ERR_VALID [1:1] RO, LAST_ERR_CODE [2:2] RO, RSVD0 [4:4] RO, RSVD1 [8:24] RO |
+| 0x010 | ERR_ADDR | 0x0000_0000 | ADDR [0:32] RO |
+| 0x014 | ERR_INFO | 0x0000_0000 | IS_WRITE [0:1] RO, APB_PSLVERR [1:1] RO, DECODE_ERR [2:1] RO, TIMEOUT [3:1] RO, RSVD [4:28] RO |
+
+Offsets 0x018-0xFFF are reserved: reads return 0, writes are ignored, response OKAY (REQ-ERR-03).
+
 ## 1. Requirements
 
 | ID | Requirement | Spec |
@@ -242,7 +257,7 @@ Sampling: COV-REQ at each AXI request handshake (AXI monitor); COV-RST at each r
 | Read data corruption | CHK-RDATA (M09) |
 | Wrong STATUS error code | CHK-RDATA (M10) |
 | Wrong register reset value | CHK-RDATA / CHK-RESP (M11) |
-| Response dropped without READY | A_BVALID_HOLD (M12) |
+| Response dropped without READY | A_BVALID_HOLD; the M12 mutant is first caught by A_ACCEPT_IDLE (the next request is accepted while the dropped B is still owed) |
 | Wait states ignored | CHK-RDATA / CHK-RESP-TIMING (M13) |
 | Wrong ERR_ADDR | CHK-RDATA (M14) |
 | Timeout while disabled | CHK-TO (M15) |

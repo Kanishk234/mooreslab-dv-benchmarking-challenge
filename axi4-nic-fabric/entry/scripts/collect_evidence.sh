@@ -50,11 +50,11 @@ done
   echo "# SVA cover hits: union over build/fixed/logs/*.log (max hits per label, summed over bound instances)"
   grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[0-9]+' build/fixed/logs/*.log 2>/dev/null |
     awk '{split($3,h,"="); if (h[2] > m[$2]) m[$2] = h[2]; seen[$2] = 1}
-         END {for (k in seen) printf "%-28s max_hits=%d
-", k, m[k]}' | sort
+         END {for (k in seen) printf "%-28s max_hits=%d\n", k, m[k]}' | sort
   echo
   echo "# Declared covers never hit in any fixed-RTL log"
-  comm -23 <(grep -h -o -E '^ *A?C_[A-Za-z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Za-z0-9_]+):.*//' | sort -u)            <(grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[1-9]' build/fixed/logs/*.log 2>/dev/null | awk '{print $2}' | sort -u)
+  comm -23 <(grep -h -o -E '^ *A?C_[A-Za-z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Za-z0-9_]+):.*/\1/' | sort -u) \
+           <(grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[1-9]' build/fixed/logs/*.log 2>/dev/null | awk '{print $2}' | sort -u)
   echo
   echo "# Cover properties declared in sva/*.sv (antecedent and stall covers)"
   grep -h -o -E '^ *A?C_[A-Za-z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Za-z0-9_]+):.*/\1/' | sort -u | paste -sd' ' - | fold -s -w 280

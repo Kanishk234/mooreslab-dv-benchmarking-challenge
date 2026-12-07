@@ -1,7 +1,9 @@
 // br_reg_model.sv - UVM register model (uvm_reg) of the bridge control block, MAS §9.2-§9.6.
 //
 // Six 32-bit registers at 0x000-0x014 of the control-block region (§9.1). Access policies and
-// reset values are taken from the MAS register table:
+// reset values are taken from the MAS register table and the IP-XACT file
+// axi2apb_bridge_registers.xml (field names as in the XML; RSVD fields are left unmodelled,
+// so they read 0 and ignore writes):
 //
 //   0x000 ID        RO  0xA2B3_0001                       (§9.3)
 //   0x004 CTRL      RW  ENABLE[0] = 1, TO_EN[1] = 0       (§9.4)
@@ -19,11 +21,11 @@
 
 class br_reg_id extends uvm_reg;
   `uvm_object_utils(br_reg_id)
-  rand uvm_reg_field value;
+  rand uvm_reg_field ID_VALUE;
   function new(string name = "ID"); super.new(name, 32, UVM_NO_COVERAGE); endfunction
   virtual function void build();
-    value = uvm_reg_field::type_id::create("value");
-    value.configure(this, 32, 0, "RO", 0, 32'hA2B3_0001, 1, 0, 1);
+    ID_VALUE = uvm_reg_field::type_id::create("ID_VALUE");
+    ID_VALUE.configure(this, 32, 0, "RO", 0, 32'hA2B3_0001, 1, 0, 1);
   endfunction
 endclass
 
@@ -65,11 +67,11 @@ endclass
 
 class br_reg_err_addr extends uvm_reg;
   `uvm_object_utils(br_reg_err_addr)
-  uvm_reg_field value;
+  uvm_reg_field ADDR;
   function new(string name = "ERR_ADDR"); super.new(name, 32, UVM_NO_COVERAGE); endfunction
   virtual function void build();
-    value = uvm_reg_field::type_id::create("value");
-    value.configure(this, 32, 0, "RO", 1, 32'h0, 1, 0, 1);
+    ADDR = uvm_reg_field::type_id::create("ADDR");
+    ADDR.configure(this, 32, 0, "RO", 1, 32'h0, 1, 0, 1);
   endfunction
 endclass
 

@@ -126,7 +126,7 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M01 | BUG-001 back: READY high during reset | **killed** | br_smoke_test (A_RST_OUTPUTS) |
 | M02 | BUG-002 back: synchronous reset of the FSM | **killed** | br_reset_test (A_RST_ASYNC) |
 | M03 | BUG-003 back: ARREADY ignores pending AW/W | **killed** | br_ordering_test (A_WRITE_FIRST) |
-| M04 | BUG-004 back: PADDR keeps low bits | **killed** | br_unaligned_test (A_PADDR_ALIGNED) |
+| M04 | BUG-004 back: PADDR keeps low bits | **killed** | br_error_test (A_PADDR_ALIGNED) |
 | M05 | BUG-005 back: unaligned register decode | **killed** | br_unaligned_test ([CHK-RDATA]) |
 | M06 | RMW merge keeps the wrong byte lanes | **killed** | br_smoke_test ([CHK-APB-WDATA]) |
 | M07 | partial write sent as a full write (no RMW) | **killed** | br_smoke_test ([CHK-APB-DIR]) |
@@ -134,12 +134,13 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M09 | read data bit 0 corrupted | **killed** | br_smoke_test ([CHK-RDATA]) |
 | M10 | STATUS code for timeout wrong | **killed** | br_timeout_test ([CHK-RDATA]) |
 | M11 | CTRL.ENABLE resets to 0 | **killed** | br_smoke_test ([CHK-RDATA]) |
-| M12 | B response dropped without BREADY | **killed** | br_ordering_test (A_BVALID_HOLD) |
-| M13 | read ignores APB wait states | **killed** | br_smoke_test ([CHK-TO]) |
+| M12 | B response dropped without BREADY | **killed** | br_ordering_test (A_ACCEPT_IDLE) |
+| M13 | read ignores APB wait states | **killed** | br_smoke_test (A_ABORT_ONLY_ON_TIMEOUT) |
 | M14 | ERR_ADDR wrong on read errors | **killed** | br_error_test ([CHK-RDATA]) |
-| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_test ([CHK-TO]) |
+| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_test (A_ABORT_ONLY_ON_TIMEOUT) |
+| M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_test (A_ACCEPT_IDLE) |
 
-**Score: 15 / 15 killed.** M15 survived the first run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
+**Score: 16 / 16 killed** (local run of `bash scripts/mutate.sh`, Verilator 5.049; first failing check per mutant as printed by the script). M15 survived the first run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
 
 
 ## What is not verified locally / known limitations

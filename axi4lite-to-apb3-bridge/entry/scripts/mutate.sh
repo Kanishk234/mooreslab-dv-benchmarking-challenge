@@ -52,7 +52,9 @@ while IFS='|' read -r id file sub desc; do
   first=""
   for t in $TESTS; do
     if ! BUILD_ROOT="$WORK/$id" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$WORK/$id/$t.out" 2>&1; then
-      chk=$(grep -a -m1 -oE '[AM]_[A-Z0-9_]+:|\[CHK-[A-Z-]+\]' "$WORK/$id/sim/logs/${t}_s1.log" | tr -d ':')
+      # first failing check: an assertion (reported as <scope>.<A_|M_name> through fail()) or a
+      # scoreboard [CHK-*] error, whichever appears first in the log
+      chk=$(grep -a -m1 -oE '\.[AM]_[A-Z0-9_]+[ :]|\[CHK-[A-Z-]+\]' "$WORK/$id/sim/logs/${t}_s1.log" | tr -d ': .')
       first="$t ($chk)"; break
     fi
   done

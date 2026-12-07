@@ -52,7 +52,7 @@ class br_predictor extends uvm_object;
     to_cycles      = rm.TIMEOUT.TO_CYCLES.get_mirrored_value();
     last_err_valid = rm.STATUS.LAST_ERR_VALID.get_mirrored_value();
     last_err_code  = rm.STATUS.LAST_ERR_CODE.get_mirrored_value();
-    err_addr       = rm.ERR_ADDR.value.get_mirrored_value();
+    err_addr       = rm.ERR_ADDR.ADDR.get_mirrored_value();
     err_info       = rm.ERR_INFO.get_mirrored_value();
   endfunction
 
