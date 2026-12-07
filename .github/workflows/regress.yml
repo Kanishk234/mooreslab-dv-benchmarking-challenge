@@ -1,0 +1,128 @@
+# Parallel regression in GitHub Actions: the same stages the local pipeline runs one at a
+# time (ci/stage.sh), here one job per (sample, stage), then one evidence job per sample
+# that merges the stage outputs and runs the sample's collect_evidence.sh.
+# Toolchain = the local one: oss-cad-suite 2026-06-29 (Verilator 5.049, Icarus 12) and
+# Accellera uvm-core 2020.3.1 (fetched by common/setup_env.sh).
+# Manual only (workflow_dispatch), so no minutes are spent on pushes.
+name: regress
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: "space-separated: serial wrr bridge dma nic"
+        default: "serial wrr bridge dma nic"
+      stages:
+        description: "optional filter, e.g. 'mutate' or 'fixed baseline' (empty = all)"
+        default: ""
+
+env:
+  OSS_TAG: "2026-06-29"
+  OSS_FILE: "oss-cad-suite-linux-x64-20260629.tgz"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      stages: ${{ steps.m.outputs.stages }}
+      samples: ${{ steps.m.outputs.samples }}
+    steps:
+      - id: m
+        shell: bash
+        run: |
+          declare -A ST=( [serial]="fixed baseline mutate amb x4" [wrr]="fixed param_neg shipped mutate"
+                          [bridge]="fixed dw64 baseline mutate" [dma]="fixed shipped mutate" [nic]="fixed shipped mutate" )
+          want_st=" ${{ inputs.stages }} "; inc=(); smp=()
+          for s in ${{ inputs.samples }}; do
+            [[ -n "${ST[$s]:-}" ]] || { echo "unknown sample $s"; exit 1; }
+            smp+=("\"$s\"")
+            for t in ${ST[$s]}; do
+              [[ -z "${{ inputs.stages }}" || "$want_st" == *" $t "* ]] && inc+=("{\"sample\":\"$s\",\"stage\":\"$t\"}")
+            done
+          done
+          echo "stages={\"include\":[$(IFS=,; echo "${inc[*]}")]}" >> "$GITHUB_OUTPUT"
+          echo "samples=[$(IFS=,; echo "${smp[*]}")]" >> "$GITHUB_OUTPUT"
+
+  stage:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.stages) }}
+    name: ${{ matrix.sample }} ${{ matrix.stage }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain cache (oss-cad-suite tarball)
+        uses: actions/cache@v4
+        with:
+          path: ~/oss.tgz
+          key: oss-cad-${{ env.OSS_TAG }}
+      - name: Compiler cache (ccache, per sample)
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ matrix.sample }}-${{ matrix.stage }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ matrix.sample }}-${{ matrix.stage }}-
+            ccache-${{ matrix.sample }}-
+      - name: Install toolchain
+        shell: bash
+        run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ccache > /dev/null
+          [[ -s ~/oss.tgz ]] || curl -sSL -o ~/oss.tgz "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/${OSS_TAG}/${OSS_FILE}"
+          tar xzf ~/oss.tgz -C ~ && ~/oss-cad-suite/bin/verilator --version && ~/oss-cad-suite/bin/iverilog -V 2>&1 | head -1
+          nproc; free -g | head -2
+      - name: Run ${{ matrix.sample }} ${{ matrix.stage }}
+        shell: bash
+        env:
+          OBJCACHE: ccache
+          CCACHE_DIR: /home/runner/.ccache
+          CCACHE_MAXSIZE: 2G
+          BUILD_JOBS: "2"
+        # The baseline/shipped stages run the buggy shipped RTL and are expected to fail;
+        # the evidence job reads their outputs either way.
+        run: bash ci/stage.sh ${{ matrix.sample }} ${{ matrix.stage }}
+      - name: Upload build outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.sample }}-${{ matrix.stage }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            */entry/build/
+            !**/obj/**
+            !**/simv
+            !**/*.dat
+
+  evidence:
+    needs: [plan, stage]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: ${{ fromJSON(needs.plan.outputs.samples) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: ~/oss.tgz, key: "oss-cad-${{ env.OSS_TAG }}" }
+      - name: Install toolchain
+        run: |
+          [[ -s ~/oss.tgz ]] || curl -sSL -o ~/oss.tgz "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/${OSS_TAG}/${OSS_FILE}"
+          tar xzf ~/oss.tgz -C ~
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: build-${{ matrix.sample }}-*
+          merge-multiple: true
+          path: .
+      - name: Collect evidence
+        run: bash ci/stage.sh ${{ matrix.sample }} evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-${{ matrix.sample }}
+          retention-days: 14
+          path: |
+            */entry/results/
+            */entry/build/*.out
+            */entry/build/amb/summary.txt
