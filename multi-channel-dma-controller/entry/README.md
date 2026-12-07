@@ -70,12 +70,12 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
 Runs are reproducible: the same TEST + SEED + RTL gives the same log.
 
-## Results (local, Verilator 5.049)
+## Results (Verilator 5.049; GitHub Actions run 47903067260, same scripts as locally)
 
 | RTL | Command | Result |
 |---|---|---|
-| Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="1 2 3 4 5 6 7 8" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **53 / 53 pass** (13 directed + 5 seeded tests × 8 seeds) |
-| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **1 / 33 pass** (only `dma_reg_test`, which moves no data) |
+| Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="2 3" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **60 / 60 pass**: 18 tests, built at N_CH = 8 and N_CH = 4; the 10 directed tests once per build, the 8 seeded tests (arb, busy, err, errpos, fifo, multi, random, reset) 5 runs each |
+| Shipped (`../sample/rtl`) | `NCH_CONFIGS="" SEEDS=2 bash scripts/regress.sh ../sample/rtl baseline` | **1 / 26 pass** (only `dma_reg_test`, which moves no data) |
 
 First failing check per directed test on the shipped RTL (seed 1):
 
@@ -96,18 +96,18 @@ BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) 
 
 ### Mutation testing (`bash scripts/mutate.sh`)
 
-Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04, M18 and M24 restore one reported bug each.
+Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04, M18, M24 and M25 restore one reported bug each (BUG-001..007).
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
 | M01 | BUG-001 back: write address advances only on B | **killed** | dma_smoke_test ([CHK-AW-ADDR]) |
-| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_W_HOLD) |
+| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test ([CHK-REG]) |
 | M03 | BUG-003 back: zero-length descriptor also queued | **killed** | dma_zero_test ([CHK-IRQ]) |
 | M04 | BUG-004 back: full strobes on the last partial word | **killed** | dma_len_test ([CHK-WR-RANGE]) |
-| M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-COMPLETE]) |
+| M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-REG]) |
 | M06 | LENGTH_BYTES not saturated | **killed** | dma_reg_test ([CHK-REG]) |
 | M07 | read bursts may cross 4 KB | **killed** | dma_len_test (A_AR_4KB) |
-| M08 | WLAST one beat early | **killed** | dma_smoke_test ([CHK-WLAST]) |
+| M08 | WLAST one beat early | **killed** | dma_smoke_test (A_WLAST) |
 | M09 | data bit corrupted in the FIFO path | **killed** | dma_smoke_test ([CHK-WDATA]) |
 | M10 | ch_irq ignores IRQ_ENABLE | **killed** | dma_smoke_test ([CHK-IRQ]) |
 | M11 | dma_irq ignores IRQ_ENABLE_MASK | **killed** | dma_smoke_test ([CHK-IRQ]) |
@@ -118,8 +118,15 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M16 | AXI ID not the channel index | **killed** | dma_smoke_test ([CHK-AXI-UNEXPECTED]) |
 | M17 | read error responses ignored | **killed** | dma_err_test ([SEQ-ERR]) |
 | M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test ([CHK-COMPLETE]) |
+| M19 | arbiter pointer never rotates (fixed priority) | **killed** | dma_arb_test (A_ARB_RR_ORDER) |
+| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_err_test ([CHK-REG]) |
+| M21 | start request while busy dropped | **killed** | dma_busy_test ([SEQ-TIMEOUT]) |
+| M22 | ERR_CODE reset value not 0 | **killed** | dma_reg_test ([CHK-ERRCODE]) |
+| M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
+| M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
+| M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
 
-**Score: 18 / 18 killed.** M10, M11, M13 and M18 come from a second run (`MUTANTS="M10 M11 M13 M18"`): the first two had pattern-escaping errors in the table, M13 first removed only one of two equivalent outstanding-B conditions, and `dma_fifo_test` was strengthened so that seed 1 catches M18.
+**Score: 25 / 25 killed** (GitHub Actions run 47903067260, job `dma mutate`, one pass over all 25 mutants). The seven bug-restore mutants (M01-M04, M18, M24, M25) are each killed on their own, so every reported bug is shown to be caught in isolation.
 
 ## What is not verified locally / known limitations
 

@@ -1,0 +1,409 @@
+# FCOV lines (sample counts and local percentages) per fixed-RTL log
+## dma_4k_test_s1
+FCOV dma_arb_cg     samples=8 pct=15.4
+FCOV dma_burst_cg   samples=766 pct=87.5
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=8 pct=50.0
+FCOV dma_irqpin_cg  samples=8 pct=61.1
+FCOV dma_reg_cg     samples=602 pct=55.4
+FCOV dma_resp_cg    samples=3008 pct=43.2
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=2399 pct=69.7
+FCOV dma_xfer_cg    samples=8 pct=20.9
+FCOV]    10
+## dma_arb_test_s1
+FCOV dma_arb_cg     samples=17 pct=65.4
+FCOV dma_burst_cg   samples=1464 pct=85.9
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=17 pct=54.2
+FCOV dma_irqpin_cg  samples=17 pct=66.7
+FCOV dma_reg_cg     samples=2065 pct=56.5
+FCOV dma_resp_cg    samples=5695 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4520 pct=69.7
+FCOV dma_xfer_cg    samples=17 pct=20.3
+FCOV]    10
+## dma_arb_test_s2
+FCOV dma_arb_cg     samples=17 pct=65.4
+FCOV dma_burst_cg   samples=1419 pct=85.9
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=17 pct=54.2
+FCOV dma_irqpin_cg  samples=17 pct=66.7
+FCOV dma_reg_cg     samples=2067 pct=56.5
+FCOV dma_resp_cg    samples=5634 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4503 pct=72.7
+FCOV dma_xfer_cg    samples=17 pct=20.3
+FCOV]    10
+## dma_arb_test_s3
+FCOV dma_arb_cg     samples=17 pct=65.4
+FCOV dma_burst_cg   samples=1409 pct=82.8
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=17 pct=54.2
+FCOV dma_irqpin_cg  samples=17 pct=66.7
+FCOV dma_reg_cg     samples=2080 pct=56.5
+FCOV dma_resp_cg    samples=5607 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4483 pct=69.7
+FCOV dma_xfer_cg    samples=17 pct=20.3
+FCOV]    10
+## dma_busy_test_s1
+FCOV dma_arb_cg     samples=12 pct=23.1
+FCOV dma_burst_cg   samples=1393 pct=82.8
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=12 pct=45.8
+FCOV dma_irqpin_cg  samples=12 pct=55.6
+FCOV dma_reg_cg     samples=1116 pct=59.8
+FCOV dma_resp_cg    samples=5672 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4569 pct=90.9
+FCOV dma_xfer_cg    samples=12 pct=24.2
+FCOV]    10
+## dma_busy_test_s2
+FCOV dma_arb_cg     samples=12 pct=23.1
+FCOV dma_burst_cg   samples=1509 pct=87.5
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=12 pct=45.8
+FCOV dma_irqpin_cg  samples=12 pct=55.6
+FCOV dma_reg_cg     samples=1147 pct=59.8
+FCOV dma_resp_cg    samples=5897 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4687 pct=87.9
+FCOV dma_xfer_cg    samples=12 pct=23.6
+FCOV]    10
+## dma_busy_test_s3
+FCOV dma_arb_cg     samples=12 pct=23.1
+FCOV dma_burst_cg   samples=1427 pct=87.5
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=12 pct=45.8
+FCOV dma_irqpin_cg  samples=12 pct=55.6
+FCOV dma_reg_cg     samples=1122 pct=59.8
+FCOV dma_resp_cg    samples=5691 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4554 pct=81.8
+FCOV dma_xfer_cg    samples=12 pct=22.5
+FCOV]    10
+## dma_err_test_s1
+FCOV dma_arb_cg     samples=32 pct=57.7
+FCOV dma_burst_cg   samples=436 pct=85.9
+FCOV dma_err_cg     samples=13 pct=36.4
+FCOV dma_irq_cg     samples=32 pct=62.5
+FCOV dma_irqpin_cg  samples=32 pct=66.7
+FCOV dma_reg_cg     samples=612 pct=57.6
+FCOV dma_resp_cg    samples=1414 pct=95.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=1057 pct=84.8
+FCOV dma_xfer_cg    samples=32 pct=35.2
+FCOV]    10
+## dma_err_test_s2
+FCOV dma_arb_cg     samples=32 pct=57.7
+FCOV dma_burst_cg   samples=462 pct=87.5
+FCOV dma_err_cg     samples=13 pct=36.4
+FCOV dma_irq_cg     samples=32 pct=62.5
+FCOV dma_irqpin_cg  samples=32 pct=66.7
+FCOV dma_reg_cg     samples=661 pct=57.6
+FCOV dma_resp_cg    samples=1492 pct=95.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=1111 pct=87.9
+FCOV dma_xfer_cg    samples=32 pct=34.6
+FCOV]    10
+## dma_err_test_s3
+FCOV dma_arb_cg     samples=32 pct=53.8
+FCOV dma_burst_cg   samples=372 pct=84.4
+FCOV dma_err_cg     samples=13 pct=27.3
+FCOV dma_irq_cg     samples=32 pct=62.5
+FCOV dma_irqpin_cg  samples=32 pct=66.7
+FCOV dma_reg_cg     samples=540 pct=57.6
+FCOV dma_resp_cg    samples=1159 pct=95.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=853 pct=87.9
+FCOV dma_xfer_cg    samples=32 pct=33.5
+FCOV]    10
+## dma_errpos_test_s1
+FCOV dma_arb_cg     samples=24 pct=15.4
+FCOV dma_burst_cg   samples=503 pct=92.2
+FCOV dma_err_cg     samples=12 pct=40.9
+FCOV dma_irq_cg     samples=24 pct=75.0
+FCOV dma_irqpin_cg  samples=18 pct=66.7
+FCOV dma_reg_cg     samples=547 pct=58.7
+FCOV dma_resp_cg    samples=1735 pct=77.3
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=1329 pct=69.7
+FCOV dma_xfer_cg    samples=24 pct=30.2
+FCOV]    10
+## dma_errpos_test_s2
+FCOV dma_arb_cg     samples=24 pct=15.4
+FCOV dma_burst_cg   samples=550 pct=92.2
+FCOV dma_err_cg     samples=12 pct=45.5
+FCOV dma_irq_cg     samples=24 pct=75.0
+FCOV dma_irqpin_cg  samples=18 pct=66.7
+FCOV dma_reg_cg     samples=583 pct=58.7
+FCOV dma_resp_cg    samples=1942 pct=77.3
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=1496 pct=69.7
+FCOV dma_xfer_cg    samples=24 pct=27.5
+FCOV]    10
+## dma_errpos_test_s3
+FCOV dma_arb_cg     samples=24 pct=15.4
+FCOV dma_burst_cg   samples=542 pct=93.8
+FCOV dma_err_cg     samples=12 pct=40.9
+FCOV dma_irq_cg     samples=24 pct=75.0
+FCOV dma_irqpin_cg  samples=18 pct=66.7
+FCOV dma_reg_cg     samples=570 pct=58.7
+FCOV dma_resp_cg    samples=1916 pct=77.3
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=1479 pct=66.7
+FCOV dma_xfer_cg    samples=24 pct=27.5
+FCOV]    10
+## dma_fifo_test_s1
+FCOV dma_arb_cg     samples=24 pct=15.4
+FCOV dma_burst_cg   samples=2494 pct=78.1
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=24 pct=54.2
+FCOV dma_irqpin_cg  samples=24 pct=66.7
+FCOV dma_reg_cg     samples=14740 pct=56.5
+FCOV dma_resp_cg    samples=20619 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=19355 pct=90.9
+FCOV dma_xfer_cg    samples=24 pct=25.8
+FCOV]    10
+## dma_fifo_test_s2
+FCOV dma_arb_cg     samples=24 pct=15.4
+FCOV dma_burst_cg   samples=2399 pct=76.6
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=24 pct=54.2
+FCOV dma_irqpin_cg  samples=24 pct=66.7
+FCOV dma_reg_cg     samples=14172 pct=56.5
+FCOV dma_resp_cg    samples=19838 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=18619 pct=90.9
+FCOV dma_xfer_cg    samples=24 pct=24.2
+FCOV]    10
+## dma_fifo_test_s3
+FCOV dma_arb_cg     samples=24 pct=15.4
+FCOV dma_burst_cg   samples=2767 pct=75.0
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=24 pct=54.2
+FCOV dma_irqpin_cg  samples=24 pct=66.7
+FCOV dma_reg_cg     samples=16226 pct=56.5
+FCOV dma_resp_cg    samples=22920 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=21517 pct=90.9
+FCOV dma_xfer_cg    samples=24 pct=25.3
+FCOV]    10
+## dma_glitch_test_s1
+FCOV dma_arb_cg     samples=24 pct=57.7
+FCOV dma_burst_cg   samples=841 pct=85.9
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=24 pct=54.2
+FCOV dma_irqpin_cg  samples=24 pct=66.7
+FCOV dma_reg_cg     samples=1323 pct=59.8
+FCOV dma_resp_cg    samples=3124 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=2447 pct=90.9
+FCOV dma_xfer_cg    samples=24 pct=20.9
+FCOV]    10
+## dma_irq_test_s1
+FCOV dma_arb_cg     samples=16 pct=46.2
+FCOV dma_burst_cg   samples=105 pct=68.8
+FCOV dma_err_cg     samples=4 pct=4.5
+FCOV dma_irq_cg     samples=16 pct=100.0
+FCOV dma_irqpin_cg  samples=12 pct=83.3
+FCOV dma_reg_cg     samples=123 pct=63.0
+FCOV dma_resp_cg    samples=263 pct=61.4
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=181 pct=66.7
+FCOV dma_xfer_cg    samples=16 pct=22.5
+FCOV]    10
+## dma_len_test_s1
+FCOV dma_arb_cg     samples=26 pct=15.4
+FCOV dma_burst_cg   samples=1467 pct=90.6
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=26 pct=54.2
+FCOV dma_irqpin_cg  samples=26 pct=66.7
+FCOV dma_reg_cg     samples=1270 pct=56.5
+FCOV dma_resp_cg    samples=5770 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4607 pct=87.9
+FCOV dma_xfer_cg    samples=26 pct=34.6
+FCOV]    10
+## dma_max_test_s1
+FCOV dma_arb_cg     samples=2 pct=15.4
+FCOV dma_burst_cg   samples=32774 pct=68.8
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=2 pct=25.0
+FCOV dma_irqpin_cg  samples=2 pct=27.8
+FCOV dma_reg_cg     samples=17 pct=54.3
+FCOV dma_resp_cg    samples=278534 pct=43.2
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=262145 pct=42.4
+FCOV dma_xfer_cg    samples=2 pct=14.8
+FCOV]    10
+## dma_multi_test_s1
+FCOV dma_arb_cg     samples=32 pct=57.7
+FCOV dma_burst_cg   samples=968 pct=90.6
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=32 pct=66.7
+FCOV dma_irqpin_cg  samples=20 pct=61.1
+FCOV dma_reg_cg     samples=1654 pct=56.5
+FCOV dma_resp_cg    samples=3507 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=2722 pct=87.9
+FCOV dma_xfer_cg    samples=32 pct=26.9
+FCOV]    10
+## dma_multi_test_s2
+FCOV dma_arb_cg     samples=32 pct=57.7
+FCOV dma_burst_cg   samples=823 pct=92.2
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=32 pct=66.7
+FCOV dma_irqpin_cg  samples=20 pct=66.7
+FCOV dma_reg_cg     samples=1402 pct=56.5
+FCOV dma_resp_cg    samples=2940 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=2279 pct=90.9
+FCOV dma_xfer_cg    samples=32 pct=27.5
+FCOV]    10
+## dma_multi_test_s3
+FCOV dma_arb_cg     samples=32 pct=57.7
+FCOV dma_burst_cg   samples=799 pct=92.2
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=32 pct=66.7
+FCOV dma_irqpin_cg  samples=22 pct=66.7
+FCOV dma_reg_cg     samples=1483 pct=56.5
+FCOV dma_resp_cg    samples=2989 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=2355 pct=87.9
+FCOV dma_xfer_cg    samples=32 pct=30.8
+FCOV]    10
+## dma_outs_test_s1
+FCOV dma_arb_cg     samples=6 pct=15.4
+FCOV dma_burst_cg   samples=400 pct=71.9
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=6 pct=45.8
+FCOV dma_irqpin_cg  samples=6 pct=55.6
+FCOV dma_reg_cg     samples=272 pct=53.3
+FCOV dma_resp_cg    samples=750 pct=43.2
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=380 pct=36.4
+FCOV dma_xfer_cg    samples=6 pct=13.7
+FCOV]    10
+## dma_random_test_s1
+FCOV dma_arb_cg     samples=40 pct=69.2
+FCOV dma_burst_cg   samples=6266 pct=87.5
+FCOV dma_err_cg     samples=9 pct=36.4
+FCOV dma_irq_cg     samples=44 pct=100.0
+FCOV dma_irqpin_cg  samples=28 pct=83.3
+FCOV dma_reg_cg     samples=4095 pct=65.2
+FCOV dma_resp_cg    samples=17556 pct=88.6
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=12071 pct=81.8
+FCOV dma_xfer_cg    samples=44 pct=55.5
+FCOV]    10
+## dma_random_test_s2
+FCOV dma_arb_cg     samples=42 pct=73.1
+FCOV dma_burst_cg   samples=2473 pct=89.1
+FCOV dma_err_cg     samples=12 pct=27.3
+FCOV dma_irq_cg     samples=45 pct=100.0
+FCOV dma_irqpin_cg  samples=26 pct=83.3
+FCOV dma_reg_cg     samples=3019 pct=68.5
+FCOV dma_resp_cg    samples=6758 pct=93.2
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=4601 pct=90.9
+FCOV dma_xfer_cg    samples=45 pct=55.5
+FCOV]    10
+## dma_random_test_s3
+FCOV dma_arb_cg     samples=48 pct=76.9
+FCOV dma_burst_cg   samples=868 pct=92.2
+FCOV dma_err_cg     samples=19 pct=27.3
+FCOV dma_irq_cg     samples=55 pct=100.0
+FCOV dma_irqpin_cg  samples=28 pct=83.3
+FCOV dma_reg_cg     samples=2349 pct=68.5
+FCOV dma_resp_cg    samples=6253 pct=95.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=5777 pct=84.8
+FCOV dma_xfer_cg    samples=55 pct=61.0
+FCOV]    10
+## dma_reg_test_s1
+FCOV dma_arb_cg     samples=0 pct=0.0
+FCOV dma_burst_cg   samples=0 pct=0.0
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=0 pct=0.0
+FCOV dma_irqpin_cg  samples=0 pct=0.0
+FCOV dma_reg_cg     samples=519 pct=77.2
+FCOV dma_resp_cg    samples=0 pct=0.0
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=0 pct=0.0
+FCOV dma_xfer_cg    samples=0 pct=0.0
+FCOV]    10
+## dma_reset_test_s1
+FCOV dma_arb_cg     samples=20 pct=57.7
+FCOV dma_burst_cg   samples=454 pct=84.4
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=20 pct=41.7
+FCOV dma_irqpin_cg  samples=20 pct=50.0
+FCOV dma_reg_cg     samples=727 pct=66.3
+FCOV dma_resp_cg    samples=1504 pct=45.5
+FCOV dma_rst_cg     samples=9 pct=41.9
+FCOV dma_wbeat_cg   samples=1127 pct=84.8
+FCOV dma_xfer_cg    samples=20 pct=22.5
+FCOV]    10
+## dma_reset_test_s2
+FCOV dma_arb_cg     samples=20 pct=50.0
+FCOV dma_burst_cg   samples=396 pct=87.5
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=20 pct=41.7
+FCOV dma_irqpin_cg  samples=20 pct=50.0
+FCOV dma_reg_cg     samples=673 pct=66.3
+FCOV dma_resp_cg    samples=1271 pct=45.5
+FCOV dma_rst_cg     samples=9 pct=37.2
+FCOV dma_wbeat_cg   samples=943 pct=90.9
+FCOV dma_xfer_cg    samples=20 pct=25.8
+FCOV]    10
+## dma_reset_test_s3
+FCOV dma_arb_cg     samples=20 pct=53.8
+FCOV dma_burst_cg   samples=482 pct=85.9
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=20 pct=41.7
+FCOV dma_irqpin_cg  samples=20 pct=50.0
+FCOV dma_reg_cg     samples=723 pct=66.3
+FCOV dma_resp_cg    samples=1634 pct=45.5
+FCOV dma_rst_cg     samples=9 pct=41.9
+FCOV dma_wbeat_cg   samples=1230 pct=87.9
+FCOV dma_xfer_cg    samples=20 pct=22.5
+FCOV]    10
+## dma_smoke_test_s1
+FCOV dma_arb_cg     samples=2 pct=15.4
+FCOV dma_burst_cg   samples=13 pct=54.7
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=2 pct=45.8
+FCOV dma_irqpin_cg  samples=1 pct=27.8
+FCOV dma_reg_cg     samples=25 pct=55.4
+FCOV dma_resp_cg    samples=32 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=21 pct=60.6
+FCOV dma_xfer_cg    samples=2 pct=12.6
+FCOV]    10
+## dma_sync_test_s1
+FCOV dma_arb_cg     samples=17 pct=46.2
+FCOV dma_burst_cg   samples=114 pct=73.4
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=17 pct=54.2
+FCOV dma_irqpin_cg  samples=17 pct=66.7
+FCOV dma_reg_cg     samples=254 pct=70.7
+FCOV dma_resp_cg    samples=336 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=247 pct=63.6
+FCOV dma_xfer_cg    samples=17 pct=26.9
+FCOV]    10
+## dma_zero_test_s1
+FCOV dma_arb_cg     samples=4 pct=15.4
+FCOV dma_burst_cg   samples=19 pct=48.4
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=8 pct=45.8
+FCOV dma_irqpin_cg  samples=8 pct=44.4
+FCOV dma_reg_cg     samples=81 pct=59.8
+FCOV dma_resp_cg    samples=47 pct=45.5
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_wbeat_cg   samples=32 pct=57.6
+FCOV dma_xfer_cg    samples=8 pct=17.0
+FCOV]    10

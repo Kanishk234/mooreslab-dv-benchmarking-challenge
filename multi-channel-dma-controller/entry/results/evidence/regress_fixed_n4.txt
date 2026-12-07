@@ -1,0 +1,13 @@
+# scripts/regress.sh, tag 'fixed_n4': per-run verdicts (copied from the regression output)
+PASS  dma_smoke_test seed=1 [fixed_n4]
+PASS  dma_reg_test seed=1 [fixed_n4]
+PASS  dma_len_test seed=1 [fixed_n4]
+PASS  dma_4k_test seed=1 [fixed_n4]
+PASS  dma_reset_test seed=1 [fixed_n4]
+
+# Final TEST line of every UVM log (build/fixed_n4/logs/*.log)
+dma_4k_test_s1: dma_4k_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_len_test_s1: dma_len_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_reg_test_s1: dma_reg_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_reset_test_s1: dma_reset_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_smoke_test_s1: dma_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)

@@ -1,0 +1,41 @@
+# SVA cover hits: union over build/fixed/logs/*.log (max hits per label)
+C_APB_ACCESS                 max_hits=16226
+C_APB_B2B                    max_hits=2092
+C_APB_B2B_WR_RD              max_hits=61
+C_APB_DONE                   max_hits=16226
+C_APB_RD                     max_hits=16105
+C_APB_RST_HELD               max_hits=14
+C_APB_RST_IN_ACCESS          max_hits=3
+C_APB_SETUP                  max_hits=16226
+C_APB_STATUS_RD              max_hits=16105
+C_APB_WR                     max_hits=279
+C_ARB_CONTEND                max_hits=14
+C_ARB_WRAP                   max_hits=3
+C_AR_16                      max_hits=16384
+C_AR_4K_END                  max_hits=256
+C_AR_HS                      max_hits=16385
+C_AR_STALL                   max_hits=163
+C_AW_16                      max_hits=16380
+C_AW_4K_END                  max_hits=256
+C_AW_HS                      max_hits=16389
+C_AW_STALL                   max_hits=908
+C_AW_WHILE_B                 max_hits=8091
+C_B_ERR                      max_hits=105
+C_B_ERR_OUT2                 max_hits=96
+C_B_HS                       max_hits=16389
+C_DMA_IRQ                    max_hits=36
+C_RST_EXIT                   max_hits=9
+C_RST_HELD                   max_hits=14
+C_R_ERR                      max_hits=242
+C_R_ERR_MID                  max_hits=226
+C_R_HS                       max_hits=262145
+C_SAME_ID                    max_hits=16379
+C_WLAST_HS                   max_hits=16389
+C_WR_OUT_3                   max_hits=1437
+C_W_HS                       max_hits=262145
+C_W_MULTI                    max_hits=16387
+C_W_STALL                    max_hits=120362
+
+# Cover properties declared in sva/*.sv
+C_APB_ACCESS C_APB_B2B C_APB_B2B_WR_RD C_APB_DONE C_APB_RD C_APB_RST_HELD C_APB_RST_IN_ACCESS C_APB_SETUP C_APB_STATUS_RD C_APB_WR C_ARB_CONTEND C_ARB_PASS C_ARB_WRAP C_AR_16 C_AR_4K_END C_AR_HS C_AR_STALL C_AW_16 C_AW_4K_END C_AW_HS C_AW_STALL C_AW_WHILE_B C_B_ERR C_B_ERR_OUT2 
+C_B_HS C_B_STALL C_DMA_IRQ C_MULTI_IRQ C_RREADY_LOW C_RST_EXIT C_RST_HELD C_R_ERR C_R_ERR_MID C_R_HS C_SAME_ID C_WLAST_HS C_WR_OUT_3 C_W_HS C_W_MULTI C_W_OWED C_W_STALL
