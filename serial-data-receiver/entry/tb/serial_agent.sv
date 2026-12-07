@@ -141,7 +141,10 @@ class serial_in_monitor extends uvm_monitor;
   endtask
 
   function void frame(serial_line_item li);
-    if (li.reset) begin
+    // An X/Z reset (4-state simulators) is treated as a reset: no frame is built on a cycle
+    // whose reset state is unknown. The predictor (CHK-SB-XIN) and the output monitor apply
+    // the same rule, so all three resynchronise identically after such a cycle.
+    if (li.reset !== 1'b0) begin
       if (!in_rst) begin
         // First reset sample: record where reset hit (REQ-RST-02 coverage). A frame that
         // already completed with a bad stop bit and is only waiting out its line break is
@@ -261,7 +264,9 @@ class serial_out_monitor extends uvm_monitor;
       // A reset sampled at this edge restarts the spacing count for the next done. It is
       // applied after the done above, which was registered before the reset took effect
       // (same rule as the predictor: the done of this cycle keeps its spacing).
-      if (vif.mon_cb.reset) seen_done = 0;
+      // An X/Z reset restarts it as well, matching the predictor, which clears have_last on
+      // any unknown input (CHK-SB-XIN), so both sides keep the same spacing reference.
+      if (vif.mon_cb.reset !== 1'b0) seen_done = 0;
     end
   endtask
 endclass

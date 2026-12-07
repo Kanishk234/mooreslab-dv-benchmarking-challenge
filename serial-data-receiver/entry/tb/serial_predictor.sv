@@ -41,6 +41,7 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   bit          ones_odd;
   int unsigned last_exp_cycle;
   bit          have_last;
+  bit          seen_known_rst;   // a reset sampled as 1 (not X) has happened
 
   // statistics, printed in report_phase (PRED line)
   int unsigned n_frames_valid, n_parity_err, n_stop_err, n_resets, n_wait_exits;
@@ -54,12 +55,18 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
     // CHK-SB-XIN (REQ-RST-01, MAS §10): the model is only defined for 0/1 inputs. An X/Z
     // on reset or on the line (4-state simulators; Verilator is 2-state) is reported, and
     // the model treats the cycle as a reset, so no prediction is built on an unknown bit.
+    // Reset-aware like the A_KNOWN_* assertions: before the first reset sampled as 1, X is
+    // ordinary power-up (the SER_LATE_RST flow holds reset at X for 5 edges on purpose), so
+    // it resets the model without an error. The input framer and the output monitor apply
+    // the same "X/Z reset = reset" rule, so all three resynchronise identically.
     if ($isunknown({t.reset, t.in})) begin
-      `uvm_error("CHK-SB-XIN", $sformatf("cycle %0d: reset=%b in=%b, the spec model needs known inputs",
-                                         t.cycle, t.reset, t.in))
+      if (seen_known_rst)
+        `uvm_error("CHK-SB-XIN", $sformatf("cycle %0d: reset=%b in=%b, the spec model needs known inputs",
+                                           t.cycle, t.reset, t.in))
       st = P_IDLE; have_last = 0;
       return;
     end
+    if (t.reset) seen_known_rst = 1;
     if (t.reset) begin
       // REQ-RST-01/02: sync reset returns to IDLE, an in-flight frame is discarded.
       if (st != P_IDLE) n_resets++;

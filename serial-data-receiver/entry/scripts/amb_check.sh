@@ -23,7 +23,19 @@
 #                                                   the diagram reading (e.g. WC_WAIT_EXIT after a
 #                                                   parity error); those are reported separately.
 #
-#   scripts/amb_check.sh            exit 0 when all four outcomes are as expected
+# AMB-05 (out_byte between done pulses) is checked in the same script, so the alternative
+# reading is exercised on every run of it rather than only when someone asks for it:
+#   E  fixed RTL,              +AMB05_HOLD          A_OUT_STABLE enabled ($changed(out_byte)
+#                                                   |-> done). Expected: every test fails, and
+#                                                   A_OUT_STABLE is the ONLY check that fires,
+#                                                   i.e. the RTL (out_byte doubles as the shift
+#                                                   register) differs from the hold reading in
+#                                                   exactly that one property. The default reading
+#                                                   (§17 hatches out_byte outside done) is what
+#                                                   run A signs off; dut_bugs/OBS-001 records the
+#                                                   finding that applies if the owner rules "hold".
+#
+#   scripts/amb_check.sh            exit 0 when all five outcomes are as expected
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="${BUILD_ROOT:-$ENTRY/build}/amb"
@@ -50,6 +62,7 @@ read -r pa fa la <<< "$(run_set A fix "")"
 read -r pb fb lb <<< "$(run_set B fix "+AMB04_IDLE +AMB04_ACK")"
 read -r pc fc lc <<< "$(run_set C m11 "")"
 read -r pd fd ld <<< "$(run_set D m11 "+AMB04_IDLE +AMB04_ACK")"
+read -r pe fe le <<< "$(run_set E fix "+AMB05_HOLD")"
 # Split D's failures into checker failures and required-cover-gate-only failures.
 chk_fail=""; cov_only=""
 for t in $ld; do
@@ -58,14 +71,25 @@ for t in $ld; do
   if [[ $n_chk -gt 0 ]]; then chk_fail+="$t "; else
     cov_only+="$t($(grep -a -o 'required cover [A-Z0-9_]*' "$L" | awk '{print $3}' | paste -sd, -)) "; fi
 done
+# E: which checks fired? Anything other than A_OUT_STABLE is unexpected.
+e_other=""; e_hits=0
+for t in $TESTS; do
+  L="$ROOT/E/fix/logs/${t}_s1.log"
+  e_hits=$((e_hits + $(grep -a -c 'A_OUT_STABLE' "$L")))
+  n_oth=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[|%Error' "$L" | grep -v -E 'A_OUT_STABLE|CHK-COVER-REQ|Verilog \$stop|UVM_ERROR :' | wc -l)
+  [[ $n_oth -gt 0 ]] && e_other+="$t "
+done
 echo "A fixed RTL, MAS diagram reading      : $pa pass, $fa fail ${la}"
 echo "B fixed RTL, +AMB04_IDLE              : $pb pass, $fb fail ${lb}"
 echo "C fixed RTL + BUG-002, diagram reading: $pc pass, $fc fail ${lc}"
 echo "D fixed RTL + BUG-002, +AMB04_IDLE    : $pd pass, $fd fail; checker failures: ${chk_fail:-none}; required-cover gate only: ${cov_only:-none}"
+echo "E fixed RTL, +AMB05_HOLD (hold reading): $pe pass, $fe fail; A_OUT_STABLE lines: $e_hits; other checks firing: ${e_other:-none}"
 ok=1
 [[ $fa -eq 0 ]] || ok=0
+[[ $fe -gt 0 && $e_hits -gt 0 && -z "$e_other" ]] || ok=0
 [[ $fb -gt 0 ]] || ok=0
 [[ $fc -gt 0 ]] || ok=0
 [[ -z "$chk_fail" ]] || ok=0
-if [[ $ok -eq 1 ]]; then echo "AMB-04 CHECK: as expected (BUG-002 is exactly the AMB-04 arc; the tests distinguish the readings)"; exit 0; fi
-echo "AMB-04 CHECK: UNEXPECTED outcome"; exit 1
+if [[ $ok -eq 1 ]]; then echo "AMB-04 CHECK: as expected (BUG-002 is exactly the AMB-04 arc; the tests distinguish the readings)"
+  echo "AMB-05 CHECK: as expected (the RTL differs from the hold reading only in A_OUT_STABLE; see dut_bugs/OBS-001)"; exit 0; fi
+echo "AMB CHECK: UNEXPECTED outcome"; exit 1

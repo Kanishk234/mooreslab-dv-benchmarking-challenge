@@ -185,7 +185,9 @@ class serial_reset_seq extends serial_base_seq;
 endclass
 
 // TS-08 arbitrary line activity: the predictor and DUT must agree on any input,
-// including glitches, short lows and stuck-low lines (REQ-FRM-01, REQ-ERR-04).
+// including glitches, short lows and stuck-low lines (REQ-FRM-01, REQ-ERR-04), and resets
+// that land in the middle of that noise or cut a frame (REQ-RST-01/02), with the line
+// either high or low while reset is held.
 class serial_line_noise_seq extends serial_base_seq;
   `uvm_object_utils(serial_line_noise_seq)
   int unsigned n_items = 200;
@@ -194,13 +196,19 @@ class serial_line_noise_seq extends serial_base_seq;
     repeat (n_items) begin
       serial_item   it = serial_item::type_id::create("it");
       serial_kind_e k_kind;
+      int           r_bit;
       randcase
         5: k_kind = SER_RAW;     // arbitrary bit patterns: glitches, short lows, partial frames
         3: k_kind = SER_FRAME;   // well-formed frames (random errors) between the noise
         2: k_kind = SER_IDLE;    // idle-high or stuck-low periods
+        1: k_kind = SER_RESET;   // reset between noise items, line level random during reset
+      endcase
+      randcase                   // 1 frame in 6 is cut by a reset at bit 0..10
+        5: r_bit = -1;
+        1: r_bit = $urandom_range(0, 10);
       endcase
       start_item(it);
-      if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; })
+      if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; reset_at_bit == r_bit; })
         `uvm_fatal("RAND", "randomize failed")
       finish_item(it);
     end

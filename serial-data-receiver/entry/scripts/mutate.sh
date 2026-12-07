@@ -10,7 +10,7 @@ set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="$ENTRY/dut_bugs/fixed_rtl"
 ROOT="${BUILD_ROOT:-$ENTRY/build}/mutants"
-TESTS="serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test"
+TESTS="serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test serial_all_data_test serial_b2b_test serial_line_noise_test"
 
 declare -A DESC SED
 DESC[M1]="parity sense inverted (even parity accepted)";  SED[M1]="s/if (in == 1'b1 \&\& odd_parity == 1'b1) begin/if (in == 1'b1 \&\& odd_parity == 1'b0) begin/"

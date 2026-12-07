@@ -101,7 +101,11 @@ class serial_scoreboard extends uvm_component;
         n_match++;
         `uvm_info("CHK-SB-MATCH", a.convert2string(), UVM_HIGH)
       end
-      // Cadence: both sides count spacing from the previous done and restart it at reset.
+      // CHK-SB-SPACING (secondary diagnostic). The exact-cycle compare above already fails any
+      // done on the wrong cycle, so a spacing error normally appears together with a timing
+      // error. It is kept because it names the symptom directly (done-to-done cadence, MAS
+      // §12.1 / AMB-02) and stays meaningful when the absolute cycle of one done is off but the
+      // cadence afterwards is right. Both sides count from the previous done and restart at reset.
       if (e.spacing != a.spacing) begin
         n_spacing_err++;
         `uvm_error("CHK-SB-SPACING", $sformatf("done@%0d spacing=%0d cycles, spec model expects %0d",

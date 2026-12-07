@@ -184,6 +184,9 @@ module serial_if_sva (
   C_RST_SEEN:            cover property (@(posedge clk) reset ##1 !reset)                      `SER_SVA_HIT("C_RST_SEEN")
   C_DONE:                cover property (@(posedge clk) disable iff (reset) done)              `SER_SVA_HIT("C_DONE")
   C_DONE_B2B:            cover property (@(posedge clk) disable iff (reset) done ##11 done)    `SER_SVA_HIT("C_DONE_B2B")
+  // C_OUT_CHANGED: antecedent of A_OUT_STABLE (out_byte changes after reset). It is hit in
+  // every run whether or not +AMB05_HOLD is set; amb_check.sh case E runs the assertion.
+  C_OUT_CHANGED:         cover property (@(posedge clk) disable iff (reset || !seen_rst) $changed(out_byte)) `SER_SVA_HIT("C_OUT_CHANGED")
   C_DONE_SOON_AFTER_RST: cover property (@(posedge clk) disable iff (reset) done && since_rst <= 12) `SER_SVA_HIT("C_DONE_SOON_AFTER_RST")
   C_RST_MID_FRAME:       cover property (@(posedge clk) reset && t_st inside {T_DATA, T_PARITY, T_STOP}) `SER_SVA_HIT("C_RST_MID_FRAME")
   C_RST_IN_WAIT:         cover property (@(posedge clk) reset && t_st == T_WAIT)               `SER_SVA_HIT("C_RST_IN_WAIT")

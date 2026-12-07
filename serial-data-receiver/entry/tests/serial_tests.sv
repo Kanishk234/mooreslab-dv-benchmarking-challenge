@@ -38,6 +38,10 @@ package serial_test_pkg;
       configure_covers();
       uvm_config_db#(serial_env_cfg)::set(this, "env", "cfg", cfg);
       env = serial_env::type_id::create("env", this);
+      // +SB_ONLY (scripts/mutate.sh only): every SVA failure and every coverage illegal bin is
+      // muted, so only the scoreboard can fail the run. Never a sign-off run: say so loudly.
+      if (serial_sva_pkg::sb_only)
+        `uvm_warning("SB-ONLY", "+SB_ONLY: ALL SVA FAILURES AND COVERAGE ILLEGAL BINS ARE MUTED (scoreboard-only mutation study). NOT A SIGN-OFF RUN.")
     endfunction
 
     task run_phase(uvm_phase phase);
@@ -66,8 +70,10 @@ package serial_test_pkg;
       foreach (serial_sva_pkg::fail_by_name[nm])
         `uvm_info("SVA-FAIL", $sformatf("SVA-FAIL %s count=%0d", nm, serial_sva_pkg::fail_by_name[nm]), UVM_NONE)
       failed = (n_uvm != 0) || (n_sva != 0);
-      `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d, sva failures=%0d, bytes checked=%0d)",
-                get_type_name(), failed ? "TEST FAILED" : "TEST PASSED", n_uvm, n_sva, env.sb.n_match), UVM_NONE)
+      `uvm_info("TEST", $sformatf("%s: %s%s (uvm errors=%0d, sva failures=%0d, bytes checked=%0d)",
+                get_type_name(), failed ? "TEST FAILED" : "TEST PASSED",
+                serial_sva_pkg::sb_only ? " [SB_ONLY: SVA muted, not a sign-off run]" : "",
+                n_uvm, n_sva, env.sb.n_match), UVM_NONE)
     endfunction
 
     function void final_phase(uvm_phase phase);

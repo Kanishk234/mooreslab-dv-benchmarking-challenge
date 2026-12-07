@@ -28,6 +28,8 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
+| `dut_bugs/OBS-001_*.md` | Conditional finding (not a bug under the AMB-05 decision): `out_byte` is not held between `done` pulses; becomes a bug only if the MAS owner rules "hold" |
+| `scripts/check_docs.sh` | Traceability lint: every check, assertion, cover and coverpoint named in the documents exists in the source |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL. It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
 
@@ -65,7 +67,8 @@ bash scripts/run.sh serial_random_test 42 baseline +N_ITEMS=5000   # longer rand
 bash scripts/mutate.sh                            # fault injection on a copy of fixed_rtl
 bash scripts/run_x4.sh [RTL_DIR]                  # TS-10 4-state X/reset sign-off (Icarus Verilog 12)
 bash scripts/run_x4.sh --negative                 # TS-10 negative control: mutant M9 must be caught
-bash scripts/amb_check.sh | tee build/amb/summary.txt   # AMB-04 decision check: both readings, with and without BUG-002
+bash scripts/amb_check.sh | tee build/amb/summary.txt   # AMB-04 (both readings, with and without BUG-002) and AMB-05 (hold reading, case E)
+bash scripts/check_docs.sh                              # every check/cover/coverpoint named in the docs exists in the source
 bash scripts/collect_evidence.sh                  # copy verdict / SVA-COVER / FCOV / mutation lines from build/ into results/evidence/
 ```
 
@@ -125,14 +128,14 @@ After each kill the script reruns all 6 tests with `+SB_ONLY`, which mutes every
 - **M11:** the frame after a parity error is resynchronised differently. The 13-byte TS-06 golden sequence (CHK-SB-GOLDEN) and the per-frame predictor both see it.
 
 ### Simulator notes found while building this entry
-- Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights (gap class, item kind, reset rate) with `randcase` and pin them through inline constraints. The error-class mix of a frame (parity/stop flips) still comes from the class-level `dist` in `serial_items.sv`; the measured mix in `results/regression_summary.md` (931 valid, 178 parity, 129 stop, 46 both) shows it is applied.
+- Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights (gap class, item kind, reset rate) with `randcase` and pin them through inline constraints. The error-class mix of a frame (parity/stop flips) still comes from the class-level `dist` in `serial_items.sv`; the measured mix (the `FCOV-MIX` line of `serial_random_test`, copied into `results/evidence/fcov.txt` and `results/regression_summary.md`) shows it is applied.
 - Covergroups embedded in classes that reference class members are dropped by Verilator. The covergroups are therefore declared at package scope with `sample()` arguments, which is standard SV.
 
 ## What is not verified locally / known limitations
 
 - **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ...`) with a COVERIGN warning. The model therefore puts no exclusion on any cross: each combination with unreachable or illegal cells is a point-level code (`cp_prev_gap`, `cp_break_gap`, `cp_after_spacing`), whose `ignore_bins`/`illegal_bins` Verilator honors, so local percentages count only reachable cells and the illegal combinations fire locally. The coverage source is standard IEEE 1800.
-- **X/Z checks (REQ-OUT-03):** Verilator is 2-state, so `A_KNOWN_DONE/DATA` cannot fire in the UVM regression. REQ-OUT-03 is closed by TS-10 (`bash scripts/run_x4.sh`) on Icarus Verilog 12 (4-state): fixed RTL passes, and the M9 negative control (`--negative`) is caught. Icarus has no UVM, so TS-10 is a directed bench that restates A_KNOWN_DONE/DATA/A_RST_DONE as immediate checks; running the full UVM suite with `+define+SER_LATE_RST` needs a commercial 4-state simulator.
+- **X/Z checks (REQ-OUT-03):** Verilator is 2-state, so `A_KNOWN_DONE/DATA` cannot fire in the UVM regression. REQ-OUT-03 is closed by TS-10 (`bash scripts/run_x4.sh`) on Icarus Verilog 12 (4-state): fixed RTL passes, and the M9 negative control (`--negative`) is caught. Icarus has no UVM, so TS-10 is a directed bench that restates A_KNOWN_DONE/DATA/A_RST_DONE as immediate checks; running the full UVM suite with `DEFINES="+define+SER_LATE_RST"` needs a 4-state simulator with UVM support. Its X checks (CHK-SB-XIN, which is reset-aware, plus CHK-SB-XDONE/XDATA and the X-reset rule in the framer and output monitor) are compiled into every run; see testplan §4.1.
 - **CHK-SB-RESET:** the reset flush is defensive. The predictor never queues a prediction past a reset sample, so `flushed_by_reset` stays 0 on a spec-correct run; the CHK-SB-ACCOUNT balance check covers the bookkeeping.
-- **`out_byte` outside `done`, and its reset value:** not specified by the MAS (AMB-05), so not checked.
+- **`out_byte` outside `done`, and its reset value:** §17 marks them don't-care (AMB-05, waiver W-04), so the default regression does not check them. The alternative hold reading is still exercised: `amb_check.sh` case E enables A_OUT_STABLE, which fires on every frame and on nothing else. `dut_bugs/OBS-001` records what that means if the owner rules "hold".
 - **UVM DPI:** compiled with `UVM_NO_DPI`. The UVM command-line processor and HDL backdoor are unused. `tb_top` reads `+UVM_TESTNAME` itself.
 - **Coverage percentages** are printed for information only. The deliverable is the coverage model itself, not a reported number.

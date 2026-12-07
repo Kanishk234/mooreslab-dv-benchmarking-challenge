@@ -29,19 +29,20 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins msb_only  = {8'h80};
     bins walk1[]   = {8'h02, 8'h04, 8'h08, 8'h10, 8'h20, 8'h40};
     bins walk0[]   = {8'hFE, 8'hFD, 8'hFB, 8'hF7, 8'hEF, 8'hDF, 8'hBF, 8'h7F};
-    // value quarters (remaining values): every region of the byte range is exercised,
-    // so a stuck high-order bit cannot hide behind the named corners above
-    bins low_q     = {[8'h03:8'h3F]};
-    bins mid_q     = {[8'h41:8'h7E]};
-    bins high_q    = {[8'h81:8'hBF]};
-    bins top_q     = {[8'hC0:8'hFC]};
+    // value quarters: every region of the byte range is exercised, so a stuck high-order
+    // bit cannot hide behind the named corners above. The ranges skip the named values,
+    // so each byte value falls in exactly one bin of cp_data.
+    bins low_q     = {8'h03, [8'h05:8'h07], [8'h09:8'h0F], [8'h11:8'h1F], [8'h21:8'h3F]};
+    bins mid_q     = {[8'h41:8'h54], [8'h56:8'h7E]};
+    bins high_q    = {[8'h81:8'hA9], [8'hAB:8'hBE]};
+    bins top_q     = {[8'hC0:8'hDE], [8'hE0:8'hEE], [8'hF0:8'hF6], [8'hF8:8'hFA], 8'hFC};
   }
   // COV-FRM-DATAV: the bit-order corners on frames whose line verdict is valid. cp_data also
   // counts errored frames; this point counts only frames the input monitor classifies as
   // valid, which the spec FSM must accept (MAS §2.1 LSB first, §3.2). It is a stimulus-side
   // (predicted) verdict: it says the corner was offered as an acceptable frame, not that the
-  // DUT emitted it. The output-path proof is cg_out.cp_out_data (COV-OUT-DATA), sampled from
-  // the out monitor on each done. The input framer follows the spec line discipline
+  // DUT emitted it. cg_out.cp_out_data (COV-OUT-DATA) records the same corners on the output
+  // side; correctness of every emitted byte is checked by CHK-SB-DATA, not by coverage. The input framer follows the spec line discipline
   // (WAIT_STOP after every invalid frame), so a frame the spec FSM swallows is never framed.
   cp_data_valid: coverpoint data iff (outcome == OUT_VALID) {
     bins zero      = {8'h00};
@@ -188,9 +189,11 @@ covergroup serial_out_cg with function sample(serial_outcome_e after, int unsign
                                               bit [7:0] data, int unsigned after_spacing,
                                               bit amb04_alt);
   option.per_instance = 1;
-  // COV-OUT-DATA: the bit-order corners as they appear on out_byte with done = 1 (MAS §2.1
-  // LSB first, §3.2). This is the output-path counterpart of cg_frame.cp_data_valid: a
-  // corner is hit only if the DUT really emitted that byte.
+  // COV-OUT-DATA (occurrence only): the bit-order corners seen on out_byte with done = 1
+  // (MAS §2.1 LSB first, §3.2). A bin is hit when the DUT emitted that value; whether the
+  // value was the right one is CHK-SB-DATA's job. cg_frame.cp_data counts the corners as
+  // offered on the line (any verdict) and cp_data_valid as offered in valid frames, so the
+  // three points answer three different questions: offered, offered-acceptable, emitted.
   cp_out_data: coverpoint data {
     bins zero      = {8'h00};
     bins all_ones  = {8'hFF};

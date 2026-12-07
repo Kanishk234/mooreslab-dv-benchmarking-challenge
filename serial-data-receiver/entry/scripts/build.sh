@@ -7,7 +7,9 @@
 #            i.e. the bundle's rtl/ folder extracted next to this entry)
 #   TAG      build name under $BUILD_ROOT (default: baseline)
 #
-# Environment: VERILATOR (default: verilator on PATH, >= 5.036 required for UVM),
+# Environment: DEFINES (extra +define+ options, e.g. "+define+SER_LATE_RST" for the 4-state
+#              power-up flow on a 4-state simulator; empty by default),
+#              VERILATOR (default: verilator on PATH, >= 5.036 required for UVM),
 #              UVM_HOME  (Accellera uvm-core 2020.3.1 checkout; its src/ is used),
 #              BUILD_ROOT (default: <entry>/build), BUILD_JOBS (verilator -j; default 0 = all cores)
 set -euo pipefail
@@ -29,7 +31,7 @@ cd "$ENTRY"
 "$VERILATOR" --binary --timing --assert --coverage-user -j "${BUILD_JOBS:-0}" --timescale 1ns/1ps \
   --top-module tb_top -Mdir "$OUT/obj" -o "$OUT/simv" \
   -Wno-fatal -Wno-lint -Wno-style -Wno-SYMRSVDWORD -Wno-CONSTRAINTIGN -Wno-ZERODLY \
-  +define+UVM_NO_DPI +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
+  +define+UVM_NO_DPI ${DEFINES:-} +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
   "${RTL_FILES[@]}" \
   -f tb/files.f \
   > "$OUT/build.log" 2>&1 || { grep -E '%Error' "$OUT/build.log" | head -40; echo "[build] FAILED (see $OUT/build.log)"; exit 1; }
