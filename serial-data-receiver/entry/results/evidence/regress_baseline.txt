@@ -20,11 +20,11 @@ FAIL  serial_err_recovery_test seed=3 rc=1 sva_errors=19  log=./build/baseline/l
 FAIL  serial_reset_test seed=1 rc=1 sva_errors=56  log=./build/baseline/logs/serial_reset_test_s1.log
 FAIL  serial_reset_test seed=2 rc=1 sva_errors=56  log=./build/baseline/logs/serial_reset_test_s2.log
 FAIL  serial_reset_test seed=3 rc=1 sva_errors=56  log=./build/baseline/logs/serial_reset_test_s3.log
-FAIL  serial_line_noise_test seed=1 rc=1 sva_errors=8  log=./build/baseline/logs/serial_line_noise_test_s1.log
+FAIL  serial_line_noise_test seed=1 rc=1 sva_errors=10  log=./build/baseline/logs/serial_line_noise_test_s1.log
 FAIL  serial_line_noise_test seed=2 rc=1 sva_errors=3  log=./build/baseline/logs/serial_line_noise_test_s2.log
 FAIL  serial_line_noise_test seed=3 rc=1 sva_errors=6  log=./build/baseline/logs/serial_line_noise_test_s3.log
 FAIL  serial_line_noise_test seed=4 rc=1 sva_errors=4  log=./build/baseline/logs/serial_line_noise_test_s4.log
-FAIL  serial_line_noise_test seed=5 rc=1 sva_errors=3  log=./build/baseline/logs/serial_line_noise_test_s5.log
+FAIL  serial_line_noise_test seed=5 rc=1 sva_errors=8  log=./build/baseline/logs/serial_line_noise_test_s5.log
 FAIL  serial_random_test seed=1 rc=1 sva_errors=10  log=./build/baseline/logs/serial_random_test_s1.log
 FAIL  serial_random_test seed=2 rc=1 sva_errors=3  log=./build/baseline/logs/serial_random_test_s2.log
 FAIL  serial_random_test seed=3 rc=1 sva_errors=4  log=./build/baseline/logs/serial_random_test_s3.log
@@ -96,8 +96,8 @@ ts10_x4state: TS10 FAILED
 [275000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
 [425000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
 ## serial_line_noise_test_s1
-[405000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
-[545000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
+[155000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
+[175000] %Error: serial_if_sva.sv:144: Assertion failed in tb_top.dut.u_if_sva.A_VALID_FRAME_DONE: tb_top.dut.u_if_sva.A_VALID_FRAME_DONE A_VALID_FRAME_DONE: valid frame: expected done with 4f, got done=0 out_byte=27
 ## serial_line_noise_test_s2
 [155000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
 [185000] %Error: serial_fsm_cov.sv:84: Assertion failed in tb_top.dut.u_fsm_cov.cg_fsm.sample: Illegal bin 'error_to_idle' hit in coverpoint 'cp_stop_arc'
@@ -105,11 +105,11 @@ ts10_x4state: TS10 FAILED
 [165000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
 [195000] %Error: serial_if_sva.sv:153: Assertion failed in tb_top.dut.u_if_sva.A_DONE_ONLY_VALID: tb_top.dut.u_if_sva.A_DONE_ONLY_VALID A_DONE_ONLY_VALID: done (out_byte=7e) where the spec FSM accepts no byte (tracker state=T_IDLE)
 ## serial_line_noise_test_s4
-[185000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
-[205000] %Error: serial_if_sva.sv:144: Assertion failed in tb_top.dut.u_if_sva.A_VALID_FRAME_DONE: tb_top.dut.u_if_sva.A_VALID_FRAME_DONE A_VALID_FRAME_DONE: valid frame: expected done with d6, got done=0 out_byte=6b
-## serial_line_noise_test_s5
 [175000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
-[205000] %Error: serial_fsm_cov.sv:84: Assertion failed in tb_top.dut.u_fsm_cov.cg_fsm.sample: Illegal bin 'error_to_idle' hit in coverpoint 'cp_stop_arc'
+[335000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
+## serial_line_noise_test_s5
+[755000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
+[885000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
 ## serial_parity_err_test_s1
 [185000] %Error: serial_dp_wb_sva.sv:89: Assertion failed in tb_top.dut.u_wb_sva.WB_FRAME_TIMING: tb_top.dut.u_wb_sva.WB_FRAME_TIMING WB_FRAME_TIMING: parity bit not sampled 9 cycles after the start bit (state=2)
 [215000] %Error: serial_if_sva.sv:153: Assertion failed in tb_top.dut.u_if_sva.A_DONE_ONLY_VALID: tb_top.dut.u_if_sva.A_DONE_ONLY_VALID A_DONE_ONLY_VALID: done (out_byte=00) where the spec FSM accepts no byte (tracker state=T_IDLE)

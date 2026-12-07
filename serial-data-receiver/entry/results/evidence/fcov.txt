@@ -63,39 +63,39 @@ FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=436 trans_samples=435 stop_decisions=24
 FCOV-MIX frames=24 valid=13 parity_err=5 stop_err=3 both_err=3 resets=1
 FCOV]     4
 ## serial_line_noise_test_s1
-FCOV cg_frame samples=387 pct=87.4
-FCOV cg_out samples=107 pct=64.1
-FCOV cg_reset samples=1 pct=11.9
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5810 trans_samples=5809 stop_decisions=387 pct=100.0
-FCOV-MIX frames=387 valid=107 parity_err=92 stop_err=105 both_err=83 resets=1
+FCOV cg_frame samples=335 pct=83.8
+FCOV cg_out samples=94 pct=61.5
+FCOV cg_reset samples=31 pct=71.4
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=4982 trans_samples=4951 stop_decisions=335 pct=100.0
+FCOV-MIX frames=335 valid=94 parity_err=86 stop_err=76 both_err=79 resets=31
 FCOV]     4
 ## serial_line_noise_test_s2
-FCOV cg_frame samples=442 pct=87.4
-FCOV cg_out samples=137 pct=66.7
-FCOV cg_reset samples=1 pct=11.9
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=6405 trans_samples=6404 stop_decisions=442 pct=100.0
-FCOV-MIX frames=442 valid=137 parity_err=109 stop_err=86 both_err=110 resets=1
+FCOV cg_frame samples=366 pct=89.2
+FCOV cg_out samples=105 pct=66.7
+FCOV cg_reset samples=23 pct=78.6
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5527 trans_samples=5504 stop_decisions=366 pct=100.0
+FCOV-MIX frames=366 valid=105 parity_err=93 stop_err=73 both_err=95 resets=23
 FCOV]     4
 ## serial_line_noise_test_s3
-FCOV cg_frame samples=429 pct=83.8
-FCOV cg_out samples=111 pct=51.3
-FCOV cg_reset samples=1 pct=11.9
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=6206 trans_samples=6205 stop_decisions=429 pct=100.0
-FCOV-MIX frames=429 valid=111 parity_err=103 stop_err=105 both_err=110 resets=1
+FCOV cg_frame samples=358 pct=86.8
+FCOV cg_out samples=118 pct=66.7
+FCOV cg_reset samples=26 pct=71.4
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5289 trans_samples=5263 stop_decisions=358 pct=100.0
+FCOV-MIX frames=358 valid=118 parity_err=86 stop_err=82 both_err=72 resets=26
 FCOV]     4
 ## serial_line_noise_test_s4
-FCOV cg_frame samples=466 pct=85.0
-FCOV cg_out samples=139 pct=66.7
-FCOV cg_reset samples=1 pct=11.9
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=6647 trans_samples=6646 stop_decisions=466 pct=100.0
-FCOV-MIX frames=466 valid=139 parity_err=101 stop_err=124 both_err=102 resets=1
+FCOV cg_frame samples=400 pct=86.8
+FCOV cg_out samples=112 pct=69.2
+FCOV cg_reset samples=27 pct=76.2
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5717 trans_samples=5690 stop_decisions=400 pct=100.0
+FCOV-MIX frames=400 valid=112 parity_err=95 stop_err=107 both_err=86 resets=27
 FCOV]     4
 ## serial_line_noise_test_s5
-FCOV cg_frame samples=428 pct=82.0
-FCOV cg_out samples=132 pct=56.4
-FCOV cg_reset samples=1 pct=11.9
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=6063 trans_samples=6062 stop_decisions=428 pct=100.0
-FCOV-MIX frames=428 valid=132 parity_err=86 stop_err=109 both_err=101 resets=1
+FCOV cg_frame samples=369 pct=84.4
+FCOV cg_out samples=112 pct=64.1
+FCOV cg_reset samples=26 pct=69.0
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5457 trans_samples=5431 stop_decisions=369 pct=100.0
+FCOV-MIX frames=369 valid=112 parity_err=79 stop_err=90 both_err=88 resets=26
 FCOV]     4
 ## serial_parity_err_test_s1
 FCOV cg_frame samples=512 pct=49.7
