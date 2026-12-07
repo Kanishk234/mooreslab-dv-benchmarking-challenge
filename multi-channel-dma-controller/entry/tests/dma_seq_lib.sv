@@ -225,6 +225,30 @@ class dma_err_seq extends dma_base_seq;
       xfer(c, src_base(c), dst_base(c) + 32'h100, 4 * $urandom_range(1, 40));   // recovery
       wait_all(1 << c);
     end
+    // Each error kind at the length extremes (COV-XFER x_len_out): a 1-3 byte transfer, a
+    // 1025..65535-byte one, a >= 64 KiB one, and for the read errors a saturated 1 MiB length.
+    poll_timeout = 1_500_000;                            // a long transfer that does not stop at the error still ends
+    for (int k = 0; k < 4; k++) begin
+      int unsigned lens[3] = '{$urandom_range(1, 3), 2000 + $urandom_range(0, 3), 65536 + 4 * $urandom_range(0, 64) + k};
+      foreach (lens[i]) begin
+        int c = (k + i) % N_CH;
+        case (k)
+          0: xfer(c, 32'hE000_0000, dst_base(c), lens[i]);
+          1: xfer(c, 32'hE100_0000, dst_base(c), lens[i]);
+          2: xfer(c, src_base(c), 32'hE200_0000, lens[i]);
+          3: xfer(c, src_base(c), 32'hE300_0000, lens[i]);
+        endcase
+        wait_done(1 << c, e);
+        if (!e[c]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: error transfer of %0d bytes reported DONE without ERROR", c, lens[i]))
+      end
+      if (k < 2) begin                                    // LENGTH saturates to 1 MiB; no fill (reads error at once)
+        prog_ch(k, (k == 0) ? 32'hE000_0000 : 32'hE100_0000, dst_base(k), 32'hFFFF_FFFF, C_EN | C_IRQ | C_BLK);
+        wr(ra(k, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
+        wait_done(1 << k, e);
+        if (!e[k]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: 1 MiB read-error transfer reported DONE without ERROR", k))
+      end
+    end
+    poll_timeout = 200000;
     // error on one channel while others run normally
     for (int c = 0; c < N_CH; c++)
       if (c == 3) xfer(c, 32'hE000_0000, dst_base(c), 256);
@@ -334,6 +358,24 @@ class dma_reset_seq extends dma_base_seq;
       for (int c = 0; c < N_CH; c += 2) xfer(c, src_base(c), dst_base(c), $urandom_range(1, 300));
       wait_all(8'h55);
     end
+    // Phase sweep (COV-RST x_phase_dur / x_phase_pend): one 64-byte transfer, reset 0-47 cycles
+    // after START so the reset lands before the first AR (started), with only reads out
+    // (reading), with only write responses out (writing) and with both; reset length walks
+    // 1, 2, 3-4 and 5+ edges. On odd steps a completed channel-1 transfer is left with its
+    // interrupt pending first, so each phase is also hit with irq_pending = 1.
+    for (int d = 0; d < 48; d++) begin
+      bit [N_CH-1:0] seen;
+      wr(R_IRQ_MASK, '1);
+      if (d % 2) begin
+        xfer(1, src_base(1), dst_base(1), 16);
+        wait_irq(4000, seen);                             // channel 1 done, IRQ_STATUS left set
+      end
+      xfer(0, src_base(0), dst_base(0) + 32'h100, 64);
+      idle(d);
+      do_reset(1 + (d / 2) % 6);
+      rd_(ra(0, R_STATUS));
+    end
+    do_reset(1); idle(5); do_reset(7);                      // reset while idle: one edge and long
     // Reset with completions pending: IRQ_STATUS and DONE set but never read. After reset
     // both read 0 (sticky state is cleared by reset, MAS §10).
     wr(R_IRQ_MASK, '1);
@@ -466,6 +508,19 @@ class dma_max_seq extends dma_base_seq;
     // the byte just past the window was never written: a 4-byte transfer from there reads the pattern
     xfer(c, dst_base(c) + 32'd1048576, dst_base(c) + 32'd1048576 + 32'h100, 4);
     wait_all(1 << c);
+    // >= 64 KiB lengths with every tail (COV-XFER cp_len.huge, x_len_tail huge_x_t0..t3)
+    for (int t = 0; t < 4; t++) begin
+      xfer(2, src_base(2), dst_base(2), 65536 + 4 * $urandom_range(0, 512) + t);
+      wait_all(1 << 2);
+    end
+    // One word and 1-3 bytes whose single burst ends exactly at a 4 KB page end
+    // (x_len_split one_word_x_auto_1, sub_word_x_auto_1)
+    xfer(3, src_base(3) + 32'h0FFC, dst_base(3) + 32'h1FFC, 4);
+    wait_all(1 << 3);
+    for (int n = 1; n <= 3; n++) begin
+      xfer(3, src_base(3) + 32'h2FFC, dst_base(3) + 32'h3FFC, n);
+      wait_all(1 << 3);
+    end
   endtask
 endclass
 

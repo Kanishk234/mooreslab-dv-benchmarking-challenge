@@ -52,9 +52,12 @@ covergroup dma_xfer_cg with function sample(int unsigned len, bit blk, dma_start
   x_start_mode: cross cp_start, cp_mode;
   x_start_ch  : cross cp_start, cp_ch;
   x_len_split : cross cp_len, cp_split {
-    // A zero-length transfer issues no burst; 1 MiB spans 256 pages so it always splits at a page end.
+    // A zero-length transfer issues no burst; >= 64 KiB spans at least 16 pages and 1 MiB spans 256,
+    // so a transfer of either class that runs to the end has a burst ending at a page end (one cut
+    // short by an early error may not; that cell is no goal either).
     ignore_bins zero_split   = binsof(cp_len.zero) && binsof(cp_split) intersect {1};
-    ignore_bins max_unsplit  = binsof(cp_len.max_1MiB) && binsof(cp_split) intersect {0}; }
+    ignore_bins max_unsplit  = binsof(cp_len.max_1MiB) && binsof(cp_split) intersect {0};
+    ignore_bins huge_unsplit = binsof(cp_len.huge) && binsof(cp_split) intersect {0}; }
   x_len_out   : cross cp_len, cp_out {
     // OUT_ZERO_LEN is the scoreboard's class for len = 0 and for nothing else; a zero-length transfer
     // has no AXI responses, so it cannot end with a response error. (zero x done is illegal: cp_zero_rule.)

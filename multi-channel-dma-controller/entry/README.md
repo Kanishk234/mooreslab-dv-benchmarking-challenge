@@ -26,6 +26,7 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `tb/dma_env.sv`, `dma_env_cfg.sv`, `dma_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config (slave behaviour and test floors), package, top, filelist |
 | `sva/dma_sva.sv` | `dma_sva`: AXI4 handshake, WLAST framing (AWLEN FIFO), liveness, burst, ID, X and reset assertions plus covers. `dma_apb_sva`: APB3 sequencing, stability, PREADY/PRDATA rules plus covers. Both instantiated in `tb_top` |
 | `cov/dma_coverage.sv` | Ten covergroups (transfer, arbitration, error position, burst, W strobe, response, register fields, interrupt routing, interrupt pins, reset); one `FCOV` line per group at the end of each run |
+| `cov/fcov_exclusions.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) |
 | `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-18) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs: spec reference, RTL location, reproduction, expected vs actual |
@@ -132,7 +133,7 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 
 - **Arbitration order** is checked inside the arbiter, not at the AXI port: `A_ARB_RR_ORDER` (bound into `dma_rr_arbiter`) predicts every accepted grant from the classic round-robin rule (AMB-10). From the pins alone the order is only partly observable, because a grant enters an 8-deep descriptor queue before any AXI traffic.
 - **1 MiB transfers:** TS-14 `dma_max_test` (directed list) copies the full saturated 1 MiB and checks every byte (CHK-COPY) and the end of the written range (CHK-WR-RANGE). It runs on one seed per regression, because the copy is long; the seeded random tests use shorter descriptors.
-- **Cross-bin exclusions:** Verilator 5.049 ignores `binsof ... intersect` cross selects (COVERIGN), so local cross percentages include excluded bins. The coverage source is standard IEEE 1800.
+- **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning and records those cells as ordinary bins, so its per-log `FCOV` percentages include cells marked `ignore_bins`/`illegal_bins`. `cov/fcov_exclusions.txt` mirrors each such declaration (one regular expression per line, naming the declaration and its reason), and `scripts/fcov_union.py` applies it when it merges the per-run coverage files into the bin-level union in `results/evidence/fcov_union.txt`. The script reports any pattern that matches no bin, so the list cannot drift from the model, and it reports any illegal cell a run hit. The coverage source itself is standard IEEE 1800.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.
 - **Coverage percentages** are printed for information only. The deliverable is the coverage model itself.

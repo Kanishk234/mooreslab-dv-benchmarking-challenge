@@ -1,0 +1,24 @@
+# fcov_exclusions.txt - cross cells of cov/dma_coverage.sv that are not coverage goals.
+#
+# Verilator 5.049 records cross cells selected by binsof() in illegal_bins / ignore_bins as ordinary
+# bins in its coverage file. scripts/fcov_union.py reads this list so the bin-level union counts only
+# real goals. Every line mirrors one declaration in cov/dma_coverage.sv; the reason is the one
+# written there. Coverpoint-level illegal/ignore bins are already marked by Verilator.
+#
+# <illegal|ignore>[@config]  <regex on covergroup.cross.bin>  <declaration: reason>
+
+# COV-XFER x_len_mode
+ignore  ^dma_xfer_cg\.x_len_mode\.(zero|sub_word|few_words|burst16|big|huge|max_1MiB)_x_packet$   packet_not_4: packet mode always moves one bus word (AMB-03)
+# COV-XFER x_len_tail
+ignore  ^dma_xfer_cg\.x_len_tail\.zero_x_t[0-3]$                     zero_len: cp_tail is not sampled for len = 0
+ignore  ^dma_xfer_cg\.x_len_tail\.(one_word|max_1MiB)_x_t[123]$      whole_words: 4 and 1 MiB are multiples of 4
+ignore  ^dma_xfer_cg\.x_len_tail\.sub_word_x_t0$                     sub_word_tail: 1-3 bytes are never a multiple of 4
+# COV-XFER x_len_split
+ignore  ^dma_xfer_cg\.x_len_split\.zero_x_auto_1$                    zero_split: a zero-length transfer issues no burst
+ignore  ^dma_xfer_cg\.x_len_split\.max_1MiB_x_auto_0$                max_unsplit: 1 MiB spans 256 pages, so a full run always splits
+ignore  ^dma_xfer_cg\.x_len_split\.huge_x_auto_0$                    huge_unsplit: >= 64 KiB spans at least 16 pages, so a full run always splits
+# COV-XFER x_len_out
+ignore  ^dma_xfer_cg\.x_len_out\.zero_x_(done|rd_slverr|rd_decerr|wr_slverr|wr_decerr)$   zero_class: len = 0 is always classed zero_len
+ignore  ^dma_xfer_cg\.x_len_out\.(sub_word|one_word|few_words|burst16|big|huge|max_1MiB)_x_zero_len$   nonzero_zero: zero_len is the class of len = 0 only
+# COV-WBEAT x_strb_last
+illegal ^dma_wbeat_cg\.x_strb_last\.tail_[123]_x_auto_0$             partial_not_last: a partial strobe only on the last beat (MAS §7.2)
