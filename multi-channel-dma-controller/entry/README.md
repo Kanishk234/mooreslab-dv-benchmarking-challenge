@@ -6,7 +6,7 @@ It contains:
 - a reactive AXI4 memory slave with random back-pressure, several outstanding writes and error regions;
 - a register model and per-transfer predictor written from the MAS and the register XML;
 - a scoreboard that checks every AXI burst and every written byte, completion, status and interrupts;
-- black-box SVA on the AXI4 master port, the interrupts and the APB3 register port, ten covergroups and 17 tests;
+- black-box SVA on the AXI4 master port, the interrupts and the APB3 register port, ten covergroups and 18 tests;
 - confirmed RTL bugs, and a mutation script that shows the checks catch faults.
 
 Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds the bug reports and a reference-fixed RTL copy.
@@ -26,7 +26,7 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `tb/dma_env.sv`, `dma_env_cfg.sv`, `dma_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config (slave behaviour and test floors), package, top, filelist |
 | `sva/dma_sva.sv` | `dma_sva`: AXI4 handshake, WLAST framing (AWLEN FIFO), liveness, burst, ID, X and reset assertions plus covers. `dma_apb_sva`: APB3 sequencing, stability, PREADY/PRDATA rules plus covers. Both instantiated in `tb_top` |
 | `cov/dma_coverage.sv` | Ten covergroups (transfer, arbitration, error position, burst, W strobe, response, register fields, interrupt routing, interrupt pins, reset); one `FCOV` line per group at the end of each run |
-| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-17) |
+| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-18) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (edits marked `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
@@ -94,7 +94,7 @@ BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) 
 
 ### Mutation testing (`bash scripts/mutate.sh`)
 
-Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04 and M18 restore one reported bug each.
+Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04, M18 and M24 restore one reported bug each.
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|

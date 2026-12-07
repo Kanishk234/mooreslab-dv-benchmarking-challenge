@@ -12,6 +12,10 @@ package dma_pkg;
 
   // SVA failure count (incremented by sva/dma_sva.sv action blocks; added to the UVM verdict)
   int unsigned sva_errors = 0;
+  // SVA cover hit counts per label (incremented by the cover action blocks; printed by the test
+  // as "SVA-COVER <label> hits=<n>" so each log shows which antecedents occurred)
+  int unsigned sva_hits[string];
+  function automatic void sva_hit(string k); sva_hits[k]++; endfunction
 
   `include "dma_items.sv"
   `include "dma_env_cfg.sv"

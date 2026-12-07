@@ -14,4 +14,5 @@ dma_max_test
 dma_busy_test
 dma_errpos_test
 dma_arb_test
+dma_outs_test
 dma_random_test

@@ -121,6 +121,7 @@ module dma_axi_mm_engine #(
   );
 
   logic [15:0] rd_out_beats;
+  logic [7:0]  rd_out_bursts;   // [FIX BUG-006] outstanding read transactions (AR issued, RLAST not yet seen)
   logic [7:0]  wr_out_bursts;
 
   typedef enum logic [0:0] {RD_IDLE, RD_AR} rd_state_e;
@@ -301,6 +302,7 @@ module dma_axi_mm_engine #(
     if (!rstn) begin
       rd_state       <= RD_IDLE;
       rd_out_beats   <= '0;
+      rd_out_bursts  <= '0;   // [FIX BUG-006]
       rd_beats_issue <= '0;
       rd_arlen_reg   <= '0;
       cur_len_rem    <= '0;
@@ -316,6 +318,7 @@ module dma_axi_mm_engine #(
         cur_src        <= desc_src;
         rd_state       <= RD_IDLE;
         rd_out_beats   <= '0;
+        rd_out_bursts  <= '0;   // [FIX BUG-006]
         rd_beats_issue <= '0;
       end
 
@@ -331,7 +334,7 @@ module dma_axi_mm_engine #(
         case (rd_state)
           RD_IDLE: begin
             if (desc_active && (cur_len_rem != 0) && !desc_load && !fault_pending) begin
-              if (rd_out_beats < (OUTS_MAX*BURST_MAX)) begin
+              if ((rd_out_beats < (OUTS_MAX*BURST_MAX)) && (rd_out_bursts < OUTS_MAX)) begin   // [FIX BUG-006] MAX_OUTSTANDING_TXNS counts transactions
                 if ((rd_next_beats != 0) && (rd_next_headroom > 0) &&
                     (rd_next_beats <= rd_next_headroom)) begin
                   rd_beats_issue <= rd_next_beats;
@@ -368,6 +371,8 @@ module dma_axi_mm_engine #(
           rd_out_next = rd_out_next - 1'b1;
         end
         rd_out_beats <= rd_out_next;
+        // [FIX BUG-006] one transaction retires on its RLAST handshake
+        rd_out_bursts <= rd_out_bursts + 8'(rd_issue_fire) - 8'(axi.RVALID && axi.RREADY && axi.RLAST && rd_out_bursts != 0);
       end
     end
   end

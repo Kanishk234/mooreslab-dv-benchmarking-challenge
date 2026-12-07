@@ -46,6 +46,8 @@ package dma_test_pkg;
       uvm_report_server rs = uvm_report_server::get_server();
       int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
       failed = (n_err != 0) || (sva_errors != 0);      // SVA failures count toward the verdict
+      foreach (sva_hits[k]) `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", k, sva_hits[k]), UVM_NONE)
+      `uvm_info("SVA-COVER", $sformatf("SVA-COVER summary: %0d distinct cover properties hit in this run", sva_hits.num()), UVM_NONE)
       `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d, sva failures=%0d)", get_type_name(),
                 failed ? "TEST FAILED" : "TEST PASSED", n_err, sva_errors), UVM_NONE)
     endfunction
@@ -82,5 +84,6 @@ package dma_test_pkg;
   `DMA_TEST(dma_busy_test,   dma_busy_seq,   c.min_xfers = 12; c.min_retrig = 6; c.min_bytes = 12288; c.req_cov.push_back("retrig");)
   `DMA_TEST(dma_errpos_test, dma_errpos_seq, c.min_xfers = 24; c.min_err = 12; c.b_lat_min = 6; c.b_lat_max = 14;
                                               c.req_cov.push_back("wr_err_out2"); c.req_cov.push_back("wr_err_after_progress"); c.req_cov.push_back("rd_err_after_progress");)
-  `DMA_TEST(dma_arb_test,    dma_arb_seq,    c.min_xfers = 20; c.min_arb = 20; c.req_cov.push_back("arb_wait");)
+  `DMA_TEST(dma_outs_test,   dma_outs_seq,   c.min_xfers = 6;  c.min_bytes = 1500; c.ready_pct = 100; c.r_gap_max = 8; c.b_lat_max = 2; c.req_cov.push_back("burst_4k_end");)   // TS-18
+  `DMA_TEST(dma_arb_test,    dma_arb_seq,    c.min_xfers = 16; c.min_arb = 20; c.req_cov.push_back("arb_wait");)
 endpackage

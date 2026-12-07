@@ -7,7 +7,8 @@
 //    gaps between beats; RVALID/RDATA/RLAST held until RREADY.
 //  * W: beats applied to the oldest AW burst, honouring WSTRB; B returned in order after
 //    a random latency (cfg.b_lat_min..max), so several write bursts can be outstanding.
-//  * Error regions: see dma_env_cfg. Reset (rstn low at an edge) flushes all state.
+//  * Error regions: see dma_env_cfg. Reset: VALIDs drop as rstn falls (level-sensitive
+//    thread); every edge with rstn low flushes all state.
 
 class dma_axi_slave extends uvm_component;
   `uvm_component_utils(dma_axi_slave)
@@ -74,6 +75,9 @@ class dma_axi_slave extends uvm_component;
 
   task run_phase(uvm_phase phase);
     drive_idle();
+    // AXI4 A3.1.2: RVALID/BVALID low throughout reset. This thread is level-sensitive, so the
+    // VALIDs drop as rstn falls instead of at the first edge that samples it low.
+    fork forever begin @(negedge ctl.rstn); r_on = 0; b_on = 0; drive_idle(); end join_none
     forever begin
       @(posedge ctl.clk);
       if (!ctl.rstn) begin flush(); #1 drive_idle(); continue; end

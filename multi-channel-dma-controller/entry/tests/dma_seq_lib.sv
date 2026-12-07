@@ -166,6 +166,26 @@ class dma_4k_seq extends dma_base_seq;
   endtask
 endclass
 
+// TS-18 outstanding-transaction limit (MAS §15 MAX_OUTSTANDING_TXNS, §9.1): the source is
+// placed 4, 16 or 60 bytes below a 4 KB page, so the first read burst is short (1, 4 or 15
+// beats), and the length leaves a short tail. With slow read data (test cfg r_gap_max) the
+// FIFO headroom alone would allow a fifth read burst while four are outstanding; CHK-OUTS
+// requires the engine to wait for a burst to retire first.
+class dma_outs_seq extends dma_base_seq;
+  `uvm_object_utils(dma_outs_seq)
+  function new(string name = "dma_outs_seq"); super.new(name); endfunction
+  task body();
+    int unsigned offs[] = '{4, 16, 60, 4, 16, 60};
+    int unsigned lens[] = '{256, 240, 300, 4 + 192 + 44, 16 + 192 + 20, 60 + 192 + 4};
+    wr(R_IRQ_MASK, '1);
+    foreach (offs[i]) begin
+      int c = i % N_CH;
+      xfer(c, src_base(c) + 32'h1000 - offs[i], dst_base(c) + 32'h4000, lens[i]);
+      wait_all(1 << c);
+    end
+  endtask
+endclass
+
 // TS-05 concurrency: all channels started back to back, several rounds; arbitration
 // order is not predicted, only end-to-end results and per-channel order (MAS §9.3, §12.2).
 class dma_multi_seq extends dma_base_seq;

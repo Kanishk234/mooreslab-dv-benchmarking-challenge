@@ -36,6 +36,7 @@
 //                      high with every masked-in IRQ_ENABLE completion, otherwise only inside
 //                      the AMB-02 window of a masked-in IRQ_ENABLE = 0 completion
 //   CHK-IRQ-LATE       completion reported within 64 cycles of the last AXI response
+//   CHK-OUTS           at most MAX_OUTSTANDING_TXNS read and write transactions in flight (MAS §15, §9.1)
 //   CHK-ARB-WAIT       round-robin bound (MAS §9.3): while a started channel waits for its
 //                      first AXI request, no other channel starts two descriptors
 //   CHK-RETRIGGER      a start accepted while the channel is busy runs once, after the
@@ -57,6 +58,7 @@ class dma_scoreboard extends uvm_component;
 
   localparam int unsigned STATUS_WIN = 16;     // AMB-08: completion visible up to 16 cycles after the last response
   localparam int unsigned IRQ_LATE   = 64;     // CHK-IRQ-LATE bound
+  localparam int unsigned OUTS_MAX   = 4;      // CHK-OUTS: MAX_OUTSTANDING_TXNS (MAS §15, §9.1; DUT default)
 
   dma_ctl_vif_t  ctl;
   dma_env_cfg    cfg;
@@ -373,6 +375,10 @@ class dma_scoreboard extends uvm_component;
         t.rd_beats_req += e.len + 1;
         if (t.rd_beats_req * 4 > ((t.len + 3) & ~32'd3))
           err("CHK-RD-RANGE", $sformatf("%s: %0d bytes requested for a %0d-byte transfer", e.convert2string(), t.rd_beats_req * 4, t.len));
+        if (rq.size() >= OUTS_MAX)
+          err("CHK-OUTS", $sformatf("%s: read transaction %0d issued while %0d are outstanding (limit MAX_OUTSTANDING_TXNS = %0d)",
+              e.convert2string(), rq.size() + 1, rq.size(), OUTS_MAX));
+        if (rq.size() + 1 > t.max_outstanding_r) t.max_outstanding_r = rq.size() + 1;
         rq.push_back(t); rq_beats.push_back(e.len + 1);
       end
       AX_R: begin
@@ -396,6 +402,9 @@ class dma_scoreboard extends uvm_component;
               e.convert2string(), t.aw_next, t.convert2string()));
         t.aw_next = e.addr + (e.len + 1) * 4;
         t.aw_count++;
+        if (bq.size() >= OUTS_MAX)
+          err("CHK-OUTS", $sformatf("%s: write transaction %0d issued while %0d await B (limit MAX_OUTSTANDING_TXNS = %0d)",
+              e.convert2string(), bq.size() + 1, bq.size(), OUTS_MAX));
         if (bq.size() + 1 > t.max_outstanding_w) t.max_outstanding_w = bq.size() + 1;
         t.wbursts.push_back('{addr: e.addr, beats: e.len + 1, seen: 0});
         wq.push_back(t); bq.push_back(t);

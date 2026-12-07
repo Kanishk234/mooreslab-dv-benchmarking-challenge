@@ -220,34 +220,34 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   // ======================================================================================
   // Covers (antecedent witnesses; every assertion above names its cover)
   // ======================================================================================
-  C_RST_HELD:  cover property (@(posedge clk) !rstn && $past(!rstn));
-  C_RST_EXIT:  cover property (@(posedge clk) !rstn ##1 rstn);
-  C_AR_HS:     cover property (disable iff (!rstn) ar_hs);
-  C_AW_HS:     cover property (disable iff (!rstn) aw_hs);
-  C_W_HS:      cover property (disable iff (!rstn) w_hs);
-  C_B_HS:      cover property (disable iff (!rstn) b_hs);
-  C_R_HS:      cover property (disable iff (!rstn) r_hs);
-  C_WLAST_HS:  cover property (disable iff (!rstn) w_hs && wlast);
-  C_W_MULTI:   cover property (disable iff (!rstn) w_hs && wlast && w_beat != 0);   // last beat of a multi-beat burst
-  C_AR_STALL:  cover property (disable iff (!rstn) arvalid && !arready ##1 arvalid);
-  C_AW_STALL:  cover property (disable iff (!rstn) awvalid && !awready ##1 awvalid);
-  C_W_STALL:   cover property (disable iff (!rstn) wvalid && !wready ##1 wvalid);
-  C_W_OWED:    cover property (disable iff (!rstn) awq_n != 0 && !wvalid);
-  C_B_STALL:   cover property (disable iff (!rstn) bvalid && !bready);
-  C_RREADY_LOW:cover property (disable iff (!rstn) rvalid && !rready);
-  C_SAME_ID:   cover property (disable iff (!rstn) arvalid && awvalid);
-  C_B_ERR:     cover property (disable iff (!rstn) b_hs && bresp != 0);
-  C_R_ERR:     cover property (disable iff (!rstn) r_hs && rresp != 0);
-  C_R_ERR_MID: cover property (disable iff (!rstn) r_hs && rresp != 0 && !rlast);   // error before the last beat of a burst
-  C_AR_4K_END: cover property (disable iff (!rstn) ar_hs && ({20'd0, araddr[11:0]} + ({24'd0, arlen} + 1) * 4) == 4096);
-  C_AW_4K_END: cover property (disable iff (!rstn) aw_hs && ({20'd0, awaddr[11:0]} + ({24'd0, awlen} + 1) * 4) == 4096);
-  C_AR_16:     cover property (disable iff (!rstn) ar_hs && arlen == 8'd15);
-  C_AW_16:     cover property (disable iff (!rstn) aw_hs && awlen == 8'd15);
-  C_AW_WHILE_B:cover property (disable iff (!rstn) aw_hs && wr_out != 0);
-  C_WR_OUT_3:  cover property (disable iff (!rstn) wr_out >= 3);
-  C_B_ERR_OUT2:cover property (disable iff (!rstn) b_hs && bresp != 0 && wr_out >= 2);  // write error with >= 2 writes outstanding
-  C_MULTI_IRQ: cover property (disable iff (!rstn) $countones(ch_irq) > 1);
-  C_DMA_IRQ:   cover property (disable iff (!rstn) dma_irq);
+  C_RST_HELD: cover property (@(posedge clk) !rstn && $past(!rstn)) dma_pkg::sva_hit("C_RST_HELD");
+  C_RST_EXIT: cover property (@(posedge clk) !rstn ##1 rstn) dma_pkg::sva_hit("C_RST_EXIT");
+  C_AR_HS: cover property (disable iff (!rstn) ar_hs) dma_pkg::sva_hit("C_AR_HS");
+  C_AW_HS: cover property (disable iff (!rstn) aw_hs) dma_pkg::sva_hit("C_AW_HS");
+  C_W_HS: cover property (disable iff (!rstn) w_hs) dma_pkg::sva_hit("C_W_HS");
+  C_B_HS: cover property (disable iff (!rstn) b_hs) dma_pkg::sva_hit("C_B_HS");
+  C_R_HS: cover property (disable iff (!rstn) r_hs) dma_pkg::sva_hit("C_R_HS");
+  C_WLAST_HS: cover property (disable iff (!rstn) w_hs && wlast) dma_pkg::sva_hit("C_WLAST_HS");
+  C_W_MULTI: cover property (disable iff (!rstn) w_hs && wlast && w_beat != 0) dma_pkg::sva_hit("C_W_MULTI");   // last beat of a multi-beat burst
+  C_AR_STALL: cover property (disable iff (!rstn) arvalid && !arready ##1 arvalid) dma_pkg::sva_hit("C_AR_STALL");
+  C_AW_STALL: cover property (disable iff (!rstn) awvalid && !awready ##1 awvalid) dma_pkg::sva_hit("C_AW_STALL");
+  C_W_STALL: cover property (disable iff (!rstn) wvalid && !wready ##1 wvalid) dma_pkg::sva_hit("C_W_STALL");
+  C_W_OWED: cover property (disable iff (!rstn) awq_n != 0 && !wvalid) dma_pkg::sva_hit("C_W_OWED");
+  C_B_STALL: cover property (disable iff (!rstn) bvalid && !bready) dma_pkg::sva_hit("C_B_STALL");
+  C_RREADY_LOW: cover property (disable iff (!rstn) rvalid && !rready) dma_pkg::sva_hit("C_RREADY_LOW");
+  C_SAME_ID: cover property (disable iff (!rstn) arvalid && awvalid) dma_pkg::sva_hit("C_SAME_ID");
+  C_B_ERR: cover property (disable iff (!rstn) b_hs && bresp != 0) dma_pkg::sva_hit("C_B_ERR");
+  C_R_ERR: cover property (disable iff (!rstn) r_hs && rresp != 0) dma_pkg::sva_hit("C_R_ERR");
+  C_R_ERR_MID: cover property (disable iff (!rstn) r_hs && rresp != 0 && !rlast) dma_pkg::sva_hit("C_R_ERR_MID");   // error before the last beat of a burst
+  C_AR_4K_END: cover property (disable iff (!rstn) ar_hs && ({20'd0, araddr[11:0]} + ({24'd0, arlen} + 1) * 4) == 4096) dma_pkg::sva_hit("C_AR_4K_END");
+  C_AW_4K_END: cover property (disable iff (!rstn) aw_hs && ({20'd0, awaddr[11:0]} + ({24'd0, awlen} + 1) * 4) == 4096) dma_pkg::sva_hit("C_AW_4K_END");
+  C_AR_16: cover property (disable iff (!rstn) ar_hs && arlen == 8'd15) dma_pkg::sva_hit("C_AR_16");
+  C_AW_16: cover property (disable iff (!rstn) aw_hs && awlen == 8'd15) dma_pkg::sva_hit("C_AW_16");
+  C_AW_WHILE_B: cover property (disable iff (!rstn) aw_hs && wr_out != 0) dma_pkg::sva_hit("C_AW_WHILE_B");
+  C_WR_OUT_3: cover property (disable iff (!rstn) wr_out >= 3) dma_pkg::sva_hit("C_WR_OUT_3");
+  C_B_ERR_OUT2: cover property (disable iff (!rstn) b_hs && bresp != 0 && wr_out >= 2) dma_pkg::sva_hit("C_B_ERR_OUT2");  // write error with >= 2 writes outstanding
+  C_MULTI_IRQ: cover property (disable iff (!rstn) $countones(ch_irq) > 1) dma_pkg::sva_hit("C_MULTI_IRQ");
+  C_DMA_IRQ: cover property (disable iff (!rstn) dma_irq) dma_pkg::sva_hit("C_DMA_IRQ");
 endmodule
 
 // APB3 protocol checks on the DUT's register port (MAS §5.2, AMBA APB3 IHI0024D §3).
@@ -307,16 +307,16 @@ module dma_apb_sva #(parameter int READY_MAX = 16) (
   A_APB_RST: assert property (@(posedge clk) disable iff (1'b0) !presetn && $past(!presetn) |-> !psel && !penable)
     else `DMA_SVA_FAIL(("%m A_APB_RST: PSEL=%0b PENABLE=%0b during reset", $sampled(psel), $sampled(penable)))
 
-  C_APB_SETUP:  cover property (setup);
-  C_APB_ACCESS: cover property (access);
-  C_APB_DONE:   cover property (done);
-  C_APB_WR:     cover property (done && pwrite);
-  C_APB_RD:     cover property (done && !pwrite);
-  C_APB_B2B:    cover property (done ##1 setup);                 // back-to-back transfers, no IDLE between
-  C_APB_B2B_WR_RD: cover property (done && pwrite ##1 setup ##1 done && !pwrite);
-  C_APB_STATUS_RD: cover property (done && !pwrite && paddr[11:8] != 4'hF && paddr[7:0] == 8'h10);
-  C_APB_RST_HELD: cover property (@(posedge clk) disable iff (1'b0) !presetn && $past(!presetn));
-  C_APB_RST_IN_ACCESS: cover property (@(posedge clk) disable iff (1'b0) access && !presetn);   // reset hits an ACCESS cycle (TS-10)
+  C_APB_SETUP: cover property (setup) dma_pkg::sva_hit("C_APB_SETUP");
+  C_APB_ACCESS: cover property (access) dma_pkg::sva_hit("C_APB_ACCESS");
+  C_APB_DONE: cover property (done) dma_pkg::sva_hit("C_APB_DONE");
+  C_APB_WR: cover property (done && pwrite) dma_pkg::sva_hit("C_APB_WR");
+  C_APB_RD: cover property (done && !pwrite) dma_pkg::sva_hit("C_APB_RD");
+  C_APB_B2B: cover property (done ##1 setup) dma_pkg::sva_hit("C_APB_B2B");                 // back-to-back transfers, no IDLE between
+  C_APB_B2B_WR_RD: cover property (done && pwrite ##1 setup ##1 done && !pwrite) dma_pkg::sva_hit("C_APB_B2B_WR_RD");
+  C_APB_STATUS_RD: cover property (done && !pwrite && paddr[11:8] != 4'hF && paddr[7:0] == 8'h10) dma_pkg::sva_hit("C_APB_STATUS_RD");
+  C_APB_RST_HELD: cover property (@(posedge clk) disable iff (1'b0) !presetn && $past(!presetn)) dma_pkg::sva_hit("C_APB_RST_HELD");
+  C_APB_RST_IN_ACCESS: cover property (@(posedge clk) disable iff (1'b0) access && !presetn) dma_pkg::sva_hit("C_APB_RST_IN_ACCESS");   // reset hits an ACCESS cycle (TS-10)
   // PREADY is tied high in this DUT (MAS §5.2: zero-wait register block), so wait states cannot
   // occur; the bound above still guards a DUT that stalls. No wait-state cover is listed.
 endmodule

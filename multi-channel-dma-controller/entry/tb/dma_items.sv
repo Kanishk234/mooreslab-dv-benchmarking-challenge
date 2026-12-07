@@ -102,7 +102,7 @@ class dma_xfer extends uvm_object;
   int unsigned     bytes_written;
   bit              first_ar_seen;
   bit              crossed_4k_rd, crossed_4k_wr;   // split at a 4 KB boundary was required
-  int unsigned     max_burst, max_outstanding_w;
+  int unsigned     max_burst, max_outstanding_w, max_outstanding_r;
   int unsigned     n_bad_wdata;   // CHK-WDATA mismatches (first 8 reported individually)
   bit              rd_err, wr_err;
   bit [1:0]        rd_err_resp, wr_err_resp;

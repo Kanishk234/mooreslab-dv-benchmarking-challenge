@@ -12,7 +12,7 @@
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${BUILD_ROOT:-$ENTRY/build}/mutants"
-TESTS="${TESTS:-dma_smoke_test dma_len_test dma_reg_test dma_err_test dma_zero_test dma_sync_test dma_irq_test dma_4k_test dma_glitch_test dma_multi_test dma_fifo_test dma_busy_test dma_errpos_test dma_arb_test dma_reset_test}"
+TESTS="${TESTS:-dma_smoke_test dma_len_test dma_reg_test dma_err_test dma_zero_test dma_sync_test dma_irq_test dma_4k_test dma_glitch_test dma_multi_test dma_fifo_test dma_busy_test dma_errpos_test dma_arb_test dma_reset_test dma_outs_test}"
 
 # id | file | perl substitution (applied with -0pi) | description
 read -r -d '' TABLE <<'TBL'
@@ -38,6 +38,7 @@ M19|dma_rr_arbiter.sv|s/else if \(accept\) rr_ptr <=/else if (1'b0) rr_ptr <=/|a
 M20|dma_apb_regs.sv|s/r_error_sticky\[idx\], r_done_sticky\[idx\], ch_busy\[idx\]/r_error_sticky[idx], r_done_sticky[idx] \x7c r_error_sticky[idx], ch_busy[idx]/|CHANNEL_STATUS shows DONE together with ERROR on an error
 M21|dma_channel.sv|s/if \(enable && sync_event\) begin/if (enable \&\& sync_event \&\& !busy) begin/|start request while busy dropped
 M22|dma_channel.sv|s/error <= 1'b0; last_err_code <= 8'd0; sync_latched <= 1'b0;/error <= 1'b0; last_err_code <= 8'h05; sync_latched <= 1'b0;/|ERR_CODE reset value not 0
+M24|dma_axi_mm_engine.sv|s/ \&\& \(rd_out_bursts < OUTS_MAX\)\) begin/) begin/|BUG-006 back: read transactions limited by beats only
 M23|dma_axi_mm_engine.sv|s/assign write_fault_now = axi\.BVALID && axi\.BREADY && \(axi\.BRESP != AXI_RESP_OKAY\);/assign write_fault_now = axi.BVALID \&\& axi.BREADY \&\& (axi.BRESP != AXI_RESP_OKAY) \&\& (wr_out_bursts <= 1);/|write error dropped while other write bursts are outstanding
 TBL
 
