@@ -42,7 +42,7 @@ done
          END {for (k in seen) printf "%-28s max_hits=%d\n", k, m[k]}' | sort
   echo
   echo "# Labels declared in sva/*.sv"
-  grep -h -o -E 'sva_hit\("[A-Z0-9_]+"\)' sva/*.sv | sed -E 's/.*"(.*)".*/\1/' | sort -u | paste -sd' ' -
+  grep -h -o -E 'sva_hit\("[A-Z0-9_]+"\)' sva/*.sv | sed -E 's/.*"(.*)".*/\1/' | sort -u | paste -sd' ' - | fold -s -w 280
 } | trim > "$E/sva_covers.txt"
 
 {

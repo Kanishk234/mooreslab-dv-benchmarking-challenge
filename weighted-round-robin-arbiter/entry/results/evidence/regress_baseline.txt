@@ -1,0 +1,75 @@
+# scripts/regress.sh, tag 'baseline': per-run verdicts (copied from build/reg_base_v4.out)
+FAIL  wrr_smoke_test seed=1 [baseline] rc=1 sva_errors=29  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_smoke_test_s1.log
+FAIL  wrr_weight_sweep_test seed=1 [baseline] rc=1 sva_errors=139  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_weight_sweep_test_s1.log
+PASS  wrr_saturate_test seed=1 [baseline]
+PASS  wrr_backpressure_test seed=1 [baseline]
+FAIL  wrr_prio_update_test seed=1 [baseline] rc=1 sva_errors=123  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_prio_update_test_s1.log
+FAIL  wrr_reset_test seed=1 [baseline] rc=1 sva_errors=427  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_reset_test_s1.log
+FAIL  wrr_corner_test seed=1 [baseline] rc=1 sva_errors=13  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_corner_test_s1.log
+FAIL  wrr_worst_wait_test seed=1 [baseline] rc=1 sva_errors=67  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_worst_wait_test_s1.log
+FAIL  wrr_random_test seed=1 [baseline] rc=1 sva_errors=1001  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_random_test_s1.log
+FAIL  wrr_random_test seed=2 [baseline] rc=1 sva_errors=1001  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_random_test_s2.log
+FAIL  wrr_random_test seed=3 [baseline] rc=1 sva_errors=1001  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_random_test_s3.log
+FAIL  wrr_random_glitch_test seed=1 [baseline] rc=1 sva_errors=120  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_random_glitch_test_s1.log
+FAIL  wrr_random_glitch_test seed=2 [baseline] rc=1 sva_errors=3  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_random_glitch_test_s2.log
+FAIL  wrr_random_glitch_test seed=3 [baseline] rc=1 sva_errors=89  log=~/mooreslab-dv-benchmarking-challenge/weighted-round-robin-arbiter/entry/build/baseline/logs/wrr_random_glitch_test_s3.log
+REGRESSION [baseline] RTL=../sample/rtl configs=N{32} PW{}@N8 +TS-10(+neg) +TS-11 : 4 passed, 13 failed
+
+# Final TEST line of every UVM log (build/baseline*/logs/*.log)
+baseline/logs/ts10_x4state.log: TS10 FAILED
+baseline/logs/wrr_backpressure_test_s1.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_corner_test_s1.log: wrr_corner_test: TEST FAILED (uvm errors=4, sva failures=12)
+baseline/logs/wrr_prio_update_test_s1.log: wrr_prio_update_test: TEST FAILED (uvm errors=0, sva failures=122)
+baseline/logs/wrr_random_glitch_test_s1.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_random_glitch_test_s2.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_random_glitch_test_s3.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_random_test_s1.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_random_test_s2.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_random_test_s3.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_reset_test_s1.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_saturate_test_s1.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_smoke_test_s1.log: wrr_smoke_test: TEST FAILED (uvm errors=0, sva failures=28)
+baseline/logs/wrr_weight_sweep_test_s1.log: wrr_weight_sweep_test: TEST FAILED (uvm errors=0, sva failures=138)
+baseline/logs/wrr_worst_wait_test_s1.log: wrr_worst_wait_test: TEST FAILED (uvm errors=0, sva failures=66)
+
+# First two failing checks per log on the shipped RTL
+## baseline/logs/ts10_x4state.log
+wrr_x4_tb: X4_PRE_X FAILED: arbiter state never X before the first reset (test would be vacuous)
+## baseline/logs/wrr_backpressure_test_s1.log
+## baseline/logs/wrr_corner_test_s1.log
+[1996000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
+[2005000] %Error: wrr_wb_sva.sv:98: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=2 act=0
+## baseline/logs/wrr_prio_update_test_s1.log
+[22726000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
+[22735000] %Error: wrr_wb_sva.sv:223: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
+## baseline/logs/wrr_random_glitch_test_s1.log
+[1279000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 28 -> 0)
+[1285000] %Error: wrr_wb_sva.sv:107: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_HOLD: tb_top.dut.u_wb_sva.WB_PTR_HOLD: WB_PTR_HOLD: pointer moved 28 -> 0 without an acked grant
+## baseline/logs/wrr_random_glitch_test_s2.log
+[279000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
+[285000] %Error: wrr_coverage.sv:117: Assertion failed in wrr_pkg.wrr_grant_cg.sample: Illegal bin 'zero' hit in coverpoint 'cp_credit'
+## baseline/logs/wrr_random_glitch_test_s3.log
+[1116000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 25 -> 0)
+[1125000] %Error: wrr_wb_sva.sv:98: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=25 act=0
+## baseline/logs/wrr_random_test_s1.log
+[2516000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 31 -> 0)
+[2525000] %Error: wrr_wb_sva.sv:98: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=31 act=0
+## baseline/logs/wrr_random_test_s2.log
+[706000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
+[715000] %Error: wrr_wb_sva.sv:223: Assertion failed in tb_top.dut.u_wb_sva.g_req[9].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[9].WB_PRIO_WRITE: WB_PRIO_WRITE[9]: exp 7 act 0
+## baseline/logs/wrr_random_test_s3.log
+[1116000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 25 -> 0)
+[1125000] %Error: wrr_wb_sva.sv:98: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=25 act=0
+## baseline/logs/wrr_reset_test_s1.log
+[566000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
+[575000] %Error: wrr_wb_sva.sv:98: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=2 act=0
+## baseline/logs/wrr_saturate_test_s1.log
+## baseline/logs/wrr_smoke_test_s1.log
+[216000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 3 -> 0)
+[225000] %Error: wrr_wb_sva.sv:98: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=3 act=0
+## baseline/logs/wrr_weight_sweep_test_s1.log
+[2126000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 1 -> 0)
+[2135000] %Error: wrr_wb_sva.sv:98: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=1 act=0
+## baseline/logs/wrr_worst_wait_test_s1.log
+[6206000] %Error: wrr_wb_sva.sv:158: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 1 -> 0)
+[6215000] %Error: wrr_wb_sva.sv:107: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_HOLD: tb_top.dut.u_wb_sva.WB_PTR_HOLD: WB_PTR_HOLD: pointer moved 1 -> 0 without an acked grant

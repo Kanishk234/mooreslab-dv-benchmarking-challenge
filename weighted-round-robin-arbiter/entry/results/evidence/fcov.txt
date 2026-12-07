@@ -1,0 +1,627 @@
+# FCOV lines (sample counts and local percentages) per fixed-RTL log
+## fixed/logs/ts10_x4state.log
+## fixed/logs/ts10_x4state_negative.log
+## fixed/logs/wrr_backpressure_test_s1.log
+FCOV cg_cycle samples=1471 pct=45.7
+FCOV cg_grant samples=1422 pct=86.4
+FCOV cg_hold samples=266 pct=75.0
+FCOV cg_prio samples=32 pct=72.2
+FCOV cg_refill samples=43 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=690 pct=57.1
+## fixed/logs/wrr_corner_test_s1.log
+FCOV cg_cycle samples=284 pct=82.6
+FCOV cg_grant samples=198 pct=72.7
+FCOV cg_hold samples=4 pct=50.0
+FCOV cg_prio samples=0 pct=0.0
+FCOV cg_refill samples=72 pct=75.0
+FCOV cg_reset samples=5 pct=33.3
+FCOV cg_wait samples=184 pct=71.4
+## fixed/logs/wrr_prio_update_test_s1.log
+FCOV cg_cycle samples=2492 pct=58.7
+FCOV cg_grant samples=2359 pct=100.0
+FCOV cg_hold samples=269 pct=50.0
+FCOV cg_prio samples=1580 pct=100.0
+FCOV cg_refill samples=95 pct=75.0
+FCOV cg_reset samples=17 pct=28.6
+FCOV cg_wait samples=1995 pct=57.1
+## fixed/logs/wrr_random_glitch_test_s1.log
+FCOV cg_cycle samples=10457 pct=78.3
+FCOV cg_grant samples=8071 pct=100.0
+FCOV cg_hold samples=528 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=2152 pct=75.0
+FCOV cg_reset samples=80 pct=95.2
+FCOV cg_wait samples=6280 pct=57.1
+## fixed/logs/wrr_random_glitch_test_s2.log
+FCOV cg_cycle samples=10578 pct=78.3
+FCOV cg_grant samples=8142 pct=98.5
+FCOV cg_hold samples=539 pct=75.0
+FCOV cg_prio samples=861 pct=100.0
+FCOV cg_refill samples=2151 pct=75.0
+FCOV cg_reset samples=84 pct=90.5
+FCOV cg_wait samples=6553 pct=57.1
+## fixed/logs/wrr_random_glitch_test_s3.log
+FCOV cg_cycle samples=10437 pct=78.3
+FCOV cg_grant samples=8105 pct=100.0
+FCOV cg_hold samples=527 pct=75.0
+FCOV cg_prio samples=897 pct=100.0
+FCOV cg_refill samples=2030 pct=75.0
+FCOV cg_reset samples=105 pct=100.0
+FCOV cg_wait samples=6380 pct=57.1
+## fixed/logs/wrr_random_test_s1.log
+FCOV cg_cycle samples=10457 pct=78.3
+FCOV cg_grant samples=8071 pct=100.0
+FCOV cg_hold samples=528 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=2152 pct=75.0
+FCOV cg_reset samples=52 pct=76.2
+FCOV cg_wait samples=6280 pct=57.1
+## fixed/logs/wrr_random_test_s2.log
+FCOV cg_cycle samples=10578 pct=78.3
+FCOV cg_grant samples=8142 pct=98.5
+FCOV cg_hold samples=539 pct=75.0
+FCOV cg_prio samples=861 pct=100.0
+FCOV cg_refill samples=2151 pct=75.0
+FCOV cg_reset samples=64 pct=76.2
+FCOV cg_wait samples=6553 pct=57.1
+## fixed/logs/wrr_random_test_s3.log
+FCOV cg_cycle samples=10433 pct=78.3
+FCOV cg_grant samples=8102 pct=100.0
+FCOV cg_hold samples=527 pct=75.0
+FCOV cg_prio samples=897 pct=100.0
+FCOV cg_refill samples=2029 pct=75.0
+FCOV cg_reset samples=66 pct=76.2
+FCOV cg_wait samples=6380 pct=57.1
+## fixed/logs/wrr_reset_test_s1.log
+FCOV cg_cycle samples=1317 pct=54.3
+FCOV cg_grant samples=1131 pct=83.3
+FCOV cg_hold samples=1 pct=25.0
+FCOV cg_prio samples=32 pct=88.9
+FCOV cg_refill samples=58 pct=50.0
+FCOV cg_reset samples=70 pct=90.5
+FCOV cg_wait samples=1128 pct=71.4
+## fixed/logs/wrr_saturate_test_s1.log
+FCOV cg_cycle samples=6072 pct=34.8
+FCOV cg_grant samples=5980 pct=93.9
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=64 pct=92.6
+FCOV cg_refill samples=86 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=5980 pct=71.4
+## fixed/logs/wrr_smoke_test_s1.log
+FCOV cg_cycle samples=140 pct=60.9
+FCOV cg_grant samples=114 pct=50.0
+FCOV cg_hold samples=5 pct=50.0
+FCOV cg_prio samples=16 pct=25.9
+FCOV cg_refill samples=12 pct=50.0
+FCOV cg_reset samples=5 pct=28.6
+FCOV cg_wait samples=102 pct=42.9
+## fixed/logs/wrr_weight_sweep_test_s1.log
+FCOV cg_cycle samples=3351 pct=34.8
+FCOV cg_grant samples=3157 pct=53.0
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=64 pct=42.6
+FCOV cg_refill samples=158 pct=75.0
+FCOV cg_reset samples=16 pct=38.1
+FCOV cg_wait samples=3157 pct=71.4
+## fixed/logs/wrr_worst_wait_test_s1.log
+FCOV cg_cycle samples=1783 pct=56.5
+FCOV cg_grant samples=1696 pct=80.3
+FCOV cg_hold samples=366 pct=50.0
+FCOV cg_prio samples=64 pct=66.7
+FCOV cg_refill samples=79 pct=75.0
+FCOV cg_reset samples=2 pct=23.8
+FCOV cg_wait samples=1150 pct=85.7
+## fixed_n16/logs/wrr_backpressure_test_s1.log
+FCOV cg_cycle samples=1430 pct=45.7
+FCOV cg_grant samples=1386 pct=82.0
+FCOV cg_hold samples=269 pct=75.0
+FCOV cg_prio samples=16 pct=60.5
+FCOV cg_refill samples=38 pct=75.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=693 pct=71.4
+## fixed_n16/logs/wrr_corner_test_s1.log
+FCOV cg_cycle samples=204 pct=82.6
+FCOV cg_grant samples=133 pct=64.0
+FCOV cg_hold samples=4 pct=50.0
+FCOV cg_prio samples=0 pct=0.0
+FCOV cg_refill samples=57 pct=75.0
+FCOV cg_reset samples=5 pct=33.3
+FCOV cg_wait samples=119 pct=71.4
+## fixed_n16/logs/wrr_prio_update_test_s1.log
+FCOV cg_cycle samples=2108 pct=63.0
+FCOV cg_grant samples=1989 pct=100.0
+FCOV cg_hold samples=264 pct=75.0
+FCOV cg_prio samples=1548 pct=100.0
+FCOV cg_refill samples=81 pct=75.0
+FCOV cg_reset samples=17 pct=28.6
+FCOV cg_wait samples=1628 pct=57.1
+## fixed_n16/logs/wrr_random_glitch_test_s1.log
+FCOV cg_cycle samples=10447 pct=78.3
+FCOV cg_grant samples=8278 pct=100.0
+FCOV cg_hold samples=545 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1929 pct=75.0
+FCOV cg_reset samples=80 pct=95.2
+FCOV cg_wait samples=6501 pct=57.1
+## fixed_n16/logs/wrr_random_test_s1.log
+FCOV cg_cycle samples=10447 pct=78.3
+FCOV cg_grant samples=8278 pct=100.0
+FCOV cg_hold samples=545 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1929 pct=75.0
+FCOV cg_reset samples=52 pct=71.4
+FCOV cg_wait samples=6501 pct=57.1
+## fixed_n16/logs/wrr_reset_test_s1.log
+FCOV cg_cycle samples=1398 pct=54.3
+FCOV cg_grant samples=1148 pct=72.0
+FCOV cg_hold samples=1 pct=25.0
+FCOV cg_prio samples=16 pct=78.9
+FCOV cg_refill samples=105 pct=50.0
+FCOV cg_reset samples=70 pct=90.5
+FCOV cg_wait samples=1145 pct=71.4
+## fixed_n16/logs/wrr_saturate_test_s1.log
+FCOV cg_cycle samples=6040 pct=34.8
+FCOV cg_grant samples=5954 pct=94.0
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=32 pct=84.2
+FCOV cg_refill samples=80 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=5954 pct=71.4
+## fixed_n16/logs/wrr_smoke_test_s1.log
+FCOV cg_cycle samples=140 pct=60.9
+FCOV cg_grant samples=114 pct=66.0
+FCOV cg_hold samples=5 pct=50.0
+FCOV cg_prio samples=16 pct=36.8
+FCOV cg_refill samples=12 pct=75.0
+FCOV cg_reset samples=5 pct=28.6
+FCOV cg_wait samples=102 pct=42.9
+## fixed_n16/logs/wrr_weight_sweep_test_s1.log
+FCOV cg_cycle samples=3351 pct=34.8
+FCOV cg_grant samples=3157 pct=70.0
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=64 pct=60.5
+FCOV cg_refill samples=158 pct=75.0
+FCOV cg_reset samples=16 pct=38.1
+FCOV cg_wait samples=3157 pct=71.4
+## fixed_n16/logs/wrr_worst_wait_test_s1.log
+FCOV cg_cycle samples=892 pct=56.5
+FCOV cg_grant samples=837 pct=74.0
+FCOV cg_hold samples=180 pct=50.0
+FCOV cg_prio samples=32 pct=52.6
+FCOV cg_refill samples=47 pct=75.0
+FCOV cg_reset samples=2 pct=23.8
+FCOV cg_wait samples=575 pct=85.7
+## fixed_n4/logs/wrr_backpressure_test_s1.log
+FCOV cg_cycle samples=1396 pct=69.6
+FCOV cg_grant samples=1207 pct=76.3
+FCOV cg_hold samples=214 pct=75.0
+FCOV cg_prio samples=4 pct=42.3
+FCOV cg_refill samples=183 pct=75.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=622 pct=71.4
+## fixed_n4/logs/wrr_corner_test_s1.log
+FCOV cg_cycle samples=144 pct=82.6
+FCOV cg_grant samples=79 pct=52.6
+FCOV cg_hold samples=4 pct=50.0
+FCOV cg_prio samples=0 pct=0.0
+FCOV cg_refill samples=51 pct=75.0
+FCOV cg_reset samples=5 pct=33.3
+FCOV cg_wait samples=65 pct=71.4
+## fixed_n4/logs/wrr_prio_update_test_s1.log
+FCOV cg_cycle samples=1820 pct=60.9
+FCOV cg_grant samples=1688 pct=100.0
+FCOV cg_hold samples=258 pct=50.0
+FCOV cg_prio samples=1524 pct=100.0
+FCOV cg_refill samples=94 pct=75.0
+FCOV cg_reset samples=17 pct=28.6
+FCOV cg_wait samples=1336 pct=71.4
+## fixed_n4/logs/wrr_random_glitch_test_s1.log
+FCOV cg_cycle samples=10453 pct=100.0
+FCOV cg_grant samples=8233 pct=100.0
+FCOV cg_hold samples=522 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1982 pct=75.0
+FCOV cg_reset samples=80 pct=100.0
+FCOV cg_wait samples=6492 pct=71.4
+## fixed_n4/logs/wrr_random_glitch_test_s2.log
+FCOV cg_cycle samples=10579 pct=100.0
+FCOV cg_grant samples=8330 pct=100.0
+FCOV cg_hold samples=517 pct=75.0
+FCOV cg_prio samples=861 pct=100.0
+FCOV cg_refill samples=1964 pct=100.0
+FCOV cg_reset samples=84 pct=95.2
+FCOV cg_wait samples=6754 pct=71.4
+## fixed_n4/logs/wrr_random_glitch_test_s3.log
+FCOV cg_cycle samples=10485 pct=100.0
+FCOV cg_grant samples=8395 pct=100.0
+FCOV cg_hold samples=508 pct=75.0
+FCOV cg_prio samples=897 pct=100.0
+FCOV cg_refill samples=1785 pct=75.0
+FCOV cg_reset samples=105 pct=100.0
+FCOV cg_wait samples=6711 pct=71.4
+## fixed_n4/logs/wrr_random_test_s1.log
+FCOV cg_cycle samples=10453 pct=100.0
+FCOV cg_grant samples=8233 pct=100.0
+FCOV cg_hold samples=522 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1982 pct=75.0
+FCOV cg_reset samples=52 pct=76.2
+FCOV cg_wait samples=6492 pct=71.4
+## fixed_n4/logs/wrr_random_test_s2.log
+FCOV cg_cycle samples=10579 pct=100.0
+FCOV cg_grant samples=8330 pct=100.0
+FCOV cg_hold samples=517 pct=75.0
+FCOV cg_prio samples=861 pct=100.0
+FCOV cg_refill samples=1964 pct=100.0
+FCOV cg_reset samples=64 pct=76.2
+FCOV cg_wait samples=6754 pct=71.4
+## fixed_n4/logs/wrr_random_test_s3.log
+FCOV cg_cycle samples=10485 pct=100.0
+FCOV cg_grant samples=8395 pct=100.0
+FCOV cg_hold samples=508 pct=75.0
+FCOV cg_prio samples=897 pct=100.0
+FCOV cg_refill samples=1785 pct=75.0
+FCOV cg_reset samples=66 pct=76.2
+FCOV cg_wait samples=6711 pct=71.4
+## fixed_n4/logs/wrr_reset_test_s1.log
+FCOV cg_cycle samples=1254 pct=80.4
+FCOV cg_grant samples=836 pct=65.8
+FCOV cg_hold samples=1 pct=25.0
+FCOV cg_prio samples=4 pct=42.3
+FCOV cg_refill samples=273 pct=75.0
+FCOV cg_reset samples=70 pct=90.5
+FCOV cg_wait samples=833 pct=71.4
+## fixed_n4/logs/wrr_saturate_test_s1.log
+FCOV cg_cycle samples=6016 pct=34.8
+FCOV cg_grant samples=5852 pct=86.8
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=8 pct=50.0
+FCOV cg_refill samples=158 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=5852 pct=71.4
+## fixed_n4/logs/wrr_smoke_test_s1.log
+FCOV cg_cycle samples=140 pct=69.6
+FCOV cg_grant samples=114 pct=86.8
+FCOV cg_hold samples=5 pct=50.0
+FCOV cg_prio samples=16 pct=53.8
+FCOV cg_refill samples=12 pct=50.0
+FCOV cg_reset samples=5 pct=28.6
+FCOV cg_wait samples=102 pct=71.4
+## fixed_n4/logs/wrr_weight_sweep_test_s1.log
+FCOV cg_cycle samples=3351 pct=34.8
+FCOV cg_grant samples=3157 pct=92.1
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=64 pct=88.5
+FCOV cg_refill samples=158 pct=50.0
+FCOV cg_reset samples=16 pct=38.1
+FCOV cg_wait samples=3157 pct=71.4
+## fixed_n4/logs/wrr_worst_wait_test_s1.log
+FCOV cg_cycle samples=243 pct=54.3
+FCOV cg_grant samples=212 pct=68.4
+FCOV cg_hold samples=44 pct=50.0
+FCOV cg_prio samples=8 pct=30.8
+FCOV cg_refill samples=23 pct=75.0
+FCOV cg_reset samples=2 pct=23.8
+FCOV cg_wait samples=142 pct=85.7
+## fixed_n64/logs/wrr_backpressure_test_s1.log
+FCOV cg_cycle samples=1478 pct=45.7
+FCOV cg_grant samples=1402 pct=89.8
+FCOV cg_hold samples=280 pct=75.0
+FCOV cg_prio samples=64 pct=82.6
+FCOV cg_refill samples=70 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=717 pct=57.1
+## fixed_n64/logs/wrr_corner_test_s1.log
+FCOV cg_cycle samples=444 pct=82.6
+FCOV cg_grant samples=327 pct=81.6
+FCOV cg_hold samples=4 pct=50.0
+FCOV cg_prio samples=0 pct=0.0
+FCOV cg_refill samples=103 pct=50.0
+FCOV cg_reset samples=5 pct=33.3
+FCOV cg_wait samples=313 pct=71.4
+## fixed_n64/logs/wrr_prio_update_test_s1.log
+FCOV cg_cycle samples=3260 pct=63.0
+FCOV cg_grant samples=3086 pct=100.0
+FCOV cg_hold samples=269 pct=75.0
+FCOV cg_prio samples=1644 pct=100.0
+FCOV cg_refill samples=136 pct=75.0
+FCOV cg_reset samples=17 pct=28.6
+FCOV cg_wait samples=2718 pct=57.1
+## fixed_n64/logs/wrr_random_glitch_test_s1.log
+FCOV cg_cycle samples=10473 pct=78.3
+FCOV cg_grant samples=7909 pct=87.8
+FCOV cg_hold samples=553 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=2328 pct=50.0
+FCOV cg_reset samples=80 pct=100.0
+FCOV cg_wait samples=6090 pct=57.1
+## fixed_n64/logs/wrr_random_test_s1.log
+FCOV cg_cycle samples=10473 pct=78.3
+FCOV cg_grant samples=7909 pct=87.8
+FCOV cg_hold samples=554 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=2328 pct=50.0
+FCOV cg_reset samples=52 pct=76.2
+FCOV cg_wait samples=6089 pct=57.1
+## fixed_n64/logs/wrr_reset_test_s1.log
+FCOV cg_cycle samples=1448 pct=54.3
+FCOV cg_grant samples=1262 pct=86.7
+FCOV cg_hold samples=1 pct=25.0
+FCOV cg_prio samples=64 pct=96.5
+FCOV cg_refill samples=79 pct=50.0
+FCOV cg_reset samples=70 pct=85.7
+FCOV cg_wait samples=1259 pct=71.4
+## fixed_n64/logs/wrr_saturate_test_s1.log
+FCOV cg_cycle samples=6136 pct=34.8
+FCOV cg_grant samples=5990 pct=95.9
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=128 pct=96.5
+FCOV cg_refill samples=140 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=5990 pct=71.4
+## fixed_n64/logs/wrr_smoke_test_s1.log
+FCOV cg_cycle samples=140 pct=60.9
+FCOV cg_grant samples=114 pct=33.7
+FCOV cg_hold samples=5 pct=50.0
+FCOV cg_prio samples=16 pct=16.3
+FCOV cg_refill samples=12 pct=50.0
+FCOV cg_reset samples=5 pct=28.6
+FCOV cg_wait samples=102 pct=42.9
+## fixed_n64/logs/wrr_weight_sweep_test_s1.log
+FCOV cg_cycle samples=3351 pct=34.8
+FCOV cg_grant samples=3157 pct=35.7
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=64 pct=26.7
+FCOV cg_refill samples=158 pct=50.0
+FCOV cg_reset samples=16 pct=38.1
+FCOV cg_wait samples=3157 pct=57.1
+## fixed_n64/logs/wrr_worst_wait_test_s1.log
+FCOV cg_cycle samples=3611 pct=56.5
+FCOV cg_grant samples=3460 pct=86.7
+FCOV cg_hold samples=784 pct=50.0
+FCOV cg_prio samples=128 pct=79.1
+FCOV cg_refill samples=143 pct=75.0
+FCOV cg_reset samples=2 pct=23.8
+FCOV cg_wait samples=2303 pct=85.7
+## fixed_n8/logs/wrr_backpressure_test_s1.log
+FCOV cg_cycle samples=1436 pct=69.6
+FCOV cg_grant samples=1374 pct=78.6
+FCOV cg_hold samples=244 pct=75.0
+FCOV cg_prio samples=8 pct=50.0
+FCOV cg_refill samples=56 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=725 pct=71.4
+## fixed_n8/logs/wrr_corner_test_s1.log
+FCOV cg_cycle samples=164 pct=82.6
+FCOV cg_grant samples=99 pct=57.1
+FCOV cg_hold samples=4 pct=50.0
+FCOV cg_prio samples=0 pct=0.0
+FCOV cg_refill samples=51 pct=75.0
+FCOV cg_reset samples=5 pct=33.3
+FCOV cg_wait samples=85 pct=71.4
+## fixed_n8/logs/wrr_prio_update_test_s1.log
+FCOV cg_cycle samples=1916 pct=63.0
+FCOV cg_grant samples=1789 pct=100.0
+FCOV cg_hold samples=255 pct=75.0
+FCOV cg_prio samples=1532 pct=100.0
+FCOV cg_refill samples=89 pct=75.0
+FCOV cg_reset samples=17 pct=28.6
+FCOV cg_wait samples=1432 pct=57.1
+## fixed_n8/logs/wrr_random_glitch_test_s1.log
+FCOV cg_cycle samples=10453 pct=87.0
+FCOV cg_grant samples=8363 pct=100.0
+FCOV cg_hold samples=560 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1852 pct=75.0
+FCOV cg_reset samples=80 pct=90.5
+FCOV cg_wait samples=6557 pct=71.4
+## fixed_n8/logs/wrr_random_test_s1.log
+FCOV cg_cycle samples=10453 pct=87.0
+FCOV cg_grant samples=8363 pct=100.0
+FCOV cg_hold samples=561 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1852 pct=75.0
+FCOV cg_reset samples=52 pct=71.4
+FCOV cg_wait samples=6556 pct=71.4
+## fixed_n8/logs/wrr_reset_test_s1.log
+FCOV cg_cycle samples=1292 pct=71.7
+FCOV cg_grant samples=986 pct=76.2
+FCOV cg_hold samples=1 pct=25.0
+FCOV cg_prio samples=8 pct=63.3
+FCOV cg_refill samples=162 pct=75.0
+FCOV cg_reset samples=70 pct=90.5
+FCOV cg_wait samples=983 pct=71.4
+## fixed_n8/logs/wrr_saturate_test_s1.log
+FCOV cg_cycle samples=6024 pct=34.8
+FCOV cg_grant samples=5915 pct=92.9
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=16 pct=70.0
+FCOV cg_refill samples=103 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=5915 pct=71.4
+## fixed_n8/logs/wrr_smoke_test_s1.log
+FCOV cg_cycle samples=140 pct=60.9
+FCOV cg_grant samples=114 pct=78.6
+FCOV cg_hold samples=5 pct=50.0
+FCOV cg_prio samples=16 pct=46.7
+FCOV cg_refill samples=12 pct=50.0
+FCOV cg_reset samples=5 pct=28.6
+FCOV cg_wait samples=102 pct=57.1
+## fixed_n8/logs/wrr_weight_sweep_test_s1.log
+FCOV cg_cycle samples=3351 pct=34.8
+FCOV cg_grant samples=3157 pct=83.3
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=64 pct=76.7
+FCOV cg_refill samples=158 pct=50.0
+FCOV cg_reset samples=16 pct=38.1
+FCOV cg_wait samples=3157 pct=71.4
+## fixed_n8/logs/wrr_worst_wait_test_s1.log
+FCOV cg_cycle samples=483 pct=54.3
+FCOV cg_grant samples=444 pct=69.0
+FCOV cg_hold samples=105 pct=50.0
+FCOV cg_prio samples=16 pct=40.0
+FCOV cg_refill samples=31 pct=75.0
+FCOV cg_reset samples=2 pct=23.8
+FCOV cg_wait samples=287 pct=85.7
+## fixed_n8_pw2/logs/wrr_backpressure_test_s1.log
+FCOV cg_cycle samples=1436 pct=69.6
+FCOV cg_grant samples=1374 pct=97.6
+FCOV cg_hold samples=244 pct=75.0
+FCOV cg_prio samples=8 pct=83.3
+FCOV cg_refill samples=56 pct=75.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=725 pct=71.4
+## fixed_n8_pw2/logs/wrr_corner_test_s1.log
+FCOV cg_cycle samples=164 pct=82.6
+FCOV cg_grant samples=99 pct=57.1
+FCOV cg_hold samples=4 pct=50.0
+FCOV cg_prio samples=0 pct=0.0
+FCOV cg_refill samples=51 pct=75.0
+FCOV cg_reset samples=5 pct=33.3
+FCOV cg_wait samples=85 pct=71.4
+## fixed_n8_pw2/logs/wrr_prio_update_test_s1.log
+FCOV cg_cycle samples=1730 pct=60.9
+FCOV cg_grant samples=1541 pct=97.6
+FCOV cg_hold samples=233 pct=50.0
+FCOV cg_prio samples=1520 pct=100.0
+FCOV cg_refill samples=175 pct=75.0
+FCOV cg_reset samples=5 pct=28.6
+FCOV cg_wait samples=1198 pct=57.1
+## fixed_n8_pw2/logs/wrr_random_glitch_test_s1.log
+FCOV cg_cycle samples=10453 pct=87.0
+FCOV cg_grant samples=7957 pct=97.6
+FCOV cg_hold samples=519 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=2258 pct=100.0
+FCOV cg_reset samples=80 pct=100.0
+FCOV cg_wait samples=6177 pct=71.4
+## fixed_n8_pw2/logs/wrr_random_test_s1.log
+FCOV cg_cycle samples=10453 pct=87.0
+FCOV cg_grant samples=7957 pct=97.6
+FCOV cg_hold samples=520 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=2258 pct=100.0
+FCOV cg_reset samples=52 pct=76.2
+FCOV cg_wait samples=6175 pct=71.4
+## fixed_n8_pw2/logs/wrr_reset_test_s1.log
+FCOV cg_cycle samples=1292 pct=71.7
+FCOV cg_grant samples=986 pct=78.6
+FCOV cg_hold samples=1 pct=25.0
+FCOV cg_prio samples=8 pct=83.3
+FCOV cg_refill samples=162 pct=75.0
+FCOV cg_reset samples=70 pct=90.5
+FCOV cg_wait samples=983 pct=71.4
+## fixed_n8_pw2/logs/wrr_saturate_test_s1.log
+FCOV cg_cycle samples=6024 pct=34.8
+FCOV cg_grant samples=5722 pct=88.1
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=16 pct=83.3
+FCOV cg_refill samples=296 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=5722 pct=71.4
+## fixed_n8_pw2/logs/wrr_smoke_test_s1.log
+FCOV cg_cycle samples=140 pct=60.9
+FCOV cg_grant samples=103 pct=76.2
+FCOV cg_hold samples=5 pct=50.0
+FCOV cg_prio samples=16 pct=66.7
+FCOV cg_refill samples=23 pct=75.0
+FCOV cg_reset samples=5 pct=38.1
+FCOV cg_wait samples=91 pct=42.9
+## fixed_n8_pw2/logs/wrr_weight_sweep_test_s1.log
+FCOV cg_cycle samples=267 pct=34.8
+FCOV cg_grant samples=220 pct=81.0
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=16 pct=61.1
+FCOV cg_refill samples=35 pct=75.0
+FCOV cg_reset samples=4 pct=28.6
+FCOV cg_wait samples=220 pct=71.4
+## fixed_n8_pw2/logs/wrr_worst_wait_test_s1.log
+FCOV cg_cycle samples=182 pct=54.3
+FCOV cg_grant samples=143 pct=69.0
+FCOV cg_hold samples=34 pct=50.0
+FCOV cg_prio samples=16 pct=66.7
+FCOV cg_refill samples=31 pct=75.0
+FCOV cg_reset samples=2 pct=23.8
+FCOV cg_wait samples=95 pct=85.7
+## fixed_n8_pw5/logs/wrr_backpressure_test_s1.log
+FCOV cg_cycle samples=1436 pct=69.6
+FCOV cg_grant samples=1374 pct=78.6
+FCOV cg_hold samples=244 pct=75.0
+FCOV cg_prio samples=8 pct=32.6
+FCOV cg_refill samples=56 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=725 pct=71.4
+## fixed_n8_pw5/logs/wrr_corner_test_s1.log
+FCOV cg_cycle samples=164 pct=82.6
+FCOV cg_grant samples=99 pct=57.1
+FCOV cg_hold samples=4 pct=50.0
+FCOV cg_prio samples=0 pct=0.0
+FCOV cg_refill samples=51 pct=75.0
+FCOV cg_reset samples=5 pct=33.3
+FCOV cg_wait samples=85 pct=71.4
+## fixed_n8_pw5/logs/wrr_prio_update_test_s1.log
+FCOV cg_cycle samples=2388 pct=63.0
+FCOV cg_grant samples=2234 pct=100.0
+FCOV cg_hold samples=266 pct=75.0
+FCOV cg_prio samples=1548 pct=100.0
+FCOV cg_refill samples=84 pct=75.0
+FCOV cg_reset samples=33 pct=28.6
+FCOV cg_wait samples=1873 pct=57.1
+## fixed_n8_pw5/logs/wrr_random_glitch_test_s1.log
+FCOV cg_cycle samples=10453 pct=84.8
+FCOV cg_grant samples=8465 pct=97.6
+FCOV cg_hold samples=557 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1750 pct=75.0
+FCOV cg_reset samples=80 pct=85.7
+FCOV cg_wait samples=6682 pct=71.4
+## fixed_n8_pw5/logs/wrr_random_test_s1.log
+FCOV cg_cycle samples=10453 pct=84.8
+FCOV cg_grant samples=8465 pct=97.6
+FCOV cg_hold samples=557 pct=75.0
+FCOV cg_prio samples=847 pct=100.0
+FCOV cg_refill samples=1750 pct=75.0
+FCOV cg_reset samples=52 pct=57.1
+FCOV cg_wait samples=6682 pct=71.4
+## fixed_n8_pw5/logs/wrr_reset_test_s1.log
+FCOV cg_cycle samples=1292 pct=71.7
+FCOV cg_grant samples=986 pct=66.7
+FCOV cg_hold samples=1 pct=25.0
+FCOV cg_prio samples=8 pct=41.3
+FCOV cg_refill samples=162 pct=75.0
+FCOV cg_reset samples=70 pct=90.5
+FCOV cg_wait samples=983 pct=71.4
+## fixed_n8_pw5/logs/wrr_saturate_test_s1.log
+FCOV cg_cycle samples=6024 pct=34.8
+FCOV cg_grant samples=5953 pct=92.9
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=16 pct=45.7
+FCOV cg_refill samples=65 pct=50.0
+FCOV cg_reset samples=1 pct=14.3
+FCOV cg_wait samples=5953 pct=71.4
+## fixed_n8_pw5/logs/wrr_smoke_test_s1.log
+FCOV cg_cycle samples=140 pct=60.9
+FCOV cg_grant samples=114 pct=69.0
+FCOV cg_hold samples=5 pct=50.0
+FCOV cg_prio samples=16 pct=30.4
+FCOV cg_refill samples=12 pct=50.0
+FCOV cg_reset samples=5 pct=28.6
+FCOV cg_wait samples=102 pct=57.1
+## fixed_n8_pw5/logs/wrr_weight_sweep_test_s1.log
+FCOV cg_cycle samples=12839 pct=34.8
+FCOV cg_grant samples=12406 pct=83.3
+FCOV cg_hold samples=0 pct=0.0
+FCOV cg_prio samples=128 pct=84.8
+FCOV cg_refill samples=365 pct=75.0
+FCOV cg_reset samples=32 pct=38.1
+FCOV cg_wait samples=12406 pct=71.4
+## fixed_n8_pw5/logs/wrr_worst_wait_test_s1.log
+FCOV cg_cycle samples=864 pct=54.3
+FCOV cg_grant samples=825 pct=69.0
+FCOV cg_hold samples=187 pct=50.0
+FCOV cg_prio samples=16 pct=26.1
+FCOV cg_refill samples=31 pct=75.0
+FCOV cg_reset samples=2 pct=23.8
+FCOV cg_wait samples=542 pct=85.7

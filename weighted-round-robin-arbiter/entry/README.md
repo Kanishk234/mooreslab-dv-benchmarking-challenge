@@ -121,7 +121,7 @@ Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run
 |---|---|---|---|
 | M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) |
 | M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero: grant with zero credit) |
-| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) |
 | M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) |
 | M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) |
 | M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
@@ -129,9 +129,11 @@ Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run
 | M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) |
 | M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test ([CHK-GNT-ID]) |
 | M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
-| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
 
 **Score: 11 / 11 killed**, including M01 (BUG-001 restored).
+
+Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped RTL), the first failing checks on the shipped RTL, SVA cover hits, FCOV lines, the mutation output and the TS-11 parameter negatives, all copied from the logs by `scripts/collect_evidence.sh`.
 
 ## What is not verified locally / known limitations
 

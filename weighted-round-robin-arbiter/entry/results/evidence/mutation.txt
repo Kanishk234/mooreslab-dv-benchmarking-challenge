@@ -1,0 +1,29 @@
+# scripts/mutate.sh output (build/mutate_v4.out)
+| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero) |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test ([CHK-GNT-ID]) |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+
+| Mutant | Fault | Result | First failing test (check) |
+|---|---|---|---|
+| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero) |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test ([CHK-GNT-ID]) |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+
+MUTATION SCORE: 11 / 11 killed
+(M01-M02 and M03-M11 ran in two invocations of scripts/mutate.sh with the same sources; MUTANTS=<ids> selects a subset)

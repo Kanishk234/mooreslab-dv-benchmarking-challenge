@@ -45,11 +45,22 @@ for pw in $PW_CONFIGS; do
   for t in $(list directed.list) $(list random.list); do runone "$t" 1 "$T"; done
 done
 if command -v iverilog > /dev/null; then
-  if bash "$ENTRY/scripts/run_x4.sh" "$RTL_DIR" > /dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-10:x4state"); fi
+  X4LOG="$ENTRY/build/$TAG/logs"; mkdir -p "$X4LOG"
+  if bash "$ENTRY/scripts/run_x4.sh" "$RTL_DIR" > "$X4LOG/ts10_x4state.log" 2>&1; then
+    pass=$((pass+1)); echo "PASS  ts10_x4state (Icarus 4-state) [$TAG]"
+  else
+    fail=$((fail+1)); failed+=("TS-10:x4state"); echo "FAIL  ts10_x4state (Icarus 4-state) [$TAG]  log=$X4LOG/ts10_x4state.log"
+  fi
   # TS-10 negative control (always on the fixed RTL with the pointer reset removed): exit 0 = caught
-  if bash "$ENTRY/scripts/run_x4.sh" --negative > /dev/null 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-10:x4state-negative"); fi
+  if bash "$ENTRY/scripts/run_x4.sh" --negative > "$X4LOG/ts10_x4state_negative.log" 2>&1; then
+    pass=$((pass+1)); echo "PASS  ts10_x4state_negative (fault caught) [$TAG]"
+  else
+    fail=$((fail+1)); failed+=("TS-10:x4state-negative"); echo "FAIL  ts10_x4state_negative (fault NOT caught) [$TAG]  log=$X4LOG/ts10_x4state_negative.log"
+  fi
 else
-  echo "TS-10 skipped: iverilog not on PATH"
+  # TS-10 is the only 4-state closure of the X/reset rules, so a missing simulator is a NOT-RUN
+  # that fails the regression rather than a silent skip.
+  fail=$((fail+1)); failed+=("TS-10:NOT-RUN (iverilog not on PATH)"); echo "NOT-RUN  ts10_x4state: iverilog not on PATH (counted as a failure)"
 fi
 # TS-11 parameter negatives: illegal configurations must be rejected by CHK-PARAM (exit 0 = all rejected)
 if [[ "${NEGATIVES:-1}" == 1 ]]; then

@@ -1,0 +1,39 @@
+# SVA cover hits: union over build/fixed*/logs/*.log (max hits per label)
+C_AFTER_REFILL               max_hits=1506
+C_ALL_REQ                    max_hits=5990
+C_GNT_IDX                    max_hits=12406
+C_GNT_PARTIAL                max_hits=12406
+C_GRANT                      max_hits=12406
+C_HOLD                       max_hits=1343
+C_HOLD_RST                   max_hits=14
+C_HOLD_WITHDRAW              max_hits=41
+C_LIVE_WAITED                max_hits=11829
+C_MULTI_REQ                  max_hits=12406
+C_NO_KNOWN_CRED              max_hits=11491
+C_PRIO_ID_MAX                max_hits=340
+C_REFILL_REQ                 max_hits=1289
+C_RST_KNOWN_HI               max_hits=242
+C_RST_RELEASE                max_hits=47
+C_RST_UNDER_LOAD             max_hits=42
+C_UPT_ACK                    max_hits=1229
+C_UPT_KNOWN                  max_hits=1644
+C_WORK_CONSERVE              max_hits=5464
+WC_FIRST_ELIG_SCAN           max_hits=6076
+WC_FIRST_ELIG_WRAP           max_hits=2620
+WC_GNT_ACK                   max_hits=12406
+WC_GNT_HOLD                  max_hits=1820
+WC_LAST_CRED                 max_hits=4766
+WC_NO_ELIG_REQ               max_hits=1289
+WC_PRIO_UPT                  max_hits=1644
+WC_PTR_MAX                   max_hits=3081
+WC_PTR_WRAP                  max_hits=3019
+WC_REFILL_IDLE               max_hits=1232
+WC_REFILL_UPT                max_hits=151
+WC_RST_BUSY                  max_hits=1022
+WC_RST_MIDCYCLE              max_hits=103
+WC_RST_PTR_BUSY              max_hits=49
+WC_SKIPPED                   max_hits=156914
+
+# Labels declared in sva/*.sv
+C_AFTER_REFILL C_ALL_REQ C_GNT_IDX C_GNT_PARTIAL C_GRANT C_HOLD C_HOLD_RST C_HOLD_WITHDRAW C_LIVE_WAITED C_MULTI_REQ C_NO_KNOWN_CRED C_PRIO_ID_MAX C_REFILL_REQ C_RST_KNOWN_HI C_RST_RELEASE C_RST_UNDER_LOAD C_UPT_ACK C_UPT_KNOWN C_WORK_CONSERVE WC_FIRST_ELIG_SCAN 
+WC_FIRST_ELIG_WRAP WC_GNT_ACK WC_GNT_HOLD WC_LAST_CRED WC_NO_ELIG_REQ WC_PRIO_UPT WC_PTR_MAX WC_PTR_WRAP WC_REFILL_IDLE WC_REFILL_UPT WC_RST_BUSY WC_RST_MIDCYCLE WC_RST_PTR_BUSY WC_SKIPPED
