@@ -361,10 +361,11 @@ class dma_reset_seq extends dma_base_seq;
     // Phase sweep (COV-RST x_phase_dur / x_phase_pend): one 64-byte transfer, reset 0-47 cycles
     // after START so the reset lands before the first AR (started), with only reads out
     // (reading), with only write responses out (writing) and with both; reset length walks
-    // 1, 2, 3-4 and 5+ edges. On odd steps a completed channel-1 transfer is left with its
+    // 1, 2, 3 and 6 edges independently of the delay. On odd steps a completed channel-1 transfer is left with its
     // interrupt pending first, so each phase is also hit with irq_pending = 1.
     for (int d = 0; d < 48; d++) begin
       bit [N_CH-1:0] seen;
+      int unsigned rst_len[4] = '{1, 2, 3, 6};
       wr(R_IRQ_MASK, '1);
       if (d % 2) begin
         xfer(1, src_base(1), dst_base(1), 16);
@@ -372,7 +373,7 @@ class dma_reset_seq extends dma_base_seq;
       end
       xfer(0, src_base(0), dst_base(0) + 32'h100, 64);
       idle(d);
-      do_reset(1 + (d / 2) % 6);
+      do_reset(rst_len[(d + d / 8) % 4]);                  // every phase meets every reset length
       rd_(ra(0, R_STATUS));
     end
     do_reset(1); idle(5); do_reset(7);                      // reset while idle: one edge and long
