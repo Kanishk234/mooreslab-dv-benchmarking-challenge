@@ -29,7 +29,7 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `scripts/build.sh`, `run.sh`, `regress.sh` | Build, single test, regression |
 | `dut_bugs/BUG-00*.md` | Bug reports: spec reference, RTL location, reproduction command, expected vs actual |
-| `dut_bugs/fixed_rtl/` | Shipped RTL plus the four fixes; `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` |
+| `dut_bugs/fixed_rtl/` | Shipped RTL plus the six fixes (BUG-001..006); `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` |
 
 ## Simulator and setup
 
@@ -64,22 +64,22 @@ SEEDS="2 3 4 5 6" bash scripts/regress.sh
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure). `regress.sh` exits non-zero if any test fails. Runs are reproducible for a given TEST + SEED + RTL.
 
-## Results (local, Verilator 5.049)
+## Results (Verilator 5.049; GitHub Actions run 47921099101, same scripts as locally)
 
-Regression = the 10 directed tests at seed 1 plus `nic_random_test`, `nic_width_test` and `nic_id_test` at seeds 2–5 (22 runs).
+Regression = the 13 directed tests in `tests/directed.list` at seed 1 plus `nic_random_test`, `nic_width_test` and `nic_id_test` at seeds 2–5 (25 runs). Logs: `results/evidence/regress_fixed.txt`, `regress_baseline.txt`.
 
 | RTL | Command | Result |
 |---|---|---|
-| `dut_bugs/fixed_rtl` (shipped + BUG-001..004 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **22 / 22 pass** |
-| `../sample/rtl` (shipped) | `bash scripts/regress.sh ../sample/rtl baseline` | **11 / 22 pass, 11 fail** (route, burst, err, stress, bp, reset, random ×5) |
+| `dut_bugs/fixed_rtl` (shipped + BUG-001..006 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **25 / 25 pass** |
+| `../sample/rtl` (shipped) | `bash scripts/regress.sh ../sample/rtl baseline` | **12 / 25 pass, 13 fail** (route, burst, err, stress, bp, reset, excl, ilv, random ×5) |
 
-On the shipped RTL, every failure maps to one of the four confirmed bugs. The width and ID tests pass on both, and so does the smoke test. `A_R_AFTER_AR` never fires on either RTL.
+On the shipped RTL, every failure maps to one of the six confirmed bugs. The smoke, width, ID and arbitration tests pass on both. `A_R_AFTER_AR` never fires on either RTL.
 
 | Bug | Summary | First failing tests (seed 1) | First check to fire |
 |---|---|---|---|
 | [BUG-001](dut_bugs/BUG-001_write_adapter_wrap_fixed_lane_steering.md) | Write up-sizer steps the lane address as INCR for WRAP/FIXED bursts | `nic_burst_test`, `nic_reset_test`, `nic_random_test` | CHK-M-WSTRB |
 | [BUG-002](dut_bugs/BUG-002_read_adapter_wrap_fixed_lane_selection.md) | Read up-sizer selects lanes as INCR for FIXED/WRAP bursts | `nic_stress_test`, `nic_bp_test` | CHK-RDATA |
-| [BUG-003](dut_bugs/BUG-003_decerr_unbalances_accept_counter.md) | DECERR underflows the port accept counter; later mapped requests hang | `nic_err_test` (directed REQ-RT-04 prologue), `nic_random_test` | SEQ-TIMEOUT / CHK-DRAIN (SB-OUTSTANDING dump) |
+| [BUG-003](dut_bugs/BUG-003_decerr_unbalances_accept_counter.md) | DECERR underflows the port accept counter; later mapped requests hang | `nic_err_test` (directed REQ-RT-04 prologue), `nic_route_test`, `nic_excl_test`, `nic_reset_test`, `nic_random_test` | A_XB_CNT_UNDERFLOW (white-box), then SEQ-TIMEOUT / CHK-DRAIN (SB-OUTSTANDING dump) |
 | [BUG-004](dut_bugs/BUG-004_decerr_bresp_before_aw_and_wlast.md) | DECERR write response issued before AWREADY and WLAST | `nic_route_test`, `nic_random_test` (all seeds); `nic_err_test` before BUG-003 is fixed | A_B_AFTER_WLAST, CHK-B |
 | [BUG-005](dut_bugs/BUG-005_r_mux_uses_unsteered_rvalid.md) | R mux of a subordinate port takes interleaved beats meant for another port | `nic_ilv_test`, `nic_random_test` (seeds with `m_r_ilv`) | CHK-RDATA, A_RLAST_FRAME |
 | [BUG-006](dut_bugs/BUG-006_wdrop_not_reset.md) | Decode-error W-drop flag not reset; next write's data swallowed after reset | `nic_reset_test` | A_B_LIVE, SEQ-TIMEOUT |

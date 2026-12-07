@@ -15,4 +15,4 @@ Reference: `dut_bugs/fixed_rtl` (passes the full regression). Kill tests: `nic_s
 
 **8 / 8 mutants killed.**
 
-Source: GitHub Actions run 47903067260, job `nic mutate` (`build/mutate.out`). Every mutant is now killed by a functional check (scoreboard `CHK-*`, sequence `SEQ-*` or an `A_*` assertion); the classifier no longer counts the end-of-test coverage gate (`final_phase`).
+Source: GitHub Actions run 47903067260, job `nic mutate` (`build/mutate.out`); rerun 47921099101 gives the same killing test and checks for all eight (`results/evidence/mutation.txt`). Every mutant is now killed by a functional check (scoreboard `CHK-*`, sequence `SEQ-*` or an `A_*` assertion); the classifier no longer counts the end-of-test coverage gate (`final_phase`).
