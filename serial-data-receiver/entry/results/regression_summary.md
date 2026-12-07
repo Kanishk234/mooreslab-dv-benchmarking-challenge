@@ -1,6 +1,6 @@
 # Local regression summary (serial_dp)
 
-Run on 2026-12-06 with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 12.0 for TS-10.
+Run on 2026-12-07 with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 12.0 for TS-10.
 Each figure below was produced by the command beside it. Full logs are under `build/` (not shipped); the lines each figure rests on are copied into `results/evidence/` by `scripts/collect_evidence.sh` (per-run verdicts, first failing checks on the shipped RTL, SVA cover hit counts, FCOV lines, mutation and AMB-04 output).
 
 ## Pass/fail
@@ -9,7 +9,7 @@ Each figure below was produced by the command beside it. Full logs are under `bu
 |---|---|---|---|
 | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | reference-fixed RTL | 7 directed × seeds 1–3, 2 random × seeds 1–5, TS-10 | **32 passed, 0 failed** |
 | `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 32 | **0 passed, 32 failed** (BUG-001 in every run; BUG-002 where a parity error is followed by a frame) |
-| `bash scripts/mutate.sh` | 11 single-fault mutants of fixed_rtl | 6 tests per mutant | **11 killed, 0 survived** |
+| `bash scripts/mutate.sh` | 11 single-fault mutants of fixed_rtl | 6 tests per mutant | **11 killed, 0 survived**; 9 of 11 also caught by the scoreboard alone (`CHK-SB-*`, README table) |
 | `bash scripts/run_x4.sh` | reference-fixed RTL, Icarus 4-state | TS-10 | **PASS**: pre-reset X seen, 8/8 bytes, zero X4_* failures |
 | `bash scripts/run_x4.sh ../sample/rtl` | shipped RTL | TS-10 | **FAIL** on X4_DATA (BUG-001), as expected |
 | `bash scripts/run_x4.sh --negative` | fixed RTL with M9 (reset does not clear `done`) | TS-10 | **caught** by X4_KNOWN and X4_RST_DONE |
@@ -25,7 +25,7 @@ Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: *
 
 | Group | Samples | Local % |
 |---|---|---|
-| cg_frame | 1263 | 95.5 |
+| cg_frame | 1263 | 96.1 |
 | cg_reset | 128 | 97.6 |
 | cg_out | 867 | 65.5 |
 | cg_fsm (bound in `serial_dp`) | 23863 clocks, 23735 transitions, 1263 STOP decisions | 100.0 |

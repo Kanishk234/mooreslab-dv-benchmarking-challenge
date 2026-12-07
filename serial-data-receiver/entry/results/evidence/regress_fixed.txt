@@ -30,6 +30,7 @@ PASS  serial_random_test seed=2
 PASS  serial_random_test seed=3
 PASS  serial_random_test seed=4
 PASS  serial_random_test seed=5
+PASS  ts10_x4state (Icarus 4-state) [fixed]
 REGRESSION [fixed] RTL=dut_bugs/fixed_rtl : 32 passed, 0 failed
 
 # Final TEST line of every UVM log (build/fixed/logs/*.log)
