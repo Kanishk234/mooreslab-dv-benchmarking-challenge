@@ -1,0 +1,60 @@
+# scripts/regress.sh, tag 'baseline': per-run verdicts (copied from build/reg_base.out)
+PASS  nic_smoke_test seed=1
+FAIL  nic_route_test seed=1 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_route_test_s1.log
+FAIL  nic_burst_test seed=1 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_burst_test_s1.log
+PASS  nic_width_test seed=1
+PASS  nic_id_test seed=1
+FAIL  nic_err_test seed=1 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_err_test_s1.log
+FAIL  nic_stress_test seed=1 rc=1 sva_errors=1  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_stress_test_s1.log
+FAIL  nic_bp_test seed=1 rc=1 sva_errors=1  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_bp_test_s1.log
+PASS  nic_arb_test seed=1
+FAIL  nic_reset_test seed=1 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_reset_test_s1.log
+FAIL  nic_random_test seed=1 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s1.log
+FAIL  nic_excl_test seed=1 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_excl_test_s1.log
+FAIL  nic_ilv_test seed=1 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_ilv_test_s1.log
+FAIL  nic_random_test seed=2 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s2.log
+FAIL  nic_random_test seed=3 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s3.log
+FAIL  nic_random_test seed=4 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s4.log
+FAIL  nic_random_test seed=5 rc=0 sva_errors=0  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s5.log
+PASS  nic_width_test seed=2
+PASS  nic_width_test seed=3
+PASS  nic_width_test seed=4
+PASS  nic_width_test seed=5
+PASS  nic_id_test seed=2
+PASS  nic_id_test seed=3
+PASS  nic_id_test seed=4
+PASS  nic_id_test seed=5
+REGRESSION [baseline] RTL=../sample/rtl : 12 passed, 13 failed
+
+# Final TEST line of every UVM log (build/baseline/logs/*.log)
+nic_arb_test_s1: nic_arb_test: TEST PASSED (uvm errors=0)
+nic_bp_test_s1: nic_bp_test: TEST FAILED (uvm errors=95)
+nic_burst_test_s1: no TEST line (the run stopped on a failing check; see below)
+nic_err_test_s1: no TEST line (the run stopped on a failing check; see below)
+nic_excl_test_s1: no TEST line (the run stopped on a failing check; see below)
+nic_id_test_s1: nic_id_test: TEST PASSED (uvm errors=0)
+nic_id_test_s2: nic_id_test: TEST PASSED (uvm errors=0)
+nic_id_test_s3: nic_id_test: TEST PASSED (uvm errors=0)
+nic_id_test_s4: nic_id_test: TEST PASSED (uvm errors=0)
+nic_id_test_s5: nic_id_test: TEST PASSED (uvm errors=0)
+nic_ilv_test_s1: no TEST line (the run stopped on a failing check; see below)
+nic_random_test_s1: no TEST line (the run stopped on a failing check; see below)
+nic_random_test_s2: no TEST line (the run stopped on a failing check; see below)
+nic_random_test_s3: no TEST line (the run stopped on a failing check; see below)
+nic_random_test_s4: no TEST line (the run stopped on a failing check; see below)
+nic_random_test_s5: no TEST line (the run stopped on a failing check; see below)
+nic_reset_test_s1: no TEST line (the run stopped on a failing check; see below)
+nic_route_test_s1: no TEST line (the run stopped on a failing check; see below)
+nic_smoke_test_s1: nic_smoke_test: TEST PASSED (uvm errors=0)
+nic_stress_test_s1: nic_stress_test: TEST FAILED (uvm errors=95)
+nic_width_test_s1: nic_width_test: TEST PASSED (uvm errors=0)
+nic_width_test_s2: nic_width_test: TEST PASSED (uvm errors=0)
+nic_width_test_s3: nic_width_test: TEST PASSED (uvm errors=0)
+nic_width_test_s4: nic_width_test: TEST PASSED (uvm errors=0)
+nic_width_test_s5: nic_width_test: TEST PASSED (uvm errors=0)
+
+# First two failing checks per failing log on the shipped RTL
+## nic_bp_test_s1
+%Error: tests/nic_tests.sv:58: Verilog $stop
+## nic_stress_test_s1
+%Error: tests/nic_tests.sv:58: Verilog $stop

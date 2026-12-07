@@ -3,6 +3,13 @@ package nic_pkg;
   import uvm_pkg::*;
   `include "uvm_macros.svh"
 
+  // SVA antecedent evidence: every cover property in sva/ calls sva_hit() from its action
+  // block; the base test prints one "SVA-COVER <label> hits=<n>" line per label in
+  // report_phase (hits summed over all bound instances), so each log shows which antecedents
+  // and stall cases occurred. scripts/collect_evidence.sh takes the union over the regression.
+  int unsigned sva_hits[string];
+  function automatic void sva_hit(string k); sva_hits[k]++; endfunction
+
   localparam int S_COUNT = 6;
   localparam int M_COUNT = 3;
   // Port data widths in bytes (MAS §5.1/§5.2) and manager ID widths

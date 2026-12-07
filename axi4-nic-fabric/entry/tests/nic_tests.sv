@@ -50,6 +50,7 @@ package nic_test_pkg;
       uvm_report_server rs = uvm_report_server::get_server();
       int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
       failed = (n_err != 0);
+      foreach (nic_pkg::sva_hits[k]) `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", k, nic_pkg::sva_hits[k]), UVM_NONE)
       `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d)", get_type_name(),
                 failed ? "TEST FAILED" : "TEST PASSED", n_err), UVM_NONE)
     endfunction

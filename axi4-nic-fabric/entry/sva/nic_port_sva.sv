@@ -40,18 +40,18 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
   // ---------------------------------------------------------------- covers on every channel
   // C_<ch>_HS: a handshake happened; C_<ch>_STALL: VALID waited at least one cycle for READY.
   // The stall covers are also the antecedent covers of the *_HOLD assertions.
-  C_AW_HS:    cover property (aw_hs);
-  C_W_HS:     cover property (w_hs);
-  C_B_HS:     cover property (b_hs);
-  C_AR_HS:    cover property (ar_hs);
-  C_R_HS:     cover property (r_hs);
-  C_AW_STALL: cover property (aw_st);
-  C_W_STALL:  cover property (w_st);
-  C_B_STALL:  cover property (b_st);
-  C_AR_STALL: cover property (ar_st);
-  C_R_STALL:  cover property (r_st);
+  C_AW_HS:    cover property (aw_hs) nic_pkg::sva_hit("C_AW_HS");
+  C_W_HS:     cover property (w_hs) nic_pkg::sva_hit("C_W_HS");
+  C_B_HS:     cover property (b_hs) nic_pkg::sva_hit("C_B_HS");
+  C_AR_HS:    cover property (ar_hs) nic_pkg::sva_hit("C_AR_HS");
+  C_R_HS:     cover property (r_hs) nic_pkg::sva_hit("C_R_HS");
+  C_AW_STALL: cover property (aw_st) nic_pkg::sva_hit("C_AW_STALL");
+  C_W_STALL:  cover property (w_st) nic_pkg::sva_hit("C_W_STALL");
+  C_B_STALL:  cover property (b_st) nic_pkg::sva_hit("C_B_STALL");
+  C_AR_STALL: cover property (ar_st) nic_pkg::sva_hit("C_AR_STALL");
+  C_R_STALL:  cover property (r_st) nic_pkg::sva_hit("C_R_STALL");
   // C_RST_HELD: reset held for at least two edges and then released (MAS §5.4).
-  C_RST_HELD: cover property (@(posedge p.clk) disable iff (1'b0) !p.rst && $past(p.rst) && $past(p.rst, 2));
+  C_RST_HELD: cover property (@(posedge p.clk) disable iff (1'b0) !p.rst && $past(p.rst) && $past(p.rst, 2)) nic_pkg::sva_hit("C_RST_HELD");
 
   // Per-burst W/R totals shared by both sides.
   int unsigned n_aw, n_wl, n_b, n_ar, n_rl;
@@ -67,8 +67,8 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
       if (w_hs) w_mid <= !p.wlast;
     end
   // C_W_BEFORE_AW: the first W beat of a burst accepted before that burst's AW (AXI A3.3.1, AMB-07).
-  C_W_BEFORE_AW: cover property (w_hs && !w_mid && !aw_hs && n_aw <= n_wl);
-  C_W_WITH_AW:   cover property (w_hs && !w_mid && aw_hs && n_aw == n_wl);
+  C_W_BEFORE_AW: cover property (w_hs && !w_mid && !aw_hs && n_aw <= n_wl) nic_pkg::sva_hit("C_W_BEFORE_AW");
+  C_W_WITH_AW:   cover property (w_hs && !w_mid && aw_hs && n_aw == n_wl) nic_pkg::sva_hit("C_W_WITH_AW");
 
   if (!MGR) begin : g_sub
     // ================================================================ subordinate port
@@ -149,7 +149,7 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     // and the previous edge -> BVALID=RVALID=0 | Fail: a response presented during reset | Cover: AC_RST_BR
     A_RST_BR: assert property (@(posedge p.clk) disable iff (1'b0) p.rst && $past(p.rst) |-> !p.bvalid && !p.rvalid)
       else `NIC_SVA_FAIL("A_RST_BR", $sformatf("[S%0d] BVALID=%0b RVALID=%0b during reset", PORT, $sampled(p.bvalid), $sampled(p.rvalid)))
-    AC_RST_BR: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && $past(p.rst));
+    AC_RST_BR: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && $past(p.rst)) nic_pkg::sva_hit("AC_RST_BR");
 
     // ---------- handshake stability ----------
     // A_B_HOLD | Intent: B stays valid and stable until accepted | Spec: AXI A3.2.1 | How: BVALID &&
@@ -170,10 +170,10 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     // payload not X (R data limited to the port width) | Fail: X payload | Cover: AC_X_B / AC_X_R
     A_X_B: assert property (p.bvalid |-> !$isunknown({bid, p.bresp}))
       else `NIC_SVA_FAIL("A_X_B", $sformatf("[S%0d] X on BID/BRESP while BVALID", PORT))
-    AC_X_B: cover property (p.bvalid);
+    AC_X_B: cover property (p.bvalid) nic_pkg::sva_hit("AC_X_B");
     A_X_R: assert property (p.rvalid |-> !$isunknown({rid, p.rresp, p.rlast, p.rdata[(8 << MAXSIZE) - 1:0]}))
       else `NIC_SVA_FAIL("A_X_R", $sformatf("[S%0d] X on R payload while RVALID", PORT))
-    AC_X_R: cover property (p.rvalid);
+    AC_X_R: cover property (p.rvalid) nic_pkg::sva_hit("AC_X_R");
 
     // ---------- channel dependencies ----------
     // A_B_AFTER_AW | Intent: B only for an accepted write | Spec: AXI A3.3.1 | How: BVALID -> AW
@@ -204,7 +204,7 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     A_RLAST_FRAME: assert property (p.rvalid && r_known |-> (p.rlast ? len_match(rid, rbeat_id[rid]) : rbeat_id[rid] < max_len(rid)))
       else `NIC_SVA_FAIL("A_RLAST_FRAME", $sformatf("[S%0d] id %0h RLAST=%0b on beat %0d; longest outstanding burst %0d beats", PORT, $sampled(rid),
                                                   $sampled(p.rlast), $sampled(rbeat_id[rid]), max_len($sampled(rid)) + 1))
-    AC_RLAST_FRAME: cover property (r_hs && r_known && p.rlast && rbeat_id[rid] > 0);
+    AC_RLAST_FRAME: cover property (r_hs && r_known && p.rlast && rbeat_id[rid] > 0) nic_pkg::sva_hit("AC_RLAST_FRAME");
     // A_EXOKAY_B | Intent: EXOKAY only answers an exclusive write | Spec: AXI A7.2 (fabric passes it
     // through, never invents it) | How: per ID, exclusive AWs > EXOKAY Bs | Fail: EXOKAY for a normal
     // write | Cover: C_EXOKAY_B
@@ -228,12 +228,12 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     // (BUG-003 class) | Cover: AC_B_LIVE
     A_B_LIVE: assert property (b_wait < LIVE_MAX)
       else `NIC_SVA_FAIL("A_B_LIVE", $sformatf("[S%0d] a write response has been due for %0d cycles", PORT, $sampled(b_wait)))
-    AC_B_LIVE: cover property (b_wait >= 16);
+    AC_B_LIVE: cover property (b_wait >= 16) nic_pkg::sva_hit("AC_B_LIVE");
     // A_R_LIVE | as A_B_LIVE for reads | How: cycles with an unfinished read and no R handshake <
     // LIVE_MAX | Fail: hang | Cover: AC_R_LIVE
     A_R_LIVE: assert property (r_wait < LIVE_MAX)
       else `NIC_SVA_FAIL("A_R_LIVE", $sformatf("[S%0d] read data has been due for %0d cycles", PORT, $sampled(r_wait)))
-    AC_R_LIVE: cover property (r_wait >= 16);
+    AC_R_LIVE: cover property (r_wait >= 16) nic_pkg::sva_hit("AC_R_LIVE");
 
     // ---------- stimulus legality (initiator agent) ----------
     // M_AW_HOLD / M_W_HOLD / M_AR_HOLD | Intent: the initiator obeys AXI A3.2.1 | How: VALID &&
@@ -252,15 +252,15 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
       else `NIC_SVA_FAIL("M_SIZE_AW", $sformatf("[S%0d] AWSIZE=%0d wider than the port", PORT, $sampled(p.awsize)))
     M_SIZE_AR: assert property (p.arvalid |-> p.arsize <= MAXSIZE)
       else `NIC_SVA_FAIL("M_SIZE_AR", $sformatf("[S%0d] ARSIZE=%0d wider than the port", PORT, $sampled(p.arsize)))
-    AC_SIZE_FULL: cover property (aw_hs && p.awsize == MAXSIZE);
+    AC_SIZE_FULL: cover property (aw_hs && p.awsize == MAXSIZE) nic_pkg::sva_hit("AC_SIZE_FULL");
     // M_WRAP_ALIGN_AW / _AR | Intent: WRAP starts AxSIZE-aligned | Spec: AXI A3.4.1 | How: VALID &&
     // WRAP -> low address bits zero | Fail: testbench bug | Cover: AC_WRAP_AW / AC_WRAP_AR
     M_WRAP_ALIGN_AW: assert property (p.awvalid && p.awburst == 2'b10 |-> (p.awaddr & ((40'd1 << p.awsize) - 1)) == 0)
       else `NIC_SVA_FAIL("M_WRAP_ALIGN_AW", $sformatf("[S%0d] unaligned WRAP awaddr=%010h", PORT, $sampled(p.awaddr)))
     M_WRAP_ALIGN_AR: assert property (p.arvalid && p.arburst == 2'b10 |-> (p.araddr & ((40'd1 << p.arsize) - 1)) == 0)
       else `NIC_SVA_FAIL("M_WRAP_ALIGN_AR", $sformatf("[S%0d] unaligned WRAP araddr=%010h", PORT, $sampled(p.araddr)))
-    AC_WRAP_AW: cover property (aw_hs && p.awburst == 2'b10);
-    AC_WRAP_AR: cover property (ar_hs && p.arburst == 2'b10);
+    AC_WRAP_AW: cover property (aw_hs && p.awburst == 2'b10) nic_pkg::sva_hit("AC_WRAP_AW");
+    AC_WRAP_AR: cover property (ar_hs && p.arburst == 2'b10) nic_pkg::sva_hit("AC_WRAP_AR");
     // M_X_AW / M_X_AR / M_X_W | Intent: stimulus payload defined while VALID | Spec: AXI A3.2 | How:
     // VALID -> payload not X | Fail: testbench bug | Cover: C_AW_HS / C_AR_HS / C_W_HS
     M_X_AW: assert property (p.awvalid |-> !$isunknown({awid, p.awaddr, p.awlen, p.awsize, p.awburst, p.awlock, p.awcache, p.awprot, p.awqos}))
@@ -271,15 +271,15 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
       else `NIC_SVA_FAIL("M_X_W", $sformatf("[S%0d] X on WSTRB/WLAST", PORT))
 
     // ---------- scenario covers ----------
-    C_DECERR_B:  cover property (b_hs && p.bresp == 2'b11);
-    C_DECERR_R:  cover property (r_hs && p.rresp == 2'b11);
-    C_SLVERR_B:  cover property (b_hs && p.bresp == 2'b10);
-    C_SLVERR_R:  cover property (r_hs && p.rresp == 2'b10);
-    C_EXOKAY_B:  cover property (b_hs && p.bresp == 2'b01);
-    C_EXOKAY_R:  cover property (r_hs && p.rresp == 2'b01);
-    C_AW_B2B:    cover property (aw_hs ##1 aw_hs);
-    C_R_ILV:     cover property (r_hs && r_mid && rid != last_rid);                                    // R beats of two IDs interleaved
-    C_RST_W_MID: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && !$past(p.rst) && w_mid); // reset lands mid W burst
+    C_DECERR_B:  cover property (b_hs && p.bresp == 2'b11) nic_pkg::sva_hit("C_DECERR_B");
+    C_DECERR_R:  cover property (r_hs && p.rresp == 2'b11) nic_pkg::sva_hit("C_DECERR_R");
+    C_SLVERR_B:  cover property (b_hs && p.bresp == 2'b10) nic_pkg::sva_hit("C_SLVERR_B");
+    C_SLVERR_R:  cover property (r_hs && p.rresp == 2'b10) nic_pkg::sva_hit("C_SLVERR_R");
+    C_EXOKAY_B:  cover property (b_hs && p.bresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_B");
+    C_EXOKAY_R:  cover property (r_hs && p.rresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_R");
+    C_AW_B2B:    cover property (aw_hs ##1 aw_hs) nic_pkg::sva_hit("C_AW_B2B");
+    C_R_ILV:     cover property (r_hs && r_mid && rid != last_rid) nic_pkg::sva_hit("C_R_ILV");                                    // R beats of two IDs interleaved
+    C_RST_W_MID: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && !$past(p.rst) && w_mid) nic_pkg::sva_hit("C_RST_W_MID"); // reset lands mid W burst
   end else begin : g_mgr
     // ================================================================ manager port
     // WLAST framing: the AWLEN of every forwarded AW is queued in AW order; W burst k belongs to
@@ -309,7 +309,7 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     // the previous edge -> AW/W/AR VALID low | Fail: request during reset | Cover: AC_RST_REQ
     A_RST_REQ: assert property (@(posedge p.clk) disable iff (1'b0) p.rst && $past(p.rst) |-> !p.awvalid && !p.wvalid && !p.arvalid)
       else `NIC_SVA_FAIL("A_RST_REQ", $sformatf("[M%0d] VALID during reset: aw=%0b w=%0b ar=%0b", PORT, $sampled(p.awvalid), $sampled(p.wvalid), $sampled(p.arvalid)))
-    AC_RST_REQ: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && $past(p.rst));
+    AC_RST_REQ: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && $past(p.rst)) nic_pkg::sva_hit("AC_RST_REQ");
 
     // ---------- handshake stability ----------
     // A_AW_HOLD / A_W_HOLD / A_AR_HOLD | Intent: forwarded requests stay valid and stable until
@@ -338,16 +338,16 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
       else `NIC_SVA_FAIL("A_WRAP_LEN_AW", $sformatf("[M%0d] WRAP burst with AWLEN=%0d", PORT, $sampled(p.awlen)))
     A_WRAP_LEN_AR: assert property (p.arvalid && p.arburst == 2'b10 |-> p.arlen inside {1, 3, 7, 15})
       else `NIC_SVA_FAIL("A_WRAP_LEN_AR", $sformatf("[M%0d] WRAP burst with ARLEN=%0d", PORT, $sampled(p.arlen)))
-    AC_WRAP_AW: cover property (aw_hs && p.awburst == 2'b10);
-    AC_WRAP_AR: cover property (ar_hs && p.arburst == 2'b10);
+    AC_WRAP_AW: cover property (aw_hs && p.awburst == 2'b10) nic_pkg::sva_hit("AC_WRAP_AW");
+    AC_WRAP_AR: cover property (ar_hs && p.arburst == 2'b10) nic_pkg::sva_hit("AC_WRAP_AR");
     // A_FIXED_LEN_AW / _AR | Intent: FIXED at most 16 beats | Spec: AXI A3.4.1 | How: VALID && FIXED
     // -> AxLEN < 16 | Fail: illegal FIXED | Cover: AC_FIXED_AW / AC_FIXED_AR
     A_FIXED_LEN_AW: assert property (p.awvalid && p.awburst == 2'b00 |-> p.awlen < 16)
       else `NIC_SVA_FAIL("A_FIXED_LEN_AW", $sformatf("[M%0d] FIXED burst AWLEN=%0d", PORT, $sampled(p.awlen)))
     A_FIXED_LEN_AR: assert property (p.arvalid && p.arburst == 2'b00 |-> p.arlen < 16)
       else `NIC_SVA_FAIL("A_FIXED_LEN_AR", $sformatf("[M%0d] FIXED burst ARLEN=%0d", PORT, $sampled(p.arlen)))
-    AC_FIXED_AW: cover property (aw_hs && p.awburst == 2'b00);
-    AC_FIXED_AR: cover property (ar_hs && p.arburst == 2'b00);
+    AC_FIXED_AW: cover property (aw_hs && p.awburst == 2'b00) nic_pkg::sva_hit("AC_FIXED_AW");
+    AC_FIXED_AR: cover property (ar_hs && p.arburst == 2'b00) nic_pkg::sva_hit("AC_FIXED_AR");
     // A_BURST_TYPE_AW / _AR | Intent: no reserved burst type | Spec: AXI A3.4.1 | How: VALID ->
     // AxBURST != 3 | Fail: reserved encoding | Cover: C_AW_HS / C_AR_HS
     A_BURST_TYPE_AW: assert property (p.awvalid |-> p.awburst != 2'b11)
@@ -360,7 +360,7 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
       else `NIC_SVA_FAIL("A_SIZE_AW", $sformatf("[M%0d] AWSIZE=%0d exceeds 64 bytes", PORT, $sampled(p.awsize)))
     A_SIZE_AR: assert property (p.arvalid |-> p.arsize <= 6)
       else `NIC_SVA_FAIL("A_SIZE_AR", $sformatf("[M%0d] ARSIZE=%0d exceeds 64 bytes", PORT, $sampled(p.arsize)))
-    AC_SIZE64: cover property (ar_hs && p.arsize == 6);
+    AC_SIZE64: cover property (ar_hs && p.arsize == 6) nic_pkg::sva_hit("AC_SIZE64");
     // A_WRAP_ALIGN_AW / _AR | Intent: WRAP starts AxSIZE-aligned | Spec: AXI A3.4.1 | How: VALID &&
     // WRAP -> low address bits zero | Fail: unaligned WRAP | Cover: AC_WRAP_AW / AC_WRAP_AR
     A_WRAP_ALIGN_AW: assert property (p.awvalid && p.awburst == 2'b10 |-> (p.awaddr & ((40'd1 << p.awsize) - 1)) == 0)
@@ -373,7 +373,7 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
       else `NIC_SVA_FAIL("A_4KB_AW", $sformatf("[M%0d] INCR crosses 4 KB: awaddr=%010h len=%0d size=%0d", PORT, $sampled(p.awaddr), $sampled(p.awlen), $sampled(p.awsize)))
     A_4KB_AR: assert property (p.arvalid && p.arburst == 2'b01 |-> ({28'd0, p.araddr[11:0]} & ~((40'd1 << p.arsize) - 1)) + ((p.arlen + 40'd1) << p.arsize) <= 4096)
       else `NIC_SVA_FAIL("A_4KB_AR", $sformatf("[M%0d] INCR crosses 4 KB: araddr=%010h len=%0d size=%0d", PORT, $sampled(p.araddr), $sampled(p.arlen), $sampled(p.arsize)))
-    AC_4KB_END: cover property (ar_hs && p.arburst == 2'b01 && ({28'd0, p.araddr[11:0]} & ~((40'd1 << p.arsize) - 1)) + ((p.arlen + 40'd1) << p.arsize) == 4096);
+    AC_4KB_END: cover property (ar_hs && p.arburst == 2'b01 && ({28'd0, p.araddr[11:0]} & ~((40'd1 << p.arsize) - 1)) + ((p.arlen + 40'd1) << p.arsize) == 4096) nic_pkg::sva_hit("AC_4KB_END");
     // A_IN_WINDOW_AW / _AR | Intent: a manager only sees its own window | Spec: MAS §6 | How: VALID
     // -> addr[39:38] == manager index | Fail: misroute | Cover: C_AW_HS / C_AR_HS
     A_IN_WINDOW_AW: assert property (p.awvalid |-> p.awaddr[39:38] == PORT)
@@ -387,17 +387,17 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     // Cover: AC_WLAST_FRAME
     A_WLAST_FRAME: assert property (p.wvalid && aw_known |-> p.wlast == (wbeat == exp_len))
       else `NIC_SVA_FAIL("A_WLAST_FRAME", $sformatf("[M%0d] WLAST=%0b on beat %0d of a %0d-beat burst", PORT, $sampled(p.wlast), $sampled(wbeat), $sampled(exp_len) + 1))
-    AC_WLAST_FRAME: cover property (w_hs && aw_known && p.wlast && wbeat > 0);
+    AC_WLAST_FRAME: cover property (w_hs && aw_known && p.wlast && wbeat > 0) nic_pkg::sva_hit("AC_WLAST_FRAME");
     // A_WLEN_EARLY | Intent: a W burst sent before its AW had AWLEN+1 beats | Spec: AXI A3.3.1, A3.4.1 |
     // How: compare the queued beat count when the AW arrives | Fail: wrong early burst length | Cover: AC_WLEN_EARLY
     A_WLEN_EARLY: assert property (aw_hs && n_wl > n_aw |-> wlen_q[n_aw % QD] == p.awlen)
       else `NIC_SVA_FAIL("A_WLEN_EARLY", $sformatf("[M%0d] early W burst had %0d beats, AWLEN=%0d", PORT, $sampled(wlen_q[n_aw % QD]) + 1, $sampled(p.awlen)))
-    AC_WLEN_EARLY: cover property (aw_hs && n_wl > n_aw);
+    AC_WLEN_EARLY: cover property (aw_hs && n_wl > n_aw) nic_pkg::sva_hit("AC_WLEN_EARLY");
     // A_WBEAT_OVF | Intent: a burst in progress when its AW arrives has not exceeded AWLEN | Spec: AXI
     // A3.4.1 | How: at the AW handshake, beats so far <= AWLEN | Fail: too many beats | Cover: AC_WBEAT_OVF
     A_WBEAT_OVF: assert property (aw_hs && n_wl == n_aw && w_mid |-> wbeat <= p.awlen)
       else `NIC_SVA_FAIL("A_WBEAT_OVF", $sformatf("[M%0d] %0d W beats already sent for AWLEN=%0d", PORT, $sampled(wbeat), $sampled(p.awlen)))
-    AC_WBEAT_OVF: cover property (aw_hs && n_wl == n_aw && w_mid);
+    AC_WBEAT_OVF: cover property (aw_hs && n_wl == n_aw && w_mid) nic_pkg::sva_hit("AC_WBEAT_OVF");
 
     // ---------- X checks ----------
     // A_KNOWN_M | Intent: handshake outputs never X | Spec: AXI A3.2 | How: every cycle out of reset |
@@ -428,14 +428,14 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
       else `NIC_SVA_FAIL("M_R_AFTER_AR", $sformatf("[M%0d] responder RVALID with no outstanding read", PORT))
 
     // ---------- scenario covers ----------
-    C_LEN256:    cover property (aw_hs && p.awlen == 8'hFF);
-    C_EXCL_AW:   cover property (aw_hs && p.awlock);
-    C_EXCL_AR:   cover property (ar_hs && p.arlock);
-    C_EXOKAY_B:  cover property (b_hs && p.bresp == 2'b01);
-    C_EXOKAY_R:  cover property (r_hs && p.rresp == 2'b01);
-    C_TDECERR_B: cover property (b_hs && p.bresp == 2'b11);           // target-generated DECERR
-    C_TDECERR_R: cover property (r_hs && p.rresp == 2'b11);
-    C_R_ILV:     cover property (r_hs && r_mid && p.rid[6:0] != last_rid);
-    C_MULTI_SRC: cover property (ar_hs ##[1:4] ar_hs && p.arid[6:4] != $past(p.arid[6:4]));
+    C_LEN256:    cover property (aw_hs && p.awlen == 8'hFF) nic_pkg::sva_hit("C_LEN256");
+    C_EXCL_AW:   cover property (aw_hs && p.awlock) nic_pkg::sva_hit("C_EXCL_AW");
+    C_EXCL_AR:   cover property (ar_hs && p.arlock) nic_pkg::sva_hit("C_EXCL_AR");
+    C_EXOKAY_B:  cover property (b_hs && p.bresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_B");
+    C_EXOKAY_R:  cover property (r_hs && p.rresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_R");
+    C_TDECERR_B: cover property (b_hs && p.bresp == 2'b11) nic_pkg::sva_hit("C_TDECERR_B");           // target-generated DECERR
+    C_TDECERR_R: cover property (r_hs && p.rresp == 2'b11) nic_pkg::sva_hit("C_TDECERR_R");
+    C_R_ILV:     cover property (r_hs && r_mid && p.rid[6:0] != last_rid) nic_pkg::sva_hit("C_R_ILV");
+    C_MULTI_SRC: cover property (ar_hs ##[1:4] ar_hs && p.arid[6:4] != $past(p.arid[6:4])) nic_pkg::sva_hit("C_MULTI_SRC");
   end
 endmodule

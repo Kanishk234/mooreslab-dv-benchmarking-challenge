@@ -31,18 +31,18 @@ module nic_arb_sva #(parameter int PORTS = 4) (
     else `NIC_SVA_FAIL("A_ARB_VALID", $sformatf("grant_valid=%0b grant=%b", $sampled(grant_valid), $sampled(grant)))
   A_ARB_ENC: assert property (grant_valid |-> grant[grant_encoded])
     else `NIC_SVA_FAIL("A_ARB_ENC", $sformatf("grant=%b encoded=%0d", $sampled(grant), $sampled(grant_encoded)))
-  AC_ARB_VALID: cover property (grant_valid);
+  AC_ARB_VALID: cover property (grant_valid) nic_pkg::sva_hit("AC_ARB_VALID");
   // A_ARB_HOLD | Intent: a grant is held until its transfer is acknowledged (no mid-burst switch) |
   // Spec: MAS §11, AXI A3.2.1 | How: granted && no acknowledge -> same grant next cycle | Fail: a
   // burst or held beat loses its channel | Cover: AC_ARB_HOLD
   A_ARB_HOLD: assert property (grant_valid && !(grant & acknowledge) |=> grant == $past(grant))
     else `NIC_SVA_FAIL("A_ARB_HOLD", $sformatf("grant moved from %b to %b before acknowledge", $past(grant), $sampled(grant)))
-  AC_ARB_HOLD: cover property (grant_valid && !(grant & acknowledge) ##1 grant_valid);
+  AC_ARB_HOLD: cover property (grant_valid && !(grant & acknowledge) ##1 grant_valid) nic_pkg::sva_hit("AC_ARB_HOLD");
   // A_ARB_NEW_REQ | Intent: a new grant goes to a requester | Spec: MAS §11 | How: grant changes to a
   // non-zero value -> that port requested in the previous cycle | Fail: phantom grant | Cover: AC_ARB_NEW
   A_ARB_NEW_REQ: assert property (grant != 0 && grant != $past(grant) |-> ($past(request) & grant) != 0)
     else `NIC_SVA_FAIL("A_ARB_NEW_REQ", $sformatf("granted %b, requests were %b", $sampled(grant), $past(request)))
-  AC_ARB_NEW: cover property (grant != 0 && grant != $past(grant));
+  AC_ARB_NEW: cover property (grant != 0 && grant != $past(grant)) nic_pkg::sva_hit("AC_ARB_NEW");
 
   // A_ARB_RR_BOUND (MAS §11, REQ-ARB-01): round robin is starvation free with a bounded wait.
   // While port i keeps requesting, at most PORTS-1 grants to other ports are acknowledged
@@ -59,7 +59,7 @@ module nic_arb_sva #(parameter int PORTS = 4) (
   for (genvar i = 0; i < PORTS; i++) begin : g_rr
     A_ARB_RR_BOUND: assert property (waits[i] <= PORTS - 1)
       else `NIC_SVA_FAIL("A_ARB_RR_BOUND", $sformatf("port %0d waited through %0d grants to other ports", i, $sampled(waits[i])))
-    C_ARB_WAITED: cover property (request[i] && waits[i] >= 1 ##1 grant[i]);   // served after contention
+    C_ARB_WAITED: cover property (request[i] && waits[i] >= 1 ##1 grant[i]) nic_pkg::sva_hit("C_ARB_WAITED");   // served after contention
   end
   // A_ARB_RR_ORDER (MAS §11 "round-robin", REQ-ARB-01, AMB-11): the exact rotation. Whenever
   // the arbiter is free to choose at an edge (no grant held, or the held grant is acknowledged)
@@ -87,12 +87,12 @@ module nic_arb_sva #(parameter int PORTS = 4) (
                        $past(request), $past(last_now), rr_pick($past(request), int'($past(last_now))), $sampled(grant)))
   C_ARB_RR_PASS: cover property (arb_free && $countones(request) >= 2 &&
                                  (request & ((PORTS'(1) << (int'(last_now) + 1)) - 1)) != 0 &&
-                                 (request & ~((PORTS'(1) << (int'(last_now) + 1)) - 1)) != 0);
+                                 (request & ~((PORTS'(1) << (int'(last_now) + 1)) - 1)) != 0) nic_pkg::sva_hit("C_ARB_RR_PASS");
   // C_ARB_CONTEND: two or more requesters at once (contention exercised).
-  C_ARB_CONTEND: cover property ($countones(request | grant) >= 2);
-  C_ARB_CONTEND3: cover property ($countones(request | grant) >= 3);
+  C_ARB_CONTEND: cover property ($countones(request | grant) >= 2) nic_pkg::sva_hit("C_ARB_CONTEND");
+  C_ARB_CONTEND3: cover property ($countones(request | grant) >= 3) nic_pkg::sva_hit("C_ARB_CONTEND3");
   // C_ARB_ALL: every port requesting in the same cycle (full contention, TS-07c).
-  C_ARB_ALL: cover property ((request | grant) == {PORTS{1'b1}});
+  C_ARB_ALL: cover property ((request | grant) == {PORTS{1'b1}}) nic_pkg::sva_hit("C_ARB_ALL");
 endmodule
 
 // Per-port transaction accept counter of axi_crossbar_addr. Every started transaction
@@ -109,14 +109,14 @@ module nic_xaddr_sva #(parameter int S_ACCEPT = 16, parameter int S = 0) (
   // that blocks the port forever (BUG-003) | Cover: AC_XB_CPL
   A_XB_CNT_UNDERFLOW: assert property (complete && !start |-> cnt != 0)
     else `NIC_SVA_FAIL("A_XB_CNT_UNDERFLOW", $sformatf("[S%0d] completion with the accept counter at %0d", S, $sampled(cnt)))
-  AC_XB_CPL: cover property (complete && !start);
+  AC_XB_CPL: cover property (complete && !start) nic_pkg::sva_hit("AC_XB_CPL");
   // A_XB_CNT_OVERFLOW | Intent: at most S_ACCEPT transactions in flight per port | Spec: MAS §8.3 |
   // How: counter <= S_ACCEPT every cycle | Fail: accept limit not enforced | Cover: C_XB_CNT_FULL
   A_XB_CNT_OVERFLOW: assert property (cnt <= S_ACCEPT)
     else `NIC_SVA_FAIL("A_XB_CNT_OVERFLOW", $sformatf("[S%0d] accept counter %0d > S_ACCEPT %0d", S, $sampled(cnt), S_ACCEPT))
   // C_XB_CNT_FULL: the accept limit was reached (back-pressure from the counter exercised).
-  C_XB_CNT_FULL: cover property (cnt == S_ACCEPT);
-  C_XB_CNT_BUSY: cover property (cnt >= 4);
+  C_XB_CNT_FULL: cover property (cnt == S_ACCEPT) nic_pkg::sva_hit("C_XB_CNT_FULL");
+  C_XB_CNT_BUSY: cover property (cnt >= 4) nic_pkg::sva_hit("C_XB_CNT_BUSY");
 endmodule
 
 bind arbiter nic_arb_sva #(.PORTS(PORTS)) u_arb_sva (
