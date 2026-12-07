@@ -53,6 +53,15 @@ module br_sva #(
 
   default clocking cb @(posedge clk); endclocking
 
+  // Cover hit counts. Every cover property's pass action calls hit(); at the end of
+  // simulation one "SVA-COVER <label> hits=<n>" line is printed per cover, 0 included, so the
+  // logs show that every assertion antecedent was exercised (scripts/collect_evidence.sh
+  // takes the maximum over all runs into results/evidence/sva_covers.txt).
+  int unsigned cov_hits[string];
+  function automatic void hit(string label);
+    cov_hits[label]++;
+  endfunction
+
   // =====================================================================================
   // Checker-local state (observed on the pins only)
   // =====================================================================================
@@ -97,6 +106,27 @@ module br_sva #(
   wire        wr_acc_now = wr_acc_new > wr_acc_old;
   bit  [3:0]  ord_q;
   int unsigned ord_n;
+  // Current-transaction tracker for the data-path and response-mapping checks (REQ-ADDR-01/02,
+  // REQ-WR-01/02, REQ-RD-01, REQ-ERR-01..03): the accepted read address, the PRDATA of the last APB read leg, whether this
+  // transaction has reached APB, and whether one of its legs ended in PSLVERR or a timeout
+  // abort. Cleared when the next request is accepted. CTRL.ENABLE shadow (reset value 1,
+  // §9.2) is rebuilt from OKAY register writes like the TO_EN shadow.
+  logic [31:0]   ar_cap;
+  logic [DW-1:0] rd_leg;
+  bit            apb_seen, leg_err, en_sh;
+  wire           cur_wr    = ord_q[0];
+  wire [31:0]    cur_addr  = cur_wr ? aw_cap : ar_cap;
+  wire           cur_csr   = cur_addr[31:12] == '0;
+  wire [31:0]    cur_paddr = {cur_addr[31:LSB], {LSB{1'b0}}};
+  wire           apb_done  = psel && penable && pready;
+  // en_sh is exact for the 32-bit register map; at DW = 64 (AMB-11) it is exact until the
+  // first control-block write.
+  wire           en_known  = DW == 32 || !csr_wr_seen;
+  function automatic logic [DW-1:0] merge_strb(logic [DW-1:0] old_w, logic [DW-1:0] new_w, logic [DW/8-1:0] st);
+    logic [DW-1:0] r = old_w;
+    for (int i = 0; i < DW/8; i++) if (st[i]) r[i*8 +: 8] = new_w[i*8 +: 8];
+    return r;
+  endfunction
   // An ACCESS phase left without PREADY: the bridge abandoned the transfer.
   logic was_wait;     // the previous edge sampled a not-ready ACCESS cycle
   wire  abort_now = was_wait && !(psel && penable);
@@ -106,6 +136,7 @@ module br_sva #(
       n_aw <= 0; n_w <= 0; n_ar <= 0; n_b <= 0; n_r <= 0; wcnt <= 0; stall_cnt <= 0; was_wait <= 0;
       to_en_sh <= 1'b0; to_sh <= 16'h1000; aw_have <= 0; w_have <= 0;
       csr_wr_seen <= 1'b0; ord_q <= '0; ord_n <= 0;
+      apb_seen <= 1'b0; leg_err <= 1'b0; en_sh <= 1'b1;
     end else begin
       begin : order_track
         bit [3:0]    q;
@@ -122,6 +153,13 @@ module br_sva #(
       if (psel && !penable)                  wcnt <= 0;
       else if (psel && penable && !pready)   wcnt <= wcnt + 1;
       stall_cnt <= ((wr_out != 0 || rd_out != 0) && !bvalid && !rvalid) ? stall_cnt + 1 : 0;
+      if (ar_hs) ar_cap <= araddr;
+      if (wr_acc_now || ar_hs)           begin apb_seen <= 1'b0; leg_err <= 1'b0; end
+      else begin
+        if (psel && !penable)              apb_seen <= 1'b1;
+        if ((apb_done && pslverr) || abort_now) leg_err <= 1'b1;
+      end
+      if (apb_done && !pwrite) rd_leg <= prdata;
       if (aw_hs) begin aw_cap <= awaddr; aw_have <= 1; end
       if (w_hs)  begin w_cap <= wdata; s_cap <= wstrb; w_have <= 1; end
       if (b_hs) begin
@@ -129,7 +167,7 @@ module br_sva #(
         if (bresp == 2'b00 && aw_have && aw_cap[31:12] == '0) csr_wr_seen <= 1'b1;
         if (DW == 32 && bresp == 2'b00 && aw_have && w_have && aw_cap[31:12] == '0) begin
           case (aw_cap[11:0] & 12'hFFC)
-            12'h004: if (s_cap[0]) to_en_sh <= w_cap[1];
+            12'h004: if (s_cap[0]) begin to_en_sh <= w_cap[1]; en_sh <= w_cap[0]; end
             12'h008: begin
               if (s_cap[0]) to_sh[7:0]  <= w_cap[7:0];
               if (s_cap[1]) to_sh[15:8] <= w_cap[15:8];
@@ -247,6 +285,64 @@ module br_sva #(
   // How: while PSEL is high, PADDR[31:12] is non-zero.
   A_PADDR_WINDOW: assert property (disable iff (!aresetn) psel |-> paddr[31:12] != '0)
     else fail($sformatf("%m A_PADDR_WINDOW: PADDR=%h is inside the control block", $sampled(paddr)));
+
+  // =====================================================================================
+  // Data path and response mapping (MAS §5, §5.1, §7.4, §8.1, §9.1)
+  // =====================================================================================
+  // Intent: every APB transfer addresses the accepted AXI address, word aligned | Spec: §5,
+  // §9 | Failure: wrong or stale PADDR (BUG-004 class for the low bits) | Cover: C_SETUP_RD, C_SETUP_WR
+  // How: at each SETUP edge of the single outstanding transaction, PADDR equals the captured
+  // AW (write) or AR (read) address with the low log2(DW/8) bits cleared.
+  A_PADDR_MAP: assert property (disable iff (!aresetn) psel && !penable && ord_n == 1 |-> paddr == cur_paddr)
+    else fail($sformatf("%m A_PADDR_MAP: PADDR=%h, expected %h for the accepted %s at %h",
+                $sampled(paddr), $sampled(cur_paddr), $sampled(cur_wr) ? "write" : "read", $sampled(cur_addr)));
+
+  // Intent: a read is one APB read; a full-strobe write is one APB write; a partial write is
+  // an APB read then an APB write | Spec: §5.1, §7.3 | Failure: wrong direction or a missing
+  // read-modify-write leg | Cover: C_SETUP_RD, C_SETUP_WR, C_RMW
+  // How: at a SETUP edge, a read transaction drives PWRITE=0; a full-strobe write drives
+  // PWRITE=1; a partial write drives PWRITE=0 first (no APB transfer yet) and PWRITE=1 after.
+  A_PWRITE_MAP: assert property (disable iff (!aresetn) psel && !penable && ord_n == 1 |->
+      (!cur_wr && !pwrite) || (cur_wr && (&s_cap) && pwrite) || (cur_wr && !(&s_cap) && (pwrite == apb_seen)))
+    else fail($sformatf("%m A_PWRITE_MAP: PWRITE=%0b for a %s (wstrb=%b, earlier APB leg=%0b)",
+                $sampled(pwrite), $sampled(cur_wr) ? "write" : "read", $sampled(s_cap), $sampled(apb_seen)));
+
+  // Intent: the APB write data is the AXI write data, merged per WSTRB with the PRDATA of the
+  // read leg for a partial write | Spec: §5, §5.1 | Failure: corrupted or unmerged write data |
+  // Cover: C_SETUP_WR, C_RMW
+  // How: at a write SETUP edge, PWDATA equals WDATA (all strobes) or merge(read-leg PRDATA, WDATA, WSTRB).
+  A_PWDATA_MAP: assert property (disable iff (!aresetn) psel && !penable && pwrite && ord_n == 1 && cur_wr |->
+      pwdata == ((&s_cap) ? w_cap : merge_strb(rd_leg, w_cap, s_cap)))
+    else fail($sformatf("%m A_PWDATA_MAP: PWDATA=%h, expected %h (wdata=%h wstrb=%b read leg=%h)",
+                $sampled(pwdata), (&$sampled(s_cap)) ? $sampled(w_cap) : merge_strb($sampled(rd_leg), $sampled(w_cap), $sampled(s_cap)),
+                $sampled(w_cap), $sampled(s_cap), $sampled(rd_leg)));
+
+  // Intent: read data of an APB-window read is the PRDATA of its APB transfer | Spec: §5, §7.3 |
+  // Failure: stale, shifted or register data returned for an APB read | Cover: C_R_APB_OK
+  // How: while RVALID is high with OKAY for an APB-window read that reached APB, RDATA equals the captured PRDATA.
+  A_RDATA_MAP: assert property (disable iff (!aresetn) rvalid && rresp == 2'b00 && ord_n == 1 && !cur_wr && !cur_csr |->
+      apb_seen && rdata == rd_leg)
+    else fail($sformatf("%m A_RDATA_MAP: RDATA=%h, expected PRDATA %h of the read at %h (APB transfer seen=%0b)",
+                $sampled(rdata), $sampled(rd_leg), $sampled(ar_cap), $sampled(apb_seen)));
+
+  // Intent: the response code follows the access class | Spec: §8.1, §9.1, §7.4 |
+  // Failure: wrong BRESP/RRESP: a register access not OKAY or reaching APB; an APB-window
+  // access with the bridge disabled not DECERR or reaching APB; an enabled APB access whose
+  // legs all completed OKAY answered with an error, or one with a PSLVERR / timeout leg
+  // answered OKAY | Cover: C_RESP_CSR, C_RESP_DEC, C_RESP_APB_OK, C_RESP_APB_ERR
+  // How: at each response VALID for the single outstanding transaction: register address ->
+  // OKAY and no APB transfer; window and ENABLE shadow 0 -> DECERR and no APB transfer;
+  // window and ENABLE 1 -> APB transfer seen, SLVERR iff a leg ended in PSLVERR or an abort.
+  wire [1:0] resp_now = bvalid ? bresp : rresp;
+  wire       leg_err_now = leg_err || abort_now;
+  A_RESP_MAP: assert property (disable iff (!aresetn) (bvalid || rvalid) && ord_n == 1 |->
+      ( cur_csr && resp_now == 2'b00 && !apb_seen) ||
+      (!cur_csr && en_known && !en_sh && resp_now == 2'b11 && !apb_seen) ||
+      (!cur_csr && (!en_known || en_sh) && apb_seen && resp_now == (leg_err_now ? 2'b10 : 2'b00)) ||
+      (!cur_csr && !en_known && resp_now == 2'b11 && !apb_seen))
+    else fail($sformatf("%m A_RESP_MAP: %s response %0d for %s at %h (enable=%0b known=%0b, APB transfer seen=%0b, PSLVERR/timeout leg=%0b)",
+                $sampled(bvalid) ? "write" : "read", $sampled(resp_now), $sampled(cur_csr) ? "a register access" : "an APB-window access",
+                $sampled(cur_addr), $sampled(en_sh), $sampled(en_known), $sampled(apb_seen), $sampled(leg_err_now)));
 
   // =====================================================================================
   // AXI slave behaviour (AXI A3.2, A3.3; MAS §2, §7.3, §8.1, §11)
@@ -382,46 +478,101 @@ module br_sva #(
   // Covers: every assertion antecedent and the corners named in testplan §7
   // =====================================================================================
   // handshakes and stalls
-  C_AW_HS:        cover property (disable iff (!aresetn) aw_hs);
-  C_W_HS:         cover property (disable iff (!aresetn) w_hs);
-  C_AR_HS:        cover property (disable iff (!aresetn) ar_hs);
-  C_B_HS:         cover property (disable iff (!aresetn) b_hs);
-  C_R_HS:         cover property (disable iff (!aresetn) r_hs);
-  C_AW_STALL:     cover property (disable iff (!aresetn) awvalid && !awready ##1 awvalid);
-  C_W_STALL:      cover property (disable iff (!aresetn) wvalid && !wready ##1 wvalid);
-  C_AR_STALL:     cover property (disable iff (!aresetn) arvalid && !arready ##1 arvalid);
-  C_AR_WAITS_FOR_WRITE: cover property (disable iff (!aresetn) arvalid && !arready && (awvalid || wvalid));
-  C_B_BACKPRESS:  cover property (disable iff (!aresetn) bvalid && !bready ##1 bvalid && !bready);
-  C_R_BACKPRESS:  cover property (disable iff (!aresetn) rvalid && !rready ##1 rvalid && !rready);
-  C_B_DEP:        cover property (disable iff (!aresetn) $rose(bvalid) && wr_out == 1);
-  C_R_DEP:        cover property (disable iff (!aresetn) $rose(rvalid) && rd_out == 1);
+  C_AW_HS:        cover property (disable iff (!aresetn) aw_hs) hit("C_AW_HS");
+  C_W_HS:         cover property (disable iff (!aresetn) w_hs) hit("C_W_HS");
+  C_AR_HS:        cover property (disable iff (!aresetn) ar_hs) hit("C_AR_HS");
+  C_B_HS:         cover property (disable iff (!aresetn) b_hs) hit("C_B_HS");
+  C_R_HS:         cover property (disable iff (!aresetn) r_hs) hit("C_R_HS");
+  C_AW_STALL:     cover property (disable iff (!aresetn) awvalid && !awready ##1 awvalid) hit("C_AW_STALL");
+  C_W_STALL:      cover property (disable iff (!aresetn) wvalid && !wready ##1 wvalid) hit("C_W_STALL");
+  C_AR_STALL:     cover property (disable iff (!aresetn) arvalid && !arready ##1 arvalid) hit("C_AR_STALL");
+  C_AR_WAITS_FOR_WRITE: cover property (disable iff (!aresetn) arvalid && !arready && (awvalid || wvalid)) hit("C_AR_WAITS_FOR_WRITE");
+  C_B_BACKPRESS:  cover property (disable iff (!aresetn) bvalid && !bready ##1 bvalid && !bready) hit("C_B_BACKPRESS");
+  C_R_BACKPRESS:  cover property (disable iff (!aresetn) rvalid && !rready ##1 rvalid && !rready) hit("C_R_BACKPRESS");
+  C_B_DEP:        cover property (disable iff (!aresetn) $rose(bvalid) && wr_out == 1) hit("C_B_DEP");
+  C_R_DEP:        cover property (disable iff (!aresetn) $rose(rvalid) && rd_out == 1) hit("C_R_DEP");
   // APB phases
-  C_SETUP:        cover property (disable iff (!aresetn) psel && !penable);
-  C_ACCESS:       cover property (disable iff (!aresetn) $rose(penable));
-  C_ACCESS_DONE:  cover property (disable iff (!aresetn) psel && penable && pready);
-  C_WAIT_STATE:   cover property (disable iff (!aresetn) psel && penable && !pready);
-  C_LONG_WAIT:    cover property (disable iff (!aresetn) (psel && penable && !pready)[*8]);
-  C_TIMEOUT_ABORT:cover property (disable iff (!aresetn) abort_now);
-  C_PSLVERR:      cover property (disable iff (!aresetn) psel && penable && pready && pslverr);
-  C_RMW:          cover property (disable iff (!aresetn) psel && penable && pready && !pwrite ##1 psel && !penable && pwrite);
-  C_LONG_SERVICE: cover property (disable iff (!aresetn) stall_cnt == 200);
+  C_SETUP:        cover property (disable iff (!aresetn) psel && !penable) hit("C_SETUP");
+  C_ACCESS:       cover property (disable iff (!aresetn) $rose(penable)) hit("C_ACCESS");
+  C_ACCESS_DONE:  cover property (disable iff (!aresetn) psel && penable && pready) hit("C_ACCESS_DONE");
+  C_WAIT_STATE:   cover property (disable iff (!aresetn) psel && penable && !pready) hit("C_WAIT_STATE");
+  C_LONG_WAIT:    cover property (disable iff (!aresetn) (psel && penable && !pready)[*8]) hit("C_LONG_WAIT");
+  C_TIMEOUT_ABORT:cover property (disable iff (!aresetn) abort_now) hit("C_TIMEOUT_ABORT");
+  C_PSLVERR:      cover property (disable iff (!aresetn) psel && penable && pready && pslverr) hit("C_PSLVERR");
+  C_RMW:          cover property (disable iff (!aresetn) psel && penable && pready && !pwrite ##1 psel && !penable && pwrite) hit("C_RMW");
+  C_LONG_SERVICE: cover property (disable iff (!aresetn) stall_cnt == 200) hit("C_LONG_SERVICE");
   // ordering and addressing
-  C_RACE:         cover property (disable iff (!aresetn) awvalid && wvalid && arvalid);
-  C_AW_BEFORE_W:  cover property (disable iff (!aresetn) aw_hs && !wvalid);
-  C_W_BEFORE_AW:  cover property (disable iff (!aresetn) w_hs && !awvalid);
-  C_DECERR:       cover property (disable iff (!aresetn) (bvalid && bresp == 2'b11) || (rvalid && rresp == 2'b11));
-  C_UNALIGNED:    cover property (disable iff (!aresetn) (awvalid && awaddr[LSB-1:0] != 0) || (arvalid && araddr[LSB-1:0] != 0));   // any offset inside the data word, at either width
-  C_TO_EN_SHADOW: cover property (disable iff (!aresetn) to_en_sh && psel && !penable);
+  C_RACE:         cover property (disable iff (!aresetn) awvalid && wvalid && arvalid) hit("C_RACE");
+  C_AW_BEFORE_W:  cover property (disable iff (!aresetn) aw_hs && !wvalid) hit("C_AW_BEFORE_W");
+  C_W_BEFORE_AW:  cover property (disable iff (!aresetn) w_hs && !awvalid) hit("C_W_BEFORE_AW");
+  C_DECERR:       cover property (disable iff (!aresetn) (bvalid && bresp == 2'b11) || (rvalid && rresp == 2'b11)) hit("C_DECERR");
+  C_UNALIGNED:    cover property (disable iff (!aresetn) (awvalid && awaddr[LSB-1:0] != 0) || (arvalid && araddr[LSB-1:0] != 0)) hit("C_UNALIGNED");   // any offset inside the data word, at either width
+  C_TO_EN_SHADOW: cover property (disable iff (!aresetn) to_en_sh && psel && !penable) hit("C_TO_EN_SHADOW");
   // response order (A_RESP_ORDER antecedents)
-  C_ORDER_WR_THEN_RD: cover property (disable iff (!aresetn) b_hs ##[1:20] ar_hs);
-  C_ORDER_RD_THEN_WR: cover property (disable iff (!aresetn) r_hs ##[1:20] wr_acc_now);
-  C_ORDER_SAME_EDGE:  cover property (disable iff (!aresetn) awvalid && wvalid && arvalid ##[1:40] b_hs ##[1:40] r_hs);
+  C_ORDER_WR_THEN_RD: cover property (disable iff (!aresetn) b_hs ##[1:20] ar_hs) hit("C_ORDER_WR_THEN_RD");
+  C_ORDER_RD_THEN_WR: cover property (disable iff (!aresetn) r_hs ##[1:20] wr_acc_now) hit("C_ORDER_RD_THEN_WR");
+  C_ORDER_SAME_EDGE:  cover property (disable iff (!aresetn) awvalid && wvalid && arvalid ##[1:40] b_hs ##[1:40] r_hs) hit("C_ORDER_SAME_EDGE");
+  // data path and response mapping (A_PADDR_MAP .. A_RESP_MAP antecedents)
+  C_SETUP_RD:     cover property (disable iff (!aresetn) psel && !penable && ord_n == 1 && !cur_wr) hit("C_SETUP_RD");
+  C_SETUP_WR:     cover property (disable iff (!aresetn) psel && !penable && ord_n == 1 && cur_wr && pwrite) hit("C_SETUP_WR");
+  C_R_APB_OK:     cover property (disable iff (!aresetn) rvalid && rresp == 2'b00 && ord_n == 1 && !cur_csr) hit("C_R_APB_OK");
+  C_RESP_CSR:     cover property (disable iff (!aresetn) (bvalid || rvalid) && ord_n == 1 && cur_csr) hit("C_RESP_CSR");
+  C_RESP_DEC:     cover property (disable iff (!aresetn) (bvalid || rvalid) && ord_n == 1 && !cur_csr && resp_now == 2'b11) hit("C_RESP_DEC");
+  C_RESP_APB_OK:  cover property (disable iff (!aresetn) (bvalid || rvalid) && ord_n == 1 && apb_seen && resp_now == 2'b00) hit("C_RESP_APB_OK");
+  C_RESP_APB_ERR: cover property (disable iff (!aresetn) (bvalid || rvalid) && ord_n == 1 && apb_seen && resp_now == 2'b10) hit("C_RESP_APB_ERR");
   // single outstanding (A_ACCEPT_IDLE antecedents)
-  C_WR_WAITS_FOR_RD:   cover property (disable iff (!aresetn) awvalid && rd_out != 0);
-  C_RD_WAITS_FOR_WR:   cover property (disable iff (!aresetn) arvalid && (wr_out != 0 || aw_have || w_have));
-  C_ACCEPT_AFTER_RESP: cover property (disable iff (!aresetn) (b_hs || r_hs) ##[1:4] (aw_hs || w_hs || ar_hs));
+  C_WR_WAITS_FOR_RD:   cover property (disable iff (!aresetn) awvalid && rd_out != 0) hit("C_WR_WAITS_FOR_RD");
+  C_RD_WAITS_FOR_WR:   cover property (disable iff (!aresetn) arvalid && (wr_out != 0 || aw_have || w_have)) hit("C_RD_WAITS_FOR_WR");
+  C_ACCEPT_AFTER_RESP: cover property (disable iff (!aresetn) (b_hs || r_hs) ##[1:4] (aw_hs || w_hs || ar_hs)) hit("C_ACCEPT_AFTER_RESP");
   // reset
-  C_RST_HELD:     cover property (!aresetn ##1 !aresetn);
-  C_RESET_IN_APB: cover property (psel ##1 !aresetn);
-  C_RESET_IN_RESP:cover property ((bvalid || rvalid) ##1 !aresetn);
+  C_RST_HELD:     cover property (!aresetn ##1 !aresetn) hit("C_RST_HELD");
+  C_RESET_IN_APB: cover property (psel ##1 !aresetn) hit("C_RESET_IN_APB");
+  C_RESET_IN_RESP:cover property ((bvalid || rvalid) ##1 !aresetn) hit("C_RESET_IN_RESP");
+  initial begin
+    cov_hits["C_AW_HS"] = 0;
+    cov_hits["C_W_HS"] = 0;
+    cov_hits["C_AR_HS"] = 0;
+    cov_hits["C_B_HS"] = 0;
+    cov_hits["C_R_HS"] = 0;
+    cov_hits["C_AW_STALL"] = 0;
+    cov_hits["C_W_STALL"] = 0;
+    cov_hits["C_AR_STALL"] = 0;
+    cov_hits["C_AR_WAITS_FOR_WRITE"] = 0;
+    cov_hits["C_B_BACKPRESS"] = 0;
+    cov_hits["C_R_BACKPRESS"] = 0;
+    cov_hits["C_B_DEP"] = 0;
+    cov_hits["C_R_DEP"] = 0;
+    cov_hits["C_SETUP"] = 0;
+    cov_hits["C_ACCESS"] = 0;
+    cov_hits["C_ACCESS_DONE"] = 0;
+    cov_hits["C_WAIT_STATE"] = 0;
+    cov_hits["C_LONG_WAIT"] = 0;
+    cov_hits["C_TIMEOUT_ABORT"] = 0;
+    cov_hits["C_PSLVERR"] = 0;
+    cov_hits["C_RMW"] = 0;
+    cov_hits["C_LONG_SERVICE"] = 0;
+    cov_hits["C_RACE"] = 0;
+    cov_hits["C_AW_BEFORE_W"] = 0;
+    cov_hits["C_W_BEFORE_AW"] = 0;
+    cov_hits["C_DECERR"] = 0;
+    cov_hits["C_UNALIGNED"] = 0;
+    cov_hits["C_TO_EN_SHADOW"] = 0;
+    cov_hits["C_ORDER_WR_THEN_RD"] = 0;
+    cov_hits["C_ORDER_RD_THEN_WR"] = 0;
+    cov_hits["C_ORDER_SAME_EDGE"] = 0;
+    cov_hits["C_SETUP_RD"] = 0;
+    cov_hits["C_SETUP_WR"] = 0;
+    cov_hits["C_R_APB_OK"] = 0;
+    cov_hits["C_RESP_CSR"] = 0;
+    cov_hits["C_RESP_DEC"] = 0;
+    cov_hits["C_RESP_APB_OK"] = 0;
+    cov_hits["C_RESP_APB_ERR"] = 0;
+    cov_hits["C_WR_WAITS_FOR_RD"] = 0;
+    cov_hits["C_RD_WAITS_FOR_WR"] = 0;
+    cov_hits["C_ACCEPT_AFTER_RESP"] = 0;
+    cov_hits["C_RST_HELD"] = 0;
+    cov_hits["C_RESET_IN_APB"] = 0;
+    cov_hits["C_RESET_IN_RESP"] = 0;
+  end
+  final foreach (cov_hits[k]) $display("SVA-COVER %s hits=%0d", k, cov_hits[k]);
 endmodule

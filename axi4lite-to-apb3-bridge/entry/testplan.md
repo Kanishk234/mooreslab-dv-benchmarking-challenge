@@ -137,6 +137,10 @@ Every item is closed with a DV decision so that sign-off does not wait on the MA
 | A_KNOWN_PAYLOAD | No X/Z on VALID-qualified payload (4-state simulators) | sva |
 | M_NO_VALID_IN_RESET | The driver drives no VALID while ARESETn is low | sva |
 | A_PADDR_ALIGNED, A_PADDR_WINDOW | REQ-ADDR-02, REQ-ADDR-01 | sva |
+| A_PADDR_MAP, A_PWRITE_MAP | REQ-ADDR-01/02, REQ-WR-01/02, REQ-RD-01: every SETUP addresses the accepted AXI address (low bits cleared) with the planned direction (read; full write; partial write = read leg then write leg) | sva |
+| A_PWDATA_MAP | REQ-WR-01/02: PWDATA = WDATA for a full write, merge(read-leg PRDATA, WDATA, WSTRB) for a partial write | sva |
+| A_RDATA_MAP | REQ-RD-01: OKAY read data of an APB-window read = PRDATA of its transfer | sva |
+| A_RESP_MAP | REQ-ERR-01/02/03, REQ-TO-01: register access -> OKAY, no APB; disabled window access -> DECERR, no APB; enabled APB access -> SLVERR iff a leg ended in PSLVERR or a timeout, else OKAY | sva |
 | A_BVALID_HOLD, A_RVALID_HOLD | REQ-AXI-02 | sva |
 | A_ONE_RESP, A_RESP_NO_APB, A_READY_IDLE | REQ-AXI-03 | sva |
 | A_WRITE_FIRST | REQ-ORD-02 | sva |
@@ -203,20 +207,20 @@ Every 100th item re-enables the bridge; 25 % of addresses are random window addr
 | REQ-ORD-02 | TS-07, TS-10 | A_WRITE_FIRST | C_RACE, C_AR_WAITS_FOR_WRITE, COV-REQ ar × stall |
 | REQ-APB-01/02/04 | all with APB traffic | A_PENABLE_PSEL, A_ACCESS_AFTER_SETUP, A_SETUP_ACCESS, A_WAIT_HOLD, A_ACCESS_END | COV-TXN cp_waits, C_SETUP, C_ACCESS, C_ACCESS_DONE, C_WAIT_STATE, C_LONG_WAIT |
 | REQ-APB-03 | TS-03, TS-04, TS-10 (responder noise) | CHK-RDATA, CHK-APB-WDATA (RMW merge), CHK-RESP | COV-TXN x_kind_waits |
-| REQ-WR-01 | TS-01, TS-03, TS-07 | CHK-APB-DIR/ADDR/WDATA, CHK-APB-UNEXPECTED | COV-STRB full |
-| REQ-WR-02 | TS-01, TS-04, TS-07, TS-10 | CHK-APB-DIR (read then write), CHK-APB-WDATA (merge), CHK-APB-TIMING (write leg) | COV-STRB all bins, C_RMW |
+| REQ-WR-01 | TS-01, TS-03, TS-07 | CHK-APB-DIR/ADDR/WDATA, CHK-APB-UNEXPECTED, A_PWRITE_MAP, A_PWDATA_MAP | COV-STRB full |
+| REQ-WR-02 | TS-01, TS-04, TS-07, TS-10 | CHK-APB-DIR (read then write), CHK-APB-WDATA (merge), CHK-APB-TIMING (write leg), A_PWRITE_MAP, A_PWDATA_MAP | COV-STRB all bins, C_RMW |
 | REQ-WR-03 | TS-04, TS-05, TS-06 | CHK-APB-UNEXPECTED (no write-back), CHK-RESP | COV-ERR x_src_leg rmw_read |
-| REQ-RD-01 | TS-01, TS-03, TS-10 | CHK-RDATA, CHK-RESP | COV-TXN apb_rd |
-| REQ-ADDR-01 | TS-01, TS-02, TS-10 | CHK-APB-UNEXPECTED, CHK-APB-ADDR, A_PADDR_WINDOW | COV-TXN cp_kind |
-| REQ-ADDR-02 | TS-09, TS-10 | A_PADDR_ALIGNED, CHK-APB-ADDR | COV-TXN cp_low, x_kind_low |
+| REQ-RD-01 | TS-01, TS-03, TS-10 | CHK-RDATA, CHK-RESP, A_RDATA_MAP | COV-TXN apb_rd |
+| REQ-ADDR-01 | TS-01, TS-02, TS-10 | CHK-APB-UNEXPECTED, CHK-APB-ADDR, A_PADDR_WINDOW, A_PADDR_MAP | COV-TXN cp_kind |
+| REQ-ADDR-02 | TS-09, TS-10 | A_PADDR_ALIGNED, CHK-APB-ADDR, A_PADDR_MAP | COV-TXN cp_low, x_kind_low |
 | REQ-ADDR-03 | TS-09, TS-10 | CHK-RDATA | COV-TXN x_kind_low |
 | REQ-ADDR-04 | TS-02, TS-10 | CHK-APB-UNEXPECTED, CHK-APB-ADDR, CHK-RESP, A_PADDR_WINDOW | COV-TXN cp_region, x_region_en |
 | REQ-AXI-04 | all | A_B_AFTER_AW_W, A_R_AFTER_AR, A_NO_DUP_B, A_NO_DUP_R, CHK-RESP-UNEXPECTED | C_B_DEP, C_R_DEP, C_B_HS, C_R_HS |
 | REQ-AXI-05 | all, TS-06 | A_RESP_LIVENESS, A_NO_EXOKAY_*, CHK-DRAIN | COV-TXN cp_resp (illegal exokay), C_LONG_SERVICE |
 | REQ-AXI-06 | TS-07, TS-10 | A_READY_IDLE, scoreboard acceptance order, M_*VALID_HOLD | COV-REQ x_ch_stall, C_AW_STALL, C_W_STALL, C_AR_STALL |
-| REQ-ERR-01 | TS-04, TS-05, TS-10 | CHK-RESP | COV-ERR pslverr, COV-STRB x_strb_resp |
-| REQ-ERR-02 | TS-05, TS-10 | CHK-RESP, CHK-APB-UNEXPECTED, CHK-RESP-TIMING | COV-ERR decerr, COV-TXN dec_* |
-| REQ-ERR-03 | TS-02, TS-05 | CHK-RESP, CHK-RDATA | COV-CSR x_reg_en |
+| REQ-ERR-01 | TS-04, TS-05, TS-10 | CHK-RESP, A_RESP_MAP | COV-ERR pslverr, COV-STRB x_strb_resp |
+| REQ-ERR-02 | TS-05, TS-10 | CHK-RESP, CHK-APB-UNEXPECTED, CHK-RESP-TIMING, A_RESP_MAP | COV-ERR decerr, COV-TXN dec_* |
+| REQ-ERR-03 | TS-02, TS-05 | CHK-RESP, CHK-RDATA, A_RESP_MAP | COV-CSR x_reg_en |
 | REQ-TO-01 | TS-06, TS-10 | CHK-TO, CHK-RESP, CHK-RESP-TIMING, A_ABORT_ONLY_ON_TIMEOUT, A_ABORT_SLVERR | COV-TO x_thr_out, C_TIMEOUT_ABORT |
 | REQ-TO-02 | TS-06 | CHK-TO, A_WAIT_HOLD, A_ABORT_ONLY_ON_TIMEOUT (abort with TO_EN = 0 is an error) | COV-TO-OFF x_thr_waits, illegal timeout_while_disabled |
 | REQ-TO-03 | TS-06 | CHK-TO, CHK-APB-UNEXPECTED | COV-ERR timeout × rmw_read / write |
