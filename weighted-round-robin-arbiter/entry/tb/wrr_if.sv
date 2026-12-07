@@ -50,18 +50,34 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
     input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle;
   endclocking
 
-  // CHK-MON-CB: at each rising edge, in the active region, the pins still hold the values from
-  // before the edge (DUT flops update in the NBA region; the bench drives >= 1 ns later), so
-  // every #1step mon_cb input must equal the pin. A mismatch means the clocking block sampled
-  // something else (for example the all-zero samples Verilator 5.049 returns when no code in
-  // the interface scope refers to the clocking block; this block is that reference).
-  always @(mon_cb) begin
-    if ({mon_cb.rst, mon_cb.req, mon_cb.ack, mon_cb.prio, mon_cb.prio_id, mon_cb.prio_upt,
-         mon_cb.gnt_w, mon_cb.gnt_id, mon_cb.cycle} !==
-        {rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle}) begin
+  // CHK-MON-CB: every mon_cb (#1step) sample must equal the pin values the DUT flops captured at
+  // the same rising edge. edge_pins latches those values with non-blocking assignments at the
+  // edge (right-hand sides are read before any NBA update, so they are the pre-edge values; the
+  // bench drives >= 1 ns later). The comparison runs at the falling edge, when both the latch
+  // and the clocking block's held sample are stable, so it does not depend on where a simulator
+  // schedules the clocking event relative to the edge's NBA updates. A mismatch means the
+  // clocking block sampled something else (for example the all-zero samples Verilator 5.049
+  // returns when no code in the interface scope refers to the clocking block; this check is that
+  // reference).
+  typedef struct packed {
+    logic rst; logic [N-1:0] req; logic ack; logic [PRIORITY_W-1:0] prio;
+    logic [ID_BITS-1:0] prio_id; logic prio_upt; logic [N-1:0] gnt_w; logic [ID_BITS-1:0] gnt_id;
+    logic [31:0] cycle;
+  } mon_vals_t;
+  mon_vals_t edge_pins;
+  bit        edge_seen = 1'b0;
+  always @(posedge clk) begin
+    edge_pins <= '{rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle};
+    edge_seen <= 1'b1;
+  end
+  always @(negedge clk) if (edge_seen) begin
+    mon_vals_t cb;
+    cb = '{mon_cb.rst, mon_cb.req, mon_cb.ack, mon_cb.prio, mon_cb.prio_id, mon_cb.prio_upt,
+           mon_cb.gnt_w, mon_cb.gnt_id, mon_cb.cycle};
+    if (cb !== edge_pins) begin
       wrr_sva_pkg::sva_fail();
-      $error("%m: CHK-MON-CB: mon_cb sample differs from the pins at t=%0t (cb req=%h gnt_w=%h cycle=%0d, pins req=%h gnt_w=%h cycle=%0d)",
-             $realtime, mon_cb.req, mon_cb.gnt_w, mon_cb.cycle, req, gnt_w, cycle);
+      $error("%m: CHK-MON-CB: mon_cb sample differs from the pins captured at the last rising edge (t=%0t: cb req=%h gnt_w=%h cycle=%0d, pins req=%h gnt_w=%h cycle=%0d)",
+             $realtime, cb.req, cb.gnt_w, cb.cycle, edge_pins.req, edge_pins.gnt_w, edge_pins.cycle);
     end
   end
 
