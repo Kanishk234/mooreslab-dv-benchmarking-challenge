@@ -211,7 +211,7 @@ All transaction groups sample once per completed, checked transaction (B, or las
 
 ### 7.1 Check-strength evidence (mutation)
 
-`scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` (QoS not forwarded, wrong ID extension, DECERR replaced on R and on B, fixed-priority arbitration, R skid-buffer ID corruption, up-sizer ignoring WSTRB, up-sizer inverting AWPROT) and runs the kill tests. Results: `results/mutation_results.md`.
+`scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` (QoS not forwarded, wrong ID extension, DECERR replaced on R and on B, fixed-priority arbitration, R skid-buffer ID corruption, up-sizer ignoring WSTRB, up-sizer inverting AWPROT) and runs the kill tests. Latest result (GitHub Actions run 47903067260): **8 / 8 killed**, each by a functional check rather than the end-of-test coverage gate. M5 (fixed priority) is caught by `A_ARB_RR_ORDER` and `A_ARB_RR_BOUND` in `nic_arb_test`. Per-mutant table: `results/mutation_results.md`.
 
 ### 7.2 Parameters and negative testing
 
