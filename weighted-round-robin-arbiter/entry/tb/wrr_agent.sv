@@ -120,6 +120,9 @@ class wrr_monitor extends uvm_monitor;
       t.prio     = vif.mon_cb.prio;
       t.gnt_w    = vif.mon_cb.gnt_w;
       t.gnt_id   = vif.mon_cb.gnt_id;
+      // rst rose and fell inside the cycle that ends at this edge: the wrr_if detector's pre-edge
+      // value, sampled by mon_cb like every other field (the interface clears it at this edge)
+      t.rst_glitch = vif.mon_cb.rst_seen_hi && !vif.mon_cb.rst;
 `else
       @(posedge vif.clk);
       t.cycle    = vif.cycle;
@@ -131,10 +134,10 @@ class wrr_monitor extends uvm_monitor;
       t.prio     = vif.prio;
       t.gnt_w    = vif.gnt_w;    // 4-state copy (wrr_cycle_item fields are logic)
       t.gnt_id   = vif.gnt_id;
-`endif
       // rst rose and fell inside the cycle that ends at this edge (wrr_if detector, read
       // before the interface clears it in the NBA region of this edge)
       t.rst_glitch = vif.rst_seen_hi && !vif.rst;
+`endif
       ap.write(t);
     end
   endtask

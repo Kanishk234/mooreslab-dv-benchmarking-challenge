@@ -47,7 +47,7 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
 
   clocking mon_cb @(posedge clk);
     default input #1step;
-    input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle;
+    input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle, rst_seen_hi;
   endclocking
 
   // CHK-MON-CB: every mon_cb (#1step) sample must equal the pin values the DUT flops captured at
@@ -62,18 +62,18 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
   typedef struct packed {
     logic rst; logic [N-1:0] req; logic ack; logic [PRIORITY_W-1:0] prio;
     logic [ID_BITS-1:0] prio_id; logic prio_upt; logic [N-1:0] gnt_w; logic [ID_BITS-1:0] gnt_id;
-    logic [31:0] cycle;
+    logic [31:0] cycle; logic rst_seen_hi;
   } mon_vals_t;
   mon_vals_t edge_pins;
   bit        edge_seen = 1'b0;
   always @(posedge clk) begin
-    edge_pins <= '{rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle};
+    edge_pins <= '{rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle, rst_seen_hi};
     edge_seen <= 1'b1;
   end
   always @(negedge clk) if (edge_seen) begin
     mon_vals_t cb;
     cb = '{mon_cb.rst, mon_cb.req, mon_cb.ack, mon_cb.prio, mon_cb.prio_id, mon_cb.prio_upt,
-           mon_cb.gnt_w, mon_cb.gnt_id, mon_cb.cycle};
+           mon_cb.gnt_w, mon_cb.gnt_id, mon_cb.cycle, mon_cb.rst_seen_hi};
     if (cb !== edge_pins) begin
       wrr_sva_pkg::sva_fail();
       $error("%m: CHK-MON-CB: mon_cb sample differs from the pins captured at the last rising edge (t=%0t: cb req=%h gnt_w=%h cycle=%0d, pins req=%h gnt_w=%h cycle=%0d)",
