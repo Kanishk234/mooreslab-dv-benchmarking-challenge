@@ -152,13 +152,31 @@ module serial_if_sva (
     else `SER_SVA_FAIL("A_DONE_ONLY_VALID", $sformatf("done (out_byte=%02h) where the spec FSM accepts no byte (tracker state=%s)",
                          $sampled(out_byte), trk_name($sampled(t_st))))
 
-  // A_KNOWN
-  //   Intent: outputs never X/Z once reset has been applied.   Spec: MAS §5.2, §18.1, REQ-OUT-03
-  //   How: after the first reset, !$isunknown on done and out_byte at every edge.
-  //   Fail: uninitialised flop or X propagation. Meaningful on 4-state simulators only
-  //   (Verilator is 2-state; TS-10 runs the 4-state equivalents on Icarus, scripts/run_x4.sh).   Cover: C_RST_SEEN
-  A_KNOWN: assert property (@(posedge clk) seen_rst |-> !$isunknown({done, out_byte}))
-    else `SER_SVA_FAIL("A_KNOWN", $sformatf("X/Z on outputs: done=%b out_byte=%b", $sampled(done), $sampled(out_byte)))
+  // A_KNOWN_DONE / A_KNOWN_DATA
+  //   Intent: the output contract is never X/Z once reset has been applied.
+  //   Spec: MAS §5.2, §18.1, REQ-OUT-03; out_byte is only defined while done = 1 (§7.1, AMB-05),
+  //   so it is checked only then: an out_byte that is X between done pulses is legal here.
+  //   How: after the first reset, !$isunknown(done) at every edge, and done |-> !$isunknown(out_byte).
+  //   Fail: uninitialised done flop, or X data delivered with done. Meaningful on 4-state
+  //   simulators only (Verilator is 2-state; TS-10 runs the 4-state equivalents on Icarus,
+  //   scripts/run_x4.sh).   Cover: C_RST_SEEN, C_VALID_FRAME
+  A_KNOWN_DONE: assert property (@(posedge clk) seen_rst |-> !$isunknown(done))
+    else `SER_SVA_FAIL("A_KNOWN_DONE", $sformatf("X/Z on done after reset: done=%b", $sampled(done)))
+  A_KNOWN_DATA: assert property (@(posedge clk) seen_rst && done === 1'b1 |-> !$isunknown(out_byte))
+    else `SER_SVA_FAIL("A_KNOWN_DATA", $sformatf("X/Z on out_byte while done=1: out_byte=%b", $sampled(out_byte)))
+
+  // A_OUT_STABLE (AMB-05 alternative reading, off by default)
+  //   Intent: if the spec owner rules that out_byte must hold its value between done pulses
+  //   (MAS §7.1 "latched when STOP bit is verified"), out_byte may change only on the edge
+  //   that raises done.   Spec: AMB-05 (testplan.md §1.1), MAS §7.1 vs §17.
+  //   How: enabled by +AMB05_HOLD; $changed(out_byte) |-> done, after the first reset.
+  //   Default: disabled, because the §17 waveform (the decision in AMB-05) marks out_byte as
+  //   don't-care outside done. The RTL uses out_byte as its shift register, so under the hold
+  //   reading this assertion would fire on every frame: that is what overriding AMB-05 means.
+  bit amb05_hold = $test$plusargs("AMB05_HOLD");
+  A_OUT_STABLE: assert property (@(posedge clk) disable iff (reset || !seen_rst || !amb05_hold)
+                                 $changed(out_byte) |-> done)
+    else `SER_SVA_FAIL("A_OUT_STABLE", $sformatf("+AMB05_HOLD: out_byte changed to %02h without done", $sampled(out_byte)))
 
   // ---------------------------------------------------------------- antecedent coverage
   // Each cover reports into serial_sva_pkg, so the end-of-run SVA-COVER table shows the

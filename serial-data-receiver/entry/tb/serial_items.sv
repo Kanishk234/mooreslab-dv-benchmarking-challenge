@@ -96,8 +96,10 @@ endclass
 
 class serial_line_item extends uvm_object;
   int unsigned cycle;
-  bit          reset;
-  bit          in;
+  // 4-state on purpose: an X/Z on the line or on reset reaches the predictor as such and is
+  // reported there (CHK-SB-XIN) instead of being coerced to 0 by a 2-state field.
+  logic        reset;
+  logic        in;
   `uvm_object_utils(serial_line_item)
   function new(string name = "serial_line_item"); super.new(name); endfunction
 endclass

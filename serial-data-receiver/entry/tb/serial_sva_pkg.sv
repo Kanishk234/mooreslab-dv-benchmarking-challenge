@@ -11,6 +11,8 @@ package serial_sva_pkg;
   int unsigned fail_count = 0;
   int unsigned fail_by_name[string];
   int unsigned hit_by_name[string];
+  // scoreboard-only rerun (scripts/mutate.sh): SVA failures are not reported or counted
+  bit          sb_only = $test$plusargs("SB_ONLY");
 
   function automatic void fail(string name);
     fail_count++;
