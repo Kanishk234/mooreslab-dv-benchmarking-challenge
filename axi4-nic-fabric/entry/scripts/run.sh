@@ -12,8 +12,9 @@ TEST="${1:?test name}"; SEED="${2:-1}"; TAG="${3:-baseline}"; shift $(( $# < 3 ?
 OUT="${BUILD_ROOT:-$ENTRY/build}/$TAG"
 LOG="$OUT/logs/${TEST}_s${SEED}.log"
 mkdir -p "$OUT/logs"
+# covergroup bins of this run go to logs/TEST_sSEED.fcov (merged by scripts/fcov_union.py)
 "$OUT/simv" +UVM_TESTNAME="$TEST" +verilator+seed+"$SEED" +verilator+error+limit+1000 \
-  "$@" > "$LOG" 2>&1
+  +verilator+coverage+file+"$OUT/logs/${TEST}_s${SEED}.fcov" "$@" > "$LOG" 2>&1
 RC=$?
 NERR=$(grep -c '%Error' "$LOG")
 if [[ $RC -eq 0 && $NERR -eq 0 ]] && grep -q 'TEST PASSED' "$LOG"; then

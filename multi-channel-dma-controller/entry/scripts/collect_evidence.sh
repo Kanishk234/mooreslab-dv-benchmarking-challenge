@@ -5,6 +5,9 @@
 #             (the DMA stage tees them to build/reg_fixed.out, build/reg_base.out, build/mutate.out, build/reg_n4.out)
 # Every line is copied from a log; nothing is computed or edited beyond trimming and
 # replacing the home directory with "~".
+# The one exception is fcov_union.txt: the bin-level union of every run's covergroup bins per
+# configuration (scripts/fcov_union.py sums the per-run Verilator coverage files and reports
+# hit / legal bins and every unhit bin).
 set -u
 cd "$(dirname "$0")/.."
 E=results/evidence
@@ -55,6 +58,12 @@ done
     grep -a -h -E 'FCOV' "$f" | sed 's/.*\(FCOV\)/\1/' | sort -u
   done
 } | trim > "$E/fcov.txt"
+
+{
+  echo "# Functional coverage, union over all runs of each fixed-RTL configuration (bin level)"
+  echo "# scripts/fcov_union.py build/fixed build/fixed_n4 ; legal bins = all bins except illegal_bins / ignore_bins"
+  python3 scripts/fcov_union.py build/fixed build/fixed_n4
+} | trim > "$E/fcov_union.txt"
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 

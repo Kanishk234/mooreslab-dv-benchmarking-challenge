@@ -6,6 +6,9 @@
 #             scripts/mutate.sh                          > build/mutate.out
 # Every line is copied from a log; nothing is computed or edited beyond trimming and
 # replacing the home/runner directory with "~".
+# The one exception is fcov_union.txt: the bin-level union of every run's covergroup bins per
+# configuration (scripts/fcov_union.py sums the per-run Verilator coverage files and reports
+# hit / legal bins and every unhit bin).
 set -u
 cd "$(dirname "$0")/.."
 E=results/evidence
@@ -59,6 +62,12 @@ done
   echo "# Cover properties declared in sva/*.sv (antecedent and stall covers)"
   grep -h -o -E '^ *A?C_[A-Za-z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Za-z0-9_]+):.*/\1/' | sort -u | paste -sd' ' - | fold -s -w 280
 } | trim > "$E/sva_covers.txt"
+
+{
+  echo "# Functional coverage, union over all runs of each fixed-RTL configuration (bin level)"
+  echo "# scripts/fcov_union.py build/fixed ; legal bins = all bins except illegal_bins / ignore_bins"
+  python3 scripts/fcov_union.py build/fixed
+} | trim > "$E/fcov_union.txt"
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 
