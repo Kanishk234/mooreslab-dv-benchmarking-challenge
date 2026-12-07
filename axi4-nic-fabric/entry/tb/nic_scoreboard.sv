@@ -64,6 +64,17 @@ class nic_scoreboard extends uvm_component;
   int unsigned  n_wr, n_rd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism, n_fwd;
   int unsigned  n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep;
   int unsigned  rsp_ctr;         // global response-start counter: stamps nic_txn.rsp_seq
+  // Delivered throughput per subordinate port (MAS §12.5): bytes of completed transactions
+  // between the first accepted request and the last completion, against the port ceiling of
+  // one data-width beat per cycle. The MAS gives no target, so this is reported, not judged.
+  longint unsigned perf_bytes[S_COUNT];
+  int unsigned     perf_first[S_COUNT], perf_last[S_COUNT], perf_n[S_COUNT];
+  function void perf_note(nic_txn t);
+    perf_bytes[t.port] += longint'(t.len + 1) << t.size;
+    if (perf_n[t.port] == 0 || t.accept_cycle < perf_first[t.port]) perf_first[t.port] = t.accept_cycle;
+    if (t.done_cycle > perf_last[t.port]) perf_last[t.port] = t.done_cycle;
+    perf_n[t.port]++;
+  endfunction
   nic_txn       last_r[S_COUNT];          // read whose R beat was last seen at each port (interleave tracking)
   nic_reset_cg  rst_cg = new();
   int unsigned  n_rst;
@@ -304,6 +315,7 @@ class nic_scoreboard extends uvm_component;
           t.done_cycle = e.cycle;
           rd_out[p].delete(idx);
           n_rd++;
+          perf_note(t);
           count_resp(t);
           if (t.ilv_depth) n_ilv++;
           done_ap.write(t);
@@ -379,6 +391,7 @@ class nic_scoreboard extends uvm_component;
       t.wb.delete();
     end
     n_wr++;
+    perf_note(t);
     count_resp(t);
     done_ap.write(t);
   endfunction
@@ -561,5 +574,10 @@ class nic_scoreboard extends uvm_component;
               n_wr, n_rd, n_fwd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism), UVM_NONE)
     `uvm_info("SB", $sformatf("target_decerr=%0d exokay=%0d excl_refused=%0d interleaved_reads=%0d w_before_aw=%0d unstrobed_bytes_kept=%0d",
               n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep), UVM_NONE)
+    for (int p = 0; p < S_COUNT; p++) if (perf_n[p] && perf_last[p] > perf_first[p]) begin
+      real bpc = real'(perf_bytes[p]) / real'(perf_last[p] - perf_first[p]);
+      `uvm_info("PERF", $sformatf("PERF S%0d txns=%0d bytes=%0d cycles=%0d bytes_per_cycle=%0.2f ceiling=%0d utilisation=%0.1f%%",
+                p, perf_n[p], perf_bytes[p], perf_last[p] - perf_first[p], bpc, S_BYTES[p], 100.0 * bpc / S_BYTES[p]), UVM_NONE)
+    end
   endfunction
 endclass

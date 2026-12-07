@@ -63,7 +63,7 @@ Each ambiguity is closed with a DV decision, so every check has a defined expect
 | AXI user signals, regions | Not present on the ports (MAS §5). |
 | Power / clock gating | Single clock, no low-power interface (MAS §5). |
 | Protocol-illegal input at the subordinate ports (for example VALID dropped before READY, AxLEN beyond 255, a WRAP length other than 2/4/8/16) | The MAS defines behaviour for AXI4-compliant initiators only (§5, §8). The stimulus is held legal: the M_* assertions check handshake stability (M_AW/W/AR_HOLD), AxSIZE (M_SIZE_*), WRAP alignment (M_WRAP_ALIGN_*) and unknown values (M_X_*), and the sequences only generate legal burst lengths. The DUT therefore never sees illegal input, and no response to it is specified. |
-| Throughput / latency targets for the MAS §7 flows | The MAS gives no figures. TS-07 checks that every flow completes, with the round-robin bound (A_ARB_RR_BOUND) under contention and no starvation (CHK-DRAIN), not a bandwidth number. |
+| Throughput / latency targets for the MAS §7 flows | The MAS gives no figures, only the method (§12.5). TS-07 checks that every flow completes, with the round-robin bound (A_ARB_RR_BOUND) under contention and no starvation (CHK-DRAIN). The scoreboard also measures delivered throughput the §12.5 way, per subordinate port: bytes completed between the first accepted request and the last completion, against the port ceiling of one beat per cycle (`PERF S<p> ... bytes_per_cycle ... utilisation` line in every log). It is reported, not judged, because no target exists. |
 
 ## 2. Environment
 
