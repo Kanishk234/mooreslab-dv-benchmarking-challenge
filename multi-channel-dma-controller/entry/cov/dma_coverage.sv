@@ -33,7 +33,7 @@ covergroup dma_xfer_cg with function sample(int unsigned len, bit blk, dma_start
     bins wr_slverr = {OUT_WR_SLVERR}; bins wr_decerr = {OUT_WR_DECERR}; bins zero_len = {OUT_ZERO_LEN};
   }
   cp_split : coverpoint split4k;
-  cp_conc : coverpoint conc { bins alone = {0}; bins one = {1}; bins some = {[2:4]}; bins many = {[5:N_CH-1]}; }
+  cp_conc : coverpoint conc { bins alone = {0}; bins one = {1}; bins some = {[2:4]}; bins many = {[5:$]}; }
   cp_src_off : coverpoint src_off { bins page_start = {0}; bins near_start = {[4:252]}; bins mid = {[256:3839]}; bins near_end = {[3840:4092]}; }
   cp_lat : coverpoint lat { bins fast = {[0:63]}; bins short = {[64:255]}; bins moderate = {[256:1023]};
                             bins long = {[1024:16383]}; bins very_long = {[16384:$]}; }
@@ -71,7 +71,7 @@ endgroup
 // this one waited, and how often one other channel was served while it waited (MAS §9.3).
 covergroup dma_arb_cg with function sample(int unsigned waiters, int unsigned wait_cyc, int unsigned served_max);
   option.per_instance = 1;
-  cp_waiters : coverpoint waiters { bins none = {0}; bins one = {1}; bins two_three = {[2:3]}; bins four_plus = {[4:N_CH-1]}; }
+  cp_waiters : coverpoint waiters { bins none = {0}; bins one = {1}; bins two_three = {[2:3]}; bins four_plus = {[4:$]}; }
   cp_wait    : coverpoint wait_cyc { bins immediate = {[0:15]}; bins short = {[16:255]}; bins long = {[256:4095]}; bins very_long = {[4096:$]}; }
   cp_served  : coverpoint served_max { bins never_passed = {0}; bins passed_once = {1};
                                        illegal_bins passed_twice = {[2:$]}; }   // round-robin bound (CHK-ARB-WAIT)

@@ -260,6 +260,7 @@ class dma_sync_seq extends dma_base_seq;
   `uvm_object_utils(dma_sync_seq)
   function new(string name = "dma_sync_seq"); super.new(name); endfunction
   task body();
+    int cp = (N_CH > 6) ? 4 : 0, cd = (N_CH > 6) ? 5 : 1, cn = (N_CH > 6) ? 6 : 2;
     wr(R_IRQ_MASK, '1);
     // external start
     for (int c = 0; c < N_CH; c++) begin
@@ -276,18 +277,18 @@ class dma_sync_seq extends dma_base_seq;
       rd_(ra(c, R_SYNC));
     end
     wait_all('1);
-    // packet mode through START
-    xfer(4, src_base(4) + 32'h2000, dst_base(4) + 32'h2000, 100, C_EN | C_IRQ);
-    wait_all(8'h10);
+    // packet mode through START (channels 4, 5, 6 at N_CH = 8; 0, 1, 2 in a smaller variant)
+    xfer(cp, src_base(cp) + 32'h2000, dst_base(cp) + 32'h2000, 100, C_EN | C_IRQ);
+    wait_all(1 << cp);
     // ignored starts: ENABLE = 0 (START, SYNC_LATCH, external), SYNC_ENABLE = 0 (external)
-    prog_ch(5, src_base(5), dst_base(5), 64, C_IRQ | C_BLK | C_SYNC);
-    wr(ra(5, R_CTRL), C_IRQ | C_BLK | C_SYNC | C_START);
-    wr(ra(5, R_SYNC), 1);
-    pulse_sync(8'h20);
-    prog_ch(6, src_base(6), dst_base(6), 64, C_EN | C_IRQ | C_BLK);
-    pulse_sync(8'h40);
+    prog_ch(cd, src_base(cd), dst_base(cd), 64, C_IRQ | C_BLK | C_SYNC);
+    wr(ra(cd, R_CTRL), C_IRQ | C_BLK | C_SYNC | C_START);
+    wr(ra(cd, R_SYNC), 1);
+    pulse_sync(1 << cd);
+    prog_ch(cn, src_base(cn), dst_base(cn), 64, C_EN | C_IRQ | C_BLK);
+    pulse_sync(1 << cn);
     idle(300);
-    rd_(ra(5, R_STATUS)); rd_(ra(6, R_STATUS)); rd_(ra(5, R_SYNC)); rd_(ra(6, R_SYNC)); rd_(R_IRQ_STATUS);
+    rd_(ra(cd, R_STATUS)); rd_(ra(cn, R_STATUS)); rd_(ra(cd, R_SYNC)); rd_(ra(cn, R_SYNC)); rd_(R_IRQ_STATUS);
   endtask
 endclass
 
@@ -300,7 +301,7 @@ class dma_irq_seq extends dma_base_seq;
     for (int k = 0; k < 8; k++) begin
       int c = $urandom_range(0, N_CH - 1);
       bit ie = k[0], mk = k[1], er = k[2];
-      wr(R_IRQ_MASK, mk ? (1 << c) : ~(1 << c) & 8'hFF);
+      wr(R_IRQ_MASK, mk ? (1 << c) : ~(1 << c) & ((1 << N_CH) - 1));
       xfer(c, er ? 32'hE000_0000 : src_base(c), dst_base(c), 4 * $urandom_range(1, 30), C_EN | C_BLK | (ie ? C_IRQ : 0));
       idle(400);
       rd_(R_IRQ_STATUS); rd_(R_IRQ_STATUS);

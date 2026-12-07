@@ -20,12 +20,21 @@ package dma_test_pkg;
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
     virtual function void configure(dma_env_cfg c); endfunction
+    static function int unsigned scale(int unsigned v); return (v == 0) ? 0 : ((v * N_CH / 8 > 0) ? v * N_CH / 8 : 1); endfunction
     virtual function dma_base_seq make_seq(); return null; endfunction
 
     function void build_phase(uvm_phase phase);
       super.build_phase(phase);
       cfg = dma_env_cfg::type_id::create("cfg");
       configure(cfg);
+      // The floors are written for the default N_CH = 8. Sequences that loop over every
+      // channel do proportionally less work in a variant build (+define+DMA_N_CH=<n>), so the
+      // count floors scale by N_CH/8 there (rounded down, at least 1 where non-zero).
+      if (N_CH < 8) begin
+        cfg.min_xfers  = scale(cfg.min_xfers);  cfg.min_bytes = scale(cfg.min_bytes);
+        cfg.min_reg_rd = scale(cfg.min_reg_rd); cfg.min_err   = scale(cfg.min_err);
+        cfg.min_retrig = scale(cfg.min_retrig); cfg.min_arb   = scale(cfg.min_arb);
+      end
       uvm_config_db#(dma_env_cfg)::set(this, "*", "cfg", cfg);
       env = dma_env::type_id::create("env", this);
     endfunction

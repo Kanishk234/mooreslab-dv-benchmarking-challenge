@@ -53,7 +53,7 @@ The DUT is read from the bundle's own filelist, `<RTL_DIR>/rtl.vf`, and the RTL 
 bash scripts/regress.sh /path/to/multi-channel-dma-controller/rtl baseline
 ```
 
-The testbench connects the bundle's `AXI4_if` (ADDR_W = 32, DATA_W = 32, ID_W = 4) and `APB_if` directly to the `dma` ports. The configuration verified is N_CH = 8 (the RTL default).
+The testbench connects the bundle's `AXI4_if` (ADDR_W = 32, DATA_W = 32, ID_W = 4) and `APB_if` directly to the `dma` ports. The configuration verified is N_CH = 8 (the RTL default). `scripts/regress.sh` also builds an N_CH = 4 variant (`NCH_CONFIGS="4"`, tag `<TAG>_nch4`, `+define+DMA_N_CH=4`) and runs every directed test plus the random tests at the first seed on it; set `NCH_CONFIGS=""` to skip it or `NCH_CONFIGS="2 4 15"` for more. Per-test count floors scale by N_CH/8 in a variant build.
 
 ## Commands
 

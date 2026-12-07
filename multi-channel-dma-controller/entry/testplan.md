@@ -11,7 +11,7 @@ Trace direction: **REQ → stimulus (TS) → observation (monitor) → check (CH
 
 | Parameter | Verified value | Supported by the environment | Notes |
 |---|---|---|---|
-| `N_CH` | 8 (RTL default, all regressions) | 1–15 via `DEFINES=+define+DMA_N_CH=<n>` (`tb/dma_pkg.sv`); 4 is built and smoke-tested (README) | 15 is the register-map limit: window 0xF is the global window. AXI ID width 4 also caps it at 16. |
+| `N_CH` | 8 (RTL default, all regressions) | 1–15 via `DEFINES=+define+DMA_N_CH=<n>` (`tb/dma_pkg.sv`). `scripts/regress.sh` also builds N_CH = 4 (`NCH_CONFIGS`, default "4") and runs every directed test plus the random tests at the first seed on it; count floors scale by N_CH/8 there (`dma_base_test::scale`), and TS-08 uses channels 0–2 instead of 4–6 for its packet-mode and ignored-start cases | 15 is the register-map limit: window 0xF is the global window. AXI ID width 4 also caps it at 16. |
 | `AXI_ADDR_W` / `AXI_DATA_W` | 32 / 32 | 32 / 32 only | The scoreboard, strobe and 4 KB rules assume a 4-byte bus (AxSIZE = 2). |
 | AXI ID width | 4 (bundle `AXI4_if`) | 4 | IDs = channel index. |
 | APB address | 12 bits | 12 bits | `APB_if` of the bundle. |
