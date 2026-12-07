@@ -34,6 +34,8 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (one line changed, marked `[FIX BUG-001]`). It shows the environment passes on a spec-correct DUT. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing on copies of `fixed_rtl` |
 | `scripts/param_neg.sh` | TS-11: illegal parameter sets must be rejected by CHK-PARAM |
+| `scripts/amb_switch.sh` | Spec-decision switches (testplan §1.5): each flipped switch must fail the fixed RTL on its documented checks only |
+| `scripts/check_docs.sh` | Lint: every check / assertion / cover named in the documents exists in the source |
 | `scripts/verilator_nba_loop_repro.sv` | Minimal reproduction of the simulator issue described below |
 
 ## Simulator and setup
@@ -80,6 +82,8 @@ bash scripts/mutate.sh                                # fault injection on copie
 bash scripts/run_x4.sh [RTL_DIR]                      # TS-10 4-state X/reset sign-off (Icarus Verilog 12)
 bash scripts/run_x4.sh --negative                     # TS-10 negative control: pointer reset removed, must fail
 bash scripts/param_neg.sh                             # TS-11 illegal parameters rejected by CHK-PARAM
+bash scripts/amb_switch.sh                            # AMB-02/08/09 switches are live (3 / 3 expected)
+bash scripts/check_docs.sh                            # documents name only identifiers that exist
 ```
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).

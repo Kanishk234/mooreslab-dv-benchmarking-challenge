@@ -3,6 +3,8 @@
 # ambiguous MAS clause. The reference-fixed RTL implements the default answers, so flipping a
 # switch must make the fixed RTL fail, and only on the checks that the switch is documented
 # to change. This shows each switch is live (not dead code) and reaches the listed checks.
+# The grant-credit illegal bin (illegal:cp_credit.zero: the DUT grants a requestor the model
+# says has no credit) is the coverage model's view of the same divergence and is accepted.
 #
 #   scripts/amb_switch.sh [RTL_DIR]
 #
@@ -20,7 +22,11 @@ check() {   # $1 tag, $2 define, $3 test, $4 regex of allowed failing checks
   fi
   bash "$ENTRY/scripts/run.sh" "$3" 1 "$1" > /dev/null 2>&1; rc=$?
   L="$B/$1/logs/${3}_s1.log"
-  fired=$( { grep -a -oE 'Assertion failed in [^:]*' "$L" | sed 's/.*\.//'; grep -a -oE '\[CHK-[A-Z-]+\]' "$L" | tr -d '[]'; } | sort | uniq -c | awk '{printf "%s(%d) ", $2, $1}')
+  # Assertion names, scoreboard checks, and illegal coverage bins (as illegal:<coverpoint>.<bin>)
+  fired=$( { grep -a 'Assertion failed in' "$L" | grep -v 'Illegal bin' | grep -oE 'Assertion failed in [^:]*' | sed 's/.*\.//';
+             grep -a -oE '\[CHK-[A-Z-]+\]' "$L" | tr -d '[]';
+             grep -a -oE "Illegal bin '[^']*' hit in coverpoint '[^']*'" "$L" | sed -E "s/Illegal bin '(.*)' hit in coverpoint '(.*)'/illegal:\2.\1/"; } |
+           sort | uniq -c | awk '{printf "%s(%d) ", $2, $1}')
   other=$(tr ' ' '\n' <<< "$fired" | sed 's/(.*//' | grep -v '^$' | grep -vE "^($4)$" | sort -u | tr '\n' ' ')
   if [[ $rc -ne 0 && -n "$fired" && -z "$other" ]]; then
     echo "AMB-SWITCH $1 ($2, $3): fails as expected on: $fired"; ok=$((ok+1))
@@ -28,8 +34,8 @@ check() {   # $1 tag, $2 define, $3 test, $4 regex of allowed failing checks
     echo "AMB-SWITCH $1 ($2, $3): UNEXPECTED rc=$rc fired: ${fired:-none} outside the expected set: ${other:-none}"; bad=$((bad+1))
   fi
 }
-check amb02 "+define+WRR_AMB02_PTR_ADV_ON_REFILL=1" wrr_smoke_test        "WB_PTR_REFILL|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-STARVE|CHK-COVER|A_LIVE"
-check amb09 "+define+WRR_AMB09_PTR_ON_UNACKED=1"    wrr_backpressure_test "WB_PTR_HOLD|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-COVER"
-check amb08 "+define+WRR_UPT_REFILL_USES_NEW=0"     wrr_prio_update_test  "WB_REFILL|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-COVER"
+check amb02 "+define+WRR_AMB02_PTR_ADV_ON_REFILL=1" wrr_smoke_test        "WB_PTR_REFILL|illegal:cp_credit.zero|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-STARVE|CHK-COVER|A_LIVE"
+check amb09 "+define+WRR_AMB09_PTR_ON_UNACKED=1"    wrr_backpressure_test "WB_PTR_HOLD|illegal:cp_credit.zero|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-COVER"
+check amb08 "+define+WRR_UPT_REFILL_USES_NEW=0"     wrr_prio_update_test  "WB_REFILL|illegal:cp_credit.zero|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-COVER"
 echo "AMB-SWITCH: $ok switches fail the fixed RTL only on their documented checks, $bad unexpected"
 [[ $bad -eq 0 ]]

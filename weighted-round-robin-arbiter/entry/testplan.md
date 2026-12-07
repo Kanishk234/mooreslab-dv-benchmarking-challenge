@@ -111,7 +111,7 @@ Verilator is a 2-state simulator, so the UVM-flow X checks (A_KNOWN*, CHK-GNT-X)
 
 ### 1.5 Spec-owner questions and waivers
 
-Every DV decision that departs from, or chooses between, literal MAS wordings is listed here once, with the question the spec owner is asked, the switch that implements the other answer, and what the shipped RTL does. Until a ruling arrives, each decision stands as a waiver of the literal wording it overrides.
+Every DV decision that departs from, or chooses between, literal MAS wordings is listed here once, with the question the spec owner is asked, the switch that implements the other answer, and what the shipped RTL does. Until a ruling arrives, each decision stands as a waiver of the literal wording it overrides. `scripts/amb_switch.sh` flips each switch on the fixed RTL and requires it to fail only on the checks listed here (plus CHK-GNT-W and the `cp_credit` illegal bin `zero`, the scoreboard's and the coverage model's view of the same divergence); local result: 3 / 3 as expected.
 
 | Waiver | Question for the spec owner | Entry's decision (default) | Switch for the other answer | Shipped RTL | Checks that change under the switch |
 |---|---|---|---|---|---|
