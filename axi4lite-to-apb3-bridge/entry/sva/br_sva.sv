@@ -32,17 +32,23 @@ module br_sva #(
   input logic [31:0]    paddr,   input logic psel, input logic penable, input logic pwrite,
   input logic [DW-1:0]  pwdata,  input logic [DW-1:0] prdata, input logic pready, input logic pslverr
 );
+`ifndef BR_SVA_STANDALONE
   import uvm_pkg::*;
+`endif
   localparam int LSB = $clog2(DW / 8);
 
-  // Every assertion failure is reported twice: as a simulator error ($error, counted by
-  // scripts/run.sh) and as a UVM_ERROR with ID "SVA", so it also fails the UVM verdict in
-  // br_base_test::report_phase. Messages start with the assertion scope (%m).
+  // Every assertion failure is reported as a simulator error ($error, counted by
+  // scripts/run.sh). In the UVM bench it is also reported as a UVM_ERROR with ID "SVA", so
+  // it fails the UVM verdict in br_base_test::report_phase. Define BR_SVA_STANDALONE to use
+  // the checker without UVM (formal or another bench): only $error and n_fail remain.
+  // Messages start with the assertion scope (%m).
   int unsigned n_fail;
   function automatic void fail(string msg);
     n_fail++;
     $error("%s", msg);
+`ifndef BR_SVA_STANDALONE
     uvm_report_error("SVA", msg, UVM_NONE);
+`endif
   endfunction
 
   default clocking cb @(posedge clk); endclocking
@@ -143,8 +149,8 @@ module br_sva #(
   // How: every edge with ARESETn low, all request READYs, response VALIDs and PSEL/PENABLE sampled 0.
   A_RST_OUTPUTS: assert property (@(posedge clk)
       !aresetn |-> !awready && !wready && !arready && !bvalid && !rvalid && !psel && !penable)
-    else fail($sformatf("%m A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=%0b wready=%0b arready=%0b bvalid=%0b rvalid=%0b psel=%0b)",
-                $sampled(awready), $sampled(wready), $sampled(arready), $sampled(bvalid), $sampled(rvalid), $sampled(psel)));
+    else fail($sformatf("%m A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=%0b wready=%0b arready=%0b bvalid=%0b rvalid=%0b psel=%0b penable=%0b)",
+                $sampled(awready), $sampled(wready), $sampled(arready), $sampled(bvalid), $sampled(rvalid), $sampled(psel), $sampled(penable)));
 
   // Intent: reset assertion is asynchronous - 1 ns after ARESETn falls (no clock edge in
   // between when it falls mid-cycle) the outputs are already at reset values |
@@ -190,8 +196,8 @@ module br_sva #(
       psel && penable && !pready |=>
         (psel && penable && $stable(paddr) && $stable(pwrite) && (!pwrite || $stable(pwdata))) ||
         (!psel && !penable && to_en_ok))
-    else fail($sformatf("%m A_WAIT_HOLD: wait state left illegally (psel=%0b penable=%0b paddr %h->%h to_en=%0b)",
-                $sampled(psel), $sampled(penable), $past(paddr), $sampled(paddr), $sampled(to_en_sh)));
+    else fail($sformatf("%m A_WAIT_HOLD: wait state left illegally (psel=%0b penable=%0b paddr %h->%h to_en=%0b timeout_exit_allowed=%0b)",
+                $sampled(psel), $sampled(penable), $past(paddr), $sampled(paddr), $sampled(to_en_sh), $sampled(to_en_ok)));
 
   // Intent: an abandoned transfer happens exactly when the timeout expires: TO_EN = 1 and
   // TO_CYCLES + 1 not-ready ACCESS cycles (AMB-03) | Spec: §7.4, §9.3, §9.4 |

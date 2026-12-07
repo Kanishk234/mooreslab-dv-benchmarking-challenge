@@ -49,7 +49,7 @@ covergroup br_txn_cg with function sample(br_txn_kind_e kind, bit [1:0] resp, in
   // Intent: a request the master presented while the previous transaction was still in
   // service (VALID before that response's handshake), so the bridge had to hold it off
   // (MAS §2 single outstanding). Tagged by the scoreboard from the monitor's valid_cycle.
-  cp_queued : coverpoint queued;
+  cp_queued : coverpoint queued { bins accepted_idle = {0}; bins held_off_busy = {1}; }
   // Intent: address-decode boundaries (MAS §9.1), exactly one data word each at the
   // configured width: first and last control-block word, first and last APB-window word
   // (32-bit: 0x000, 0xFFC, 0x1000, 0xFFFF_FFFC; 64-bit: 0x000, 0xFF8, 0x1000, 0xFFFF_FFF8).
@@ -219,8 +219,10 @@ covergroup br_csr_cg with function sample(bit [11:0] off, bit is_write, bit enab
     bins status = {12'h00C}; bins err_addr = {12'h010}; bins err_info = {12'h014};
     bins reserved = {[12'h018:12'hFFC]};
   }
-  cp_dir : coverpoint is_write;
-  cp_en  : coverpoint enabled;
+  // Intent: every register accessed by read and by write (writes to RO registers must be
+  // ignored, §9.2), with the bridge enabled and disabled (the register block ignores CTRL.EN).
+  cp_dir : coverpoint is_write { bins read = {0}; bins write = {1}; }
+  cp_en  : coverpoint enabled  { bins disabled = {0}; bins enabled = {1}; }
   x_reg_dir : cross cp_reg, cp_dir;
   x_reg_en  : cross cp_reg, cp_en;
   cp_wstrb : coverpoint wclass { bins full = {0}; bins none = {1}; bins partial = {2}; ignore_bins read = {3}; }
@@ -235,7 +237,8 @@ covergroup br_rst_cg with function sample(int unsigned phase, bit mid, int unsig
     bins idle = {0}; bins half_write = {1}; bins captured = {2};
     bins apb = {3}; bins rmw_writeback = {4}; bins response = {5};
   }
-  cp_mid   : coverpoint mid;
+  // Intent: reset asserted on a clock edge vs between edges (§4.1 asynchronous assertion).
+  cp_mid   : coverpoint mid { bins on_edge = {0}; bins mid_cycle = {1}; }
   cp_kind  : coverpoint kclass {
     bins none = {0}; bins apb_rd = {1}; bins wr_full = {2}; bins wr_part = {3};
     bins csr = {4}; bins decerr = {5}; bins unplanned = {6};

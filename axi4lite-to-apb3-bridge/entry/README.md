@@ -35,6 +35,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (each change tagged `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
+| `scripts/collect_evidence.sh`, `results/evidence/` | Lines copied from the last local runs' logs: per-run verdicts (32-bit, 64-bit and shipped RTL, with the first failing checks on the shipped RTL), SVA cover hit counts, FCOV lines per log and the mutation output |
 
 ## Simulator and setup
 
@@ -65,7 +66,8 @@ bash scripts/regress.sh [RTL_DIR] [TAG]          # 10 tests (seed 1) + the 6 tes
 SEEDS="2 3 4 5 6 7 8 9" bash scripts/regress.sh
 bash scripts/run.sh br_random_test 7 baseline +N_ITEMS=5000
 bash scripts/run.sh br_smoke_test 1 baseline +TRACE=60  # print both buses for the first 60 cycles
-bash scripts/mutate.sh                           # fault injection on copies of dut_bugs/fixed_rtl
+bash scripts/mutate.sh > build/mutate.out        # fault injection on copies of dut_bugs/fixed_rtl
+bash scripts/collect_evidence.sh                 # copy verdict / SVA-COVER / FCOV / mutation lines from build/ into results/evidence/
 DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list   bash scripts/regress.sh dut_bugs/fixed_rtl dw64                 # 64-bit data-width regression
 grep FCOV build/<TAG>/logs/*.log                                  # per-covergroup samples and %
 ```
@@ -88,6 +90,8 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
   - the APB responder drives random PRDATA/PREADY/PSLVERR in every cycle except the completing ACCESS cycle;
   - the AXI driver drives random payload while VALID is low;
   - the stimulus-side assertions (`M_*`) prove the driver itself is legal.
+- **Register model:** the control block has six 32-bit registers (§9.2), so the predictor models each field directly (reset values, RO/RW masks, ERR_* update on every error source) rather than through a `uvm_reg` model. Every field is compared on every read, STATUS.BUSY included. The front door (AXI) is the only access path the MAS defines, so a RAL mirror would add no check that the explicit model lacks.
+- **Checker reuse:** `sva/br_sva.sv` reports through `$error` and, in this bench, also through UVM. Compiling it with `+define+BR_SVA_STANDALONE` removes the UVM dependency, so the same checker can be bound in a formal or non-UVM bench.
 
 ## Results (local, Verilator 5.049)
 
