@@ -28,7 +28,7 @@ REGRESSION [baseline] RTL=../sample/rtl : 12 passed, 13 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
 nic_arb_test_s1: nic_arb_test: TEST PASSED (uvm errors=0)
-nic_bp_test_s1: nic_bp_test: TEST FAILED (uvm errors=95)
+nic_bp_test_s1: nic_bp_test: TEST FAILED (uvm errors=106)
 nic_burst_test_s1: no TEST line (the run stopped on a failing check; see below)
 nic_err_test_s1: no TEST line (the run stopped on a failing check; see below)
 nic_excl_test_s1: no TEST line (the run stopped on a failing check; see below)
@@ -46,7 +46,7 @@ nic_random_test_s5: no TEST line (the run stopped on a failing check; see below)
 nic_reset_test_s1: no TEST line (the run stopped on a failing check; see below)
 nic_route_test_s1: no TEST line (the run stopped on a failing check; see below)
 nic_smoke_test_s1: nic_smoke_test: TEST PASSED (uvm errors=0)
-nic_stress_test_s1: nic_stress_test: TEST FAILED (uvm errors=95)
+nic_stress_test_s1: nic_stress_test: TEST FAILED (uvm errors=106)
 nic_width_test_s1: nic_width_test: TEST PASSED (uvm errors=0)
 nic_width_test_s2: nic_width_test: TEST PASSED (uvm errors=0)
 nic_width_test_s3: nic_width_test: TEST PASSED (uvm errors=0)
@@ -55,6 +55,6 @@ nic_width_test_s5: nic_width_test: TEST PASSED (uvm errors=0)
 
 # First two failing checks per failing log on the shipped RTL
 ## nic_bp_test_s1
-%Error: tests/nic_tests.sv:58: Verilog $stop
+%Error: tests/nic_tests.sv:59: Verilog $stop
 ## nic_stress_test_s1
-%Error: tests/nic_tests.sv:58: Verilog $stop
+%Error: tests/nic_tests.sv:59: Verilog $stop

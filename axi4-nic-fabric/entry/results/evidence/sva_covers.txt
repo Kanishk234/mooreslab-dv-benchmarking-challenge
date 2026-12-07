@@ -1,3 +1,63 @@
+# SVA cover hits: union over build/fixed/logs/*.log (max hits per label, summed over bound instances)
+AC_4KB_END                   max_hits=41
+AC_ARB_HOLD                  max_hits=16519
+AC_ARB_NEW                   max_hits=1520
+AC_ARB_VALID                 max_hits=18039
+AC_B_LIVE                    max_hits=2809
+AC_FIXED_AR                  max_hits=76
+AC_FIXED_AW                  max_hits=76
+AC_RLAST_FRAME               max_hits=576
+AC_RST_BR                    max_hits=48
+AC_RST_REQ                   max_hits=24
+AC_R_LIVE                    max_hits=17029
+AC_SIZE64                    max_hits=576
+AC_SIZE_FULL                 max_hits=216
+AC_WBEAT_OVF                 max_hits=15
+AC_WLAST_FRAME               max_hits=299
+AC_WLEN_EARLY                max_hits=37
+AC_WRAP_AR                   max_hits=304
+AC_WRAP_AW                   max_hits=304
+AC_XB_CPL                    max_hits=754
+AC_X_B                       max_hits=586
+AC_X_R                       max_hits=13849
+C_ARB_ALL                    max_hits=26
+C_ARB_CONTEND                max_hits=1646
+C_ARB_CONTEND3               max_hits=607
+C_ARB_RR_PASS                max_hits=334
+C_ARB_WAITED                 max_hits=212
+C_AR_HS                      max_hits=1152
+C_AR_STALL                   max_hits=28786
+C_AW_HS                      max_hits=760
+C_AW_STALL                   max_hits=16288
+C_B_HS                       max_hits=760
+C_B_STALL                    max_hits=616
+C_DECERR_B                   max_hits=36
+C_DECERR_R                   max_hits=546
+C_EXCL_AR                    max_hits=73
+C_EXCL_AW                    max_hits=84
+C_EXOKAY_B                   max_hits=78
+C_EXOKAY_R                   max_hits=362
+C_LEN256                     max_hits=29
+C_MULTI_SRC                  max_hits=214
+C_RST_HELD                   max_hits=36
+C_RST_W_MID                  max_hits=16
+C_R_HS                       max_hits=21689
+C_R_ILV                      max_hits=2680
+C_R_STALL                    max_hits=15079
+C_SLVERR_B                   max_hits=62
+C_SLVERR_R                   max_hits=260
+C_TDECERR_B                  max_hits=11
+C_TDECERR_R                  max_hits=28
+C_W_BEFORE_AW                max_hits=79
+C_W_HS                       max_hits=21689
+C_W_STALL                    max_hits=20429
+C_W_WITH_AW                  max_hits=262
+C_XB_CNT_BUSY                max_hits=141
+
+# Declared covers never hit in any fixed-RTL log
+C_AW_B2B
+C_XB_CNT_FULL
+
 # Cover properties declared in sva/*.sv (antecedent and stall covers)
 AC_4KB_END AC_ARB_HOLD AC_ARB_NEW AC_ARB_VALID AC_B_LIVE AC_FIXED_AR AC_FIXED_AW AC_RLAST_FRAME AC_RST_BR AC_RST_REQ AC_R_LIVE AC_SIZE64 AC_SIZE_FULL AC_WBEAT_OVF AC_WLAST_FRAME AC_WLEN_EARLY AC_WRAP_AR AC_WRAP_AW AC_XB_CPL AC_X_B AC_X_R C_ARB_ALL C_ARB_CONTEND C_ARB_CONTEND3 
 C_ARB_RR_PASS C_ARB_WAITED C_AR_HS C_AR_STALL C_AW_B2B C_AW_HS C_AW_STALL C_B_HS C_B_STALL C_DECERR_B C_DECERR_R C_EXCL_AR C_EXCL_AW C_EXOKAY_B C_EXOKAY_R C_LEN256 C_MULTI_SRC C_RST_HELD C_RST_W_MID C_R_HS C_R_ILV C_R_STALL C_SLVERR_B C_SLVERR_R C_TDECERR_B C_TDECERR_R 

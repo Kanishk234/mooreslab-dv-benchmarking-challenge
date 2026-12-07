@@ -10,6 +10,7 @@ C_APB_SETUP                  max_hits=16226
 C_APB_STATUS_RD              max_hits=16105
 C_APB_WR                     max_hits=279
 C_ARB_CONTEND                max_hits=14
+C_ARB_PASS                   max_hits=7
 C_ARB_WRAP                   max_hits=3
 C_AR_16                      max_hits=16384
 C_AR_4K_END                  max_hits=256
