@@ -86,14 +86,23 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 
 ## Results (local, Verilator 5.049)
 
-`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` gives 58 runs over the five MAS configurations:
-- N=32 (default) and N=4: 8 directed tests (seed 1) plus 2 random tests × 3 seeds each (14 runs per configuration);
-- N=8, N=16, N=64: 8 directed tests plus 2 random tests at seed 1 (10 runs per configuration).
+`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` runs seven configurations, then the non-UVM checks:
+- N=32 (default) and N=4: 8 directed tests (seed 1) plus 2 random tests × 3 seeds (14 runs each);
+- N=8, N=16, N=64, and PRIORITY_W=2 and 5 at N=8: 8 directed plus 2 random tests at seed 1 (10 runs each);
+- TS-10 (4-state X/reset bench on Icarus) and its negative control, and TS-11 (illegal parameters rejected, `scripts/param_neg.sh`).
 
 | DUT | Result | Notes |
 |---|---|---|
-| Shipped RTL (`sample/rtl`) | **10 / 58 pass** (48 fail) | Every failure is BUG-001 (asynchronous reset), in all five configurations. The live synchronous-reset check `WB_SYNC_RST` fires whenever `rst` changes between clock edges, followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. The only passing tests are `wrr_saturate_test` and `wrr_backpressure_test`, which never toggle `rst` after the first reset. |
-| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **58 / 58 pass** | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. TS-09 measured worst wait 49 cycles at N=4 against the (N−1)·2^PW + 1 + (N−1) = 52 bound. |
+| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **81 / 81 pass** (78 UVM runs + TS-10 + TS-10 negative + TS-11) | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. |
+| Shipped RTL (`sample/rtl`), N=32 | **4 / 17 pass** (13 fail): 2 of 14 UVM runs, plus the TS-10 negative control and TS-11, which do not depend on the DUT under test | Every failure is BUG-001 (asynchronous reset). The first failing check in each UVM log is the live synchronous-reset rule `WB_SYNC_RST`, which fires whenever `rst` changes between clock edges. It is followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. TS-10 (4-state bench) also fails on the shipped RTL. The two passing UVM tests, `wrr_saturate_test` and `wrr_backpressure_test`, never toggle `rst` after the first reset. |
+
+The shipped RTL is run at the default configuration only. BUG-001 does not depend on N or PRIORITY_W, so the other configurations would show the same failures.
+
+TS-09 (`wrr_worst_wait_test`) drives the worst-case construction and reaches the starvation bound (N−1)·CREDIT_MAX + 1 + (N−2) exactly in every configuration (scoreboard `max_wait` = bound; a wait one cycle longer fails CHK-STARVE):
+
+| Config | N=4 | N=8 | N=16 | N=32 | N=64 | N=8, PW=2 | N=8, PW=5 |
+|---|---|---|---|---|---|---|---|
+| max_wait = bound (cycles) | 51 | 119 | 255 | 527 | 1071 | 35 | 231 |
 
 How BUG-001 shows up in the logs:
 - **Reset glitch strictly between edges (TS-06, TS-08b).** The shipped DUT clears its credits and pointer, so the next grant goes to the wrong requestor. Example: at cycle 1083 the DUT grants id 0 where the pointer predicts id 24. WB_PTR_ADVANCE and WB_CREDIT_KEEP also fail.

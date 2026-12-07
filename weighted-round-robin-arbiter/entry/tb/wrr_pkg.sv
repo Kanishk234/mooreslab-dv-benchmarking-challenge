@@ -31,12 +31,12 @@ package wrr_pkg;
 
   // Bench timing (ns). The clock period and every driver delay come from here, so a
   // different period needs one edit. Constraint: drv_cb output skew (1 ns) < ACK_DLY_NS and
-  // ACK_DLY_NS + GLITCH_NS < TCLK_NS, so no drive and no glitch pulse ever covers an edge.
+  // ACK_DLY_NS + GLITCH_NS < TCLK_NS, so no drive and no glitch pulse ever covers an edge
+  // (checked at time 0 in tb_top: a package cannot hold an initial block).
   localparam int TCLK_NS    = 10;
   localparam int ACK_DLY_NS = 4;    // responder reads the settled combinational grant here
   localparam int GLITCH_NS  = 2;    // width of the between-edge reset pulse (TS-06, TS-08b)
-  initial if (!(1 < ACK_DLY_NS && ACK_DLY_NS + GLITCH_NS < TCLK_NS))
-    $fatal(1, "wrr_pkg: bench timing constants violate 1 < ACK_DLY_NS and ACK_DLY_NS + GLITCH_NS < TCLK_NS");
+  localparam bit TIMING_OK  = (1 < ACK_DLY_NS) && (ACK_DLY_NS + GLITCH_NS < TCLK_NS);
 
   // SVA failure / cover-hit counters live in tb/wrr_sva_pkg.sv (UVM-free).
 

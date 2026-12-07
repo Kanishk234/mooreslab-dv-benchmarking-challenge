@@ -8,6 +8,8 @@ module tb_top;
 
   logic clk = 1'b0;
   always #(wrr_pkg::TCLK_NS / 2.0) clk = ~clk;   // single clock domain (MAS §10.1)
+  initial if (!wrr_pkg::TIMING_OK)
+    $fatal(1, "wrr_pkg: bench timing constants violate 1 < ACK_DLY_NS and ACK_DLY_NS + GLITCH_NS < TCLK_NS");
 
   wrr_if #(.N(N), .PRIORITY_W(PRIORITY_W), .ID_BITS(ID_BITS)) vif (clk);
 
