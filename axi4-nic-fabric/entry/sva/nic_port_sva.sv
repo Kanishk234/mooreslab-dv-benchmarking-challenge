@@ -277,10 +277,22 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     C_SLVERR_R:  cover property (r_hs && p.rresp == 2'b10) nic_pkg::sva_hit("C_SLVERR_R");
     C_EXOKAY_B:  cover property (b_hs && p.bresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_B");
     C_EXOKAY_R:  cover property (r_hs && p.rresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_R");
-    // C_AW_B2B: two AWs accepted at the fastest rate the fabric allows. axi_crossbar_addr raises
-    // s_axi_aready for one cycle per address (STATE_DECODE -> STATE_IDLE), so consecutive AW
-    // handshakes on a subordinate port are two cycles apart at best; ##1 is unreachable by design.
-    C_AW_B2B:    cover property (aw_hs ##2 aw_hs) nic_pkg::sva_hit("C_AW_B2B");
+    // C_AW_B2B: two AWs accepted close together on one subordinate port (within 8 cycles).
+    // Back-to-back (##1) is unreachable by design: axi_crossbar_addr sees an address in
+    // STATE_IDLE, holds it in STATE_DECODE until the manager side and the W path take it, and only
+    // then raises s_axi_aready for one cycle, so consecutive AW handshakes are >= 3 cycles apart
+    // (more while the target arbiter or the previous W burst holds the decode stage).
+    C_AW_B2B:    cover property (aw_hs ##1 (!aw_hs) [*0:6] ##1 aw_hs) nic_pkg::sva_hit("C_AW_B2B");
+    // C_AW_GAP_<n>: cycles between consecutive AW handshakes on this port (n = 1..8, 9 = 9 or
+    // more), so the evidence shows the fastest AW rate the regression reached.
+    int unsigned aw_gap = 0;
+    bit          aw_seen = 1'b0;
+    always @(posedge p.clk)
+      if (p.rst) begin aw_gap <= 0; aw_seen <= 1'b0; end
+      else if (aw_hs) begin
+        if (aw_seen) nic_pkg::sva_hit($sformatf("C_AW_GAP_%0d", (aw_gap + 1 > 9) ? 9 : aw_gap + 1));
+        aw_gap <= 0; aw_seen <= 1'b1;
+      end else if (aw_seen) aw_gap <= aw_gap + 1;
     C_R_ILV:     cover property (r_hs && r_mid && rid != last_rid) nic_pkg::sva_hit("C_R_ILV");                                    // R beats of two IDs interleaved
     C_RST_W_MID: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && !$past(p.rst) && w_mid) nic_pkg::sva_hit("C_RST_W_MID"); // reset lands mid W burst
   end else begin : g_mgr
