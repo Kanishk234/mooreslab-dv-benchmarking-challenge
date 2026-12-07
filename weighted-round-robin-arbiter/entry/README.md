@@ -96,7 +96,7 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 | DUT | Result | Notes |
 |---|---|---|
 | Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **81 / 81 pass** (78 UVM runs + TS-10 + TS-10 negative + TS-11) | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. |
-| Shipped RTL (`sample/rtl`), N=32 | **4 / 17 pass** (13 fail): 2 of 14 UVM runs, plus the TS-10 negative control and TS-11, which do not depend on the DUT under test | Every failure is BUG-001 (asynchronous reset). The first failing check in each UVM log is the live synchronous-reset rule `WB_SYNC_RST`, which fires whenever `rst` changes between clock edges. It is followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. TS-10 (4-state bench) also fails on the shipped RTL. The two passing UVM tests, `wrr_saturate_test` and `wrr_backpressure_test`, never toggle `rst` after the first reset. |
+| Shipped RTL (`sample/rtl`), N=32 | **7 / 24 pass** (17 fail): 6 of 22 UVM runs (`wrr_saturate_test` and `wrr_backpressure_test`, seeds 1–3), plus the TS-10 negative control, which does not depend on the DUT under test | Every failure is BUG-001 (asynchronous reset). The first failing check in each UVM log is the live synchronous-reset rule `WB_SYNC_RST`, which fires whenever `rst` changes between clock edges. It is followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. TS-10 (4-state bench) also fails on the shipped RTL. The passing UVM tests, `wrr_saturate_test` and `wrr_backpressure_test`, never toggle `rst` after the first reset. |
 
 The shipped RTL is run at the default configuration only. BUG-001 does not depend on N or PRIORITY_W, so the other configurations would show the same failures.
 
@@ -119,21 +119,22 @@ bash scripts/build.sh ../sample/rtl baseline && bash scripts/run.sh wrr_reset_te
 
 Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run against the 8 directed tests and `wrr_random_test` (seed 1). "Killed" means at least one test failed. The script also records, per mutant, whether a transaction-level check (a scoreboard `CHK-*` error or a coverage `illegal_bins` hit) fails without help from the white-box SVA, and prints a `SCOREBOARD-ONLY: k / n` line, so the black-box checkers are shown to stand on their own. M12 forces the RTL's `+bug` path on: a refill that coincides with a priority update reloads the old weight (the AMB-08 alternative reading). `MUTANTS="M03 M07" bash scripts/mutate.sh` runs a subset.
 
-| Mutant | Fault | Result | First failing test (check) |
-|---|---|---|---|
-| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) |
-| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero: grant with zero credit) |
-| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) |
-| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) |
-| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) |
-| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
-| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) |
-| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) |
-| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test ([CHK-GNT-ID]) |
-| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_HOLD) |
-| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test ([CHK-GNT-W]) |
+| Mutant | Fault | Result | First failing test (check) | Black-box errors in that test (scoreboard `CHK-*`, coverage `illegal_bins`) |
+|---|---|---|---|---|
+| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none in the smoke test (see note) |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero: grant with zero credit) | illegal cp_credit.zero (1) |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W (5), illegal cp_credit.zero (1) |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR (4), CHK-GNT-W (4), illegal cp_credit.zero (1) |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal cp_credit.zero (1) |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test ([CHK-GNT-W]) | CHK-GNT-W (2), illegal cp_credit.zero (1) |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | CHK-FAIR (13), CHK-GNT-W (7), illegal cp_credit.zero (1) |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal cp_credit.zero (1) |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (illegal_bins cp_gnt_id_match.mismatch) | illegal cp_gnt_id_match.mismatch (1) |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W (7), illegal cp_credit.zero (1) |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test ([CHK-GNT-W]) | CHK-GNT-W (9), illegal cp_credit.zero (1) |
+| M12 | refill ignores a same-cycle priority update (the RTL's `+bug` path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-GNT-W (3), illegal cp_credit.zero (1) |
 
-**Score: 11 / 11 killed**, including M01 (BUG-001 restored).
+**Score: 12 / 12 killed**, including M01 (BUG-001 restored). `SCOREBOARD-ONLY: 11 / 12`: in 11 mutants the killing test also raised a black-box error. M01 is the exception by construction: the smoke test only resets on a clock edge, where an asynchronous and a synchronous reset agree, so only the white-box timing rule `WB_SYNC_RST` sees it there. The tests that move `rst` between edges (`wrr_reset_test`, `wrr_random_glitch_test`) catch the same fault at the transaction level with `CHK-GNT-W`, exactly as they do on the shipped RTL (table above).
 
 Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped RTL), the first failing checks on the shipped RTL, SVA cover hits, FCOV lines, the mutation output and the TS-11 parameter negatives, all copied from the logs by `scripts/collect_evidence.sh`.
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Mutation testing: shows the checks catch faults. Each mutant is one edit applied to a
 # copy of dut_bugs/fixed_rtl (the shipped RTL and fixed_rtl are never modified). A
-# mutant is "killed" if at least one of the tests in TESTS fails on it.
+# mutant is "killed" when a test in TESTS fails on it through a functional check (CHK-*,
+# SEQ-* or an SVA assertion); a failure on the per-test coverage gate alone does not count.
 #
 #   scripts/mutate.sh            # all mutants
 #   MUTANTS="M06 M08" scripts/mutate.sh
@@ -61,8 +62,13 @@ while IFS='|' read -r id file sub desc; do
   first=""
   for t in $TESTS; do
     if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$MD/$t.out" 2>&1; then
-      chk=$(grep -m1 -oE 'Assertion failed in [^:]*|\[(CHK|SEQ)-[A-Z-]+\]' "$MD/sim/logs/${t}_s1.log" | sed 's/.*\.//')
-      first="$t ($chk)"; break
+      # Only a functional check counts as a kill: a scoreboard/sequence CHK-*/SEQ-* error or an
+      # SVA failure. A test that fails only on its coverage gate (COV-REQ, reported through the
+      # final_phase $fatal) did not detect the fault, so the next test is tried.
+      chk=$(grep -a -oE 'Assertion failed in [^:]*|\[(CHK|SEQ)-[A-Z0-9-]+\]' "$MD/sim/logs/${t}_s1.log" |
+            grep -v 'final_phase' | head -1 | sed 's/.*\.//')
+      if [[ -n "$chk" ]]; then first="$t ($chk)"; break; fi
+      echo "  $id: $t failed on its coverage gate only (not counted as a kill)"
     fi
   done
   if [[ -n "$first" ]]; then killed=$((killed+1)); rows+=("| $id | $desc | **killed** | $first |")
