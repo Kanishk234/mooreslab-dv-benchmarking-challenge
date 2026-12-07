@@ -185,7 +185,8 @@ endgroup
 // the forbidden combinations are illegal_bins on a coverpoint: Verilator 5.049 ignores
 // binsof() selections inside cross-level illegal_bins, which would leave them inert.
 covergroup serial_out_cg with function sample(serial_outcome_e after, int unsigned spacing,
-                                              bit [7:0] data, int unsigned after_spacing);
+                                              bit [7:0] data, int unsigned after_spacing,
+                                              bit amb04_alt);
   option.per_instance = 1;
   // COV-OUT-DATA: the bit-order corners as they appear on out_byte with done = 1 (MAS §2.1
   // LSB first, §3.2). This is the output-path counterpart of cg_frame.cp_data_valid: a
@@ -227,7 +228,11 @@ covergroup serial_out_cg with function sample(serial_outcome_e after, int unsign
   //   after error  : the error frame (>= 11 cycles) sits between the two dones, so the spacing
   //                  is >= 22: back-to-back (11) and 12..15 cannot occur.
   // Codes with too_close spacing (1..10) never get here: cp_spacing.too_close is illegal.
-  cp_after_spacing: coverpoint after_spacing iff (spacing == 0 || spacing >= 11) {
+  // Not sampled under +AMB04_IDLE (ambiguity study, scripts/amb_check.sh): "after" comes from
+  // the input framer, which follows the spec line discipline (WAIT_STOP after every invalid
+  // frame), so under the alternative reading its classification of the frame before a done no
+  // longer matches the DUT's. Same rule as cg_fsm.cp_stop_arc.
+  cp_after_spacing: coverpoint after_spacing iff (!amb04_alt && (spacing == 0 || spacing >= 11)) {
     bins reset_first       = {0};                     // OUT_NONE (0)  x first
     bins valid_b2b         = {5};                     // OUT_VALID (1) x 11
     bins valid_near        = {6};                     //               x 12..15
@@ -275,6 +280,7 @@ class serial_coverage extends uvm_component;
   // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): nothing is sampled, so the
   // illegal bins below cannot end the run before the scoreboard has judged the mutant.
   bit sb_only = $test$plusargs("SB_ONLY");
+  bit amb04_alt = $test$plusargs("AMB04_IDLE");   // alternative AMB-04 reading (cp_after_spacing)
 
   function void write_frame(serial_frame_obs t);
     if (sb_only) return;
@@ -310,7 +316,7 @@ class serial_coverage extends uvm_component;
     // The frame that produced this done was published by the input monitor at its stop
     // bit, one cycle before done, so last_prev is the outcome of the frame before it.
     n_outs++;
-    cg_out.sample(last_prev, t.spacing, t.data, out_code(last_prev, t.spacing));
+    cg_out.sample(last_prev, t.spacing, t.data, out_code(last_prev, t.spacing), amb04_alt);
   endfunction
 
   // One line per covergroup: sample count (non-vacuity) and instance coverage.

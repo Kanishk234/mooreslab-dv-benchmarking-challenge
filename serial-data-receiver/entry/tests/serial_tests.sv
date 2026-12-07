@@ -132,6 +132,11 @@ package serial_test_pkg;
       c.golden_bytes = '{8'hF9, 8'h44, 8'h3C,                       // gap 0 (0x96 mis-framed -> F9)
                          8'h96, 8'h69, 8'hC3, 8'h44, 8'h3C,         // gap 1
                          8'h96, 8'h69, 8'hC3, 8'h44, 8'h3C};        // gap 2
+      // Alternative AMB-04 reading (+AMB04_IDLE, ambiguity study only): a parity error with a
+      // good stop bit returns to IDLE, so at gap 0 the start bit of 0x96 is taken and 0x96 is
+      // received instead of the mis-framed 0xF9. Every other byte is the same. The two lists
+      // differ in exactly this byte, which is how TS-06 tells the readings apart.
+      if ($test$plusargs("AMB04_IDLE")) c.golden_bytes[0] = 8'h96;
     endfunction
     function serial_base_seq make_seq(); return serial_err_recovery_seq::type_id::create("seq"); endfunction
   endclass

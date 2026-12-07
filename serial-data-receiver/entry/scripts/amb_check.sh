@@ -54,7 +54,7 @@ read -r pd fd ld <<< "$(run_set D m11 "+AMB04_IDLE +AMB04_ACK")"
 chk_fail=""; cov_only=""
 for t in $ld; do
   L="$ROOT/D/m11/logs/${t}_s1.log"
-  n_chk=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^:]*\[|%Error' "$L" | grep -v -E 'CHK-COVER-REQ|Verilog \$stop|UVM_ERROR :' | wc -l)
+  n_chk=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[|%Error' "$L" | grep -v -E 'CHK-COVER-REQ|Verilog \$stop|UVM_ERROR :' | wc -l)
   if [[ $n_chk -gt 0 ]]; then chk_fail+="$t "; else
     cov_only+="$t($(grep -a -o 'required cover [A-Z0-9_]*' "$L" | awk '{print $3}' | paste -sd, -)) "; fi
 done
