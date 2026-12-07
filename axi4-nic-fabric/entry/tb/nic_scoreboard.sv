@@ -62,6 +62,7 @@ class nic_scoreboard extends uvm_component;
 
   int unsigned  n_wr, n_rd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism, n_fwd;
   int unsigned  n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep;
+  int unsigned  rsp_ctr;         // global response-start counter: stamps nic_txn.rsp_seq
   nic_txn       last_r[S_COUNT];          // read whose R beat was last seen at each port (interleave tracking)
   nic_reset_cg  rst_cg = new();
   int unsigned  n_rst;
@@ -201,6 +202,7 @@ class nic_scoreboard extends uvm_component;
     // predicted OKAY; the target's EXOKAY, seen at the manager port, upgrades it (pass-through).
     t.exp_resp = tgt_b_resp(e.addr);
     t.responded = (t.mgr < 0);            // the fabric answers unmapped requests itself
+    if (t.responded) t.rsp_seq = ++rsp_ctr; // its DECERR response starts once the request is accepted
     t.req_stall = e.stall; t.w_order = -1; t.last_r_owner = -1;
     t.n_same_out = 0; t.n_diff_out = 0; t.n_active = 0;
     foreach (wr_out[e.port][i]) if (wr_out[e.port][i].id == e.id[3:0]) t.n_same_out++; else t.n_diff_out++;
@@ -228,7 +230,9 @@ class nic_scoreboard extends uvm_component;
         int idx = -1, any = -1;
         foreach (wr_out[p][i]) if (wr_out[p][i].id == e.id[3:0]) begin
           if (any < 0) any = i;
-          if (wr_out[p][i].responded && idx < 0) idx = i;
+          // pair with the same-ID write whose target response started first (per-(port, ID)
+          // manager response start order), not merely the oldest write that has a response
+          if (wr_out[p][i].responded && (idx < 0 || wr_out[p][i].rsp_seq < wr_out[p][idx].rsp_seq)) idx = i;
         end
         if (any < 0) begin err("CHK-B", $sformatf("%s: no outstanding write with that ID", e.convert2string())); return; end
         if (idx < 0) begin
@@ -255,7 +259,8 @@ class nic_scoreboard extends uvm_component;
         // responder) may complete out of order, but never interleave (AXI A5.3). So: the read
         // whose burst is already in progress takes the beat; otherwise the oldest read per
         // manager that is eligible (its target has responded, or it is unmapped) and whose
-        // expected response for this beat matches.
+        // expected response for this beat matches; ties go to the earliest response start
+        // (rsp_seq), i.e. pairing follows the per-(port, ID) manager response start order.
         int idx = -1, any = -1, prog = -1, fit = -1, elig = -1;
         bit seen_mgr [int];
         foreach (rd_out[p][i]) if (rd_out[p][i].id == e.id[3:0]) begin
@@ -267,8 +272,9 @@ class nic_scoreboard extends uvm_component;
             if (c.responded) begin
               bit [39:0] f; int n;
               beat_bytes(c.addr, c.len, c.size, c.burst, 0, f, n);
-              if (elig < 0) elig = i;
-              if (fit < 0 && (c.mgr < 0 ? 2'b11 : tgt_r_resp(c.addr, f)) == e.resp) fit = i;
+              // among eligible reads, the one whose target response started first wins
+              if (elig < 0 || c.rsp_seq < rd_out[p][elig].rsp_seq) elig = i;
+              if ((c.mgr < 0 ? 2'b11 : tgt_r_resp(c.addr, f)) == e.resp && (fit < 0 || c.rsp_seq < rd_out[p][fit].rsp_seq)) fit = i;
             end
           end
         end
@@ -431,7 +437,7 @@ class nic_scoreboard extends uvm_component;
       end
       EV_B: begin
         foreach (wr_out[p][i]) if (wr_out[p][i].id == sid && wr_out[p][i].mgr == m && wr_out[p][i].fwd_seen && !wr_out[p][i].responded) begin
-          wr_out[p][i].responded = 1; wr_out[p][i].tgt_bresp = e.resp;
+          wr_out[p][i].responded = 1; wr_out[p][i].rsp_seq = ++rsp_ctr; wr_out[p][i].tgt_bresp = e.resp;
           if (e.resp == 2'b01 && !wr_out[p][i].lock)
             err("CHK-EXOKAY", $sformatf("%s: target answered EXOKAY to the normal write %s", e.convert2string(), wr_out[p][i].convert2string()));
           return;
@@ -442,6 +448,7 @@ class nic_scoreboard extends uvm_component;
         // burst (AxLEN as seen at the manager, merged bursts included) still has beats to come.
         foreach (rd_out[p][i]) if (rd_out[p][i].id == sid && rd_out[p][i].mgr == m && rd_out[p][i].fwd_seen
                                    && rd_out[p][i].mgr_rbeats <= rd_out[p][i].fwd_len) begin
+          if (!rd_out[p][i].responded) rd_out[p][i].rsp_seq = ++rsp_ctr;   // first target beat: response start
           rd_out[p][i].responded = 1; rd_out[p][i].mgr_rbeats++; rd_out[p][i].tgt_rresp.push_back(e.resp); return;
         end
       end

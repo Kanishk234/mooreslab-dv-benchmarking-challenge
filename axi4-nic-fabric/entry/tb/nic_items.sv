@@ -31,6 +31,7 @@ class nic_txn extends uvm_sequence_item;
   int unsigned      accept_cycle;
   bit               fwd_seen;     // matching AW/AR seen at the manager port
   bit               responded;    // manager has started its response (or DECERR)
+  int unsigned      rsp_seq;      // order in which target responses started (scoreboard counter); pairs same-ID responses
   int unsigned      beats_done;   // R beats returned at the subordinate port
   bit [1:0]         exp_resp;     // expected response: DECERR if unmapped, else the target's own response (pass-through)
   bit [1:0]         obs_resp;     // response seen at the subordinate port (B, or the first erroring R beat)
