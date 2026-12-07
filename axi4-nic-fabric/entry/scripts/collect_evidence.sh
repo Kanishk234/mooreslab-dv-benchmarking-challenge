@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# collect_evidence.sh - extract the run evidence behind the README results from the simulator
+# logs under build/ into small text files in results/evidence/ (shipped with the entry).
+# Run after:  scripts/regress.sh dut_bugs/fixed_rtl fixed > build/reg_fixed.out
+#             scripts/regress.sh ../sample/rtl baseline  > build/reg_base.out
+#             scripts/mutate.sh                          > build/mutate.out
+# Every line is copied from a log; nothing is computed or edited beyond trimming and
+# replacing the home/runner directory with "~".
+set -u
+cd "$(dirname "$0")/.."
+E=results/evidence
+mkdir -p "$E"
+trim() { sed -e "s#${HOME}#~#g" -e "s#/home/runner/work/[^ ]*/axi4-nic-fabric/entry/#./#g" | cut -c1-300; }
+
+for tag in fixed baseline; do
+  out="$E/regress_${tag}.txt"
+  {
+    echo "# scripts/regress.sh, tag '$tag': per-run verdicts (copied from build/reg_${tag/baseline/base}.out)"
+    grep -a -E '^(PASS|FAIL) |^REGRESSION' "build/reg_${tag/baseline/base}.out" 2>/dev/null
+    echo
+    echo "# Final TEST line of every UVM log (build/$tag/logs/*.log)"
+    for f in build/$tag/logs/*.log; do
+      [[ -f $f ]] || continue
+      v=$(grep -a -h -E 'TEST (PASSED|FAILED)' "$f" | tail -1 | sed 's/.*\] //')
+      echo "$(basename "$f" .log): ${v:-no TEST line (the run stopped on a failing check; see below)}"
+    done
+    if [[ $tag == baseline ]]; then
+      echo
+      echo "# First two failing checks per failing log on the shipped RTL"
+      for f in build/$tag/logs/*.log; do
+        [[ -f $f ]] || continue
+        grep -a -q -E 'UVM_ERROR @|UVM_ERROR [^:]*\[|%Error' "$f" || continue
+        echo "## $(basename "$f" .log)"
+        grep -a -h -E 'UVM_ERROR @|UVM_ERROR [^:]*\[|%Error' "$f" | grep -v 'UVM_ERROR :' | head -2
+      done
+    fi
+  } | trim > "$out"
+done
+
+{
+  echo "# FCOV lines (per-covergroup sample counts and local percentages) per fixed-RTL log"
+  for f in build/fixed/logs/*.log; do
+    [[ -f $f ]] || continue
+    echo "## $(basename "$f" .log)"
+    grep -a -h -E 'FCOV' "$f" | sed 's/.*\(FCOV\)/\1/' | sort -u
+  done
+} | trim > "$E/fcov.txt"
+
+{
+  echo "# Cover properties declared in sva/*.sv (antecedent and stall covers)"
+  grep -h -o -E '^ *A?C_[A-Za-z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Za-z0-9_]+):.*/\1/' | sort -u | paste -sd' ' - | fold -s -w 280
+} | trim > "$E/sva_covers.txt"
+
+[[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
+
+ls -l "$E"
