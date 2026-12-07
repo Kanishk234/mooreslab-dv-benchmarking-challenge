@@ -277,7 +277,10 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     C_SLVERR_R:  cover property (r_hs && p.rresp == 2'b10) nic_pkg::sva_hit("C_SLVERR_R");
     C_EXOKAY_B:  cover property (b_hs && p.bresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_B");
     C_EXOKAY_R:  cover property (r_hs && p.rresp == 2'b01) nic_pkg::sva_hit("C_EXOKAY_R");
-    C_AW_B2B:    cover property (aw_hs ##1 aw_hs) nic_pkg::sva_hit("C_AW_B2B");
+    // C_AW_B2B: two AWs accepted at the fastest rate the fabric allows. axi_crossbar_addr raises
+    // s_axi_aready for one cycle per address (STATE_DECODE -> STATE_IDLE), so consecutive AW
+    // handshakes on a subordinate port are two cycles apart at best; ##1 is unreachable by design.
+    C_AW_B2B:    cover property (aw_hs ##2 aw_hs) nic_pkg::sva_hit("C_AW_B2B");
     C_R_ILV:     cover property (r_hs && r_mid && rid != last_rid) nic_pkg::sva_hit("C_R_ILV");                                    // R beats of two IDs interleaved
     C_RST_W_MID: cover property (@(posedge p.clk) disable iff (1'b0) p.rst && !$past(p.rst) && w_mid) nic_pkg::sva_hit("C_RST_W_MID"); // reset lands mid W burst
   end else begin : g_mgr

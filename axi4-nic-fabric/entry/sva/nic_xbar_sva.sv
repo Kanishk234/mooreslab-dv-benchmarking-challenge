@@ -117,6 +117,11 @@ module nic_xaddr_sva #(parameter int S_ACCEPT = 16, parameter int S = 0) (
   // C_XB_CNT_FULL: the accept limit was reached (back-pressure from the counter exercised).
   C_XB_CNT_FULL: cover property (cnt == S_ACCEPT) nic_pkg::sva_hit("C_XB_CNT_FULL");
   C_XB_CNT_BUSY: cover property (cnt >= 4) nic_pkg::sva_hit("C_XB_CNT_BUSY");
+  // Counter depth reached: one SVA-COVER label per level (C_XB_CNT_LVL_<n>, counted when a start
+  // takes the counter to n), so the evidence shows how deep each port's accept counter went and
+  // how far that is from the S_ACCEPT limit that C_XB_CNT_FULL targets.
+  always @(posedge clk) if (!rst && start && !complete)
+    nic_pkg::sva_hit($sformatf("C_XB_CNT_LVL_%02d", cnt + 1));
 endmodule
 
 bind arbiter nic_arb_sva #(.PORTS(PORTS)) u_arb_sva (
