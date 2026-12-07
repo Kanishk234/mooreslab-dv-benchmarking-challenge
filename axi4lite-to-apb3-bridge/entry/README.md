@@ -30,6 +30,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/br_env.sv`, `tb/br_env_cfg.sv`, `tb/br_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
 | `sva/br_sva.sv` | Reset, APB, AXI and ordering assertions plus covers |
 | `cov/br_coverage.sv` | Transaction / strobe / APB phase / APB transfer / error / timeout / timeout-off / register / reset / request-handshake covergroups |
+| `cov/fcov_exclusions.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) |
 | `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10) |
 | `tests/directed.list`, `tests/random.list` | Regression lists (32-bit) |
 | `tests/dw64.list`, `tests/dw64_random.list` | 64-bit data-width regression lists (APB-window tests) |
@@ -145,7 +146,7 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 
 ## What is not verified locally / known limitations
 
-- **Cross-bin exclusions:** Verilator ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning, so its local cross percentages include bins marked `ignore_bins`. The coverage source is standard IEEE 1800. Percentages are printed for information only.
+- **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning and records those cells as ordinary bins, so its per-log `FCOV` percentages include cells marked `ignore_bins`/`illegal_bins`. `cov/fcov_exclusions.txt` mirrors each such declaration (one regular expression per line, naming the declaration and its reason), and `scripts/fcov_union.py` applies it when it merges the per-run coverage files into the bin-level union in `results/evidence/fcov_union.txt`. The script reports any pattern that matches no bin, so the list cannot drift from the model, and it reports any illegal cell a run hit. The coverage source itself is standard IEEE 1800.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **Reset-release latency** through the synchronizer is not specified (AMB-02) and not checked.
 - **64-bit option:** regressed on the APB-window tests and the reset test (TS-03/04/07/08/09/10). Register requirements are not claimed for 64-bit, because the register layout is unspecified (AMB-11); register accesses inside those tests are checked against the 32-bit layout per aligned word (live checks: a mismatch fails the test).

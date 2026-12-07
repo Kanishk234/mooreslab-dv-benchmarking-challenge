@@ -59,7 +59,7 @@ done
 
 {
   echo "# Functional coverage, union over all runs of each fixed-RTL configuration (bin level)"
-  echo "# scripts/fcov_union.py build/fixed build/dw64 ; legal bins = all bins except illegal_bins / ignore_bins"
+  echo "# scripts/fcov_union.py build/fixed build/dw64 ; goal bins = all bins except illegal_bins / ignore_bins (incl. cov/fcov_exclusions.txt)"
   python3 scripts/fcov_union.py build/fixed build/dw64
 } | trim > "$E/fcov_union.txt"
 

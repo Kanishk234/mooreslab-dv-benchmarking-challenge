@@ -1,0 +1,33 @@
+# fcov_exclusions.txt - cells of cov/br_coverage.sv that are not coverage goals.
+#
+# Verilator 5.049 records cross cells selected by binsof() in illegal_bins / ignore_bins (and a
+# coverpoint ignore_bins whose value is a parameter expression) as ordinary bins in its coverage
+# file. scripts/fcov_union.py reads this list so the bin-level union counts only real goals.
+# Every line mirrors one declaration in cov/br_coverage.sv; the reason is the one written there.
+#
+# <illegal|ignore>[@config]  <regex on covergroup.cross.bin>  <declaration: reason>
+
+# COV-TXN x_kind_resp
+illegal ^br_txn_cg\.x_kind_resp\.csr_(rd|wr)_x_(slverr|decerr)$                csr_err: register accesses always answer OKAY (MAS §9)
+illegal ^br_txn_cg\.x_kind_resp\.dec_(rd|wr)_x_(okay|slverr)$                  dec_ok: an unmapped access always answers DECERR (MAS §8.1)
+illegal ^br_txn_cg\.x_kind_resp\.apb_(rd|wr_full|wr_part)_x_decerr$            apb_dec: APB-window accesses never answer DECERR (MAS §8.1)
+# COV-TXN x_kind_waits / x_kind_order
+ignore  ^br_txn_cg\.x_kind_waits\.(csr_rd|csr_wr|dec_rd|dec_wr)_x_(one|few|many|long)$   no_apb: register and DECERR accesses have no APB leg, so no wait states
+ignore  ^br_txn_cg\.x_kind_order\.(csr_rd|apb_rd|dec_rd)_x_(same|aw_first|w_first)$      rd: AW/W arrival order does not apply to reads
+ignore  ^br_txn_cg\.x_kind_order\.(csr_wr|apb_wr_full|apb_wr_part|dec_wr)_x_read$        wr: the read order class does not apply to writes
+# COV-STRB cp_shape
+ignore@fixed ^br_strb_cg\.cp_shape\.chunk_wise$                               chunk_wise_needs_dw64: a chunk-wise strobe needs more than one 4-lane chunk (DW = 64)
+# COV-APB x_dir_gap
+ignore  ^br_apb_xfer_cg\.x_dir_gap\.read_x_b2b$                                read_b2b: gap 0 exists only for the RMW write-back leg (MAS §7.4)
+# COV-ERR x_src_leg
+ignore  ^br_err_cg\.x_src_leg\.decerr_x_(read|rmw_read|write)$                 dec_leg: a decode error has no APB leg
+ignore  ^br_err_cg\.x_src_leg\.(pslverr|timeout)_x_none$                       apb_none: PSLVERR and timeout always happen on an APB leg
+# COV-TO x_thr_out
+ignore  ^br_to_cg\.x_thr_out\.zero_x_below$                                    zero_below: with TO_CYCLES = 0 nothing completes below the threshold
+# COV-RST x_phase_kind (unreachable by construction of phase_of_service / kind_of_service)
+ignore  ^br_rst_cg\.x_phase_kind\.idle_x_(apb_rd|wr_full|wr_part|csr|decerr|unplanned)$  idle_kind: idle only with 'none'
+ignore  ^br_rst_cg\.x_phase_kind\.(half_write|captured|apb|rmw_writeback|response)_x_none$  kind_idle: 'none' only in idle
+ignore  ^br_rst_cg\.x_phase_kind\.half_write_x_(apb_rd|wr_full|wr_part|csr|decerr)$  early: a half-captured write is not planned yet
+ignore  ^br_rst_cg\.x_phase_kind\.(captured|response)_x_unplanned$             planned: a planned transaction is never 'unplanned'
+ignore  ^br_rst_cg\.x_phase_kind\.(apb|rmw_writeback)_x_(csr|decerr|unplanned)$  no_apb: register and DECERR kinds have no APB phase
+ignore  ^br_rst_cg\.x_phase_kind\.rmw_writeback_x_(apb_rd|wr_full)$            wb_only: only a partial write has a write-back leg

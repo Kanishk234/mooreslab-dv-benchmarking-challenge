@@ -139,6 +139,18 @@ class br_csr_seq extends br_base_seq;
       end else rd(o);
     end
     wr(32'h004, 32'h0000_0001);
+    // Empty-strobe writes to the read-only and reserved locations (COV-CSR x_reg_wstrb *_x_none)
+    foreach (offs[i]) if (offs[i] != 32'h004 && offs[i] != 32'h008) begin
+      wr(offs[i], rnd_data(), '0); rd(offs[i]);
+    end
+    // Register writes with AW first / W first and with B back-pressure of one and of several
+    // cycles (COV-TXN x_kind_order and x_kind_bp, csr_wr cells)
+    for (int d = 1; d <= 2; d++) begin
+      wr(32'h008, DW'(32'h0000_1000), '1, 0, d);          // AW first, W d cycles later
+      wr(32'h008, DW'(32'h0000_1000), '1, d, 0);          // W first, AW d cycles later
+      wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);       // BREADY held d cycles
+      rd(32'h008);
+    end
     decode_boundaries();
   endtask
 endclass
@@ -212,6 +224,16 @@ class br_error_seq extends br_base_seq;
         3: read_err_regs();
       endcase
     end
+    // PSLVERR after a long wait (16-24 wait states, timeout disabled) on reads and writes
+    // (COV-APB x_dir_waits_err long x pslverr). Waits are drawn from 0..24, so 12 of each
+    // direction make a long one practically certain; the union evidence shows the hit.
+    cfg.max_wait = 24; cfg.zero_wait_pct = 0; cfg.err_pct = 100;
+    repeat (12) begin
+      rd(pool_addr());
+      wr(pool_addr(), rnd_data());
+    end
+    read_err_regs();
+    cfg.max_wait = 3; cfg.zero_wait_pct = 50;
     cfg.err_pct = 0;
   endtask
 endclass
@@ -238,6 +260,8 @@ class br_timeout_seq extends br_base_seq;
       rd(32'hF000_0004);
       read_err_regs();
     end
+    set_timeout(16'h0100, 1);                   // large threshold, transfers well below it
+    rd(wait_addr(5)); wr(wait_addr(9, 1), rnd_data());   // (COV-TO x_thr_out big_thr x below)
     set_timeout(16'h0040, 0);                   // TO_EN = 0: long waits complete
     rd(wait_addr(200)); wr(wait_addr(150, 3), rnd_data()); wr(wait_addr(90, 4), rnd_data(), 4'b1000);
     set_timeout(16'h0000, 0);                   // TO_EN = 0 with TO_CYCLES = 0: still no timeout
@@ -324,10 +348,11 @@ class br_reset_seq extends br_base_seq;
     // Directed phase sweep. Half-captured write: AW accepted, W held back 4 cycles, reset
     // 1-2 cycles in. RMW: partial write into 2 wait states per leg, reset 2-9 cycles in,
     // which walks the reset across capture, read leg, write-back leg and response.
-    for (int at = 1; at <= 2; at++) begin
-      send(BR_WRITE, pool_addr(), rnd_data(), '1, 0, 4, -1, 0, at, at[0], 1);
-      rd(32'h008);
-    end
+    for (int at = 1; at <= 3; at++)
+      for (int m = 0; m <= 1; m++) begin           // on the edge and mid-cycle (x_phase_mid)
+        send(BR_WRITE, pool_addr(), rnd_data(), '1, 0, 4, -1, 0, at, m, 1);
+        rd(32'h008);
+      end
     for (int at = 2; at <= 9; at++) begin
       send(BR_WRITE, wait_addr(2, at), rnd_data(), 4'b0011, 0, 0, -1, 0, at, at[0], 1 + at % 3);
       rd(32'h004);
