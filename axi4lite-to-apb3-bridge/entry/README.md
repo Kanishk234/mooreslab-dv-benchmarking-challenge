@@ -101,7 +101,7 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 | Reference-fixed (`dut_bugs/fixed_rtl`) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **34 / 34 pass** (10 directed at seed 1 + 6 seeded tests × seeds 2–5) |
 | Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **0 / 34 pass**: every run fails on at least one reported bug |
 | Reference-fixed, 64-bit data (`+define+BR_DW=64`) | `DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list bash scripts/regress.sh dut_bugs/fixed_rtl dw64` | **14 / 14 pass** (APB-window tests TS-03/04/07/09/10 + seeded random) |
-| Shipped, 64-bit data | same with `../sample/rtl` | **0 / 13 pass** in the v2 run (before the 14th 64-bit test was added; not rerun for v3, since the shipped bugs do not depend on the data width) |
+| Shipped, 64-bit data | same with `../sample/rtl` | **0 / 14 pass**: every run fails on at least one reported bug |
 
 What the shipped RTL triggers, per directed test (seed 1; assertion or scoreboard check, with error count):
 
