@@ -32,6 +32,7 @@ for n in $NCH_CONFIGS; do
   for t in $(list random.list);   do runone "$t" "$first_seed" "$vt"; done
 done
 echo "=================================================="
-echo "REGRESSION [$TAG] RTL=$RTL_DIR N_CH=8${NCH_CONFIGS:+ + variants {$NCH_CONFIGS}} : $pass passed, $fail failed"
+VAR_TXT=""; [[ -n "$NCH_CONFIGS" ]] && VAR_TXT=" + variants {$NCH_CONFIGS}"
+echo "REGRESSION [$TAG] RTL=$RTL_DIR N_CH=8$VAR_TXT : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
 [[ $fail -eq 0 ]]
