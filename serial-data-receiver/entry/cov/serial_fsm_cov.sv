@@ -30,17 +30,20 @@ module serial_fsm_cov (
   end
 
   bit amb04_idle = $test$plusargs("AMB04_IDLE");
+  // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): the white-box illegal bins are not
+  // evaluated, so a mutant is judged by the black-box scoreboard alone.
+  bit sb_only    = $test$plusargs("SB_ONLY");
   covergroup cg_fsm @(posedge clk);
     option.per_instance = 1;
     // COV-FSM-STATE: every state visited
-    cp_state: coverpoint state iff (!reset) {
+    cp_state: coverpoint state iff (!reset && !sb_only) {
       bins idle = {0}; bins start = {1}; bins data = {2};
       bins parity = {3}; bins stop = {4}; bins wait_stop = {5};
       illegal_bins undefined = {6, 7};
     }
     // COV-FSM-TRANS: every arc of the MAS §6 diagram (plus self-loops);
     // any arc not in the diagram is illegal.
-    cp_trans: coverpoint {prev_state, state} iff (!reset_q && !reset) {
+    cp_trans: coverpoint {prev_state, state} iff (!reset_q && !reset && !sb_only) {
       bins idle_idle   = {6'o00};
       bins idle_start  = {6'o01};
       bins start_data  = {6'o12};
@@ -71,7 +74,7 @@ module serial_fsm_cov (
     // illegal, so a parity error that skips WAIT_STOP (BUG-002) is a coverage error too.
     // Not sampled for a parity error with a good stop bit under +AMB04_IDLE (alternative
     // reading, scripts/amb_check.sh), where that arc legitimately returns to IDLE.
-    cp_stop_arc: coverpoint {stop_dec_q, state} iff (!reset && !reset_q && prev_state == 3'd4 &&
+    cp_stop_arc: coverpoint {stop_dec_q, state} iff (!sb_only && !reset && !reset_q && prev_state == 3'd4 &&
                                                      !(amb04_idle && stop_dec_q == 2'b10)) {
       bins valid_to_idle      = {5'b11_000};
       bins parity_err_to_wait = {5'b10_101};

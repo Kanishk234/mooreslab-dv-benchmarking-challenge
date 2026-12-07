@@ -16,7 +16,8 @@
 covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
                                                 serial_outcome_e outcome, serial_outcome_e prev_outcome,
                                                 int unsigned gap_before, int unsigned break_len,
-                                                int prev_break, int prev_wait_low);
+                                                int prev_break, int prev_wait_low,
+                                                int unsigned prev_gap_code, int unsigned break_gap_code);
   option.per_instance = 1;
   // COV-FRM-DATA: data corners for an LSB-first shift register (bit ordering, stuck bits)
   cp_data: coverpoint data {
@@ -35,11 +36,13 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins high_q    = {[8'h81:8'hBF]};
     bins top_q     = {[8'hC0:8'hFC]};
   }
-  // COV-FRM-DATAV: the bit-order corners on frames the receiver must accept. cp_data also
-  // counts errored frames; this point only counts valid ones, i.e. bytes that really reach
-  // out_byte (MAS §2.1 LSB first, §3.2), so each corner is proven on the output path. The
-  // input framer follows the spec line discipline (WAIT_STOP after every invalid frame), so
-  // a frame the spec FSM swallows is never framed and never counted here.
+  // COV-FRM-DATAV: the bit-order corners on frames whose line verdict is valid. cp_data also
+  // counts errored frames; this point counts only frames the input monitor classifies as
+  // valid, which the spec FSM must accept (MAS §2.1 LSB first, §3.2). It is a stimulus-side
+  // (predicted) verdict: it says the corner was offered as an acceptable frame, not that the
+  // DUT emitted it. The output-path proof is cg_out.cp_out_data (COV-OUT-DATA), sampled from
+  // the out monitor on each done. The input framer follows the spec line discipline
+  // (WAIT_STOP after every invalid frame), so a frame the spec FSM swallows is never framed.
   cp_data_valid: coverpoint data iff (outcome == OUT_VALID) {
     bins zero      = {8'h00};
     bins all_ones  = {8'hFF};
@@ -88,6 +91,11 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins short_ = {[1:3]};
     bins long_  = {[4:$]};
   }
+  // COV-X-PREV-OUT: previous frame's outcome against this frame's outcome, so chained
+  // error frames (parity error after parity error, stop error after a double error, ...)
+  // are distinct cells from an error after a valid byte or after reset. All 20 cells are
+  // reachable: each frame's parity and stop bits are chosen independently of the last one.
+  x_prev_vs_outcome: cross cp_prev, cp_outcome;
   // COV-X-PARITY: both parity-bit values reach both verdicts
   x_parity_value_vs_outcome: cross cp_parity_bit, cp_outcome;
   // COV-X-OUT-GAP: the frame's own verdict against the idle time before its start bit, so an
@@ -114,21 +122,32 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins swallowed    = {[1:$]};
   }
   // COV-X-RECOVERY: every error class followed by every reachable recovery gap
-  // (STOP -> WAIT_STOP -> IDLE). Every invalid frame passes through WAIT_STOP, which is left
-  // only on a high sample that the framer counts as the first idle bit, so a framed byte
-  // never follows an error class at gap 0: that cell is unreachable by construction of the
-  // spec line discipline the framer implements, hence ignored rather than illegal (a DUT
-  // that accepts such a frame is caught by the scoreboard, CHK-SB-UNEXPECTED, not here).
-  // Medium/long gaps after each outcome are the idle-recovery case.
-  x_prev_vs_gap: cross cp_prev, cp_gap {
-    ignore_bins b2b_after_error = binsof(cp_gap.back_to_back) &&
-                                  (binsof(cp_prev.after_parity_err) || binsof(cp_prev.after_stop_err) ||
-                                   binsof(cp_prev.after_both_err));
+  // (STOP -> WAIT_STOP -> IDLE), as one point-level coverpoint on code = prev * 5 + gap class
+  // (prev: 0 reset, 1 valid, 2 parity err, 3 stop err, 4 both; gap class: 0 back-to-back,
+  // 1 one, 2 short 2..4, 3 medium 5..15, 4 long 16+; see gap_code() in serial_coverage).
+  // Every invalid frame passes through WAIT_STOP, which is left only on a high sample that
+  // the framer counts as the first idle bit, so a framed byte never follows an error class at
+  // gap 0: codes 10, 15, 20 are unreachable by construction of the spec line discipline the
+  // framer implements, hence ignored rather than illegal (a DUT that accepts such a frame is
+  // caught by the scoreboard, CHK-SB-UNEXPECTED, not here). Point-level ignore_bins are
+  // honored by Verilator 5.049, so the local percentage counts only the 22 reachable cells.
+  cp_prev_gap: coverpoint prev_gap_code {
+    bins after_reset[]  = {[0:4]};
+    bins after_valid[]  = {[5:9]};
+    bins after_perr[]   = {[11:14]};
+    bins after_serr[]   = {[16:19]};
+    bins after_both[]   = {[21:24]};
+    ignore_bins b2b_after_error = {10, 15, 20};
   }
-  // COV-X-BREAK-GAP: every break length followed by every reachable recovery gap
-  // (WAIT_STOP dwell, then the first idle-high samples before the next start bit)
-  x_break_vs_gap: cross cp_prev_break, cp_gap {
-    ignore_bins b2b_after_break = binsof(cp_gap.back_to_back);   // unreachable by construction, see x_prev_vs_gap
+  // COV-X-BREAK-GAP: every break length after a bad stop bit followed by every reachable
+  // recovery gap (WAIT_STOP dwell, then the first idle-high samples before the next start
+  // bit), code = break class * 5 + gap class (break class: 0 none, 1 short 1..3, 2 long 4+).
+  // Gap 0 after a break is unreachable for the reason given for cp_prev_gap (12 reachable).
+  cp_break_gap: coverpoint break_gap_code iff (prev_break >= 0) {
+    bins none_[]   = {[1:4]};
+    bins short_[]  = {[6:9]};
+    bins long_[]   = {[11:14]};
+    ignore_bins b2b_after_break = {0, 5, 10};
   }
 endgroup
 
@@ -160,10 +179,27 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
   x_where_len: cross cp_where, cp_rst_len;
 endgroup
 
-// COV-OUT: when the DUT produced a byte. Data values are covered on the stimulus side
-// (cg_frame.cp_data); here the occurrence of done is classified by what preceded it.
-covergroup serial_out_cg with function sample(serial_outcome_e after, int unsigned spacing);
+// COV-OUT: what the DUT produced, sampled from the out monitor on each done (output path):
+// the byte value on out_byte, and the occurrence of done classified by what preceded it.
+// after_spacing is a point-level code (after * 4 + spacing class, see out_code() below), so
+// the forbidden combinations are illegal_bins on a coverpoint: Verilator 5.049 ignores
+// binsof() selections inside cross-level illegal_bins, which would leave them inert.
+covergroup serial_out_cg with function sample(serial_outcome_e after, int unsigned spacing,
+                                              bit [7:0] data, int unsigned after_spacing);
   option.per_instance = 1;
+  // COV-OUT-DATA: the bit-order corners as they appear on out_byte with done = 1 (MAS §2.1
+  // LSB first, §3.2). This is the output-path counterpart of cg_frame.cp_data_valid: a
+  // corner is hit only if the DUT really emitted that byte.
+  cp_out_data: coverpoint data {
+    bins zero      = {8'h00};
+    bins all_ones  = {8'hFF};
+    bins alt_55    = {8'h55};
+    bins alt_AA    = {8'hAA};
+    bins lsb_only  = {8'h01};
+    bins msb_only  = {8'h80};
+    bins walk1[]   = {8'h02, 8'h04, 8'h08, 8'h10, 8'h20, 8'h40};
+    bins walk0[]   = {8'hFE, 8'hFD, 8'hFB, 8'hF7, 8'hEF, 8'hDF, 8'hBF, 8'h7F};
+  }
   // COV-OUT-AFTER: done for a frame that followed a reset, a valid byte or each error class
   cp_done_after: coverpoint after {
     bins after_reset      = {OUT_NONE};
@@ -181,22 +217,30 @@ covergroup serial_out_cg with function sample(serial_outcome_e after, int unsign
     bins far               = {[16:$]};
     illegal_bins too_close = {[1:10]};
   }
-  // COV-X-OUT: what preceded each done, against its cadence. Cells the frame arithmetic
-  // rules out on a spec-correct receiver are illegal (a hit means a done the spec forbids,
-  // e.g. a byte produced too soon after an error frame), each for a stated reason:
+  // COV-X-OUT: what preceded each done, against its cadence, as one point-level coverpoint
+  // (code = after * 4 + spacing class; class 0 first after reset, 1 back-to-back 11,
+  // 2 near 12..15, 3 far 16+). Ten combinations are reachable and are bins. The other ten
+  // are illegal: a hit means a done the spec forbids, each for a stated reason:
   //   after_reset  : the out monitor restarts spacing at reset, so only spacing 0 exists;
-  //   after_valid  : spacing "first after reset" needs a valid frame that produced no done: illegal;
+  //   after_valid  : "first after reset" needs a valid frame that produced no done (a frame
+  //                  framed as valid always produces a done on a spec-correct receiver);
   //   after error  : the error frame (>= 11 cycles) sits between the two dones, so the spacing
   //                  is >= 22: back-to-back (11) and 12..15 cannot occur.
-  x_after_spacing: cross cp_done_after, cp_spacing {
-    illegal_bins reset_only_first    = binsof(cp_done_after.after_reset) && !binsof(cp_spacing.first_after_reset);
-    // A frame framed as valid always produces a done on a spec-correct receiver (the framer
-    // follows the spec line discipline, so a swallowed frame is never framed), hence the next
-    // done cannot be the first since reset: a hit means a valid frame produced no done.
-    illegal_bins valid_never_first   = binsof(cp_done_after.after_valid) &&  binsof(cp_spacing.first_after_reset);
-    illegal_bins error_frame_between = (binsof(cp_done_after.after_parity_err) || binsof(cp_done_after.after_stop_err) ||
-                                       binsof(cp_done_after.after_both_err)) &&
-                                      (binsof(cp_spacing.back_to_back) || binsof(cp_spacing.near));
+  // Codes with too_close spacing (1..10) never get here: cp_spacing.too_close is illegal.
+  cp_after_spacing: coverpoint after_spacing iff (spacing == 0 || spacing >= 11) {
+    bins reset_first       = {0};                     // OUT_NONE (0)  x first
+    bins valid_b2b         = {5};                     // OUT_VALID (1) x 11
+    bins valid_near        = {6};                     //               x 12..15
+    bins valid_far         = {7};                     //               x 16+
+    bins perr_first        = {8};                     // OUT_PARITY_ERR (2) x first
+    bins perr_far          = {11};                    //                    x 16+
+    bins serr_first        = {12};                    // OUT_STOP_ERR (3)   x first
+    bins serr_far          = {15};
+    bins both_first        = {16};                    // OUT_BOTH_ERR (4)   x first
+    bins both_far          = {19};
+    illegal_bins reset_only_first    = {1, 2, 3};
+    illegal_bins valid_never_first   = {4};
+    illegal_bins error_frame_between = {9, 10, 13, 14, 17, 18};
   }
 endgroup
 
@@ -228,7 +272,12 @@ class serial_coverage extends uvm_component;
     cg_out.set_inst_name({get_full_name(), ".cg_out"});
   endfunction
 
+  // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): nothing is sampled, so the
+  // illegal bins below cannot end the run before the scoreboard has judged the mutant.
+  bit sb_only = $test$plusargs("SB_ONLY");
+
   function void write_frame(serial_frame_obs t);
+    if (sb_only) return;
     if (t.aborted) begin
       n_resets++;
       cg_reset.sample(t.abort_bit, t.abort_in, t.rst_len);
@@ -236,16 +285,32 @@ class serial_coverage extends uvm_component;
     end else begin
       n_frames++;
       n_by_outcome[int'(t.outcome)]++;
-      cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break, t.prev_wait_low);
+      cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break, t.prev_wait_low,
+                      int'(t.prev_outcome) * 5 + gap_class(t.gap_before),
+                      (t.prev_break <= 0 ? 0 : t.prev_break <= 3 ? 1 : 2) * 5 + gap_class(t.gap_before));
       last_prev = t.prev_outcome;
     end
   endfunction
 
+  // Gap class used by the point-level codes of cg_frame.cp_prev_gap / cp_break_gap, same
+  // ranges as cg_frame.cp_gap: 0 back-to-back, 1 one, 2 short 2..4, 3 medium 5..15, 4 long 16+.
+  static function int unsigned gap_class(int unsigned gap);
+    return (gap == 0) ? 0 : (gap == 1) ? 1 : (gap <= 4) ? 2 : (gap <= 15) ? 3 : 4;
+  endfunction
+
+  // Point-level code for cg_out.cp_after_spacing: what preceded the done (enum value 0..4)
+  // times 4, plus the spacing class (0 first, 1 = 11, 2 = 12..15, 3 = 16+).
+  static function int unsigned out_code(serial_outcome_e after, int unsigned spacing);
+    int unsigned cls = (spacing == 0) ? 0 : (spacing == 11) ? 1 : (spacing <= 15) ? 2 : 3;
+    return int'(after) * 4 + cls;
+  endfunction
+
   function void write_out(serial_out_item t);
+    if (sb_only) return;
     // The frame that produced this done was published by the input monitor at its stop
     // bit, one cycle before done, so last_prev is the outcome of the frame before it.
     n_outs++;
-    cg_out.sample(last_prev, t.spacing);
+    cg_out.sample(last_prev, t.spacing, t.data, out_code(last_prev, t.spacing));
   endfunction
 
   // One line per covergroup: sample count (non-vacuity) and instance coverage.
