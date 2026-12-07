@@ -97,21 +97,22 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 
 | RTL | Command | Result |
 |---|---|---|
-| Reference-fixed (`dut_bugs/fixed_rtl`) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **26 / 26 pass** (10 directed + seeded runs) |
-| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **0 / 26 pass**: every run fails on at least one reported bug |
-| Reference-fixed, 64-bit data (`+define+BR_DW=64`) | `DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list bash scripts/regress.sh dut_bugs/fixed_rtl dw64` | **13 / 13 pass** (APB-window tests TS-03/04/07/09/10 + seeded random) |
-| Shipped, 64-bit data | same with `../sample/rtl` | **0 / 13 pass** |
+| Reference-fixed (`dut_bugs/fixed_rtl`) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **34 / 34 pass** (10 directed at seed 1 + 6 seeded tests × seeds 2–5) |
+| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **0 / 34 pass**: every run fails on at least one reported bug |
+| Reference-fixed, 64-bit data (`+define+BR_DW=64`) | `DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list bash scripts/regress.sh dut_bugs/fixed_rtl dw64` | **14 / 14 pass** (APB-window tests TS-03/04/07/09/10 + seeded random) |
+| Shipped, 64-bit data | same with `../sample/rtl` | **0 / 13 pass** in the v2 run (before the 14th 64-bit test was added; not rerun for v3, since the shipped bugs do not depend on the data width) |
 
-What the shipped RTL triggers, per directed test (seed 1; assertion or check, with count):
+What the shipped RTL triggers, per directed test (seed 1; assertion or scoreboard check, with error count):
 
 | Test | Failures | Bug |
 |---|---|---|
-| every test | `A_RST_OUTPUTS` ×10 at power-on reset (×256 in `br_reset_test`) | BUG-001 |
-| `br_reset_test` | `A_RST_ASYNC` ×92 (outputs not cleared until the next clock edge) | BUG-002 |
-| `br_ordering_test` | `A_WRITE_FIRST` ×78 (read accepted while a write is pending) | BUG-003 |
-| `br_unaligned_test` | `A_PADDR_ALIGNED` ×72, `CHK-APB-ADDR` ×12 | BUG-004 |
+| every test | `A_RST_OUTPUTS` ×5 at power-on reset (×131 in `br_reset_test`, ×29 in `br_random_test`) | BUG-001 |
+| `br_reset_test` | `A_RST_ASYNC` ×53 (outputs not cleared until the next clock edge) | BUG-002 |
+| `br_ordering_test` | `A_RESP_ORDER` ×299, `CHK-ACCEPT-BUSY` ×45, `A_WRITE_FIRST` ×39, `A_ACCEPT_IDLE` ×19 (read accepted while a write is pending) | BUG-003 |
+| `br_error_test` | `A_PADDR_ALIGNED` ×10, `CHK-APB-ADDR` ×3 | BUG-004 |
+| `br_unaligned_test` | `A_PADDR_ALIGNED` ×36, `CHK-APB-ADDR` ×12 | BUG-004 |
 | `br_unaligned_test` | `CHK-RDATA` ×9 (wrong register returned for an unaligned address) | BUG-005 |
-| `br_random_test` | `A_PADDR_ALIGNED` ×584, `CHK-APB-ADDR` ×75, `A_RST_OUTPUTS` ×52, `A_WRITE_FIRST` ×28 | BUG-001, 003, 004 |
+| `br_random_test` | `A_RESP_ORDER` ×289, `A_PADDR_ALIGNED` ×288, `CHK-APB-ADDR` ×80, `A_ACCEPT_IDLE` ×69, `CHK-ACCEPT-BUSY` ×47, `A_WRITE_FIRST` ×11, `A_RST_ASYNC` ×10 | BUG-001…004 |
 
 Each bug report in `dut_bugs/` gives the spec reference, the RTL line, the command and the expected vs actual values.
 

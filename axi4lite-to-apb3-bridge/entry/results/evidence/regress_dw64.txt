@@ -1,0 +1,32 @@
+# scripts/regress.sh, tag 'dw64': per-run verdicts (copied from build/reg_dw64.out)
+PASS  br_apb_rw_test seed=1
+PASS  br_strobe_test seed=1
+PASS  br_ordering_test seed=1
+PASS  br_reset_test seed=1
+PASS  br_unaligned_test seed=1
+PASS  br_random_test seed=1
+PASS  br_random_test seed=2
+PASS  br_random_test seed=3
+PASS  br_random_test seed=4
+PASS  br_random_test seed=5
+PASS  br_ordering_test seed=2
+PASS  br_ordering_test seed=3
+PASS  br_ordering_test seed=4
+PASS  br_ordering_test seed=5
+REGRESSION [dw64] RTL=dut_bugs/fixed_rtl : 14 passed, 0 failed
+
+# Final TEST line of every UVM log (build/dw64/logs/*.log)
+br_apb_rw_test_s1: br_apb_rw_test: TEST PASSED (uvm errors=0)
+br_ordering_test_s1: br_ordering_test: TEST PASSED (uvm errors=0)
+br_ordering_test_s2: br_ordering_test: TEST PASSED (uvm errors=0)
+br_ordering_test_s3: br_ordering_test: TEST PASSED (uvm errors=0)
+br_ordering_test_s4: br_ordering_test: TEST PASSED (uvm errors=0)
+br_ordering_test_s5: br_ordering_test: TEST PASSED (uvm errors=0)
+br_random_test_s1: br_random_test: TEST PASSED (uvm errors=0)
+br_random_test_s2: br_random_test: TEST PASSED (uvm errors=0)
+br_random_test_s3: br_random_test: TEST PASSED (uvm errors=0)
+br_random_test_s4: br_random_test: TEST PASSED (uvm errors=0)
+br_random_test_s5: br_random_test: TEST PASSED (uvm errors=0)
+br_reset_test_s1: br_reset_test: TEST PASSED (uvm errors=0)
+br_strobe_test_s1: br_strobe_test: TEST PASSED (uvm errors=0)
+br_unaligned_test_s1: br_unaligned_test: TEST PASSED (uvm errors=0)
