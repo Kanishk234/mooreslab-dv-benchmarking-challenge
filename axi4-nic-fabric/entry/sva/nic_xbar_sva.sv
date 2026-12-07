@@ -61,6 +61,33 @@ module nic_arb_sva #(parameter int PORTS = 4) (
       else `NIC_SVA_FAIL("A_ARB_RR_BOUND", $sformatf("port %0d waited through %0d grants to other ports", i, $sampled(waits[i])))
     C_ARB_WAITED: cover property (request[i] && waits[i] >= 1 ##1 grant[i]);   // served after contention
   end
+  // A_ARB_RR_ORDER (MAS §11 "round-robin", REQ-ARB-01, AMB-11): the exact rotation. Whenever
+  // the arbiter is free to choose at an edge (no grant held, or the held grant is acknowledged)
+  // and someone requests, the next grant goes to the first requester after the most recently
+  // granted port in cyclic order (port 0 first after reset). A_ARB_RR_BOUND only bounds the
+  // wait; this property also fails for a fixed-priority or a skewed rotation whose wait
+  // happens to stay inside the bound (mutant M5).
+  // A_ARB_RR_ORDER | Intent: grants rotate in round-robin order | Spec: MAS §11, REQ-ARB-01 |
+  // How: free && request != 0 |=> grant == first requester after last granted (cyclic) |
+  // Fail: fixed priority, skipped or repeated port | Cover: C_ARB_RR_PASS (a lower-index port
+  // requested but the rotation correctly chose a higher one)
+  logic [$clog2(PORTS)-1:0] last_reg;          // most recent non-zero grant before this cycle
+  logic [$clog2(PORTS)-1:0] last_now;          // ... including this cycle's grant
+  always_ff @(posedge clk)
+    if (rst) last_reg <= $clog2(PORTS)'(PORTS - 1);
+    else if (grant_valid) last_reg <= grant_encoded;
+  assign last_now = grant_valid ? grant_encoded : last_reg;
+  function automatic logic [PORTS-1:0] rr_pick(logic [PORTS-1:0] req, int last);
+    for (int k = 1; k <= PORTS; k++) if (req[(last + k) % PORTS]) return PORTS'(1) << ((last + k) % PORTS);
+    return '0;
+  endfunction
+  wire arb_free = !grant_valid || (grant & acknowledge) != 0;
+  A_ARB_RR_ORDER: assert property (arb_free && request != 0 |=> grant == rr_pick($past(request), int'($past(last_now))))
+    else `NIC_SVA_FAIL("A_ARB_RR_ORDER", $sformatf("requests %b after port %0d: expected grant %b, got %b",
+                       $past(request), $past(last_now), rr_pick($past(request), int'($past(last_now))), $sampled(grant)))
+  C_ARB_RR_PASS: cover property (arb_free && $countones(request) >= 2 &&
+                                 (request & ((PORTS'(1) << (int'(last_now) + 1)) - 1)) != 0 &&
+                                 (request & ~((PORTS'(1) << (int'(last_now) + 1)) - 1)) != 0);
   // C_ARB_CONTEND: two or more requesters at once (contention exercised).
   C_ARB_CONTEND: cover property ($countones(request | grant) >= 2);
   C_ARB_CONTEND3: cover property ($countones(request | grant) >= 3);
