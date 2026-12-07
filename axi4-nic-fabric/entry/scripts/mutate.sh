@@ -11,10 +11,16 @@ set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 REF="$ENTRY/dut_bugs/fixed_rtl"
 WORK="${MUT_WORK:-$ENTRY/build/mut_src}"
-TESTS="${MUT_TESTS:-nic_smoke_test nic_route_test nic_err_test nic_width_test nic_stress_test nic_ilv_test nic_reset_test}"
+TESTS="${MUT_TESTS:-nic_smoke_test nic_arb_test nic_route_test nic_err_test nic_width_test nic_stress_test nic_ilv_test nic_reset_test}"
 OUT="$ENTRY/results/mutation_results.md"
 
-# id | file | perl search (literal) | replacement (literal) | intent
+# id | file | perl search (literal) | replacement (literal) | intent | [occurrence, default 1]
+# Every mutant targets code this configuration executes: ports 2/3/4 are narrower than the
+# managers, so their adapters run the EXPAND (widening) branch with CONVERT_NARROW_BURST = 0.
+# A first-occurrence edit in the same-width branch or the narrow-burst merge branch would be
+# an equivalent mutant (dead code here), so M7 and M8 name the live statement explicitly.
+# A kill must come from a functional check: CHK-COV-GOAL (a coverage target missed) is not
+# counted as a kill (see the result line below).
 MUTANTS=(
 "M1|axi_nic_fabric_top.sv|xm_awqos[0*4 +: 4];|4'h0;|AWQOS not forwarded to M0"
 "M2|axi_nic_fabric_top.sv|{{7{1'b0}}, xm_awid[0*7 +: 7]}|{{7{1'b0}}, xm_awid[0*7 +: 7] ^ 7'h10}|wrong port field in M0 AWID extension"
@@ -22,8 +28,8 @@ MUTANTS=(
 "M4|axi_crossbar_wr.v|{2'b11, int_m_axi_bresp}|{2'b00, int_m_axi_bresp}|decode-error writes answer OKAY instead of DECERR"
 "M5|arbiter.v|mask_next = {PORTS{1'b1}} << (masked_request_index + 1);|mask_next = {PORTS{1'b1}};|round robin degraded to fixed priority"
 "M6|axi_register_rd.v|s_axi_rid_reg   <= temp_s_axi_rid_reg;|s_axi_rid_reg   <= m_axi_rid;|R skid buffer returns the wrong RID after a stall"
-"M7|axi_adapter_wr.v|if (s_axi_wstrb[i]) begin|if (1'b1) begin|up-sizer ignores WSTRB"
-"M8|axi_adapter_wr.v|m_axi_awprot_next = s_axi_awprot;|m_axi_awprot_next = ~s_axi_awprot;|up-sizer inverts AWPROT"
+"M7|axi_adapter_wr.v|strb_next[addr_reg[M_ADDR_BIT_OFFSET-1:S_ADDR_BIT_OFFSET]*SEGMENT_STRB_WIDTH +: SEGMENT_STRB_WIDTH] = s_axi_wstrb;|strb_next[addr_reg[M_ADDR_BIT_OFFSET-1:S_ADDR_BIT_OFFSET]*SEGMENT_STRB_WIDTH +: SEGMENT_STRB_WIDTH] = {SEGMENT_STRB_WIDTH{1'b1}};|up-sizer merge path ignores WSTRB (writes every byte lane)"
+"M8|axi_adapter_wr.v|m_axi_awprot_next = s_axi_awprot;|m_axi_awprot_next = ~s_axi_awprot;|up-sizer (EXPAND branch) inverts AWPROT|2"
 )
 
 sel=("$@")
@@ -32,11 +38,11 @@ mkdir -p "$ENTRY/results"
   echo "| Mutant | Fault | Result | Killed by | First check |"; echo "|---|---|---|---|---|"; } > "$OUT"
 killed=0; total=0
 for m in "${MUTANTS[@]}"; do
-  IFS='|' read -r id file from to intent <<< "$m"
+  IFS='|' read -r id file from to intent nth <<< "$m"
   if [[ ${#sel[@]} -gt 0 && ! " ${sel[*]} " =~ " $id " ]]; then continue; fi
   total=$((total+1))
   rm -rf "$WORK"; cp -r "$REF" "$WORK"
-  FROM="$from" TO="$to" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$WORK/$file"
+  FROM="$from" TO="$to" NTH="${nth:-1}" perl -0pi -e 'my $n = 0; s/\Q$ENV{FROM}\E/(++$n == $ENV{NTH}) ? $ENV{TO} : $&/ge' "$WORK/$file"
   if cmp -s "$REF/$file" "$WORK/$file"; then echo "$id: pattern not found in $file"; echo "| $id | $intent | NOT APPLIED | - | pattern not found |" >> "$OUT"; continue; fi
   tag="mut_$id"
   if ! bash "$ENTRY/scripts/build.sh" "$WORK" "$tag" > /dev/null 2>&1; then
@@ -44,9 +50,13 @@ for m in "${MUTANTS[@]}"; do
   res="SURVIVED"; by="-"; first="-"
   for t in $TESTS; do
     if ! out=$(bash "$ENTRY/scripts/run.sh" "$t" 1 "$tag"); then
-      res="KILLED"; by="$t"
-      first=$(echo "$out" | sed -n 's/.*first: //p' | grep -oE '\[(CHK|SEQ|A|M)[A-Z0-9_-]*\]|%Error[^:]*: [^ ]*' | head -1)
-      break
+      log="${BUILD_ROOT:-$ENTRY/build}/$tag/logs/${t}_s1.log"
+      # functional checks that fired (coverage-goal misses excluded)
+      chk=$(grep -a -h -oE '\[(CHK|SEQ)[A-Z0-9_-]*\]|Assertion failed in [^ :]+' "$log" 2>/dev/null | grep -v 'CHK-COV-GOAL' |
+            sed -E 's/Assertion failed in .*\.//' | sort | uniq -c | sort -rn | head -3 | awk '{print $2"("$1")"}' | tr '
+' ' ')
+      if [[ -n "$chk" ]]; then res="KILLED"; by="$t"; first="$chk"; break; fi
+      res="COVERAGE-ONLY"; by="$t"; first="only CHK-COV-GOAL failed"   # not a kill; keep trying the other tests
     fi
   done
   [[ $res == KILLED ]] && killed=$((killed+1))

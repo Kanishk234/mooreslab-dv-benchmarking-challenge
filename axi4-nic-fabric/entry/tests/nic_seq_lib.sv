@@ -291,6 +291,29 @@ class nic_stress_vseq extends nic_base_vseq;
   endtask
 endclass
 
+// TS-07c arbitration: all six subordinate ports issue back-to-back single-beat requests to
+// the same manager (M1), first writes, then reads, then both at once, with a zero-latency,
+// always-ready target, so every port keeps requesting while it waits. This is the contention
+// the round-robin bound needs (MAS §11, REQ-ARB-01, AMB-11): A_ARB_RR_BOUND (nic_xbar_sva)
+// fails if any waiting port sees more than PORTS-1 acknowledged grants to other ports, which
+// is what a fixed-priority arbiter does to the high-numbered ports here (mutant M5).
+// C_ARB_ALL covers all six ports requesting in the same cycle.
+class nic_arb_vseq extends nic_base_vseq;
+  `uvm_object_utils(nic_arb_vseq)
+  int unsigned n_per_port = 24;
+  function new(string name = "nic_arb_vseq"); super.new(name); endfunction
+  task body();
+    for (int phase = 0; phase < 3; phase++) begin
+      for (int k = 0; k < n_per_port; k++)
+        for (int p = 0; p < S_COUNT; p++) begin
+          bit w = (phase == 0) ? 1 : (phase == 1) ? 0 : ((k + p) % 2 == 0);
+          send(mk(p, w, rgn(1, p) + 32'h0080_0000 + k * 64, 0, max_size(p), B_INCR));
+        end
+      wait_idle();
+    end
+  endtask
+endclass
+
 // TS-08 reset: reset asserted with traffic in flight on every port; afterwards no orphan
 // responses and normal traffic completes (MAS §5.4, §12.3).
 class nic_reset_vseq extends nic_base_vseq;

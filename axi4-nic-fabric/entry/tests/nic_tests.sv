@@ -78,6 +78,8 @@ package nic_test_pkg;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0; c.cov_goal["resp"] = 30;)
   `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 150; c.min_rd = 150; c.bready_pct = 30; c.rready_pct = 30;
                                               c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.cov_goal["time"] = 40;)
+  `NIC_TEST(nic_arb_test,    nic_arb_vseq,    c.min_wr = 100; c.min_rd = 100; c.bready_pct = 100; c.rready_pct = 100;
+                                              c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0;)
   `NIC_TEST(nic_reset_test,  nic_reset_vseq,  c.min_wr = 10; c.min_rd = 10; c.cov_goal["reset"] = 40;)
   `NIC_TEST(nic_random_test, nic_random_vseq, c.min_wr = 20; c.min_rd = 20; c.bready_pct = $urandom_range(30, 100);
                                               c.rready_pct = $urandom_range(30, 100); c.m_ready_pct = $urandom_range(30, 100);

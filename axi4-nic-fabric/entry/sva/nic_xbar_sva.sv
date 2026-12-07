@@ -64,6 +64,8 @@ module nic_arb_sva #(parameter int PORTS = 4) (
   // C_ARB_CONTEND: two or more requesters at once (contention exercised).
   C_ARB_CONTEND: cover property ($countones(request | grant) >= 2);
   C_ARB_CONTEND3: cover property ($countones(request | grant) >= 3);
+  // C_ARB_ALL: every port requesting in the same cycle (full contention, TS-07c).
+  C_ARB_ALL: cover property ((request | grant) == {PORTS{1'b1}});
 endmodule
 
 // Per-port transaction accept counter of axi_crossbar_addr. Every started transaction

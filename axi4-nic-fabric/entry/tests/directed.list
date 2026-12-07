@@ -7,6 +7,7 @@ nic_id_test       # TS-05
 nic_err_test      # TS-06
 nic_stress_test   # TS-07
 nic_bp_test       # TS-07b
+nic_arb_test      # TS-07c
 nic_reset_test    # TS-08
 nic_random_test   # TS-09
 nic_excl_test     # TS-10
