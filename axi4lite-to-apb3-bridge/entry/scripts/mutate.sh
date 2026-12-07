@@ -47,7 +47,7 @@ while IFS='|' read -r id file sub desc; do
     rows+=("| $id | $desc | NOT APPLIED (substitution matched nothing) | |"); continue
   fi
   if ! BUILD_ROOT="$WORK/$id" bash "$ENTRY/scripts/build.sh" "$D" sim > "$WORK/$id/build.out" 2>&1; then
-    rows+=("| $id | $desc | build failed | |"); continue
+    rows+=("| $id | $desc | build failed | |"); echo "${rows[-1]}"; rm -rf "$WORK/$id/sim/obj"; continue
   fi
   first=""
   for t in $TESTS; do
@@ -59,6 +59,7 @@ while IFS='|' read -r id file sub desc; do
   if [[ -n "$first" ]]; then killed=$((killed+1)); rows+=("| $id | $desc | **killed** | $first |")
   else rows+=("| $id | $desc | survived | |"); fi
   echo "${rows[-1]}"
+  rm -rf "$WORK/$id/sim/obj"     # keep disk use down (CI runners); logs stay
 done <<< "$TABLE"
 
 echo

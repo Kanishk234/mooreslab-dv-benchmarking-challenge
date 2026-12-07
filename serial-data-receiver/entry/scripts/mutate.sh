@@ -62,6 +62,7 @@ for id in "${IDS[@]}"; do
   else
     rows+=("$id | ${DESC[$id]} | SURVIVED"); survived=$((survived+1))
   fi
+  rm -rf "$ROOT/$id/sim/obj"     # keep disk use down (CI runners); logs stay
 done
 echo "=================================================="
 printf '%s\n' "${rows[@]}"
