@@ -104,7 +104,7 @@ Every item is closed with a DV decision so that sign-off does not wait on the MA
 | CHK-APB-TIMING | First SETUP at acceptance + 2; RMW write SETUP the cycle after the read leg ends | scoreboard |
 | CHK-TO | Abort only with TO_EN = 1 and exactly TO_CYCLES + 1 not-ready ACCESS cycles; no completion after more than TO_CYCLES waits | scoreboard |
 | CHK-RESP | BRESP/RRESP code; B for writes, R for reads | scoreboard |
-| CHK-RDATA | RDATA = PRDATA (APB read), or the register model value (control block) | scoreboard |
+| CHK-RDATA | RDATA = PRDATA (APB read), or the mirrored value of the `uvm_reg` model `br_reg_block` (control block; writes predicted through the field access policies) | scoreboard, `tb/br_reg_model.sv` |
 | CHK-RESP-EARLY | No response before all planned APB transfers | scoreboard |
 | CHK-RESP-TIMING | VALID at last-ACCESS + 1; DECERR at acceptance + 2; register access within 4 cycles | scoreboard |
 | CHK-RESP-UNEXPECTED | No response without an accepted transaction | scoreboard |

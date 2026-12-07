@@ -14,6 +14,7 @@ package br_pkg;
   `include "br_env_cfg.sv"
   `include "br_axi_agent.sv"
   `include "br_apb_agent.sv"
+  `include "br_reg_model.sv"
   `include "br_predictor.sv"
   `include "br_scoreboard.sv"
   `include "br_coverage.sv"

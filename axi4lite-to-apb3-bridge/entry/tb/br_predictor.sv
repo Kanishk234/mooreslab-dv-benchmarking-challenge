@@ -9,6 +9,8 @@
 //     partial write -> APB read, merge per WSTRB, APB write (§5.1)
 //   * PADDR = AXI address with the low log2(DW/8) bits forced to 0 (§5, §9)
 //   * error recording: STATUS.LAST_ERR_*, ERR_ADDR, ERR_INFO (§9.5, §9.6)
+//   * register state lives in a uvm_reg model (br_reg_model.sv, br_reg_block): writes are
+//     predicted through the field access policies, reads return the mirror
 //   * timeout: with TO_EN = 1 the bridge tolerates TO_CYCLES wait states; a transfer
 //     still not ready in the next ACCESS cycle is aborted with SLVERR (§7.4, AMB-03)
 
@@ -20,7 +22,9 @@ typedef struct {
 class br_predictor extends uvm_object;
   `uvm_object_utils(br_predictor)
 
-  // Register state (MAS §9.2 reset values)
+  // Register model (MAS §9.2-§9.6): the authoritative register state. The fields below are a
+  // copy of its mirror, refreshed by sync() after every prediction, used by plan().
+  br_reg_block rm;
   bit        enable;
   bit        to_en;
   bit [15:0] to_cycles;
@@ -29,13 +33,32 @@ class br_predictor extends uvm_object;
   bit [31:0] err_addr;
   bit [3:0]  err_info;        // {TIMEOUT, DECODE_ERR, APB_PSLVERR, IS_WRITE}
 
-  localparam bit [31:0] ID_VALUE = 32'hA2B3_0001;
+  function new(string name = "br_predictor");
+    super.new(name);
+    rm = br_reg_block::type_id::create("rm");
+    rm.build();
+    reset();
+  endfunction
 
-  function new(string name = "br_predictor"); super.new(name); reset(); endfunction
-
+  // Reset values come from the register model (uvm_reg_field reset values, MAS §9.2).
   function void reset();
-    enable = 1; to_en = 0; to_cycles = 16'h1000;
-    last_err_valid = 0; last_err_code = 0; err_addr = 0; err_info = 0;
+    rm.reset();
+    sync();
+  endfunction
+
+  function void sync();
+    enable         = rm.CTRL.ENABLE.get_mirrored_value();
+    to_en          = rm.CTRL.TO_EN.get_mirrored_value();
+    to_cycles      = rm.TIMEOUT.TO_CYCLES.get_mirrored_value();
+    last_err_valid = rm.STATUS.LAST_ERR_VALID.get_mirrored_value();
+    last_err_code  = rm.STATUS.LAST_ERR_CODE.get_mirrored_value();
+    err_addr       = rm.ERR_ADDR.value.get_mirrored_value();
+    err_info       = rm.ERR_INFO.get_mirrored_value();
+  endfunction
+
+  // Register at a control-block offset, null for reserved space.
+  function uvm_reg reg_at(bit [31:0] a, bit read);
+    return rm.default_map.get_reg_by_offset(uvm_reg_addr_t'(align(a) & 32'hFFF), read);
   endfunction
 
   static function bit [31:0] align(bit [31:0] a);
@@ -56,15 +79,12 @@ class br_predictor extends uvm_object;
   // STATUS.BUSY is predicted 1: the reading transaction is itself in progress when the
   // register is sampled (AMB-04, closed with this rule), and the bit is compared.
   function bit [DW-1:0] csr_read(bit [31:0] a);
-    case (align(a) & 32'hFFF)
-      32'h000: return DW'(ID_VALUE);
-      32'h004: return DW'({30'd0, to_en, enable});
-      32'h008: return DW'({16'd0, to_cycles});
-      32'h00C: return DW'({28'd0, last_err_code, last_err_valid, 1'b1});
-      32'h010: return DW'(err_addr);
-      32'h014: return DW'({28'd0, err_info});
-      default: return '0;                 // reserved: read-as-zero (§9.2)
-    endcase
+    uvm_reg r = reg_at(a, 1);
+    bit [31:0] v;
+    if (r == null) return '0;             // reserved: read-as-zero (§9.2)
+    v = 32'(r.get_mirrored_value());
+    if (r == rm.STATUS) v[0] = 1'b1;      // BUSY: the reading transaction is in progress
+    return DW'(v);
   endfunction
 
   // Every register bit is compared, STATUS.BUSY included (AMB-04 closed). Kept as a hook
@@ -74,15 +94,18 @@ class br_predictor extends uvm_object;
   endfunction
 
   // Register write with byte strobes; RO and reserved locations ignore writes (§8.1, §9.2).
+  // The strobed bytes are merged into the mirror first (WSTRB is a per-byte enable, §5), then
+  // the whole register is predicted as written and the field access policies (RO/RW) decide
+  // what changes. (uvm_reg_field::predict skips a field whose lowest byte is not enabled,
+  // which would be wrong for a TIMEOUT write with WSTRB = 4'b0010.)
   function void csr_write(bit [31:0] a, bit [DW-1:0] d, bit [SW-1:0] s);
-    case (align(a) & 32'hFFF)
-      32'h004: if (s[0]) begin enable = d[0]; to_en = d[1]; end
-      32'h008: begin
-        if (s[0]) to_cycles[7:0]  = d[7:0];
-        if (s[1]) to_cycles[15:8] = d[15:8];
-      end
-      default: ;
-    endcase
+    uvm_reg r = reg_at(a, 0);
+    bit [31:0] new_v;
+    if (r == null) return;
+    new_v = 32'(r.get_mirrored_value());
+    for (int i = 0; i < 4; i++) if (s[i]) new_v[i*8 +: 8] = d[i*8 +: 8];
+    void'(r.predict(uvm_reg_data_t'(new_v), -1, UVM_PREDICT_WRITE));
+    sync();
   endfunction
 
   // Fill in kind, expected response (where known before APB) and the APB step list.
@@ -115,13 +138,18 @@ class br_predictor extends uvm_object;
   // Record an error response in STATUS / ERR_ADDR / ERR_INFO (§9.5, §9.6).
   // ERR_ADDR holds the AXI address of the failing transaction (AMB-05).
   function void record_error(br_txn t);
-    last_err_valid = 1;
-    err_addr = t.addr;
+    bit [1:0] code; bit [3:0] info;
     case (t.err_src)
-      E_PSLVERR: begin last_err_code = 2'b01; err_info = {1'b0, 1'b0, 1'b1, t.is_write}; end
-      E_DECERR:  begin last_err_code = 2'b10; err_info = {1'b0, 1'b1, 1'b0, t.is_write}; end
-      E_TIMEOUT: begin last_err_code = 2'b11; err_info = {1'b1, 1'b0, 1'b0, t.is_write}; end
-      default: ;
+      E_PSLVERR: begin code = 2'b01; info = {1'b0, 1'b0, 1'b1, t.is_write}; end
+      E_DECERR:  begin code = 2'b10; info = {1'b0, 1'b1, 1'b0, t.is_write}; end
+      E_TIMEOUT: begin code = 2'b11; info = {1'b1, 1'b0, 1'b0, t.is_write}; end
+      default:   return;
     endcase
+    // The bridge (not the bus) writes these RO fields, so they are predicted directly.
+    void'(rm.STATUS.LAST_ERR_VALID.predict(1, .kind(UVM_PREDICT_DIRECT)));
+    void'(rm.STATUS.LAST_ERR_CODE.predict(code, .kind(UVM_PREDICT_DIRECT)));
+    void'(rm.ERR_ADDR.predict(uvm_reg_data_t'(t.addr), .kind(UVM_PREDICT_DIRECT)));
+    void'(rm.ERR_INFO.predict(uvm_reg_data_t'(info), .kind(UVM_PREDICT_DIRECT)));
+    sync();
   endfunction
 endclass

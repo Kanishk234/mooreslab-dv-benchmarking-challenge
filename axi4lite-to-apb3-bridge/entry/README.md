@@ -24,6 +24,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/br_items.sv` | Stimulus item, AXI handshake event, APB transfer, checked transaction |
 | `tb/br_axi_agent.sv` | AXI master driver (independent AW/W/AR issue, B/R collectors, `cfg.outstanding` depth, back-pressure, reset that idles the bus at once), AXI monitor, agent |
 | `tb/br_apb_agent.sv` | Reactive APB slave with memory and address-selected wait states/errors, APB monitor, agent |
+| `tb/br_reg_model.sv` | `uvm_reg` model of the control block (`br_reg_block`, MAS §9.2-§9.6) |
 | `tb/br_predictor.sv` | Reference model, written from the MAS only |
 | `tb/br_scoreboard.sv` | Transfer, data, response and cycle-timing checks |
 | `tb/br_env.sv`, `tb/br_env_cfg.sv`, `tb/br_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
@@ -90,7 +91,7 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
   - the APB responder drives random PRDATA/PREADY/PSLVERR in every cycle except the completing ACCESS cycle;
   - the AXI driver drives random payload while VALID is low;
   - the stimulus-side assertions (`M_*`) prove the driver itself is legal.
-- **Register model:** the control block has six 32-bit registers (§9.2), so the predictor models each field directly (reset values, RO/RW masks, ERR_* update on every error source) rather than through a `uvm_reg` model. Every field is compared on every read, STATUS.BUSY included. The front door (AXI) is the only access path the MAS defines, so a RAL mirror would add no check that the explicit model lacks.
+- **Register model:** `tb/br_reg_model.sv` is a `uvm_reg` model (`br_reg_block`) of the six control-block registers (§9.2-§9.6): field positions, RO/RW access policies and reset values from the MAS table. The predictor keeps its register state in that model: every observed AXI control-block write is applied with `predict(UVM_PREDICT_WRITE)` after merging the WSTRB bytes into the mirror (so the access policy decides which bits change), every read is predicted from the mirror and compared on every bit (STATUS.BUSY included, AMB-04), and each error response updates STATUS/ERR_ADDR/ERR_INFO with `UVM_PREDICT_DIRECT` because the bridge, not the bus, writes those RO fields. The model is a passive mirror with no bus adapter: the MAS defines only the AXI front door, which the AXI agent already drives.
 - **Checker reuse:** `sva/br_sva.sv` reports through `$error` and, in this bench, also through UVM. Compiling it with `+define+BR_SVA_STANDALONE` removes the UVM dependency, so the same checker can be bound in a formal or non-UVM bench.
 
 ## Results (local, Verilator 5.049)
