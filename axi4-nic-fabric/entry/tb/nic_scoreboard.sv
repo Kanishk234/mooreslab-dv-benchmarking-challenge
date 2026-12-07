@@ -502,9 +502,9 @@ class nic_scoreboard extends uvm_component;
   endfunction
 
   function void check_attr(nic_txn t, nic_beat_evt e);
-    t.fwd_len = e.len; t.fwd_size = e.size; t.fwd_burst = e.burst;
     bit adapted = (S_BYTES[t.port] != M_BYTES);
     bit may_merge = adapted && t.cache[1] && ((1 << t.size) == S_BYTES[t.port]);
+    t.fwd_len = e.len; t.fwd_size = e.size; t.fwd_burst = e.burst;
     if (e.addr != t.addr || e.burst != t.burst || e.lock != t.lock || e.prot != t.prot || e.qos != t.qos || e.cache != t.cache)
       err("CHK-ATTR", $sformatf("%s: forwarded attributes differ from %s (prot %0h qos %0h lock %0b)", e.convert2string(), t.convert2string(),
           t.prot, t.qos, t.lock));
