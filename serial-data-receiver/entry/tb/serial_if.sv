@@ -12,8 +12,8 @@
 // during the cycle that ends at that edge.
 `timescale 1ns/1ps
 interface serial_if (input logic clk);
-  logic       reset;     // active-high synchronous reset (TB -> DUT)
-  logic       in;        // serial line, idles high          (TB -> DUT)
+  logic       reset = 1'b1;   // active-high synchronous reset (TB -> DUT); held until the driver's power-on sequence
+  logic       in    = 1'b1;   // serial line, idles high          (TB -> DUT); only the driver writes it after t0
   logic [7:0] out_byte;  // received byte, valid with done   (DUT -> TB)
   logic       done;      // one-cycle "valid byte" strobe     (DUT -> TB)
 

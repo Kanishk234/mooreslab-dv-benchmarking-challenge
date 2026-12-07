@@ -1,0 +1,14 @@
+# scripts/mutate.sh output (build/mutate.out)
+==================================================
+M1 | parity sense inverted (even parity accepted) | KILLED by: serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_if_sva.A_VALID_FRAME_DONE(4) tb_top.dut.u_if_sva.A_DONE_ONLY_VALID(2) 
+M2 | MSB-first shift instead of LSB-first | KILLED by: serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_if_sva.A_VALID_FRAME_DONE(6) 
+M3 | done not cleared while IDLE (multi-cycle done) | KILLED by: serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_if_sva.A_DONE_ONLY_VALID(6) 
+M4 | stop bit ignored for done | KILLED by: serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_if_sva.A_DONE_STOP(4) 
+M5 | WAIT_STOP exits without waiting for a high line | KILLED by: serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_wb_sva.WB_WAIT_HOLD(4) 
+M6 | reset does not return the FSM to IDLE | KILLED by: serial_reset_test serial_random_test | first checks: tb_top.dut.u_wb_sva.WB_RST_IDLE(2) 
+M7 | 7 data bits instead of 8 (bit counter limit) | KILLED by: serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_wb_sva.WB_FRAME_TIMING(6) 
+M8 | parity bit not fed to the parity checker | KILLED by: serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_wb_sva.WB_PARITY_MODEL(6) 
+M9 | reset does not clear done | KILLED by: serial_reset_test serial_random_test | first checks: tb_top.dut.u_if_sva.A_RST_DONE(2) 
+M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed) | KILLED by: serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_recovery_test serial_reset_test serial_random_test | first checks: tb_top.dut.u_wb_sva.WB_FRAME_TIMING(6) 
+M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | KILLED by: serial_smoke_test serial_parity_err_test serial_err_recovery_test serial_random_test | first checks: tb_top.dut.u_fsm_cov.cg_fsm.sample(4) 
+MUTATION: 11 killed, 0 survived

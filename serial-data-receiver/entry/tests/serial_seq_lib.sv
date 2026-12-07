@@ -109,8 +109,15 @@ class serial_b2b_seq extends serial_base_seq;
   endtask
 endclass
 
-// TS-06 each error class followed immediately (gap 0/1) by a good frame:
-// the STOP -> WAIT_STOP -> IDLE recovery path (REQ-ERR-03, REQ-ERR-04). Exposes BUG-002.
+// TS-06 each error class followed by a good frame at gap 0, 1 and 2: the
+// STOP -> WAIT_STOP -> IDLE recovery path (REQ-ERR-03, REQ-ERR-04).
+// Expected loss at gap 0: after each of the three error frames the spec FSM is in WAIT_STOP
+// when the next start bit arrives, so 0x96 (after the parity error, AMB-04), 0x69 and 0xC3
+// are not received at gap 0; the predictor models this, and the scoreboard flags a done for
+// any of them (CHK-SB-UNEXPECTED). 15 valid frames are sent (5 per gap, including the 0x44
+// control); the spec model accepts 10 of them, on every seed (the sequence is fixed), and the
+// test's min_matches is exactly 10. At gap 1 and 2 every good frame is received. The gap-0 parity case is
+// where BUG-002 (STOP -> IDLE) differs from the spec once BUG-001 is fixed (mutant M11).
 class serial_err_recovery_seq extends serial_base_seq;
   `uvm_object_utils(serial_err_recovery_seq)
   function new(string name = "serial_err_recovery_seq"); super.new(name); endfunction

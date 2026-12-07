@@ -28,6 +28,11 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
 
   typedef enum {P_IDLE, P_DATA, P_PARITY, P_STOP, P_WAIT_STOP} pstate_e;
   pstate_e     st = P_IDLE;
+  // AMB-04 decision switch. Default (0): the MAS §6 diagram, the only normative statement
+  // on this arc: a parity error with a good stop bit goes to WAIT_STOP. +AMB04_IDLE selects
+  // the alternative reading (back to IDLE, as the shipped RTL does). It exists to show that
+  // BUG-002 is exactly this one arc: scripts/amb_check.sh runs both readings.
+  bit          amb04_idle = $test$plusargs("AMB04_IDLE");
   int          nbits;
   bit [7:0]    shreg;
   bit          ones_odd;
@@ -77,7 +82,8 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
         end else begin
           if (!ones_odd) n_parity_err++;
           if (!t.in)     n_stop_err++;
-          st = P_WAIT_STOP;             // MAS §6 diagram: invalid frame -> WAIT_STOP
+          st = (amb04_idle && t.in) ? P_IDLE      // alternative AMB-04 reading only
+                                    : P_WAIT_STOP; // MAS §6 diagram: invalid frame -> WAIT_STOP
         end
       end
       P_WAIT_STOP: if (t.in) begin st = P_IDLE; n_wait_exits++; end // re-sync on a high line (REQ-ERR-04)
@@ -85,6 +91,10 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   endfunction
 
   function void report_phase(uvm_phase phase);
+    // A run with the alternative AMB-04 reading can never pass as sign-off: it is tagged here
+    // (and printed again by the test next to its verdict line).
+    if (amb04_idle)
+      `uvm_warning("AMB04-ALT", "+AMB04_IDLE active: golden model follows the alternative AMB-04 reading (parity error with good stop -> IDLE). NOT a sign-off run; the spec-default verdict needs a run without +AMB04_IDLE.")
     `uvm_info("PRED", $sformatf("valid_bytes=%0d parity_errors=%0d stop_errors=%0d wait_stop_exits=%0d frames_cut_by_reset=%0d",
                                 n_frames_valid, n_parity_err, n_stop_err, n_wait_exits, n_resets), UVM_NONE)
   endfunction

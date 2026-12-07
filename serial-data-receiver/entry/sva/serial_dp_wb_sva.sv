@@ -29,6 +29,7 @@ module serial_dp_wb_sva (
 );
   localparam logic [2:0] S_IDLE = 3'd0, S_START = 3'd1, S_DATA = 3'd2,
                          S_PARITY = 3'd3, S_STOP = 3'd4, S_WAIT_STOP = 3'd5;
+  bit amb04_idle = $test$plusargs("AMB04_IDLE");   // AMB-04 alternative reading (see serial_predictor)
 
   // WB_ENC_CONTRACT [RTL-derived encoding]
   //   Intent: the white-box checkers read the FSM with the DUT's real encoding.
@@ -110,19 +111,24 @@ module serial_dp_wb_sva (
     else `SER_SVA_FAIL("WB_PARITY_MODEL", $sformatf("odd_parity=%0b disagrees with the XOR of the 9 sampled bits", $sampled(odd_parity)))
 
   // WB_STOP_GOOD
-  //   Intent: stop==1 with odd parity -> done and back to IDLE.   Spec: MAS §6 (STOP -> IDLE), REQ-OUT-01
-  //   How: STOP && in && odd_parity |=> done && IDLE.   Fail: a valid frame rejected.   Cover: WC_STOP_GOOD
-  WB_STOP_GOOD: assert property (@(posedge clk) disable iff (reset) state == S_STOP && in && odd_parity |=> done && state == S_IDLE)
-    else `SER_SVA_FAIL("WB_STOP_GOOD", $sformatf("valid frame not accepted (done=%0b state=%0d)", $sampled(done), $sampled(state)))
+  //   Intent: stop==1 with odd parity -> back to IDLE (the STOP -> IDLE arc).   Spec: MAS §6, REQ-OUT-01
+  //   How: STOP && in && odd_parity |=> IDLE.   Fail: wrong state after a valid frame.   Cover: WC_STOP_GOOD
+  //   Only the state transition is checked here. Whether done fires is owned by the black-box
+  //   rules A_VALID_FRAME_DONE / A_DONE_ONLY_VALID (serial_if_sva.sv), so the two tiers do not overlap.
+  WB_STOP_GOOD: assert property (@(posedge clk) disable iff (reset) state == S_STOP && in && odd_parity |=> state == S_IDLE)
+    else `SER_SVA_FAIL("WB_STOP_GOOD", $sformatf("valid frame: STOP did not return to IDLE (state=%0d)", $sampled(state)))
 
   // WB_STOP_BAD
-  //   Intent: stop==0 or bad parity -> WAIT_STOP, no done.   Spec: MAS §6 diagram, REQ-ERR-01..03 (AMB-04)
-  //   How: STOP && !(in && odd_parity) |=> !done && WAIT_STOP.
+  //   Intent: stop==0 or bad parity -> WAIT_STOP.   Spec: MAS §6 diagram, REQ-ERR-01..03 (AMB-04)
+  //   How: STOP && !(in && odd_parity) |=> WAIT_STOP. (No done is owned by A_DONE_ONLY_VALID.)
   //   Fail: invalid frame accepted or WAIT_STOP skipped (BUG-002 on the shipped RTL).
   //   Cover: WC_STOP_PERR, WC_STOP_SERR, WC_STOP_BOTH
-  WB_STOP_BAD: assert property (@(posedge clk) disable iff (reset) state == S_STOP && !(in && odd_parity) |=> !done && state == S_WAIT_STOP)
-    else `SER_SVA_FAIL("WB_STOP_BAD", $sformatf("invalid frame did not go to WAIT_STOP (in=%0b odd=%0b -> state=%0d done=%0b)",
-                         $past(in), $past(odd_parity), $sampled(state), $sampled(done)))
+  // With +AMB04_IDLE (alternative reading, AMB-04) a parity error with a good stop bit
+  // must return to IDLE instead; every other invalid frame still goes to WAIT_STOP.
+  WB_STOP_BAD: assert property (@(posedge clk) disable iff (reset) state == S_STOP && !(in && odd_parity) |=>
+                                state == ((amb04_idle && $past(in)) ? S_IDLE : S_WAIT_STOP))
+    else `SER_SVA_FAIL("WB_STOP_BAD", $sformatf("invalid frame did not go to WAIT_STOP (in=%0b odd=%0b -> state=%0d)",
+                         $past(in), $past(odd_parity), $sampled(state)))
 
   // WB_WAIT_HOLD
   //   Intent: WAIT_STOP holds while the line is low.   Spec: MAS §6 (WAIT_STOP self-loop), REQ-ERR-04

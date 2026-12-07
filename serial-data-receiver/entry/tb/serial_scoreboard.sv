@@ -9,7 +9,8 @@
 //   CHK-SB-SPACING    matched done whose spacing from the previous done differs from the
 //                     spec model's (cadence after reset / back-to-back)          (REQ-TIM-02, REQ-OUT-02)
 //   CHK-SB-DRAIN      predictions still pending at end of test                 (end-of-test accounting)
-//   CHK-SB-ACCOUNT    every prediction ends as exactly one of matched / data error / missing / pending
+//   CHK-SB-ACCOUNT    every prediction ends as exactly one of matched / data error / missing / pending,
+//                     and every observed done as exactly one of matched / data error / unexpected
 //   CHK-SB-RESET      a reset sample flushes predictions the reset cancelled  (REQ-RST-02)
 //   CHK-SB-NONVACUOUS at least cfg.min_matches bytes compared (test-specific)
 `uvm_analysis_imp_decl(_exp)
@@ -113,6 +114,10 @@ class serial_scoreboard extends uvm_component;
     if (n_exp != n_match + n_data_err + n_missing + n_flushed + exp_q.size())
       `uvm_error("CHK-SB-ACCOUNT", $sformatf("predictions=%0d but matched=%0d data_err=%0d missing=%0d flushed=%0d pending=%0d",
                                              n_exp, n_match, n_data_err, n_missing, n_flushed, exp_q.size()))
+    // Actual side: every observed done was compared (match or data error) or flagged unexpected.
+    if (n_act != n_match + n_data_err + n_unexpected)
+      `uvm_error("CHK-SB-ACCOUNT", $sformatf("observed done=%0d but matched=%0d data_err=%0d unexpected=%0d",
+                                             n_act, n_match, n_data_err, n_unexpected))
     if (n_match < cfg.min_matches)
       `uvm_error("CHK-SB-NONVACUOUS", $sformatf("only %0d bytes compared, test requires >= %0d",
                                                 n_match, cfg.min_matches))

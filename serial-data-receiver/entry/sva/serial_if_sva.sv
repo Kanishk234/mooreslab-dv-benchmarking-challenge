@@ -44,6 +44,8 @@ module serial_if_sva (
   // with the right byte" that the done-triggered assertions below cannot express.
   typedef enum logic [2:0] {T_IDLE, T_DATA, T_PARITY, T_STOP, T_WAIT} trk_e;
   trk_e       t_st     = T_IDLE;
+  function automatic string trk_name(trk_e st); return st.name(); endfunction   // for $sampled() in messages
+  bit         amb04_idle = $test$plusargs("AMB04_IDLE");   // AMB-04 alternative reading (see predictor)
   logic [2:0] t_n      = '0;
   logic [7:0] t_byte   = '0;
   logic       t_par    = 1'b0;
@@ -62,7 +64,7 @@ module serial_if_sva (
                   end
         T_PARITY: begin t_par <= t_par ^ in; t_st <= T_STOP; end
         T_STOP:   if (in && t_par) begin exp_done <= 1'b1; exp_byte <= t_byte; t_st <= T_IDLE; end
-                  else t_st <= T_WAIT;
+                  else t_st <= (amb04_idle && in) ? T_IDLE : T_WAIT;
         T_WAIT:   if (in) t_st <= T_IDLE;
         default:  t_st <= T_IDLE;
       endcase
@@ -148,13 +150,13 @@ module serial_if_sva (
   //   Fail: a corrupt frame, or a start bit taken during WAIT_STOP, was accepted.   Cover: C_DONE
   A_DONE_ONLY_VALID: assert property (@(posedge clk) disable iff (reset || !seen_rst) done |-> exp_done)
     else `SER_SVA_FAIL("A_DONE_ONLY_VALID", $sformatf("done (out_byte=%02h) where the spec FSM accepts no byte (tracker state=%s)",
-                         $sampled(out_byte), t_st.name()))
+                         $sampled(out_byte), trk_name($sampled(t_st))))
 
   // A_KNOWN
   //   Intent: outputs never X/Z once reset has been applied.   Spec: MAS §5.2, §18.1, REQ-OUT-03
   //   How: after the first reset, !$isunknown on done and out_byte at every edge.
   //   Fail: uninitialised flop or X propagation. Meaningful on 4-state simulators only
-  //   (Verilator is 2-state; testplan TS-10 plans the 4-state sign-off run).   Cover: C_RST_SEEN
+  //   (Verilator is 2-state; TS-10 runs the 4-state equivalents on Icarus, scripts/run_x4.sh).   Cover: C_RST_SEEN
   A_KNOWN: assert property (@(posedge clk) seen_rst |-> !$isunknown({done, out_byte}))
     else `SER_SVA_FAIL("A_KNOWN", $sformatf("X/Z on outputs: done=%b out_byte=%b", $sampled(done), $sampled(out_byte)))
 

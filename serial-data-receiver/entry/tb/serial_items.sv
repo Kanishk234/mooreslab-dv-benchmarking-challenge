@@ -117,6 +117,7 @@ class serial_frame_obs extends uvm_object;
   bit              abort_in;      // line level while reset was seen
   int unsigned     rst_len;       // aborted records: number of consecutive samples with reset high
   int              prev_break;    // break_len of the previous frame if it ended with a bad stop bit, else -1
+  int              prev_wait_low; // previous frame was a parity error: low samples WAIT_STOP spent (>0: a start bit was swallowed), else -1
   `uvm_object_utils(serial_frame_obs)
   function new(string name = "serial_frame_obs"); super.new(name); endfunction
 endclass

@@ -46,7 +46,10 @@ for id in "${IDS[@]}"; do
   done
   if [[ -n "$fails" ]]; then
     first=$(grep -h -m1 -oE '(Assertion failed in [^:]+|CHK-SB-[A-Z]+)' "$ROOT/$id"/sim/logs/*.log | sort | uniq -c | sort -rn | head -4 | awk '{print $NF"("$1")"}' | tr '\n' ' ')
-    rows+=("$id | ${DESC[$id]} | KILLED by: $fails| first checks: $first"); killed=$((killed+1))
+    # Scoreboard-only efficacy: which CHK-SB-* checks fired for this mutant (independent of the
+    # SVA that usually fires first), so each kill shows whether the scoreboard alone catches it.
+    sb=$(grep -h -oE 'UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[CHK-SB-[A-Z]+\]' "$ROOT/$id"/sim/logs/*.log | grep -oE 'CHK-SB-[A-Z]+' | sort | uniq -c | awk '{print $2"("$1")"}' | tr '\n' ' ')
+    rows+=("$id | ${DESC[$id]} | KILLED by: $fails| first checks: $first| scoreboard: ${sb:-none (killed by SVA only)}"); killed=$((killed+1))
   else
     rows+=("$id | ${DESC[$id]} | SURVIVED"); survived=$((survived+1))
   fi

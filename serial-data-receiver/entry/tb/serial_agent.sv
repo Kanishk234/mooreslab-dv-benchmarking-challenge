@@ -36,7 +36,18 @@ class serial_driver extends uvm_driver #(serial_item);
     repeat (4) drive_cycle(1'b1, 1'b1);
     drive_cycle(1'b0, 1'b1);
     forever begin
-      seq_item_port.get_next_item(req);
+      // Pins are never left holding an item's last level: when no item is pending at a clock,
+      // the driver releases reset and drives the idle-high line for that cycle. So a
+      // mid-frame reset lasts exactly reset_cycles, and a stalled sequence sees an idle line.
+      // Sequence contract: sequences generate items in zero simulation time (no delays inside
+      // body() between items), so try_next_item returns null only when the sequence is done or
+      // deliberately idle. Back-to-back items are then driven on consecutive cycles, and a null
+      // costs exactly one idle-high cycle (never a held level).
+      seq_item_port.try_next_item(req);
+      if (req == null) begin
+        drive_cycle(1'b0, 1'b1);
+        continue;
+      end
       `uvm_info("DRV", req.convert2string(), UVM_HIGH)
       case (req.kind)
         SER_FRAME: drive_frame(req);
@@ -54,7 +65,7 @@ class serial_driver extends uvm_driver #(serial_item);
     for (int i = 0; i <= 10; i++) begin
       if (i == t.reset_at_bit) begin
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));
-        return;  // frame abandoned by reset; line released by the next item
+        return;  // frame abandoned by reset; the next item, or the idle cycle above, releases it
       end
       drive_cycle(1'b0, t.frame_bit(i));
     end
@@ -65,7 +76,12 @@ endclass
 //------------------------------------------------------------------------------
 // Input monitor: publishes every sampled edge (line_ap) and frames bytes on the
 // line for coverage (frame_ap). The framing here is purely observational; the
-// predictor implements the spec FSM independently.
+// predictor implements the spec FSM independently. The framer follows the MAS §6 line
+// discipline so that coverage only counts frames a spec-correct receiver actually frames:
+// after any invalid frame it waits for the line to go high (WAIT_STOP) before hunting for
+// the next start bit. In particular, after a parity error with a good stop bit (AMB-04) a
+// start bit that follows with no idle bit is swallowed exactly as the spec FSM swallows it,
+// and the next framed byte is whatever the line holds after the first high sample.
 //------------------------------------------------------------------------------
 class serial_in_monitor extends uvm_monitor;
   `uvm_component_utils(serial_in_monitor)
@@ -73,12 +89,14 @@ class serial_in_monitor extends uvm_monitor;
   uvm_analysis_port #(serial_line_item) line_ap;
   uvm_analysis_port #(serial_frame_obs) frame_ap;
 
-  typedef enum {M_HUNT, M_BITS, M_BREAK} mstate_e;
+  typedef enum {M_HUNT, M_BITS, M_BREAK, M_WAIT_PE} mstate_e;   // M_WAIT_PE: WAIT_STOP after a parity error
   mstate_e         st = M_HUNT;
   int              idx;
   int unsigned     gap;
   serial_outcome_e prev_outcome = OUT_NONE;
   int              prev_break   = -1;
+  int              prev_wait_low = -1;  // low samples spent in WAIT_STOP after a parity error (-1: n/a)
+  int unsigned     wait_low;
   serial_frame_obs cur;
   serial_frame_obs rst_rec;        // reset record being built while reset stays high
   bit              in_rst;
@@ -117,7 +135,7 @@ class serial_in_monitor extends uvm_monitor;
         rst_rec = serial_frame_obs::type_id::create("rst_rec");
         rst_rec.aborted     = 1;
         rst_rec.abort_in    = li.in;
-        rst_rec.abort_bit   = (st == M_HUNT) ? SER_BIT_IDLE : (st == M_BREAK) ? SER_BIT_BREAK : idx;
+        rst_rec.abort_bit   = (st == M_HUNT) ? SER_BIT_IDLE : (st == M_BREAK || st == M_WAIT_PE) ? SER_BIT_BREAK : idx;
         rst_rec.start_cycle = li.cycle;
         rst_rec.rst_len     = 1;
         if (st == M_BREAK) publish();
@@ -125,7 +143,7 @@ class serial_in_monitor extends uvm_monitor;
       end else begin
         rst_rec.rst_len++;
       end
-      st = M_HUNT; gap = 0; prev_outcome = OUT_NONE; prev_break = -1;
+      st = M_HUNT; gap = 0; prev_outcome = OUT_NONE; prev_break = -1; prev_wait_low = -1;
       return;
     end
     if (in_rst) begin
@@ -141,6 +159,7 @@ class serial_in_monitor extends uvm_monitor;
           cur.gap_before   = gap;
           cur.prev_outcome = prev_outcome;
           cur.prev_break   = prev_break;
+          cur.prev_wait_low = prev_wait_low;
           idx = 1;
           st  = M_BITS;
         end else gap++;
@@ -155,6 +174,9 @@ class serial_in_monitor extends uvm_monitor;
                                         : (li.in ? OUT_PARITY_ERR : OUT_BOTH_ERR);
           if (li.in) begin
             publish();
+            if (cur.outcome == OUT_PARITY_ERR) begin   // MAS §6: STOP -> WAIT_STOP on odd_parity == 0
+              st = M_WAIT_PE; wait_low = 0;
+            end
           end else begin
             cur.break_len = 0;
             st = M_BREAK;
@@ -166,6 +188,11 @@ class serial_in_monitor extends uvm_monitor;
         if (!li.in) cur.break_len++;
         else begin publish(); gap = 1; end
       end
+      M_WAIT_PE: begin
+        // WAIT_STOP after a parity error: leave on the first high sample (it counts as idle)
+        if (!li.in) wait_low++;
+        else begin st = M_HUNT; gap = 1; prev_wait_low = int'(wait_low); end
+      end
     endcase
   endfunction
 
@@ -173,6 +200,7 @@ class serial_in_monitor extends uvm_monitor;
     frame_ap.write(cur);
     prev_outcome = cur.outcome;
     prev_break   = (cur.outcome == OUT_STOP_ERR || cur.outcome == OUT_BOTH_ERR) ? int'(cur.break_len) : -1;
+    prev_wait_low = -1;
     gap = 0;
     st  = M_HUNT;
   endfunction
@@ -202,6 +230,11 @@ class serial_out_monitor extends uvm_monitor;
   task run_phase(uvm_phase phase);
     forever begin
       @(vif.mon_cb);
+      // CHK-SB-XDONE (REQ-OUT-03): done must be 0/1 out of reset. On a 4-state simulator an
+      // X/Z done would otherwise be skipped silently by the === test below (A_KNOWN covers it
+      // at the SVA level as well; Verilator is 2-state, so this is structural locally).
+      if (!vif.mon_cb.reset && $isunknown(vif.mon_cb.done))
+        `uvm_error("CHK-SB-XDONE", $sformatf("cycle %0d: done=%b out of reset", vif.mon_cb.cycle, vif.mon_cb.done))
       if (vif.mon_cb.done === 1'b1) begin
         serial_out_item o = serial_out_item::type_id::create("o");
         o.cycle   = vif.mon_cb.cycle;

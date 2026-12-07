@@ -29,6 +29,7 @@ module serial_fsm_cov (
     if (!reset && state == 3'd4)   n_stop_dec++;
   end
 
+  bit amb04_idle = $test$plusargs("AMB04_IDLE");
   covergroup cg_fsm @(posedge clk);
     option.per_instance = 1;
     // COV-FSM-STATE: every state visited
@@ -68,7 +69,10 @@ module serial_fsm_cov (
     // next edge, {decision, next state}. MAS §6 (and AMB-04): only a valid byte returns to
     // IDLE; parity, stop and double errors go to WAIT_STOP. The opposite pairings are
     // illegal, so a parity error that skips WAIT_STOP (BUG-002) is a coverage error too.
-    cp_stop_arc: coverpoint {stop_dec_q, state} iff (!reset && !reset_q && prev_state == 3'd4) {
+    // Not sampled for a parity error with a good stop bit under +AMB04_IDLE (alternative
+    // reading, scripts/amb_check.sh), where that arc legitimately returns to IDLE.
+    cp_stop_arc: coverpoint {stop_dec_q, state} iff (!reset && !reset_q && prev_state == 3'd4 &&
+                                                     !(amb04_idle && stop_dec_q == 2'b10)) {
       bins valid_to_idle      = {5'b11_000};
       bins parity_err_to_wait = {5'b10_101};
       bins stop_err_to_wait   = {5'b01_101};

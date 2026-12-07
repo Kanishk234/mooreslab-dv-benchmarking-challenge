@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# collect_evidence.sh - extract the run evidence behind results/regression_summary.md from
+# the simulator logs under build/ into small text files in results/evidence/ (shipped).
+# Run after:  scripts/regress.sh (fixed + baseline), scripts/mutate.sh,
+#             scripts/amb_check.sh | tee build/amb/summary.txt
+# Every line is copied from a log; nothing is computed or edited beyond trimming and
+# replacing the home directory with "~".
+set -u
+cd "$(dirname "$0")/.."
+E=results/evidence
+mkdir -p "$E"
+trim() { sed -e "s#${HOME}#~#g" | cut -c1-300; }
+
+for tag in fixed baseline; do
+  out="$E/regress_${tag}.txt"
+  {
+    echo "# scripts/regress.sh, tag '$tag': per-run verdicts (copied from build/reg_${tag/baseline/base}.out)"
+    grep -a -E '^(PASS|FAIL) |^REGRESSION' "build/reg_${tag/baseline/base}.out" 2>/dev/null
+    echo
+    echo "# Final TEST line of every UVM log (build/$tag/logs/*.log)"
+    for f in build/$tag/logs/*.log; do
+      [[ -f $f ]] || continue
+      v=$(grep -a -h -E 'TEST (PASSED|FAILED)|TS10 (PASSED|FAILED)' "$f" | tail -1 | sed 's/.*\[TEST\] //')
+      echo "$(basename "$f" .log): ${v:-no TEST line (the run stopped on a failing check; see below)}"
+    done
+    if [[ $tag == baseline ]]; then
+      echo
+      echo "# First two failing checks per log on the shipped RTL"
+      for f in build/$tag/logs/*.log; do
+        [[ -f $f ]] || continue
+        echo "## $(basename "$f" .log)"
+        grep -a -h -E 'UVM_ERROR @|%Error|FAILED:' "$f" | head -2
+      done
+    fi
+  } | trim > "$out"
+done
+
+{
+  echo "# SVA cover hits: union over build/fixed/logs/*.log (max hits per label)"
+  grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[0-9]+' build/fixed/logs/*.log 2>/dev/null |
+    awk '{split($3,h,"="); if (h[2] > m[$2]) m[$2] = h[2]; seen[$2] = 1}
+         END {for (k in seen) printf "%-28s max_hits=%d\n", k, m[k]}' | sort
+  echo
+  echo "# Labels declared in sva/*.sv"
+  grep -h -o -E 'SER_SVA_HIT\("[A-Z0-9_]+"\)' sva/*.sv | sed -E 's/.*"(.*)".*/\1/' | sort -u | paste -sd' ' -
+} | trim > "$E/sva_covers.txt"
+
+{
+  echo "# FCOV lines (sample counts and local percentages) per fixed-RTL log"
+  for f in build/fixed/logs/*.log; do
+    [[ -f $f ]] || continue
+    echo "## $(basename "$f" .log)"
+    grep -a -h -E 'FCOV' "$f" | sed 's/.*\(FCOV\)/\1/' | sort -u
+  done
+} | trim > "$E/fcov.txt"
+
+[[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
+[[ -f build/amb/summary.txt ]] && { echo "# scripts/amb_check.sh output (build/amb/summary.txt)"; cat build/amb/summary.txt; } | trim > "$E/amb_check.txt"
+
+ls -l "$E"

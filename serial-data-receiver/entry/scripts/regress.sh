@@ -7,7 +7,8 @@
 # payload fields (data values, idle gaps, reset widths) come from $urandom, so three seeds
 # vary the incidental values while keeping every directed check. The random tests run
 # with SEEDS (default "1 2 3 4 5"). Then TS-10 (4-state X sign-off on Icarus) runs when
-# iverilog is on PATH. Exit status is non-zero if any test fails.
+# iverilog is on PATH; without iverilog TS-10 is reported NOT-RUN and counted as a failure.
+# Exit status is non-zero if any test fails.
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 RTL_DIR="${1:-${RTL_DIR:-$ENTRY/../sample/rtl}}"
@@ -32,9 +33,16 @@ for t in $RANDOM_T; do
   done
 done
 if command -v iverilog > /dev/null; then
-  if bash "$ENTRY/scripts/run_x4.sh" "$RTL_DIR" > /dev/null; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-10:x4state"); fi
+  mkdir -p "$ENTRY/build/$TAG/logs"
+  if bash "$ENTRY/scripts/run_x4.sh" "$RTL_DIR" > "$ENTRY/build/$TAG/logs/ts10_x4state.log" 2>&1; then
+    pass=$((pass+1)); echo "PASS  ts10_x4state (Icarus 4-state) [$TAG]"
+  else
+    fail=$((fail+1)); failed+=("TS-10:x4state"); echo "FAIL  ts10_x4state (Icarus 4-state) [$TAG]"
+  fi
 else
-  echo "TS-10 skipped: iverilog not on PATH"
+  # TS-10 is the only closure of REQ-OUT-03 (4-state outputs), so a missing simulator is a
+  # NOT-RUN that fails the regression rather than a silent skip.
+  fail=$((fail+1)); failed+=("TS-10:NOT-RUN (iverilog not on PATH)"); echo "NOT-RUN  ts10_x4state: iverilog not on PATH (counted as a failure)"
 fi
 echo "=================================================="
 echo "REGRESSION [$TAG] RTL=$RTL_DIR : $pass passed, $fail failed"

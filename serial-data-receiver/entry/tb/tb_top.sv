@@ -21,10 +21,7 @@ module tb_top;
     .done     (sif.done)
   );
 
-  initial begin
-    sif.reset = 1'b1;   // held in reset until the driver's power-on sequence
-    sif.in    = 1'b1;   // line idles high
-  end
+  // reset and in start at 1 from their declarations in serial_if; the driver is their only writer.
 
   initial begin
     string test_name = "serial_smoke_test";
