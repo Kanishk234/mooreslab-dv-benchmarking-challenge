@@ -165,6 +165,12 @@ endgroup
 
 // COV-REG: every register read and written per window, register field values written and
 // read, and back-to-back APB accesses.
+// APB phase legality is owned by SVA, not by illegal_bins here: this group samples one
+// completed transfer per APB access, so it never sees the signal-level phases. The two illegal
+// transitions are assertions in sva/dma_sva.sv (dma_apb_sva): SETUP -> IDLE fails
+// A_APB_SETUP_ACCESS, IDLE -> ACCESS (PENABLE without a SETUP) fails A_APB_PENABLE_PSEL. The
+// legal phases and back-to-back accesses are covered there by C_APB_SETUP, C_APB_ACCESS,
+// C_APB_B2B and C_APB_B2B_WR_RD; cp_gap below adds the gap between accesses.
 covergroup dma_reg_cg with function sample(bit [7:0] off, bit is_global, bit is_write, int unsigned ch,
                                            bit [31:0] data, int unsigned gap);
   option.per_instance = 1;
