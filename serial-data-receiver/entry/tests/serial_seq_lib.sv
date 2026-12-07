@@ -111,22 +111,37 @@ endclass
 
 // TS-06 each error class followed by a good frame at gap 0, 1 and 2: the
 // STOP -> WAIT_STOP -> IDLE recovery path (REQ-ERR-03, REQ-ERR-04).
-// Expected loss at gap 0: after each of the three error frames the spec FSM is in WAIT_STOP
-// when the next start bit arrives, so 0x96 (after the parity error, AMB-04), 0x69 and 0xC3
-// are not received at gap 0; the predictor models this, and the scoreboard flags a done for
-// any of them (CHK-SB-UNEXPECTED). 15 valid frames are sent (5 per gap, including the 0x44
-// control); the spec model accepts 10 of them, on every seed (the sequence is fixed), and the
-// test's min_matches is exactly 10. At gap 1 and 2 every good frame is received. The gap-0 parity case is
-// where BUG-002 (STOP -> IDLE) differs from the spec once BUG-001 is fixed (mutant M11).
+// Each pair (error frame, good frame) is preceded by 12 idle-high cycles. From any state
+// the spec FSM reaches IDLE within 12 high samples (at most 10 to finish a mis-framed
+// parse, then one to leave WAIT_STOP), so every error frame starts from IDLE and every
+// pair is an independent case: mis-framing in one pair cannot leak into the next.
+// Expected result, derived by hand from the MAS §6 FSM (13 bytes, the same on every seed,
+// checked exactly by CHK-SB-GOLDEN as well as cycle by cycle against the predictor):
+//   gap 0: after each error frame the FSM is in WAIT_STOP when the good frame's start bit
+//          arrives, so 0x96, 0x69 and 0xC3 are lost. WAIT_STOP is left on the first 1 inside
+//          the lost frame and the next 0 is taken as a start bit (mis-framed resync):
+//          - 0x96 (after the parity error, AMB-04): WAIT_STOP sees start=0, D0=0, exits on
+//            D1=1; D3=0 starts a frame whose bits are D4..D7, the parity bit and three idle
+//            ones = 1,0,0,1,1,1,1,1 -> phantom byte 0xF9, parity odd, stop high: ACCEPTED
+//            (it is a legal frame on the line; the predictor expects it too);
+//          - 0x69: the mis-framed parse ends in a bad parity/stop verdict -> no byte;
+//          - 0xC3: same -> no byte;
+//          - control 0x44 then 0x3C at gap 0: both received.
+//          gap-0 bytes: F9 44 3C
+//   gap 1: the single idle bit is WAIT_STOP's exit sample, so every good frame is received:
+//          96 69 C3 44 3C
+//   gap 2: same: 96 69 C3 44 3C
+// The gap-0 parity case is where BUG-002 (STOP -> IDLE) differs from the spec once BUG-001
+// is fixed (mutant M11): with BUG-002 the FSM is in IDLE for 0x96's start bit and emits 0x96.
 class serial_err_recovery_seq extends serial_base_seq;
   `uvm_object_utils(serial_err_recovery_seq)
   function new(string name = "serial_err_recovery_seq"); super.new(name); endfunction
   task body();
     for (int gap = 0; gap <= 2; gap++) begin
-      send_frame(8'h11, 3, 1'b1, 1'b0);  send_frame(8'h96, gap);   // parity err, good stop
-      send_frame(8'h22, 3, 1'b0, 1'b1);  send_frame(8'h69, gap);   // good parity, bad stop
-      send_frame(8'h33, 3, 1'b1, 1'b1);  send_frame(8'hC3, gap);   // both bad
-      send_frame(8'h44, 3);              send_frame(8'h3C, gap);   // control: valid then valid
+      send_frame(8'h11, 12, 1'b1, 1'b0);  send_frame(8'h96, gap);   // parity err, good stop
+      send_frame(8'h22, 12, 1'b0, 1'b1);  send_frame(8'h69, gap);   // good parity, bad stop
+      send_frame(8'h33, 12, 1'b1, 1'b1);  send_frame(8'hC3, gap);   // both bad
+      send_frame(8'h44, 12);              send_frame(8'h3C, gap);   // control: valid then valid
     end
     drain();
   endtask
