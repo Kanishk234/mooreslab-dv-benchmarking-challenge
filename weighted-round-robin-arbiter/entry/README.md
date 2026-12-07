@@ -95,7 +95,7 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 
 | DUT | Result | Notes |
 |---|---|---|
-| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **81 / 81 pass** (78 UVM runs + TS-10 + TS-10 negative + TS-11) | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. |
+| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **116 / 116 pass** (114 UVM runs + TS-10 + TS-10 negative); TS-11 runs as its own step (`scripts/param_neg.sh`): 2 / 2 illegal parameter sets rejected by CHK-PARAM | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. |
 | Shipped RTL (`sample/rtl`), N=32 | **7 / 24 pass** (17 fail): 6 of 22 UVM runs (`wrr_saturate_test` and `wrr_backpressure_test`, seeds 1–3), plus the TS-10 negative control, which does not depend on the DUT under test | Every failure is BUG-001 (asynchronous reset). The first failing check in each UVM log is the live synchronous-reset rule `WB_SYNC_RST`, which fires whenever `rst` changes between clock edges. It is followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. TS-10 (4-state bench) also fails on the shipped RTL. The passing UVM tests, `wrr_saturate_test` and `wrr_backpressure_test`, never toggle `rst` after the first reset. |
 
 The shipped RTL is run at the default configuration only. BUG-001 does not depend on N or PRIORITY_W, so the other configurations would show the same failures.

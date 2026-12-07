@@ -9,7 +9,8 @@ set -u
 cd "$(dirname "$0")/.."
 E=results/evidence
 mkdir -p "$E"
-trim() { sed -e "s#${HOME}#~#g" | cut -c1-300; }
+# absolute paths (local checkout or CI runner) become paths relative to entry/
+trim() { sed -e "s#[^ =]*/multi-channel-dma-controller/entry/#./#g" -e "s#${HOME}#~#g" | cut -c1-300; }
 
 for tag in fixed fixed_n4 baseline; do
   out="$E/regress_${tag}.txt"

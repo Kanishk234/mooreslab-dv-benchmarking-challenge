@@ -9,7 +9,8 @@ set -u
 cd "$(dirname "$0")/.."
 E=results/evidence
 mkdir -p "$E"
-trim() { sed -e "s#${HOME}#~#g" | cut -c1-300; }
+# absolute paths (local checkout or CI runner) become paths relative to entry/
+trim() { sed -e "s#[^ =]*/axi4lite-to-apb3-bridge/entry/#./#g" -e "s#${HOME}#~#g" | cut -c1-300; }
 
 for tag in fixed dw64 baseline; do
   out="$E/regress_${tag}.txt"

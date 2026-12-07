@@ -104,21 +104,25 @@ No group is ever unsampled. The percentages printed next to each count are not u
 
 `bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs 6 tests against it. A mutant is killed if any test fails. M10 and M11 restore one reported bug each (M10 starts from the shipped datapath with only the BUG-002 fix applied), so each bug is shown to be caught on its own.
 
-| Mutant | Fault | Result | Tests that failed | First check to fire (failing tests) | Scoreboard alone |
-|---|---|---|---|---|---|
-| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(4) A_DONE_ONLY_VALID(2) | CHK-SB-MISSING, CHK-SB-UNEXPECTED |
-| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(6) | CHK-SB-DATA |
-| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random | A_DONE_ONLY_VALID(6) | — (SVA only: `done` stays high for extra cycles while IDLE; the monitor samples one output event per `done` rising edge, so a held level is invisible at transaction level) |
-| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random | A_DONE_STOP(4) | CHK-SB-SPACING, CHK-SB-UNEXPECTED |
-| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random | WB_WAIT_HOLD(4) | CHK-SB-MISSING, CHK-SB-SPACING, CHK-SB-UNEXPECTED |
-| M6 | reset does not return the FSM to IDLE | **killed** | reset random | WB_RST_IDLE(2) | CHK-SB-MISSING, CHK-SB-SPACING, CHK-SB-UNEXPECTED |
-| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) | CHK-SB-MISSING, CHK-SB-UNEXPECTED |
-| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random | WB_PARITY_MODEL(6) | CHK-SB-MISSING, CHK-SB-SPACING, CHK-SB-UNEXPECTED |
-| M9 | reset does not clear done | **killed** | reset random | A_RST_DONE(2) | CHK-SB-SPACING, CHK-SB-UNEXPECTED |
-| M10 | BUG-001 back: first data bit dropped | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) | CHK-SB-MISSING, CHK-SB-UNEXPECTED |
-| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random | `cg_fsm` illegal STOP arc (`u_fsm_cov`, first), then WB_STOP_BAD | — (white-box `cg_fsm` illegal arc and WB_STOP_* only: see note) |
+After each kill the script reruns all 6 tests with `+SB_ONLY`, which mutes every SVA (`SER_SVA_FAIL`) and the coverage illegal bins, so only the black-box scoreboard can fail the run. The last column shows the result: how many of the 6 tests still fail, and which `CHK-SB-*` checks fired (error counts summed over those tests). Without this rerun, an SVA or an illegal bin that stops the run first would hide whether the scoreboard sees the fault too.
 
-**Score: 11 / 11 killed.** 9 of the 11 are also caught by the black-box scoreboard on its own (the "Scoreboard alone" column lists the `CHK-SB-*` checks that fired; `scripts/mutate.sh` records them per mutant). M3 is a level-hold fault that only the port SVA (A_DONE_ONLY_VALID) can see. M11 changes only where the FSM waits after a parity error; in these runs no output event differed, so the transaction-level scoreboard did not flag it and the white-box checks (the illegal `cg_fsm` arc, WB_STOP_*) caught it; the AMB-04 check (`scripts/amb_check.sh`) shows the tests still distinguish the two readings.
+| Mutant | Fault | Result | Tests that failed | First check to fire | Scoreboard alone (`+SB_ONLY`) |
+|---|---|---|---|---|---|
+| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(4) A_DONE_ONLY_VALID(2) | 6/6: CHK-SB-MISSING(1199) CHK-SB-UNEXPECTED(458) CHK-SB-GOLDEN CHK-SB-NONVACUOUS |
+| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random | A_VALID_FRAME_DONE(6) | 6/6: CHK-SB-DATA(1144) CHK-SB-GOLDEN CHK-SB-NONVACUOUS |
+| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random | A_DONE_ONLY_VALID(6) | 6/6: CHK-SB-UNEXPECTED(6574) CHK-SB-SPACING(1065) CHK-SB-GOLDEN |
+| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random | A_DONE_STOP(4) | 4/6: CHK-SB-UNEXPECTED(166) CHK-SB-SPACING(107) CHK-SB-GOLDEN |
+| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random | WB_WAIT_HOLD(4) | 3/6: CHK-SB-UNEXPECTED(116) CHK-SB-MISSING(112) CHK-SB-SPACING(73) CHK-SB-GOLDEN CHK-SB-NONVACUOUS |
+| M6 | reset does not return the FSM to IDLE | **killed** | reset random | WB_RST_IDLE(2) | 2/6: CHK-SB-MISSING(72) CHK-SB-SPACING(40) CHK-SB-UNEXPECTED(23) CHK-SB-NONVACUOUS |
+| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) | 6/6: CHK-SB-MISSING(1199) CHK-SB-UNEXPECTED(267) CHK-SB-GOLDEN CHK-SB-NONVACUOUS |
+| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random | WB_PARITY_MODEL(6) | 6/6: CHK-SB-MISSING(687) CHK-SB-SPACING(313) CHK-SB-UNEXPECTED(276) CHK-SB-GOLDEN CHK-SB-NONVACUOUS |
+| M9 | reset does not clear done | **killed** | reset random | A_RST_DONE(2) | 2/6: CHK-SB-UNEXPECTED(153) CHK-SB-SPACING(26) |
+| M10 | BUG-001 back: first data bit dropped | **killed** | smoke parity_err stop_err err_recovery reset random | WB_FRAME_TIMING(6) | 6/6: CHK-SB-MISSING(1199) CHK-SB-UNEXPECTED(551) CHK-SB-GOLDEN CHK-SB-NONVACUOUS |
+| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random | `cg_fsm` illegal STOP arc (`u_fsm_cov`), then WB_STOP_BAD | 3/6: CHK-SB-UNEXPECTED(78) CHK-SB-SPACING(28) CHK-SB-MISSING(14) CHK-SB-GOLDEN CHK-SB-NONVACUOUS |
+
+**Score: 11 / 11 killed. Scoreboard alone: 11 / 11** (`SCOREBOARD-ONLY: 11 of 11` in `results/evidence/mutation.txt`). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
+- **M3:** the held `done` level appears as extra output events, which CHK-SB-UNEXPECTED and CHK-SB-SPACING flag.
+- **M11:** the frame after a parity error is resynchronised differently. The 13-byte TS-06 golden sequence (CHK-SB-GOLDEN) and the per-frame predictor both see it.
 
 ### Simulator notes found while building this entry
 - Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights (gap class, item kind, reset rate) with `randcase` and pin them through inline constraints. The error-class mix of a frame (parity/stop flips) still comes from the class-level `dist` in `serial_items.sv`; the measured mix in `results/regression_summary.md` (931 valid, 178 parity, 129 stop, 46 both) shows it is applied.

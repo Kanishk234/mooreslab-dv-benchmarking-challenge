@@ -271,4 +271,4 @@ Tool note: Verilator 5.049 ignores explicit cross bins (`ignore_bins` / `illegal
 | Stop-error frame dropped from coverage when reset hits during its line break | in-monitor publishes the finished frame before the reset record | TS-07 reset-in-WAIT_STOP case |
 | Invalid frame goes to IDLE instead of WAIT_STOP | WB_STOP_BAD, CHK-SB-UNEXPECTED (TS-06) | Shipped RTL, BUG-002 |
 
-Mutation results come from `scripts/mutate.sh`; see README.md for the latest table.
+Mutation results come from `scripts/mutate.sh`: 11 / 11 mutants killed, and all 11 are killed again by the scoreboard alone with the SVA and coverage muted (`+SB_ONLY`). See README.md and `results/evidence/mutation.txt` for the table.
