@@ -30,7 +30,20 @@ MUTANTS=M25 bash scripts/mutate.sh              # the fix removed again: killed 
 Stimulus: TS-08 `dma_sync_test` starts several channels with the same external pulse after earlier grants have moved the pointer, so two or more channels request at one accept and the winner differs between the two rotations.
 
 ## Expected vs actual
-EVIDENCE_PLACEHOLDER
+Seed 1, `dma_sync_test` on the shipped RTL (the first failure; the run ends TEST FAILED):
+
+```
+[3655000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER:
+  A_ARB_RR_ORDER: req=01011010 last served ch7 -> grant=00010000, expected 00000010
+```
+
+| | Expected (round-robin, MAS §6.3) | Shipped RTL |
+|---|---|---|
+| Channels requesting | 1, 3, 4, 6 | 1, 3, 4, 6 |
+| Last channel served | 7 | 7 |
+| Next grant | channel 1 (first requester after 7) | channel 4 (the pointer had advanced one position per accept to 4) |
+
+The same test passes on `dut_bugs/fixed_rtl`. (The shipped run also reports 198 scoreboard errors from the other shipped-RTL bugs; A_ARB_RR_ORDER fails once and is the only arbitration failure. Mutant M25, which restores only this defect on the fixed RTL, isolates it.)
 
 ## Suggested fix
 Move the pointer past the winner: `else if (accept) rr_ptr <= (grant_idx == N-1) ? '0 : grant_idx + 1'b1;`. `dut_bugs/fixed_rtl/dma_rr_arbiter.sv` does this (`[FIX BUG-007]`). With the fix, all tests pass and A_ARB_RR_ORDER holds.
