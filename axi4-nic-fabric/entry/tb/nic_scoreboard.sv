@@ -59,6 +59,7 @@ class nic_scoreboard extends uvm_component;
   int unsigned  pend[bit [39:0]];        // writes in flight covering a byte
   int unsigned  wr_done_cyc[bit [39:0]]; // cycle the latest write to a byte completed
   bit           amb[bit [39:0]];         // byte had two overlapping writes in flight: final value not defined by AXI (AMB-08)
+  bit [7:0]     amb_vals[bit [39:0]][$]; // legal final values of an ambiguous byte: its value when the overlap began and each overlapping write's data
 
   int unsigned  n_wr, n_rd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism, n_fwd;
   int unsigned  n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep;
@@ -182,7 +183,7 @@ class nic_scoreboard extends uvm_component;
         burst_span(wr_out[p][i], q);
         foreach (q[k]) begin
           if (pend.exists(q[k]) && pend[q[k]]) pend[q[k]]--;
-          refm[q[k]] = mem.rd(q[k]); amb.delete(q[k]); n_rs++;
+          refm[q[k]] = mem.rd(q[k]); amb.delete(q[k]); amb_vals.delete(q[k]); n_rs++;
         end
       end
       wr_out[p].delete(); rd_out[p].delete(); w_pend[p].delete(); w_beat[p] = 0; w_early[p].delete(); last_r[p] = null;
@@ -222,7 +223,13 @@ class nic_scoreboard extends uvm_component;
         wr_out[p].push_back(t); w_pend[p].push_back(t);
         claim_parked(t, EV_AW);
         burst_span(t, q);
-        foreach (q[k]) begin if (pend.exists(q[k]) && pend[q[k]]) amb[q[k]] = 1; pend[q[k]]++; end
+        foreach (q[k]) begin
+          if (pend.exists(q[k]) && pend[q[k]]) begin
+            if (!amb.exists(q[k])) amb_vals[q[k]].push_back(ref_rd(q[k]));   // an unstrobed writer leaves the old value
+            amb[q[k]] = 1;
+          end
+          pend[q[k]]++;
+        end
         while (w_early[p].size() && w_pend[p].size()) sub_w(p, w_early[p].pop_front());
       end
       EV_W: if (w_pend[p].size() == 0) w_early[p].push_back(e); else sub_w(p, e);   // W ahead of its AW: hold it
@@ -348,7 +355,16 @@ class nic_scoreboard extends uvm_component;
       foreach (t.wb[a]) begin
         if (amb.exists(a)) begin              // overlapping writes: no defined final value (AMB-08)
           n_skipped++;
-          if (!pend.exists(a) || pend[a] == 0) begin refm[a] = mem.rd(a); amb.delete(a); end
+          if (ok_wr) amb_vals[a].push_back(t.wb[a]);
+          if (!pend.exists(a) || pend[a] == 0) begin
+            // the last overlapping write has completed: the byte the target holds must be one of
+            // the overlapping writers' values (or the value before them), never anything else
+            bit [7:0] v = mem.rd(a); bit legal = 0;
+            foreach (amb_vals[a][j]) if (amb_vals[a][j] == v) legal = 1;
+            if (!legal) err("CHK-WDATA-AMB", $sformatf("%s: byte %010h after overlapping writes = %02h, not one of the writers' values %p",
+                                                        t.convert2string(), a, v, amb_vals[a]));
+            refm[a] = v; amb.delete(a); amb_vals.delete(a);
+          end
           continue;
         end
         if (ok_wr) begin
