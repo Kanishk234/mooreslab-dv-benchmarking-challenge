@@ -61,53 +61,53 @@ wrr_x4_tb: X4_PRE_X FAILED: arbiter state never X before the first reset (test w
 ## baseline/logs/wrr_backpressure_test_s2.log
 ## baseline/logs/wrr_backpressure_test_s3.log
 ## baseline/logs/wrr_corner_test_s1.log
-[1996000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
+[1996000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
 [2005000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=2 act=0
 ## baseline/logs/wrr_prio_update_test_s1.log
-[22726000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
-[22735000] %Error: wrr_wb_sva.sv:248: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
+[22726000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
+[22735000] %Error: wrr_wb_sva.sv:274: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
 ## baseline/logs/wrr_prio_update_test_s2.log
-[22726000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
-[22735000] %Error: wrr_wb_sva.sv:248: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
+[22726000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
+[22735000] %Error: wrr_wb_sva.sv:274: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
 ## baseline/logs/wrr_prio_update_test_s3.log
-[22726000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
-[22735000] %Error: wrr_wb_sva.sv:248: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
+[22726000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
+[22735000] %Error: wrr_wb_sva.sv:274: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
 ## baseline/logs/wrr_random_glitch_test_s1.log
-[1089000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 8 -> 0)
-[1095000] %Error: wrr_wb_sva.sv:128: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_HOLD: tb_top.dut.u_wb_sva.WB_PTR_HOLD: WB_PTR_HOLD: pointer moved 8 -> 0 on a held grant
+[1089000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 8 -> 0)
+[1095000] %Error: wrr_wb_sva.sv:131: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_HOLD: tb_top.dut.u_wb_sva.WB_PTR_HOLD: WB_PTR_HOLD: pointer 8 -> 0 on an unaccepted grant (AMB-09 switch = 0)
 ## baseline/logs/wrr_random_glitch_test_s2.log
-[476000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 22 -> 0)
+[476000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 22 -> 0)
 [485000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=22 act=0
 ## baseline/logs/wrr_random_glitch_test_s3.log
-[646000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 10 -> 0)
+[646000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 10 -> 0)
 [655000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=10 act=0
 ## baseline/logs/wrr_random_test_s1.log
-[2516000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 5 -> 0)
-[2525000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=5 act=0
+[2516000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 31 -> 0)
+[2525000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=31 act=0
 ## baseline/logs/wrr_random_test_s2.log
-[706000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
-[715000] %Error: wrr_wb_sva.sv:248: Assertion failed in tb_top.dut.u_wb_sva.g_req[9].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[9].WB_PRIO_WRITE: WB_PRIO_WRITE[9]: exp 7 act 0
+[706000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
+[715000] %Error: wrr_wb_sva.sv:274: Assertion failed in tb_top.dut.u_wb_sva.g_req[9].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[9].WB_PRIO_WRITE: WB_PRIO_WRITE[9]: exp 7 act 0
 ## baseline/logs/wrr_random_test_s3.log
-[1116000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 25 -> 0)
+[1116000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 25 -> 0)
 [1125000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=25 act=0
 ## baseline/logs/wrr_reset_test_s1.log
-[566000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
+[566000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
 [575000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=2 act=0
 ## baseline/logs/wrr_reset_test_s2.log
-[636000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 12 -> 0)
+[636000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 12 -> 0)
 [645000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=12 act=0
 ## baseline/logs/wrr_reset_test_s3.log
-[406000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 6 -> 0)
+[406000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 6 -> 0)
 [415000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=6 act=0
 ## baseline/logs/wrr_saturate_test_s1.log
 ## baseline/logs/wrr_saturate_test_s2.log
 ## baseline/logs/wrr_saturate_test_s3.log
 ## baseline/logs/wrr_smoke_test_s1.log
-[216000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 3 -> 0)
+[216000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 3 -> 0)
 [225000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=3 act=0
 ## baseline/logs/wrr_weight_sweep_test_s1.log
-[2126000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 1 -> 0)
+[2126000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 1 -> 0)
 [2135000] %Error: wrr_wb_sva.sv:117: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=1 act=0
 ## baseline/logs/wrr_worst_wait_test_s1.log
-[6206000] %Error: wrr_wb_sva.sv:183: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 1 -> 0)
-[6215000] %Error: wrr_wb_sva.sv:131: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_REFILL: tb_top.dut.u_wb_sva.WB_PTR_REFILL: WB_PTR_REFILL: pointer 1 -> 0 across a refill (AMB-02 switch = 0)
+[6206000] %Error: wrr_wb_sva.sv:187: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 1 -> 0)
+[6215000] %Error: wrr_wb_sva.sv:135: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_REFILL: tb_top.dut.u_wb_sva.WB_PTR_REFILL: WB_PTR_REFILL: pointer 1 -> 0 across a refill (AMB-02 switch = 0)
