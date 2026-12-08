@@ -68,16 +68,16 @@ SEEDS="2 3 4 5 6" bash scripts/regress.sh
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure). `regress.sh` exits non-zero if any test fails. Runs are reproducible for a given TEST + SEED + RTL.
 
-## Results (Verilator 5.049; GitHub Actions run 47997459804, same scripts as locally)
+## Results (Verilator 5.049; GitHub Actions run 48119345717, same scripts as locally)
 
-Regression = the 13 directed tests in `tests/directed.list` at seed 1 plus `nic_random_test`, `nic_width_test` and `nic_id_test` at seeds 2–5 (25 runs). Logs: `results/evidence/regress_fixed.txt`, `regress_baseline.txt`.
+Regression = the 14 directed tests in `tests/directed.list` at seed 1 plus `nic_random_test`, `nic_width_test` and `nic_id_test` at seeds 2–5 (26 runs). Logs: `results/evidence/regress_fixed.txt`, `regress_baseline.txt`.
 
 | RTL | Command | Result |
 |---|---|---|
-| `dut_bugs/fixed_rtl` (shipped + BUG-001..010 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **25 / 25 pass** |
-| `../sample/rtl` (shipped) | `bash scripts/regress.sh ../sample/rtl baseline` | **12 / 25 pass, 13 fail** (route, burst, err, stress, bp, reset, excl, ilv, random ×5) |
+| `dut_bugs/fixed_rtl` (shipped + BUG-001..010 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **26 / 26 pass** |
+| `../sample/rtl` (shipped) | `bash scripts/regress.sh ../sample/rtl baseline` | **13 / 26 pass, 13 fail** (route, burst, err, stress, bp, reset, excl, ilv, random ×5) |
 
-On the shipped RTL, every failure maps to one of the ten confirmed bugs. The smoke, width, ID and arbitration tests pass on both. `A_R_AFTER_AR` never fires on either RTL.
+On the shipped RTL, every failure maps to one of the ten confirmed bugs. The smoke, width, ID, arbitration and outstanding-limit tests pass on both. `A_R_AFTER_AR` never fires on either RTL.
 
 | Bug | Summary | First failing tests (seed 1) | First check to fire |
 |---|---|---|---|
@@ -94,29 +94,34 @@ On the shipped RTL, every failure maps to one of the ten confirmed bugs. The smo
 
 ### Functional coverage (bin-level union)
 
-`python3 scripts/fcov_union.py build/fixed` sums every covergroup bin over the 25 fixed-RTL runs (`results/evidence/fcov_union.txt`): **378 / 378 goal bins hit (100 %)**. Illegal and ignore bins are not goals; the 7 cross cells Verilator records as ordinary bins are excluded by `cov/fcov_exclusions.txt`, each with its reason. Per-run `FCOV` lines are in `results/evidence/fcov.txt`.
+`python3 scripts/fcov_union.py build/fixed` sums every covergroup bin over the 26 fixed-RTL runs (`results/evidence/fcov_union.txt`): **508 / 508 goal bins hit (100 %)**. Illegal and ignore bins are not goals; the 11 cells Verilator records as ordinary bins are excluded by `cov/fcov_exclusions.txt`, each with its reason. Per-run `FCOV` lines are in `results/evidence/fcov.txt`.
 
 ### Checker efficacy (mutation testing)
 
-`bash scripts/mutate.sh` applies one fault at a time to a copy of `dut_bugs/fixed_rtl` and runs the test list against it (`results/evidence/mutation.txt`): **13 / 13 killed**. M9–M13 each restore one reported bug (BUG-001, 007, 002, 008, 009) on top of the otherwise fixed RTL, so each of those bugs is shown to be caught on its own.
+`bash scripts/mutate.sh` applies one fault at a time to a copy of `dut_bugs/fixed_rtl` and runs the test list against it (`results/evidence/mutation.txt`, GitHub Actions run 48119345717): **18 / 18 killed**. M9–M13 and M18 each restore one reported bug (BUG-001, 007, 002, 008, 009, 010) on top of the otherwise fixed RTL, so each of those bugs is shown to be caught on its own. M14–M17 target the single-outstanding up-sizer rule and the reset of the arbiter and ID-thread state; each is killed first by the assertion written for it.
 
 | Mutant | Fault | Killed by | Checks that fired (count) |
 |---|---|---|---|
 | M1 | AWQOS not forwarded to M0 | `nic_smoke_test` | CHK-ATTR (6) |
-| M2 | wrong port field in M0 AWID extension | `nic_smoke_test` | CHK-ROUTE (6), A_B_ID_ELIG (5), SEQ-TIMEOUT (3) |
+| M2 | wrong port field in M0 AWID extension | `nic_smoke_test` | A_XB_THR_SUM (387), A_B_ID_ELIG (9) |
 | M3 | decode-error reads answer SLVERR instead of DECERR | `nic_route_test` | CHK-RESP (4), illegal coverage bin (1) |
 | M4 | decode-error writes answer OKAY instead of DECERR | `nic_route_test` | CHK-RESP (1), illegal coverage bin (1) |
-| M5 | round robin degraded to fixed priority | `nic_arb_test` | A_ARB_RR_BOUND (163), A_ARB_RR_ORDER (39) |
-| M6 | R skid buffer returns the wrong RID after a stall | `nic_route_test` | CHK-RDATA (20), SEQ-TIMEOUT (24), A_RLAST_FRAME (5) |
-| M7 | up-sizer merge path ignores WSTRB | `nic_err_test` | CHK-M-WSTRB (19) |
+| M5 | round robin degraded to fixed priority | `nic_arb_test` | A_ARB_RR_BOUND (325), A_ARB_RR_ORDER (77) |
+| M6 | R skid buffer returns the wrong RID after a stall | `nic_route_test` | SEQ-TIMEOUT (24), A_R_ID_ELIG (14), A_RLAST_FRAME (12) |
+| M7 | up-sizer merge path ignores WSTRB | `nic_err_test` | CHK-M-WSTRB (19), A_WSTRB_LANE_W (10) |
 | M8 | up-sizer EXPAND branch inverts AWPROT | `nic_smoke_test` | CHK-ATTR (9) |
-| M9 | BUG-001 restored: FIXED write beats step the lane address | `nic_err_test` | CHK-M-WSTRB (32), CHK-WDATA-AMB (17) |
-| M10 | BUG-007 restored: WRAP write beats do not wrap at the window boundary | `nic_burst_test` | CHK-M-WSTRB (97), CHK-RDATA (73), CHK-WDATA (33) |
-| M11 | BUG-002 restored: FIXED read beats step the lane address | `nic_burst_test` | CHK-RDATA (201) |
+| M9 | BUG-001 restored: FIXED write beats step the lane address | `nic_err_test` | CHK-M-WSTRB (32), CHK-WDATA-AMB (17), CHK-WDATA-FWD (4) |
+| M10 | BUG-007 restored: WRAP write beats do not wrap at the window boundary | `nic_burst_test` | CHK-M-WSTRB (97), A_WSTRB_LANE_W (85) |
+| M11 | BUG-002 restored: FIXED read beats step the lane address | `nic_burst_test` | CHK-RDATA (204) |
 | M12 | BUG-008 restored: WRAP read beats do not wrap at the window boundary | `nic_burst_test` | CHK-RDATA (160) |
-| M13 | BUG-009 restored: unmapped request not held behind an older same-ID transaction | `nic_err_test` | CHK-DECERR-ORDER (3), CHK-RESP (1), illegal coverage bin (1) |
+| M13 | BUG-009 restored: unmapped request not held behind an older same-ID transaction | `nic_err_test` | CHK-RDATA (32), A_RLAST_FRAME (30) |
+| M14 | up-sizer keeps AWREADY open after an AW (second write accepted while one is outstanding) | `nic_smoke_test` | A_ONE_WR_OUT (12), CHK-WSTRB-KEEP (4) |
+| M15 | up-sizer keeps ARREADY open after an AR (second read accepted while one is outstanding) | `nic_smoke_test` | A_ONE_RD_OUT (8), illegal coverage bin (1) |
+| M16 | arbiter grant not cleared by reset | `nic_reset_test` | A_ARB_RST (74), A_ARB_VALID (32) |
+| M17 | ID-thread counters not cleared by reset | `nic_reset_test` | A_XB_THR_SUM (353), A_XB_RST (49) |
+| M18 | BUG-010 restored: R arbiter holds a manager's grant until acknowledged (cross-port interleave deadlock) | `nic_smoke_test` | A_R_LIVE (283), A_MR_LIVE (119) |
 
-Twelve of the thirteen are caught by a transaction-level scoreboard check (CHK-*). M5 is an arbitration-fairness fault, which the plan assigns to the arbiter assertions (arbitration order is not predicted cycle by cycle; see the limitations below).
+Every mutant is killed by a functional check: a scoreboard `CHK-*`, a sequence `SEQ-*` or an `A_*` assertion (counts are as the script prints them; an assertion's count includes its UVM report). M5 is an arbitration-fairness fault, which the plan assigns to the arbiter assertions (arbitration order is not predicted by the scoreboard).
 
 Build: about 5 minutes and 4.9 GB peak with `BUILD_JOBS=1`. Each test runs in 10–60 s.
 
