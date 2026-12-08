@@ -27,6 +27,14 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
   task wr(bit [31:0] a, bit [DW-1:0] d, bit [SW-1:0] s = '1, int unsigned awd = 0, int unsigned wd = 0, int rdl = -1);
     send(BR_WRITE, a, d, s, awd, wd, rdl);
   endtask
+  // 32-bit register write at a control-block byte offset. The register's four bytes go in
+  // the lanes the offset selects: lanes 0-3 at DW = 32; at DW = 64 lanes 0-3 for an offset
+  // with bit 2 clear and lanes 4-7 for bit 2 set (AMB-11 interim layout, MAS §5 byte
+  // addressing). The other lanes carry no strobe.
+  task reg_wr(bit [31:0] a, bit [31:0] d, bit [3:0] s = 4'hF, int unsigned awd = 0, int unsigned wd = 0, int rdl = -1);
+    int unsigned k = (SW == 8) ? int'(a[2]) : 0;
+    wr(a, DW'(d) << (32 * k), SW'(s) << (4 * k), awd, wd, rdl);
+  endtask
   task rd(bit [31:0] a, int unsigned ard = 0, int rdl = -1);
     send(BR_READ, a, '0, '1, ard, 0, rdl);
   endtask
@@ -56,8 +64,8 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
 
   // Register helpers (MAS §9.2)
   task set_timeout(int unsigned cycles, bit en);
-    wr(32'h008, DW'(cycles));
-    wr(32'h004, DW'({en, 1'b1}));
+    reg_wr(32'h008, DW'(cycles));
+    reg_wr(32'h004, DW'({en, 1'b1}));
   endtask
   task read_err_regs();
     rd(32'h00C); rd(32'h010); rd(32'h014);
@@ -67,7 +75,7 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
   task decode_boundaries();
     bit [31:0] edges[] = '{32'h0000_0FFC, 32'h0000_1000, 32'hFFFF_FFFC};
     for (int en = 1; en >= 0; en--) begin
-      wr(32'h004, DW'(en));
+      reg_wr(32'h004, DW'(en));
       foreach (edges[i]) begin
         wr(edges[i], rnd_data());
         rd(edges[i]);
@@ -75,7 +83,7 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
       end
       if (!en) read_err_regs();                   // ERR_ADDR = last boundary address
     end
-    wr(32'h004, DW'(1));
+    reg_wr(32'h004, DW'(1));
   endtask
   // Wait until the driver has no request in flight (after a pipelined section).
   task blocking();
@@ -91,15 +99,15 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
     blocking();
     foreach (gaps[g]) begin
       idle(gaps[g]); rd(32'h000);                                  // register read
-      if (SW == 4) begin idle(gaps[g]); wr(32'h008, DW'(32'h0000_1000)); end   // register write (32-bit map only, AMB-11)
+      idle(gaps[g]); reg_wr(32'h008, 32'h0000_1000);                // register write
       idle(gaps[g]); rd(pool_addr());                              // APB read
       idle(gaps[g]); wr(pool_addr(), rnd_data());                  // APB full write
       idle(gaps[g]); wr(pool_addr(), rnd_data(), SW'(1));          // APB partial write (RMW)
-      if (SW == 4) begin                                           // DECERR needs a CTRL write (32-bit map, AMB-11)
-        wr(32'h004, DW'(0));                                       // disable: window -> DECERR
+      begin                                                        // DECERR needs a CTRL write
+        reg_wr(32'h004, DW'(0));                                       // disable: window -> DECERR
         idle(gaps[g]); rd(pool_addr());                            // DECERR read
         idle(gaps[g]); wr(pool_addr(), rnd_data());                // DECERR write
-        wr(32'h004, DW'(1));
+        reg_wr(32'h004, DW'(1));
       end
     end
   endtask
@@ -140,7 +148,7 @@ class br_smoke_seq extends br_base_seq;
   task body();
     rd(32'h000);                                   // ID
     rd(32'h004); rd(32'h008);                      // CTRL / TIMEOUT reset values
-    wr(32'h008, 32'h0000_0020); rd(32'h008);       // TIMEOUT RW
+    reg_wr(32'h008, 32'h0000_0020); rd(32'h008);       // TIMEOUT RW
     wr(32'h4000_0000, 32'hDEAD_BEEF); rd(32'h4000_0000);
     wr(32'h4000_0000, 32'h0000_00AA, 4'b0001);     // partial: read-modify-write
     rd(32'h4000_0000);
@@ -162,18 +170,18 @@ class br_csr_seq extends br_base_seq;
       wr(offs[i], rnd_data()); rd(offs[i]);                         // RO / reserved: write ignored
     end
     // TIMEOUT byte lanes
-    wr(32'h008, 32'hFFFF_FFFF, 4'b0000); rd(32'h008);
-    wr(32'h008, 32'h0000_00AB, 4'b0001); rd(32'h008);
-    wr(32'h008, 32'h0000_CD00, 4'b0010); rd(32'h008);
-    wr(32'h008, 32'hFFFF_FFFF, 4'b1100); rd(32'h008);              // reserved bits stay 0
-    wr(32'h008, 32'hFFFF_FFFF);          rd(32'h008);
+    reg_wr(32'h008, 32'hFFFF_FFFF, 4'b0000); rd(32'h008);
+    reg_wr(32'h008, 32'h0000_00AB, 4'b0001); rd(32'h008);
+    reg_wr(32'h008, 32'h0000_CD00, 4'b0010); rd(32'h008);
+    reg_wr(32'h008, 32'hFFFF_FFFF, 4'b1100); rd(32'h008);              // reserved bits stay 0
+    reg_wr(32'h008, 32'hFFFF_FFFF);          rd(32'h008);
     // CTRL: strobe 0 ignored, reserved bits read 0, TO_EN alone, disable
-    wr(32'h004, 32'h0000_0000, 4'b0000); rd(32'h004);
-    wr(32'h004, 32'hFFFF_FFFF);          rd(32'h004);
-    wr(32'h004, 32'h0000_0002);          rd(32'h004);              // enable = 0, TO_EN = 1
+    reg_wr(32'h004, 32'h0000_0000, 4'b0000); rd(32'h004);
+    reg_wr(32'h004, 32'hFFFF_FFFF);          rd(32'h004);
+    reg_wr(32'h004, 32'h0000_0002);          rd(32'h004);              // enable = 0, TO_EN = 1
     foreach (offs[i]) rd(offs[i]);                                  // block stays accessible
-    wr(32'h004, 32'h0000_0001);          rd(32'h004);
-    wr(32'h008, 32'h0000_1000);
+    reg_wr(32'h004, 32'h0000_0001);          rd(32'h004);
+    reg_wr(32'h008, 32'h0000_1000);
     repeat (60) begin                                               // random register traffic
       bit [31:0] o = offs[$urandom_range(0, offs.size() - 1)];
       if ($urandom_range(0, 2) == 0) begin
@@ -181,7 +189,7 @@ class br_csr_seq extends br_base_seq;
         else              wr(o, rnd_data(), $urandom);
       end else rd(o);
     end
-    wr(32'h004, 32'h0000_0001);
+    reg_wr(32'h004, 32'h0000_0001);
     // Empty-strobe writes to the read-only and reserved locations (COV-CSR x_reg_wstrb *_x_none)
     foreach (offs[i]) if (offs[i] != 32'h004 && offs[i] != 32'h008) begin
       wr(offs[i], rnd_data(), '0); rd(offs[i]);
@@ -189,15 +197,15 @@ class br_csr_seq extends br_base_seq;
     // Register writes with AW first / W first and with B back-pressure of one and of several
     // cycles (COV-TXN x_kind_order and x_kind_bp, csr_wr cells)
     for (int d = 1; d <= 2; d++) begin
-      wr(32'h008, DW'(32'h0000_1000), '1, 0, d);          // AW first, W d cycles later
-      wr(32'h008, DW'(32'h0000_1000), '1, d, 0);          // W first, AW d cycles later
-      wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);       // BREADY held d cycles
+      reg_wr(32'h008, DW'(32'h0000_1000), '1, 0, d);          // AW first, W d cycles later
+      reg_wr(32'h008, DW'(32'h0000_1000), '1, d, 0);          // W first, AW d cycles later
+      reg_wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);       // BREADY held d cycles
       rd(32'h008);
     end
     // Register writes under B back-pressure. The collector's policy rdl = n raises BREADY n
     // cycles after BVALID is first seen, so rdl = 0 makes BVALID wait exactly 1 cycle
     // (x_kind_bp csr_wr x one) and rdl = 1..3 longer (x more).
-    for (int d = 0; d <= 3; d++) wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);
+    for (int d = 0; d <= 3; d++) reg_wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);
     decode_boundaries();
   endtask
 endclass
@@ -216,9 +224,7 @@ class br_apb_rw_seq extends br_base_seq;
     end
     // Long APB waits (16-24 wait states; CTRL.TO_EN is 0 out of reset, so nothing times out),
     // completing OKAY and PSLVERR, with B/R held off 1-3 cycles (COV-APB cp_waits long,
-    // x_dir_waits_err long, COV-TXN x_kind_waits *_x_long, x_resp_bp slverr). Nothing here
-    // touches a register, so it also runs in the DW = 64 regression (tests/dw64.list), where the
-    // register-driven error and timeout tests cannot (AMB-11).
+    // x_dir_waits_err long, COV-TXN x_kind_waits *_x_long, x_resp_bp slverr).
     begin
       int unsigned mw = cfg.max_wait, zp = cfg.zero_wait_pct, ep = cfg.err_pct;
       cfg.max_wait = 24; cfg.zero_wait_pct = 0;
@@ -270,7 +276,7 @@ class br_error_seq extends br_base_seq;
     wr(32'hE000_0062, rnd_data()); read_err_regs();          // write PSLVERR, low bits 10
     wr(32'hE000_0073, rnd_data(), SW'(1) << 3); read_err_regs(); // RMW read-leg PSLVERR, low bits 11
     // DECERR: bridge disabled
-    wr(32'h004, 32'h0);
+    reg_wr(32'h004, 32'h0);
     rd(32'h5000_0000);             read_err_regs();
     wr(32'h5000_0004, rnd_data()); read_err_regs();
     wr(32'h5000_0008, rnd_data(), 4'b0100); read_err_regs();
@@ -278,11 +284,11 @@ class br_error_seq extends br_base_seq;
     rd(32'h000);                                             // register block still OK
     // disabled with the timeout enabled (CTRL = 0x2): still DECERR, no APB transfer, no timeout
     // (COV-TXN x_kind_cfg dec_*_x_disabled_x_on)
-    wr(32'h004, 32'h2);
+    reg_wr(32'h004, 32'h2);
     rd(32'h5000_0010);             read_err_regs();
     wr(32'h5000_0014, rnd_data()); read_err_regs();
     wr(32'h5000_0018, rnd_data(), 4'b0001);
-    wr(32'h004, 32'h1);
+    reg_wr(32'h004, 32'h1);
     rd(32'h5000_0000);                                       // enabled again: OKAY
     // random PSLVERR in the normal region
     cfg.err_pct = 30;
@@ -439,16 +445,16 @@ class br_reset_seq extends br_base_seq;
       rd(32'h008);                                                            // 0x1000 if the reset landed
     end
     for (int at = 0; at <= 3; at++) begin
-      wr(32'h004, DW'(0));                                                    // disable: APB window decodes to DECERR
+      reg_wr(32'h004, DW'(0));                                                    // disable: APB window decodes to DECERR
       send(BR_READ,  32'h5000_0000, '0, '1, 0, 0, 3, 0, at, at[0], 1);
       send(BR_WRITE, 32'h5000_0010, rnd_data(), '1, 0, 0, 3, 0, at, at[0], 1);
-      wr(32'h004, DW'(1));                                                    // reset re-enables; harmless if it did not land
+      reg_wr(32'h004, DW'(1));                                                    // reset re-enables; harmless if it did not land
     end
     repeat (40) begin
       bit [31:0] a = ($urandom_range(0, 1)) ? wait_addr($urandom_range(0, 6), $urandom_range(0, 15)) : pool_addr();
       int at = $urandom_range(0, 9);
       bit mid = $urandom_range(0, 1);
-      wr(32'h008, 32'h0000_0055);                 // non-reset register value
+      reg_wr(32'h008, 32'h0000_0055);                 // non-reset register value
       // random AW/W/AR launch skew, so the reset also lands on half-captured writes of either order
       case ($urandom_range(0, 2))
         0: send(BR_WRITE, a, rnd_data(), '1, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
@@ -474,10 +480,29 @@ class br_unaligned_seq extends br_base_seq;
       rd(32'h4000_0200);
       rd(32'h000 + lo);                           // ID
       rd(32'h004 + lo);                           // CTRL
-      wr(32'h008 + lo, 32'h0000_0123, 4'b0011);   // TIMEOUT
+      reg_wr(32'h008 + lo, 32'h0000_0123, 4'b0011);   // TIMEOUT
       rd(32'h008);
+      rd(32'h800 + lo);                           // reserved control-block space
     end
-    wr(32'h008, 32'h0000_1000);
+    reg_wr(32'h008, 32'h0000_1000);
+    // Unaligned accesses on the decode edges, enabled and disabled (REQ-ADDR-02/03/04,
+    // COV-TXN x_region_low): the last control-block word (0x0FFC / 0x0FF8 aligned, reserved:
+    // read-as-zero, writes ignored), the first APB-window word (PADDR 0x1000) and the last one
+    // (up to 0xFFFF_FFFF). Each low-bit offset must decode with the aligned word: the control
+    // block never forwards, the window forwards with the low bits cleared while enabled and
+    // answers DECERR while disabled.
+    for (int en = 1; en >= 0; en--) begin
+      reg_wr(32'h004, 32'(en));
+      for (int lo = 0; lo < SW; lo++) begin         // lo = 0: the aligned edge words themselves
+        rd(32'h0000_1000 - SW + lo);
+        wr(32'h0000_1000 - SW + lo, rnd_data());
+        rd(32'h0000_1000 + lo);
+        wr(32'h0000_1000 + lo, rnd_data());
+        rd(32'hFFFF_FFFF - (SW - 1) + lo);
+        wr(32'hFFFF_FFFF - (SW - 1) + lo, rnd_data(), SW'(1) << lo);
+      end
+    end
+    reg_wr(32'h004, 32'h1);
   endtask
 endclass
 
@@ -495,13 +520,13 @@ class br_random_seq extends br_base_seq;
       bit [SW-1:0] s = ($urandom_range(0, 1)) ? '1 : SW'($urandom);
       if ($urandom_range(0, 4) == 0) a = a | ($urandom & (SW - 1)); // unaligned: any offset inside the data word (0..SW-1)
       if (i % 50 == 0) cfg.outstanding = $urandom_range(1, 3);   // blocking or pipelined phases
-      if (i % 50 == 49) wr(32'h004, 32'h1);                      // keep the bridge mostly enabled
+      if (i % 50 == 49) reg_wr(32'h004, 32'h1);                      // keep the bridge mostly enabled
       randcase
         30: send_rand(BR_WRITE, a);                               // item constraints: delays, READY policy, strobes
         30: send_rand(BR_READ, a);
         6:  rd(32'($urandom_range(0, 9)) * 4);                   // registers incl. reserved
-        2:  wr(32'h004, DW'($urandom_range(0, 3)));              // enable / TO_EN
-        2:  wr(32'h008, DW'($urandom_range(0, 12)));             // small thresholds
+        2:  reg_wr(32'h004, DW'($urandom_range(0, 3)));              // enable / TO_EN
+        2:  reg_wr(32'h008, DW'($urandom_range(0, 12)));             // small thresholds
         6:  wr(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)), rnd_data(), s);
         6:  rd(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)));
         4:  send_rand(BR_RACE, a, pool_addr(32));                 // AW/W/AR skew from c_delays
@@ -511,7 +536,7 @@ class br_random_seq extends br_base_seq;
         2:  idle($urandom_range(1, 6));
       endcase
     end
-    wr(32'h004, 32'h1);
+    reg_wr(32'h004, 32'h1);
     blocking();
     region_sweep();
     gap_sweep();

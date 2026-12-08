@@ -25,8 +25,14 @@
 //   CHK-ACCEPT-BUSY     a request accepted while another accepted request is unanswered
 //                       (single outstanding, MAS §2 "accepted only when the bridge is idle",
 //                       §11; BUG-003 write side)
+//   CHK-WRITE-FIRST     no AR handshake while AWVALID / WVALID is high in the same cycle
+//                       (MAS §8.2 write-first, §7.3/§7.4 IDLE; BUG-003 read side). The read
+//                       side of CHK-ACCEPT-BUSY also rejects an AR handshake while a write is
+//                       half-captured (one of AW / W accepted)
 //   CHK-DRAIN           nothing accepted and unanswered at the end of the test
-//   CHK-NONVACUOUS      the test checked at least the configured number of events
+//   CHK-NONVACUOUS      the test checked at least the configured number of events, and the
+//                       data comparisons (CHK-RDATA, CHK-APB-WDATA, CHK-WRITE-FIRST) ran
+//                       whenever OKAY reads / APB write legs / reads were observed
 `uvm_analysis_imp_decl(_axi)
 `uvm_analysis_imp_decl(_apb)
 
@@ -58,6 +64,9 @@ class br_scoreboard extends uvm_component;
   bit           in_reset;
 
   int unsigned  n_resp, n_apb, n_err, n_csr, n_rmw, n_to, n_dec, n_mism, n_rst_aborts;
+  // Observed on the pins, independent of the prediction: OKAY read responses and APB write
+  // transfers. CHK-NONVACUOUS requires the data comparisons to have run when these are non-zero.
+  int unsigned  n_reads, n_apb_wr;
   // Comparisons made per check ID (compare efficacy): printed as one SB-CHECKS line, and the
   // core data/response checks must each have compared at least once when the test moved data.
   int unsigned  n_cmp[string];
@@ -186,6 +195,18 @@ class br_scoreboard extends uvm_component;
     t.queued = presented_while_busy(e.valid_cycle);
     t.gap    = request_gap(e.valid_cycle);
     check_accept_idle(t, e.cycle);
+    // CHK-ACCEPT-BUSY (read side): no AR handshake while a write is half-captured, i.e. one of
+    // its AW / W handshakes is done and the other is not (MAS §2: requests are accepted only
+    // when the bridge is idle; §7.4 IDLE: ARREADY held low while a write is pending).
+    if (aw_q.size() != 0 || w_q.size() != 0)
+      err("CHK-ACCEPT-BUSY", $sformatf("@%0d read %h accepted while a write is half-captured (%0d AW / %0d W handshake(s) unpaired)",
+                 e.cycle, e.addr, aw_q.size(), w_q.size()));
+    // CHK-WRITE-FIRST: a write presented in the same cycle as a read wins (MAS §8.2, §7.3);
+    // the AR handshake must not complete while AWVALID or WVALID is high.
+    cmp("CHK-WRITE-FIRST");
+    if (e.wr_pending)
+      err("CHK-WRITE-FIRST", $sformatf("@%0d read %h accepted while AWVALID/WVALID was high in the same cycle (write-first, MAS §8.2)",
+                 e.cycle, e.addr));
     pending.push_back(t);
   endfunction
 
@@ -241,6 +262,7 @@ class br_scoreboard extends uvm_component;
     s = steps[step_idx];
     last = (step_idx == steps.size() - 1);
     cmp("CHK-APB-DIR"); cmp("CHK-APB-ADDR"); cmp("CHK-APB-TIMING"); cmp("CHK-TO");
+    if (x.write) n_apb_wr++;
     if (x.write != s.write)
       err("CHK-APB-DIR", $sformatf("%s: expected PWRITE=%0b for %s", x.convert2string(), s.write, cur.convert2string()));
     if (x.addr != s.addr)
@@ -302,6 +324,7 @@ class br_scoreboard extends uvm_component;
     if (step_idx < steps.size())
       err("CHK-RESP-EARLY", $sformatf("%s before APB step %0d of %0d for %s", e.convert2string(),
           step_idx + 1, steps.size(), cur.convert2string()));
+    if (!is_b && e.resp == 2'b00) n_reads++;
     if (e.resp != cur.exp_resp)
       err("CHK-RESP", $sformatf("%s: expected resp=%0d for %s", e.convert2string(), cur.exp_resp, cur.convert2string()));
     else if (!is_b && cur.exp_resp == 2'b00 && cur.rdata_known) begin
@@ -339,6 +362,9 @@ class br_scoreboard extends uvm_component;
 
   function void check_phase(uvm_phase phase);
     string core_checks[$] = '{"CHK-APB-DIR", "CHK-APB-ADDR", "CHK-APB-TIMING", "CHK-RESP", "CHK-RESP-TIMING"};
+    // data comparisons: required whenever a read / an APB write leg was checked
+    string rd_checks[$] = '{"CHK-RDATA", "CHK-WRITE-FIRST"};
+    string wr_checks[$] = '{"CHK-APB-WDATA"};
     if (aw_q.size() != 0 || w_q.size() != 0)
       err("CHK-DRAIN", $sformatf("half-captured write at end of test: %0d AW and %0d W handshake(s) never paired",
                  aw_q.size(), w_q.size()));
@@ -352,6 +378,12 @@ class br_scoreboard extends uvm_component;
     if (n_apb > 0) foreach (core_checks[i])
       if (!n_cmp.exists(core_checks[i]))
         `uvm_error("CHK-NONVACUOUS", $sformatf("check %s never compared anything", core_checks[i]))
+    if (n_reads > 0) foreach (rd_checks[i])
+      if (!n_cmp.exists(rd_checks[i]))
+        `uvm_error("CHK-NONVACUOUS", $sformatf("check %s never compared anything although %0d read(s) completed", rd_checks[i], n_reads))
+    if (n_apb_wr > 0) foreach (wr_checks[i])
+      if (!n_cmp.exists(wr_checks[i]))
+        `uvm_error("CHK-NONVACUOUS", $sformatf("check %s never compared anything although %0d APB write leg(s) completed", wr_checks[i], n_apb_wr))
   endfunction
 
   function void report_phase(uvm_phase phase);

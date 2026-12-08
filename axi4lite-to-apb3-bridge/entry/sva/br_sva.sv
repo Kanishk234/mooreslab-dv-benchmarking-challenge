@@ -27,6 +27,7 @@ module br_sva #(
 ) (
   input logic           clk,
   input logic           aresetn,
+  input logic           presetn,   // APB reset as seen by the DUT's APB port (AMB-13)
   // AXI4-Lite
   input logic [31:0]    awaddr,  input logic awvalid, input logic awready,
   input logic [DW-1:0]  wdata,   input logic [DW/8-1:0] wstrb, input logic wvalid, input logic wready,
@@ -85,8 +86,8 @@ module br_sva #(
   int unsigned stall_cnt;
   // Shadow of CTRL.TO_EN / TIMEOUT.TO_CYCLES, rebuilt from the AXI register writes the
   // bridge answered OKAY (MAS §9.3, §9.4; reset values §9.2). Used to tell a legal
-  // timeout abort from a protocol violation. The register layout is specified for the
-  // 32-bit configuration only (AMB-11), so the shadow is maintained for DW = 32.
+  // timeout abort from a protocol violation. Exact at both widths: at DW = 64 the shadow
+  // follows the AMB-11 interim layout (lanes 4-7 of an aligned word = register at offset + 4).
   bit          to_en_sh;
   bit [15:0]   to_sh;
   logic [31:0] aw_cap;  bit aw_have;
@@ -95,12 +96,6 @@ module br_sva #(
   wire [31:0] wr_out = ((n_aw < n_w) ? n_aw : n_w) - n_b;   // writes accepted, not answered
   wire [31:0] rd_out = n_ar - n_r;                           // reads accepted, not answered
   wire [31:0] live_lim = (to_en_sh && 2 * to_sh + 32 > LIVE_MAX) ? 2 * to_sh + 32 : LIVE_MAX;
-  // The shadow is exact for the 32-bit register map; with DW = 64 (map unspecified, AMB-11)
-  // a timeout abort is accepted without it.
-  // Until software writes the control block, the reset value TO_EN = 0 (§9.2) is known at
-  // either width, so an abort before any control-block write is illegal at DW = 64 too.
-  bit  csr_wr_seen;
-  wire to_en_ok = to_en_sh || (DW != 32 && csr_wr_seen);
 
   // Acceptance-order tracker (REQ-ORD-01): one entry per accepted request, in the order
   // the handshakes completed on the pins (write = the later of its AW and W handshakes;
@@ -125,9 +120,6 @@ module br_sva #(
   wire           cur_csr   = cur_addr[31:12] == '0;
   wire [31:0]    cur_paddr = {cur_addr[31:LSB], {LSB{1'b0}}};
   wire           apb_done  = psel && penable && pready;
-  // en_sh is exact for the 32-bit register map; at DW = 64 (AMB-11) it is exact until the
-  // first control-block write.
-  wire           en_known  = DW == 32 || !csr_wr_seen;
   function automatic logic [DW-1:0] merge_strb(logic [DW-1:0] old_w, logic [DW-1:0] new_w, logic [DW/8-1:0] st);
     logic [DW-1:0] r = old_w;
     for (int i = 0; i < DW/8; i++) if (st[i]) r[i*8 +: 8] = new_w[i*8 +: 8];
@@ -151,7 +143,7 @@ module br_sva #(
     if (!aresetn) begin
       n_aw <= 0; n_w <= 0; n_ar <= 0; n_b <= 0; n_r <= 0; wcnt <= 0; stall_cnt <= 0; was_wait <= 0;
       to_en_sh <= 1'b0; to_sh <= 16'h1000; aw_have <= 0; w_have <= 0;
-      csr_wr_seen <= 1'b0; ord_q <= '0; ord_n <= 0;
+      ord_q <= '0; ord_n <= 0;
       apb_seen <= 1'b0; leg_err <= 1'b0; en_sh <= 1'b1;
       rst_age <= 0; n_setup <= 0; aw_wait <= 0; w_wait <= 0; ar_wait <= 0;
     end else begin
@@ -187,17 +179,18 @@ module br_sva #(
       if (w_hs)  begin w_cap <= wdata; s_cap <= wstrb; w_have <= 1; end
       if (b_hs) begin
         aw_have <= 0; w_have <= 0;
-        if (bresp == 2'b00 && aw_have && aw_cap[31:12] == '0) csr_wr_seen <= 1'b1;
-        if (DW == 32 && bresp == 2'b00 && aw_have && w_have && aw_cap[31:12] == '0) begin
-          case (aw_cap[11:0] & 12'hFFC)
-            12'h004: if (s_cap[0]) begin to_en_sh <= w_cap[1]; en_sh <= w_cap[0]; end
-            12'h008: begin
-              if (s_cap[0]) to_sh[7:0]  <= w_cap[7:0];
-              if (s_cap[1]) to_sh[15:8] <= w_cap[15:8];
-            end
-            default: ;
-          endcase
-        end
+        // Each 32-bit sub-word k of the data word writes the register at the aligned offset
+        // + 4k (k = 0 at DW = 32; lanes 4-7 at DW = 64 carry offset + 4, AMB-11 interim layout).
+        if (bresp == 2'b00 && aw_have && w_have && aw_cap[31:12] == '0)
+          for (int k = 0; k < DW / 32; k++)
+            case (({aw_cap[11:LSB], {LSB{1'b0}}}) + 12'(4 * k))
+              12'h004: if (s_cap[4*k]) begin to_en_sh <= w_cap[32*k + 1]; en_sh <= w_cap[32*k]; end
+              12'h008: begin
+                if (s_cap[4*k])     to_sh[7:0]  <= w_cap[32*k +: 8];
+                if (s_cap[4*k + 1]) to_sh[15:8] <= w_cap[32*k + 8 +: 8];
+              end
+              default: ;
+            endcase
       end
     end
   end
@@ -263,15 +256,15 @@ module br_sva #(
   A_WAIT_HOLD: assert property (disable iff (!aresetn)
       psel && penable && !pready |=>
         (psel && penable && $stable(paddr) && $stable(pwrite) && (!pwrite || $stable(pwdata))) ||
-        (!psel && !penable && to_en_ok))
-    else fail($sformatf("%m A_WAIT_HOLD: wait state left illegally (psel=%0b penable=%0b paddr %h->%h to_en=%0b timeout_exit_allowed=%0b)",
-                $sampled(psel), $sampled(penable), $past(paddr), $sampled(paddr), $sampled(to_en_sh), $sampled(to_en_ok)));
+        (!psel && !penable && to_en_sh))
+    else fail($sformatf("%m A_WAIT_HOLD: wait state left illegally (psel=%0b penable=%0b paddr %h->%h to_en=%0b)",
+                $sampled(psel), $sampled(penable), $past(paddr), $sampled(paddr), $sampled(to_en_sh)));
 
   // Intent: an abandoned transfer happens exactly when the timeout expires: TO_EN = 1 and
   // TO_CYCLES + 1 not-ready ACCESS cycles (AMB-03) | Spec: §7.4, §9.3, §9.4 |
   // Failure: early/late abort, or abort while disabled | Cover: C_TIMEOUT_ABORT
   // How: when ACCESS is left without PREADY, the not-ready count since SETUP equals the shadow TO_CYCLES + 1 and TO_EN is 1.
-  A_ABORT_ONLY_ON_TIMEOUT: assert property (disable iff (!aresetn || DW != 32)
+  A_ABORT_ONLY_ON_TIMEOUT: assert property (disable iff (!aresetn)
       abort_now |-> to_en_sh && wcnt == to_sh + 1)
     else fail($sformatf("%m A_ABORT_ONLY_ON_TIMEOUT: abort after %0d not-ready cycles, expected TO_EN=1 and %0d (to_en=%0b TO_CYCLES=%0d)",
                 $sampled(wcnt), $sampled(to_sh) + 1, $sampled(to_en_sh), $sampled(to_sh)));
@@ -284,7 +277,7 @@ module br_sva #(
   // (a never-ready slave hangs the bus) | Cover: C_TIMEOUT_ABORT
   // How: on a not-ready ACCESS edge with the TO_EN shadow 1 and TO_CYCLES not-ready cycles
   // already counted, the next edge samples PSEL and PENABLE low.
-  A_ABORT_DEADLINE: assert property (disable iff (!aresetn || DW != 32)
+  A_ABORT_DEADLINE: assert property (disable iff (!aresetn)
       psel && penable && !pready && to_en_sh && wcnt == to_sh |=> !psel && !penable)
     else fail($sformatf("%m A_ABORT_DEADLINE: ACCESS still active after %0d not-ready cycles with TO_EN=1, TO_CYCLES=%0d (abort due at the end of cycle %0d)",
                 $past(wcnt) + 1, $past(to_sh), $past(to_sh) + 1));
@@ -380,12 +373,11 @@ module br_sva #(
   wire       leg_err_now = leg_err || abort_now;
   A_RESP_MAP: assert property (disable iff (!aresetn) (bvalid || rvalid) && ord_n == 1 |->
       ( cur_csr && resp_now == 2'b00 && !apb_seen) ||
-      (!cur_csr && en_known && !en_sh && resp_now == 2'b11 && !apb_seen) ||
-      (!cur_csr && (!en_known || en_sh) && apb_seen && resp_now == (leg_err_now ? 2'b10 : 2'b00)) ||
-      (!cur_csr && !en_known && resp_now == 2'b11 && !apb_seen))
-    else fail($sformatf("%m A_RESP_MAP: %s response %0d for %s at %h (enable=%0b known=%0b, APB transfer seen=%0b, PSLVERR/timeout leg=%0b)",
+      (!cur_csr && !en_sh && resp_now == 2'b11 && !apb_seen) ||
+      (!cur_csr &&  en_sh && apb_seen && resp_now == (leg_err_now ? 2'b10 : 2'b00)))
+    else fail($sformatf("%m A_RESP_MAP: %s response %0d for %s at %h (enable=%0b, APB transfer seen=%0b, PSLVERR/timeout leg=%0b)",
                 $sampled(bvalid) ? "write" : "read", $sampled(resp_now), $sampled(cur_csr) ? "a register access" : "an APB-window access",
-                $sampled(cur_addr), $sampled(en_sh), $sampled(en_known), $sampled(apb_seen), $sampled(leg_err_now)));
+                $sampled(cur_addr), $sampled(en_sh), $sampled(apb_seen), $sampled(leg_err_now)));
 
   // =====================================================================================
   // AXI slave behaviour (AXI A3.2, A3.3; MAS §2, §7.3, §8.1, §11)
@@ -576,6 +568,27 @@ module br_sva #(
   M_NO_VALID_IN_RESET: assert property (@(posedge clk) !aresetn |-> !awvalid && !wvalid && !arvalid)
     else fail($sformatf("%m M_NO_VALID_IN_RESET: driver VALID high during reset (aw=%0b w=%0b ar=%0b)",
                 $sampled(awvalid), $sampled(wvalid), $sampled(arvalid)));
+  // Intent: single clock and reset domain: PRESETn follows ARESETn identically (MAS §4.1:
+  // "PRESETn follows ARESETn identically"). The MAS port table lists PCLK / PRESETn as bridge
+  // outputs while the RTL takes them as inputs of the APB interface (AMB-13), so the equality
+  // is checked on the pins whatever drives them | Spec: §4.1, §4.3 | Failure: APB side reset
+  // out of step with the AXI side (APB peripherals reset at a different time) | Cover: C_RESET_IN_APB
+  // How: at every rising edge, and at every change of either reset, PRESETn equals ARESETn.
+  A_APB_RESET_EQ: assert property (@(posedge clk) presetn == aresetn)
+    else fail($sformatf("%m A_APB_RESET_EQ: PRESETn=%b differs from ARESETn=%b", $sampled(presetn), $sampled(aresetn)));
+  always @(presetn or aresetn) #0
+    if (presetn !== aresetn) fail($sformatf("%m A_APB_RESET_EQ: PRESETn=%b differs from ARESETn=%b between edges", presetn, aresetn));
+
+  // Intent: the APB responder (testbench counterparty) drives known PREADY in every ACCESS
+  // cycle, and known PRDATA / PSLVERR in the completing cycle | Spec: APB IHI0024 §3.1, §3.4
+  // (PRDATA, PSLVERR valid only in the last cycle of the transfer) | Failure: testbench
+  // responder bug that would make a DUT check depend on X | Cover: C_ACCESS, C_ACCESS_DONE
+  // How: in ACCESS, PREADY is not X/Z; when PREADY is 1, PSLVERR and (on a read) PRDATA are not X/Z.
+  // (Fires on a 4-state simulator; under 2-state Verilator X cannot occur.)
+  M_APB_KNOWN: assert property (disable iff (!aresetn)
+      psel && penable |-> !$isunknown(pready) && (!pready || (!$isunknown(pslverr) && (pwrite || !$isunknown(prdata)))))
+    else fail($sformatf("%m M_APB_KNOWN: X/Z from the APB responder in ACCESS (pready=%b pslverr=%b prdata=%h pwrite=%b)",
+                $sampled(pready), $sampled(pslverr), $sampled(prdata), $sampled(pwrite)));
 
   // =====================================================================================
   // Covers: every assertion antecedent and the corners named in testplan §7

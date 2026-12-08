@@ -4,7 +4,8 @@
 # still refers to a renamed or removed item, e.g. a coverpoint renamed in cov/ but not
 # in testplan.md.
 #
-#   scripts/check_docs.sh          exit 0 if every referenced identifier is defined
+#   scripts/check_docs.sh          exit 0 if every referenced identifier is defined and the
+#                                  testplan traceability tables agree (scripts/gen_trace.py --check)
 #
 # Documents scanned : testplan.md, testplan_tests.csv, README.md, dut_bugs/*.md, results/*.md
 # Source searched   : tb/ sva/ cov/ tests/ scripts/, plus the RTL under dut_bugs/ (a bug
@@ -30,4 +31,6 @@ for id in $ids; do
   fi
 done
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
+# testplan section 5 REQ column must be the exact inverse of the section 6 traceability table
+python3 scripts/gen_trace.py --check || missing=$((missing+1))
 [[ $missing -eq 0 ]]

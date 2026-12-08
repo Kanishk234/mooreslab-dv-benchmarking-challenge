@@ -78,11 +78,12 @@ class br_axi_evt extends uvm_object;
   bit               rst_mid;      // EV_RST: reset fell between edges (seen asynchronously)
   int unsigned      rst_phase;    // EV_RST, stamped by the scoreboard: bridge phase the reset hit (br_rst_cg)
   int unsigned      rst_kind;     // EV_RST, stamped by the scoreboard: kind class of the transaction hit
+  bit               wr_pending;   // EV_AR: AWVALID or WVALID was high at the AR handshake edge
   `uvm_object_utils(br_axi_evt)
   function new(string name = "br_axi_evt"); super.new(name); endfunction
   function string convert2string();
-    return $sformatf("%s @%0d addr=%h data=%h strb=%b resp=%0d valid@%0d",
-                     kind.name(), cycle, addr, data, strb, resp, valid_cycle);
+    return $sformatf("%s @%0d addr=%h data=%h strb=%b resp=%0d valid@%0d%s",
+                     kind.name(), cycle, addr, data, strb, resp, valid_cycle, wr_pending ? " (write pending)" : "");
   endfunction
 endclass
 

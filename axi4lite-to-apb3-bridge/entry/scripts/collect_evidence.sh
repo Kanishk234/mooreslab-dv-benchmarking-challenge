@@ -72,6 +72,11 @@ done
   done
 } | trim > "$E/sb_checks.txt"
 
+# machine-readable per-test status of every regression (scripts/regress.sh writes build/TAG/status.jsonl)
+for tag in fixed dw64 baseline; do
+  [[ -f build/$tag/status.jsonl ]] && trim < "build/$tag/status.jsonl" > "$E/status_${tag}.jsonl"
+done
+
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 
 ls -l "$E"

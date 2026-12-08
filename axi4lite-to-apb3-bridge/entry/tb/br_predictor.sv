@@ -52,7 +52,7 @@ class br_predictor extends uvm_object;
 
   // Register at a control-block offset, null for reserved space.
   function uvm_reg reg_at(bit [31:0] a, bit read);
-    return rm.default_map.get_reg_by_offset(uvm_reg_addr_t'(align(a) & 32'hFFF), read);
+    return rm.default_map.get_reg_by_offset(uvm_reg_addr_t'(a & 32'hFFC), read);
   endfunction
 
   static function bit [31:0] align(bit [31:0] a);
@@ -72,13 +72,22 @@ class br_predictor extends uvm_object;
   // Register read at a (naturally aligned, §5) control-block offset.
   // STATUS.BUSY is predicted 1: the reading transaction is itself in progress when the
   // register is sampled (AMB-04, closed with this rule), and the bit is compared.
+  // The data word holds DW/32 consecutive 32-bit registers: sub-word k is the register at
+  // the aligned offset + 4k (k = 0 only at DW = 32; at DW = 64 lanes 4-7 carry the register
+  // at offset + 4, the AMB-11 interim layout, MAS §5 byte addressing).
   function bit [DW-1:0] csr_read(bit [31:0] a);
+    bit [DW-1:0] d = '0;
+    for (int k = 0; k < DW / 32; k++) d[k*32 +: 32] = reg_read32(align(a) + 32'(4 * k));
+    return d;
+  endfunction
+
+  function bit [31:0] reg_read32(bit [31:0] a);
     uvm_reg r = reg_at(a, 1);
     bit [31:0] v;
     if (r == null) return '0;             // reserved: read-as-zero (§9.2)
     v = 32'(r.get_mirrored_value());
     if (r == rm.STATUS) v[0] = 1'b1;      // BUSY: the reading transaction is in progress
-    return DW'(v);
+    return v;
   endfunction
 
   // Every register bit is compared, STATUS.BUSY included (AMB-04 closed). Kept as a hook
@@ -91,15 +100,21 @@ class br_predictor extends uvm_object;
   // The strobed bytes are merged into the mirror first (WSTRB is a per-byte enable, §5), then
   // the whole register is predicted as written and the field access policies (RO/RW) decide
   // what changes. (uvm_reg_field::predict skips a field whose lowest byte is not enabled,
-  // which would be wrong for a TIMEOUT write with WSTRB = 4'b0010.)
+  // which would be wrong for a TIMEOUT write with WSTRB = 4'b0010.) Each 32-bit sub-word of
+  // the data word writes the register at the aligned offset + 4k with its own four strobes.
   function void csr_write(bit [31:0] a, bit [DW-1:0] d, bit [SW-1:0] s);
+    for (int k = 0; k < DW / 32; k++)
+      reg_write32(align(a) + 32'(4 * k), d[k*32 +: 32], s[k*4 +: 4]);
+    sync();
+  endfunction
+
+  function void reg_write32(bit [31:0] a, bit [31:0] d, bit [3:0] s);
     uvm_reg r = reg_at(a, 0);
     bit [31:0] new_v;
     if (r == null) return;
     new_v = 32'(r.get_mirrored_value());
     for (int i = 0; i < 4; i++) if (s[i]) new_v[i*8 +: 8] = d[i*8 +: 8];
     void'(r.predict(uvm_reg_data_t'(new_v), -1, UVM_PREDICT_WRITE));
-    sync();
   endfunction
 
   // Fill in kind, expected response (where known before APB) and the APB step list.

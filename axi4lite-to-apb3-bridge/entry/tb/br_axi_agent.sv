@@ -11,17 +11,28 @@
 //   * depth: cfg.outstanding requests may be in flight (issued, response not yet taken).
 //     1 = blocking (the next item starts when the response has been taken); 2-4 = the
 //     next request is presented while earlier responses are still pending, which the
-//     single-outstanding bridge must back-pressure (MAS §2).
-// Timing: every drive happens 1 ns after a rising edge; handshakes are judged on the
+//     single-outstanding bridge must back-pressure (MAS §2). In this pipelined mode a
+//     write's W beat goes to a per-channel W issue queue (w_issuer) and the item ends at its
+//     AW handshake, so the next transaction's AW or AR is presented while earlier W beats
+//     are still queued (AW ahead of W across transactions); depth bounds queued W beats too.
+// Timing: every drive happens 1-2 ns after a rising edge; handshakes are judged on the
 // values at the rising edge. VALID is held until its handshake and the payload changes
 // only after it; payload pins carry random data while VALID is low.
 // Reset awareness: asserting reset (an in-flight reset item or BR_RESET) immediately
-// drops every VALID and READY, flushes both response FIFOs and makes all waits return,
+// drops every VALID and READY, flushes both response FIFOs and the W issue queue and makes all waits return,
 // so no VALID is seen at an edge where ARESETn is low (checked by M_NO_VALID_IN_RESET).
 
 typedef virtual axi4lite_if #(.ADDR_WIDTH(32), .DATA_WIDTH(DW)) br_axi_vif_t;
 typedef virtual apb3_if     #(.ADDR_WIDTH(32), .DATA_WIDTH(DW)) br_apb_vif_t;
 typedef virtual br_ctl_if                                       br_ctl_vif_t;
+
+// One write's W beat waiting in the W issue queue (pipelined mode): W is driven by its own
+// channel process, so the AW of the next write can be presented while this W is pending.
+class br_w_job;
+  bit [DW-1:0] d; bit [SW-1:0] s; int unsigned wd; int rdl;
+  bit aw_done, w_done;          // both handshakes done -> the write's B policy is queued
+  int unsigned g;               // reset generation the job belongs to
+endclass
 
 class br_axi_driver extends uvm_driver #(br_axi_item);
   `uvm_component_utils(br_axi_driver)
@@ -33,6 +44,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   int          b_dly_q[$];     // READY policy of each issued write, oldest first
   int          r_dly_q[$];     // READY policy of each issued read, oldest first
   int unsigned gen;            // incremented by every reset: stale collector work is dropped
+  br_w_job     w_jobs[$];      // pipelined mode: per-channel W issue queue, oldest first
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -48,7 +60,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     ctl.aresetn = 1'b0;                        // power-on reset, 5 edges (MAS §4.1)
     repeat (5) @(posedge ctl.clk);
     #1 ctl.aresetn = 1'b1;
-    fork collect(1); collect(0); join_none
+    fork collect(1); collect(0); w_issuer(); join_none
     forever begin
       seq_item_port.get_next_item(req);
       `uvm_info("DRV", req.convert2string(), UVM_HIGH)
@@ -68,7 +80,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   function void assert_reset();
     ctl.aresetn = 1'b0;
     idle_bus();
-    b_dly_q.delete(); r_dly_q.delete();
+    b_dly_q.delete(); r_dly_q.delete(); w_jobs.delete();
     gen++;
   endfunction
 
@@ -77,7 +89,8 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   // issues its next request in the cycle after the response handshake.
   task issue_poll(); @(posedge ctl.clk); #2; endtask
 
-  function int unsigned in_flight(); return b_dly_q.size() + r_dly_q.size(); endfunction
+  // Requests issued and not yet answered, plus W beats still queued (pipelined mode).
+  function int unsigned in_flight(); return b_dly_q.size() + r_dly_q.size() + w_jobs.size(); endfunction
 
   // Wait until every issued request has been answered (end of test, blocking mode).
   task drain(); while (in_flight() != 0) issue_poll(); endtask
@@ -99,7 +112,21 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
             int unsigned depth;
             depth = (cfg.outstanding < 1) ? 1 : cfg.outstanding;
             while (!abort && in_flight() >= depth) issue_poll();   // issue only below the depth limit
-            if (!abort) case (it.kind)
+            // Pipelined mode (cfg.outstanding > 1): per-channel issue. A write's W beat goes to
+            // the W issue queue (driven by w_issuer) and the item ends when its AW handshake
+            // completes, so the next item's AW / AR is presented while this W may still be
+            // pending (AW-ahead-of-W across transactions, AXI A3.3). Bounded by the same depth.
+            if (!abort && depth > 1 && it.kind == BR_WRITE && it.rst_at < 0) begin
+              br_w_job j = new();
+              j.d = it.data; j.s = it.strb; j.wd = it.w_delay; j.rdl = it.resp_delay; j.g = gen;
+              w_jobs.push_back(j);
+              drive_aw(it.addr, it.aw_delay);
+              if (!abort && gen == j.g) begin j.aw_done = 1; if (j.w_done) b_dly_q.push_back(j.rdl); end
+            end else if (!abort) begin
+              // Any other item that drives W itself (a race, or a write carrying a reset point)
+              // waits until the W issue queue is empty, so only one process owns the W pins.
+              if (it.kind != BR_READ) while (!abort && w_jobs.size() != 0) issue_poll();
+              if (!abort) case (it.kind)
               BR_WRITE: issue_write(it.addr, it.data, it.strb, it.aw_delay, it.w_delay, it.resp_delay);
               BR_READ:  issue_read(it.addr, it.ar_delay, it.resp_delay);
               BR_RACE:  fork
@@ -107,7 +134,8 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
                           issue_read(it.raddr, it.ar_delay, it.resp_delay);
                         join
               default: ;
-            endcase
+              endcase
+            end
             if (depth == 1) while (!abort && in_flight() != 0) issue_poll();   // blocking: response taken
             txn_done = 1;
           end
@@ -160,6 +188,30 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     vif.WDATA = d; vif.WSTRB = s; vif.WVALID = 1;
     do @(posedge ctl.clk); while (!vif.WREADY && !abort);
     #1 if (!abort) begin vif.WVALID = 0; vif.WDATA = {$urandom, $urandom}; vif.WSTRB = $urandom; end
+  endtask
+
+  // W channel issue process (pipelined mode): drives the queued W beats in order, each after
+  // its own W delay, independent of the AW channel. A reset drops the queue and the beat in
+  // progress (generation check).
+  task w_issuer();
+    forever begin
+      br_w_job j;
+      while (w_jobs.size() == 0) issue_poll();
+      j = w_jobs[0];
+      if (j.g == gen) begin
+        repeat (j.wd) if (j.g == gen) tick();
+        if (j.g == gen) begin
+          vif.WDATA = j.d; vif.WSTRB = j.s; vif.WVALID = 1;
+          do @(posedge ctl.clk); while (!vif.WREADY && j.g == gen);
+          #1 if (j.g == gen) begin
+            vif.WVALID = 0; vif.WDATA = {$urandom, $urandom}; vif.WSTRB = $urandom;
+            j.w_done = 1;
+            if (j.aw_done) b_dly_q.push_back(j.rdl);
+          end
+        end
+      end
+      if (w_jobs.size() != 0 && w_jobs[0] == j) void'(w_jobs.pop_front());
+    end
   endtask
 
   task drive_ar(bit [31:0] a, int unsigned dly);
@@ -261,7 +313,9 @@ class br_axi_monitor extends uvm_monitor;
         e = mk(EV_W, c); e.data = vif.WDATA; e.strb = vif.WSTRB; e.valid_cycle = w_start; ap.write(e); w_on = 0;
       end
       if (vif.ARVALID && vif.ARREADY) begin
-        e = mk(EV_AR, c); e.addr = vif.ARADDR; e.valid_cycle = ar_start; ap.write(e); ar_on = 0;
+        e = mk(EV_AR, c); e.addr = vif.ARADDR; e.valid_cycle = ar_start;
+        e.wr_pending = vif.AWVALID || vif.WVALID;   // same-edge write request (write-first, MAS §8.2)
+        ap.write(e); ar_on = 0;
       end
       if (vif.BVALID && !b_on) begin b_on = 1; b_start = c; end
       if (vif.RVALID && !r_on) begin r_on = 1; r_start = c; end

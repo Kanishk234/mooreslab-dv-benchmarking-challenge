@@ -4,7 +4,7 @@
 // bridge drives and samples. DATA_WIDTH is taken from the bound instance.
 `timescale 1ns/1ps
 bind axi2apb_bridge br_sva #(.DW(DATA_WIDTH)) u_br_sva (
-  .clk(axi4_lite.ACLK), .aresetn(axi4_lite.ARESETn),
+  .clk(axi4_lite.ACLK), .aresetn(axi4_lite.ARESETn), .presetn(apb3.PRESETn),
   .awaddr(axi4_lite.AWADDR), .awvalid(axi4_lite.AWVALID), .awready(axi4_lite.AWREADY),
   .wdata(axi4_lite.WDATA), .wstrb(axi4_lite.WSTRB), .wvalid(axi4_lite.WVALID), .wready(axi4_lite.WREADY),
   .bresp(axi4_lite.BRESP), .bvalid(axi4_lite.BVALID), .bready(axi4_lite.BREADY),

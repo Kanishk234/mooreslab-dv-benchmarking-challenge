@@ -20,10 +20,25 @@ list() { sed -e 's/#.*//' -e '/^\s*$/d' "$ENTRY/tests/$1"; }
 bash "$ENTRY/scripts/build.sh" "$RTL_DIR" "$TAG" || exit 2
 
 pass=0; fail=0; failed=()
-runone() { if bash "$ENTRY/scripts/run.sh" "$1" "$2" "$3"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$1:$2"); fi; }
+# Machine-readable per-test status: one JSON object per run in build/$TAG/status.jsonl
+# (test, seed, tag, result, first failing line, log path, functional-coverage line of the run).
+STATUS="${BUILD_ROOT:-$ENTRY/build}/$TAG/status.jsonl"
+: > "$STATUS"
+jesc() { sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\r\n'; }
+runone() {
+  local out res log first fc
+  out=$(bash "$ENTRY/scripts/run.sh" "$1" "$2" "$3"); res=$?
+  echo "$out"
+  log="${BUILD_ROOT:-$ENTRY/build}/$3/logs/${1}_s${2}.log"
+  first=$(echo "$out" | sed -n 's/^ *first: //p' | jesc)
+  fc=$(grep -m1 -E '^FCOV-GOAL .* ALL ' "$log" 2>/dev/null | jesc)
+  printf '{"test":"%s","seed":%s,"tag":"%s","result":"%s","first_error":"%s","fcov":"%s","log":"logs/%s_s%s.log"}\n' \
+    "$1" "$2" "$3" "$([[ $res -eq 0 ]] && echo PASS || echo FAIL)" "$first" "$fc" "$1" "$2" >> "$STATUS"
+  if [[ $res -eq 0 ]]; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$1:$2"); fi
+}
 for t in $(list "$DIRECTED"); do runone "$t" 1 "$TAG"; done
 for t in $(list "$RANDOM_LIST");   do for s in $SEEDS; do runone "$t" "$s" "$TAG"; done; done
 echo "=================================================="
-echo "REGRESSION [$TAG] RTL=$RTL_DIR : $pass passed, $fail failed"
+echo "REGRESSION [$TAG] RTL=$RTL_DIR : $pass passed, $fail failed (per-test status: $STATUS)"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
 [[ $fail -eq 0 ]]

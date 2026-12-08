@@ -71,5 +71,5 @@ package br_test_pkg;
   `BR_TEST(br_ordering_test,  br_ordering_seq,  c.need_cov = "aw_first w_first queued resp_backpressure aw_stall w_stall ar_stall"; c.min_resp = 120; c.min_apb = 100;)                     // TS-07
   `BR_TEST(br_reset_test,     br_reset_seq,     c.need_cov = "rst_phase0 rst_phase1 rst_phase2 rst_phase3 rst_phase4 rst_phase5 rst_mid"; c.min_resp = 80;)                                       // TS-08
   `BR_TEST(br_unaligned_test, br_unaligned_seq, c.need_cov = "unaligned rmw"; c.min_resp = 20; c.min_apb = 12;)                       // TS-09
-  `BR_TEST(br_random_test,    br_random_seq,    if (DW == 64) c.need_cov = "rmw pslverr_read queued unaligned ar_stall rst_mid"; else c.need_cov = "rmw decerr pslverr_read queued unaligned ar_stall rst_mid"; c.min_resp = 450; c.min_apb = 300; c.min_err = 10;)     // TS-10; DW=64 drops decerr (it needs a CTRL.ENABLE write, register layout unspecified: AMB-11)
+  `BR_TEST(br_random_test,    br_random_seq,    c.need_cov = "rmw decerr pslverr_read queued unaligned ar_stall rst_mid"; c.min_resp = 450; c.min_apb = 300; c.min_err = 10;)     // TS-10
 endpackage

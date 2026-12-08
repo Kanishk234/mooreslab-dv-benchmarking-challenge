@@ -54,23 +54,6 @@ module bridge_ctrl_blk #(
   assign ctrl_to_en     = ctrl_to_en_r;
   assign ctrl_to_cycles = timeout_cycles_r;
 
-  // Byte-strobe aware merge for partial writes
-  function automatic [DATA_WIDTH-1:0] apply_wstrb(
-    input [DATA_WIDTH-1:0]     old_val,
-    input [DATA_WIDTH-1:0]     new_val,
-    input [(DATA_WIDTH/8)-1:0] strb
-  );
-    int i;
-    reg [DATA_WIDTH-1:0] tmp;
-    begin
-      tmp = old_val;
-      for (i = 0; i < (DATA_WIDTH/8); i = i + 1) begin
-        if (strb[i]) tmp[i*8 +: 8] = new_val[i*8 +: 8];
-      end
-      apply_wstrb = tmp;
-    end
-  endfunction
-
   // Encode last-error code per MAS 9.5
   function automatic logic [1:0] encode_err_code(
     input logic pslverr,
@@ -83,33 +66,51 @@ module bridge_ctrl_blk #(
     else              encode_err_code = 2'b00;
   endfunction
 
-  // Current register images as 32-bit words (used for strobe-aware writes)
-  logic [DATA_WIDTH-1:0] ctrl_word;
-  logic [DATA_WIDTH-1:0] timeout_word;
-  assign ctrl_word    = {30'd0, ctrl_to_en_r, ctrl_enable_r};
-  assign timeout_word = {16'd0, timeout_cycles_r};
+  // Read mux. [DV-INTERIM AMB-11] The register map is specified as 32-bit registers at
+  // 4-byte offsets (MAS §9.2). With DATA_WIDTH = 64 each aligned 64-bit word carries the
+  // register at its offset in lanes 0-3 and the register at offset + 4 in lanes 4-7
+  // (little-endian byte addressing, sub-word selection by WSTRB, MAS §5). For DATA_WIDTH = 32
+  // NW = 1 and the decode is exactly the original one.
+  localparam int NW = DATA_WIDTH / 32;
 
-  // Read mux
+  function automatic logic [31:0] reg_rd(input logic [11:0] a);
+    case (a)
+      12'h000: reg_rd = ID_VALUE;
+      12'h004: reg_rd = {30'd0, ctrl_to_en_r, ctrl_enable_r};
+      12'h008: reg_rd = {16'd0, timeout_cycles_r};
+      12'h00C: reg_rd = {28'd0, last_err_code_r, last_err_valid_r, bridge_busy};
+      12'h010: reg_rd = err_addr_r;
+      12'h014: reg_rd = {28'd0, err_timeout_r, err_decode_r, err_apb_pslverr_r, err_is_write_r};
+      default: reg_rd = 32'd0;
+    endcase
+  endfunction
+
   always_comb begin
     csr_rdata = '0;
-    if (csr_rd_en) begin
-      case (csr_addr)
-        12'h000: csr_rdata = ID_VALUE;
-        12'h004: csr_rdata = ctrl_word;
-        12'h008: csr_rdata = timeout_word;
-        12'h00C: csr_rdata = {28'd0, last_err_code_r, last_err_valid_r, bridge_busy};
-        12'h010: csr_rdata = err_addr_r;
-        12'h014: csr_rdata = {28'd0, err_timeout_r, err_decode_r, err_apb_pslverr_r, err_is_write_r};
-        default: csr_rdata = '0;
-      endcase
-    end
+    if (csr_rd_en)
+      for (int k = 0; k < NW; k++) csr_rdata[k*32 +: 32] = reg_rd(csr_addr + 12'(4 * k));
   end
 
-  // Sequential: RW register updates + error latching
-  logic [DATA_WIDTH-1:0] ctrl_next;
-  logic [DATA_WIDTH-1:0] timeout_next;
-  assign ctrl_next    = apply_wstrb(ctrl_word,    csr_wdata, csr_wstrb);
-  assign timeout_next = apply_wstrb(timeout_word, csr_wdata, csr_wstrb);
+  // Strobe-aware next values of the RW registers, per 32-bit sub-word of the write.
+  logic [31:0] ctrl_next, timeout_next;
+  logic        ctrl_hit,  timeout_hit;
+  always_comb begin
+    ctrl_next    = {30'd0, ctrl_to_en_r, ctrl_enable_r};
+    timeout_next = {16'd0, timeout_cycles_r};
+    ctrl_hit     = 1'b0;
+    timeout_hit  = 1'b0;
+    if (csr_wr_en)
+      for (int k = 0; k < NW; k++) begin
+        if (csr_addr + 12'(4 * k) == 12'h004) begin
+          ctrl_hit = 1'b1;
+          for (int b = 0; b < 4; b++) if (csr_wstrb[4*k + b]) ctrl_next[b*8 +: 8] = csr_wdata[32*k + 8*b +: 8];
+        end
+        if (csr_addr + 12'(4 * k) == 12'h008) begin
+          timeout_hit = 1'b1;
+          for (int b = 0; b < 4; b++) if (csr_wstrb[4*k + b]) timeout_next[b*8 +: 8] = csr_wdata[32*k + 8*b +: 8];
+        end
+      end
+  end
 
   always_ff @(posedge clk or negedge rstn) begin   // [FIX BUG-002] async assert (MAS §4.1)
     if (!rstn) begin
@@ -124,18 +125,11 @@ module bridge_ctrl_blk #(
       err_decode_r      <= 1'b0;
       err_timeout_r     <= 1'b0;
     end else begin
-      if (csr_wr_en) begin
-        case (csr_addr)
-          12'h004: begin
-            ctrl_enable_r <= ctrl_next[0];
-            ctrl_to_en_r  <= ctrl_next[1];
-          end
-          12'h008: begin
-            timeout_cycles_r <= timeout_next[15:0];
-          end
-          default: ;
-        endcase
+      if (ctrl_hit) begin
+        ctrl_enable_r <= ctrl_next[0];
+        ctrl_to_en_r  <= ctrl_next[1];
       end
+      if (timeout_hit) timeout_cycles_r <= timeout_next[15:0];
 
       if (err_set) begin
         last_err_valid_r  <= 1'b1;

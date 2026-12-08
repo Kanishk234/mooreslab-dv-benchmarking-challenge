@@ -107,24 +107,26 @@ def report(build_dir, excl, files=None, tag=None, label="FCOV-UNION"):
     groups = OrderedDict()
     for name in sorted(hits):
         groups.setdefault(name.split(".", 1)[0], []).append(name)
-    tot_hit = tot_all = tot_ex = 0
+    tot_hit = tot_all = tot_ex = tot_il = 0
     for cg, names in groups.items():
         goal = [n for n in names if kind[n] not in ("illegal", "ignore")]
         hit = [n for n in goal if hits[n] > 0]
         bad = [n for n in names if kind[n] == "illegal" and hits[n] > 0]
         n_ex = len(names) - len(goal)
+        n_il = len([n for n in names if kind[n] == "illegal"])
         tot_hit += len(hit)
         tot_all += len(goal)
         tot_ex += n_ex
+        tot_il += n_il
         pct = 100.0 * len(hit) / len(goal) if goal else 100.0
-        print(f"{label} {tag} {cg:<16} bins_hit={len(hit)}/{len(goal)} pct={pct:.1f} (excluded illegal/ignore: {n_ex})")
+        print(f"{label} {tag} {cg:<16} bins_hit={len(hit)}/{len(goal)} pct={pct:.1f} (excluded: illegal {n_il}, ignore {n_ex - n_il})")
         for n in goal:
             if hits[n] == 0 and label == "FCOV-UNION":
                 print(f"   unhit: {n}")
         for n in bad:
             print(f"   ILLEGAL BIN HIT: {n} ({hits[n]})")
     pct = 100.0 * tot_hit / tot_all if tot_all else 100.0
-    print(f"{label} {tag} {'ALL':<16} bins_hit={tot_hit}/{tot_all} pct={pct:.1f} (excluded illegal/ignore: {tot_ex})")
+    print(f"{label} {tag} {'ALL':<16} bins_hit={tot_hit}/{tot_all} pct={pct:.1f} (excluded: illegal {tot_il}, ignore {tot_ex - tot_il})")
 
 
 def main(argv):
