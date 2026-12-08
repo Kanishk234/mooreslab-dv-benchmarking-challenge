@@ -3,12 +3,8 @@ package nic_pkg;
   import uvm_pkg::*;
   `include "uvm_macros.svh"
 
-  // SVA antecedent evidence: every cover property in sva/ calls sva_hit() from its action
-  // block; the base test prints one "SVA-COVER <label> hits=<n>" line per label in
-  // report_phase (hits summed over all bound instances), so each log shows which antecedents
-  // and stall cases occurred. scripts/collect_evidence.sh takes the union over the regression.
-  int unsigned sva_hits[string];
-  function automatic void sva_hit(string k); sva_hits[k]++; endfunction
+  // SVA cover-hit counters live in sva/nic_sva_cov_pkg.sv (UVM-free, so the checkers stay
+  // standalone); the base test prints them as "SVA-COVER <label> hits=<n>" lines.
 
   localparam int S_COUNT = 6;
   localparam int M_COUNT = 3;

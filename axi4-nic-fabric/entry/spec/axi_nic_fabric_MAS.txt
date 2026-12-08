@@ -1,0 +1,377 @@
+axi_nic_fabric_MAS.txt - plain-text rendering of spec/axi_nic_fabric_MAS.pdf (the sample's
+MAS, unchanged), produced with pdftotext -layout so text tools can read the specification.
+The PDF is authoritative; tables and figure captions keep the PDF's layout. Section numbers
+(MAS §x.y) used in testplan.md refer to this document.
+==========================================================================================
+axi_nic_fabric — Micro-Architecture Specification
+
+Synthetic AMBA AXI4 network interconnect · 6 subordinate ports → 3 manager ports · Rev 1.0
+Top module: axi_nic_fabric · single clock/reset · SystemVerilog wrapper over MIT verilog-axi crossbar
+
+1. Introduction & scope
+
+axi_nic_fabric is a configurable, synthesizable AMBA AXI4 interconnect (crossbar fabric). It accepts read and write transactions from six subordinate (slave) ports, where external
+AXI4 initiators connect, and forwards each transaction — based on its address — to one of three manager (master) ports, which drive external AXI4 responders (memories, register
+blocks, or downstream fabrics). Along the way it performs address decoding, per-port data-width conversion, transaction-ID management, per-destination arbitration, and full AXI4
+read/write ordering and response routing.
+
+The block is a vendor-neutral analog of a configurable AMBA network interconnect (e.g. the class of ARM NIC-style crossbars). Its role in a system is purely transport: it moves AXI4
+traffic between initiators and targets and must neither drop, corrupt, nor re-order transactions beyond what AXI4 permits. It does not model the function of any attached block — the
+semantics of the data are irrelevant to the fabric; only correct routing, protocol compliance, and throughput matter.
+
+This document specifies the external interfaces, the address map, the internal micro-architecture, and the behavior a verification environment must confirm.
+
+2. Feature summary
+
+     6 AXI4 subordinate (slave) ports; 3 AXI4 manager (master) ports; full any-to-any connectivity.
+     Mixed subordinate data widths — 512, 512, 128, 256, 256, 512 bits — normalized to a 512-bit internal fabric.
+     40-bit address space (1 TB); three non-overlapping 256 GB manager regions; unmapped accesses return DECERR .
+     AXI4 feature set: INCR (1–256 beats), WRAP (2/4/8/16), and FIXED (1–16) bursts; byte-strobed writes; AxLOCK forwarded (exclusive semantics are owned by the targets — the
+     fabric contains no exclusive monitor); out-of-order completion by ID; independent read/write channels. Outstanding depth is per-port (see §8.3).
+     Per-port transaction-ID management: 4-bit subordinate IDs, 14/18-bit manager IDs.
+     Single synchronous clock domain; synchronous active-high reset.
+     Flat AXI4 signal boundary (no interfaces/structs on the top) so standard UVM AXI agents connect directly.
+
+3. Block diagram
+
+         subordinate ports (external initiators drive these)
+
+   S0 512b ─┐ S1 512b ─┐ S2 128b ─┐ S3 256b ─┐ S4 256b ─┐ S5 512b ─┐
+
+      │                 │            │     │           │              │
+
+      │                 │ [adapter      [adapter       [adapter       │
+
+      │                 │ 128→512]         256→512]    256→512]          │
+
+      │                 │            │     │           │              │
+
+      ▼                 ▼            ▼     ▼           ▼              ▼
+
+   ┌─────────────────────────────────────────────────────────────────┐
+
+   │                    axi_crossbar (S_COUNT=6, M_COUNT=3, 512b)        │
+
+   │ address decode · per-manager arbitration · AXI4 ordering ·          │
+
+   │ response routing · ID prepend (4b → 7b)                             │
+
+   └───────────────┬───────────────────┬───────────────────┬─────────┘
+
+                        │               │                   │
+
+                [ID ext 7→14]           [ID ext 7→18]  [ID ext 7→18]
+
+                        ▼               ▼                   ▼
+
+                        M0 nic_febm     M1 ACELS       M2 nic_dps_slv1
+
+                        512b / ID14     512b / ID18    512b / ID18
+
+         manager ports (external responders connect these)
+
+4. Configuration parameters (as built)
+
+Parameter                               Value             Meaning
+S_COUNT                                 6                 Number of subordinate (slave) ports
+M_COUNT                                 3                 Number of manager (master) ports
+DATA_WIDTH (internal)                   512               Internal fabric data width; manager ports are all this width
+ADDR_WIDTH                              40                Byte address width (1 TB space)
+S_ID_WIDTH                              4                 Subordinate-side AXI ID width
+Internal M_ID width                     7                 = S_ID_WIDTH + ⌈log₂(S_COUNT)⌉ = 4 + 3
+Manager port ID widths                  14 / 18 / 18      Presented widths at M0 / M1 / M2 (zero-extended)
+Max burst length                        256 beats         AxLEN 8-bit (AXI4)
+USER signal widths                      0 (disabled)      No AxUSER/xUSER sideband
+
+5. Top-level interfaces
+
+All ports are flat AXI4 buses. Each port name is a prefix applied to every AXI signal, e.g. subordinate port 0 exposes AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M0_AWID , …_AWADDR , … , …
+_RREADY .
+
+5.1 Subordinate (slave) ports
+
+#  Port prefix                                                              Data                       ID               WSTRB  Primary dir
+                                                                            512                                                Write
+0  AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M0                                        512                        4                64     Write
+                                                                            128                                                Write/Read
+1  AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M1                                        256                        4                64     Write
+                                                                            256                                                Read
+2  AXI_SLAVE_IFS_NIC_FEACE_AXIM                                             512                        4                16     Read
+
+3  AXI_SLAVE_IFS_BEACE_NIC_M_IF_WR                                                                     4                32
+
+4  AXI_SLAVE_IFS_BEACE_NIC_M_IF_RD                                                                     4                32
+
+5  AXI_SLAVE_IFS_BEBM_NIC_AXI4_M0                                                                      4                64
+
+5.2 Manager (master) ports
+
+#        Port prefix                                                                                                                         Data            ID  WSTRB
+                                                                                                                                             512
+0        AXI_MASTER_IFM_NIC_FEBM_AXI4                                                                                                        512             14  64
+                                                                                                                                             512
+1        AXI_MASTER_IFM_NIC_CPUSS_R82_ACELS_TCM_LLRAM                                                                                                        18  64
+
+2        AXI_MASTER_IFM_NIC_DPS_ASLV1                                                                                                                        18  64
+
+5.3 AXI4 signal set (per port)
+
+Each port carries the five standard AXI4 channels. Widths below use D = port data width, I = port ID width. Direction is given relative to the fabric on a subordinate port; on a manager
+port the master/slave roles invert.
+
+Write address (AW) & Read address (AR) channels
+
+Signal (Ax = AW/AR)                                        Width                   Description
+AxID                                                       I                       Transaction ID (write/read)
+AxADDR                                                     40                      Start byte address
+AxLEN                                                      8                       Burst length − 1 (1…256 beats)
+AxSIZE                                                     3                       Bytes per beat (2^AxSIZE); ≤ D/8
+AxBURST                                                    2                       FIXED(0) / INCR(1) / WRAP(2)
+AxLOCK                                                     1                       Normal(0) / Exclusive(1)
+AxCACHE                                                    4                       Memory attributes
+AxPROT                                                     3                       Protection type
+AxQOS                                                      4                       Quality-of-service priority
+AxVALID / AxREADY                                          1/1                     Channel handshake
+
+Write data (W), Write response (B), Read data (R) channels
+
+Signal                                              Width                          Description
+WDATA                                               D                              Write data beat
+WSTRB                                               D/8                            Per-byte write enable
+WLAST                                               1                              Final beat of write burst
+WVALID / WREADY                                     1/1                            Handshake
+BID                                                 I                              Response ID (echoes AWID)
+BRESP                                               2                              OKAY / EXOKAY / SLVERR / DECERR
+BVALID / BREADY                                     1/1                            Handshake
+RID                                                 I                              Read-data ID (echoes ARID)
+RDATA                                               D                              Read data beat
+RRESP                                               2                              OKAY / EXOKAY / SLVERR / DECERR
+RLAST                                               1                              Final beat of read burst
+RVALID / RREADY                                     1/1                            Handshake
+
+5.4 Clock & reset
+
+Signal   Dir          Description
+clk
+rst      in           Single fabric clock; all state advances on the rising edge.
+
+         in           Synchronous, active-high reset. While asserted all VALID outputs are deasserted; the fabric holds no in-flight state.
+
+6. Address map & routing
+
+Routing is purely address-based. On accepting an AWADDR / ARADDR the fabric decodes the target manager from the address windows below and forwards the whole burst there.
+Windows are contiguous, non-overlapping 256 GB regions in the 40-bit space.
+
+Manager               Port prefix                                                  Base                                                      End (incl.)             Size
+M0                    AXI_MASTER_IFM_NIC_FEBM_AXI4                                 0x00_0000_0000                                            0x3F_FFFF_FFFF          256 GB
+M1                    …_CPUSS_R82_ACELS_TCM_LLRAM                                  0x40_0000_0000                                            0x7F_FFFF_FFFF          256 GB
+M2                    AXI_MASTER_IFM_NIC_DPS_ASLV1                                 0x80_0000_0000                                            0xBF_FFFF_FFFF          256 GB
+
+Accesses to 0xC0_0000_0000 … 0xFF_FFFF_FFFF match no window and are completed by the fabric's internal decode-error responder with DECERR on BRESP / RRESP (all beats), so
+an errant access never hangs. Connectivity is full any-to-any: any subordinate port reaches any manager by targeting that manager's window.
+
+7. Reference traffic flows
+
+The fabric is exercised by the following representative source→target flows. Each is a unidirectional or bidirectional stream that a test drives by having the initiator on the source port
+address the target manager's window.
+
+#       Source (subordinate)           Target (manager)                            Dir  Burst pattern
+                                       …NIC_FEBM_AXI4
+1       …FIS_NIC_NVME_DMA_M0           …NIC_FEBM_AXI4                              W    512-byte bursts following a 64-byte transfer
+                                       …ACELS_TCM_LLRAM
+2       …FIS_NIC_NVME_DMA_M1                                                       W    512-byte bursts following a 64-byte transfer
+
+3       …NIC_FEACE_AXIM                                                            W/R  64-byte accesses, interleaved read/write
+
+4       …BEACE_NIC_M_IF_WR             …ACELS_TCM_LLRAM                            W    64-byte writes
+                                       …ACELS_TCM_LLRAM
+5       …BEACE_NIC_M_IF_RD             …NIC_DPS_ASLV1                              R    64-byte reads
+
+6       …BEBM_NIC_AXI4_M0                                                          R    4096-byte bursts following a 64-byte transfer
+
+Note flows 3–5 all target the same manager (M1/ACELS); the fabric arbitrates them and interleaves their responses by ID.
+
+8. AXI4 transaction behavior
+
+8.1 Channels & handshake
+
+Each port implements the five independent AXI4 channels (AW, W, B, AR, R). Every transfer completes on a cycle where VALID and READY are both high. The fabric never waits on
+READY to assert VALID (no combinational VALID→READY dependency), and holds payload stable while VALID is high.
+
+8.2 Bursts
+
+All AXI4 burst types are supported: INCR (incrementing), WRAP (aligned wrapping, power-of-two length), and FIXED. Burst length is AxLEN+1 (1–256 beats); beat size 2^AxSIZE
+bytes must not exceed the port data width. A write burst ends on the beat where WLAST is high; a read burst returns RLAST on its final beat.
+
+8.3 Ordering & outstanding transactions
+
+     Transactions with the same ID to the same manager complete in order.
+     Transactions with different IDs, or to different managers, may complete out of order; responses carry the originating ID so an initiator re-associates them.
+     Read and write channels are independent — a read may pass a write and vice-versa.
+     Outstanding depth (per port): the direct 512-bit ports (0, 1, 5) support multiple outstanding transactions — crossbar defaults are 2 ID threads, up to 16 accepted per
+     subordinate port, and 4 issued per manager. The width-adapted ports (2, 3, 4) are limited to one outstanding write and one outstanding read at a time by the adapter FSM
+     (AW held until BRESP , AR held until RLAST ). Back-pressure is applied by deasserting the relevant READY / VALID when internal buffering is full.
+
+8.4 Response codes
+
+The fabric passes the target's BRESP / RRESP (OKAY/SLVERR/EXOKAY) through unchanged, and substitutes DECERR for unmapped-address accesses (§6).
+
+9. Data-width conversion
+
+The internal crossbar operates at a uniform 512-bit width, so subordinate ports narrower than 512 bits are adapted before the crossbar and after it on the response path:
+
+     Ports 0, 1, 5 (512 b) connect to the crossbar directly.
+     Port 2 (128 b) and ports 3, 4 (256 b) pass through an axi_adapter that up-converts the external narrow interface to the 512-bit internal width.
+
+In every case the adapter places each narrow beat on the correct byte lanes of the 512-bit fabric and steers WSTRB by the low address bits, so data is byte-for-byte correct. Beat
+merging — packing several narrow beats into one wide beat (e.g. four 128-bit beats → one 512-bit beat) — happens only for modifiable bursts ( AxCACHE[1]=1 ) whose AxSIZE
+equals the full narrow-port width. All other bursts — non-modifiable, or sub-full-size ( AxSIZE < port width) — pass through un-merged: the internal side carries the same number of
+beats at the narrow size (still protocol-legal on the 512-bit bus, CONVERT_NARROW_BURST=0 ). Burst length, AxSIZE , and total byte count are preserved end-to-end.
+
+   Constraint: the burst-merging path assumes INCR addressing. On ports 2/3/4, WRAP and FIXED bursts must be issued non-modifiable ( AxCACHE[1]=0 ) so they take the pass-
+   through path; a modifiable full-size WRAP/FIXED burst on an adapted port would be mis-packed (an inherited verilog-axi adapter limitation). Non-modifiable WRAP/FIXED and
+   all INCR traffic are unaffected.
+
+   Verification focus: width conversion is the most error-prone path — confirm byte-for-byte data integrity and correct WSTRB /lane placement for unaligned addresses and partial
+   (sub-512b) bursts on ports 2/3/4.
+
+10. Transaction-ID management
+
+Each subordinate port presents a 4-bit ID. To keep responses routable back to the correct source port, the crossbar prepends ⌈log₂(6)⌉ = 3 index bits, forming a 7-bit internal ID
+whose upper bits identify the originating port. At each manager boundary this 7-bit ID is zero-extended to the port's declared width (14 b on M0, 18 b on M1/M2) on the outbound
+AW/AR. On the inbound B/R, the target echoes the full ID per AXI4; the fabric uses the low 7 bits to route the response back to the originating subordinate port and strips the
+prepended index before returning the original 4-bit ID.
+
+Worked example
+
+   Subordinate port 3 issues AWID = 0x5 (4-bit).
+      crossbar prepends port index 3 (011b) → internal AWID = 011_0101 = 0x35 (7-bit).
+      at manager M1: zero-extend to 18-bit → AWID = 0x00035.
+      target echoes BID = 0x00035.
+      fabric takes low 7 bits (0x35), decodes port index 3 → routes B to port 3,
+      strips index → returns BID = 0x5 to port 3.
+
+   Verification focus: drive the same 4-bit ID from multiple source ports concurrently to the same manager; confirm each response returns to the correct source with the original
+   4-bit ID and correct ordering.
+
+11. Micro-architecture
+
+Internally the design is composed entirely of proven, synthesizable AXI4 building blocks:
+
+      axi_crossbar (with axi_crossbar_wr / axi_crossbar_rd / axi_crossbar_addr ) — the routing core: per-channel address decode, per-manager round-robin arbitration, ID-
+     based response steering, and AXI4 ordering. Configured S_COUNT=6, M_COUNT=3, DATA_WIDTH=512, ADDR_WIDTH=40, ID_WIDTH=4 with the per-manager base addresses of §6.
+      axi_adapter ( _wr / _rd ) — the up-converters on the 128/256-bit ports ( FORWARD_ID=1 so multiple outstanding IDs route correctly).
+      axi_register slices inside the crossbar break timing paths between decode and arbitration.
+     Decode-error responder — the crossbar's built-in path that returns DECERR for unmapped addresses.
+      arbiter / priority_encoder — round-robin arbitration primitives.
+     ID-extension glue (in the top wrapper) — the 7→14/18-bit zero-extend on outputs and low-7-bit slice on responses.
+The axi_nic_fabric top module instantiates the crossbar and the three adapters, wires the six subordinate and three manager port prefixes to the crossbar's concatenated bus
+vectors (port 0 in the least-significant slice), and applies the ID-extension glue at the manager boundary. There is no software-visible register block — the fabric is configured entirely
+at elaboration (parameters and address map).
+
+12. Verification guidance
+
+12.1 Environment
+
+Instantiate a UVM AXI4 initiator agent on each subordinate port and an AXI4 responder/memory agent on each manager port (mapping in §12.4). A scoreboard tracks address,
+data, ID and response for every transaction from source port to target manager. All ports share clk / rst .
+
+12.2 Functional coverage
+
+     Routing: every subordinate → every manager (full 6×3 matrix); each address window boundary (min/max address).
+     Bursts (legal AXI4 only): INCR {1, 2, 16, 256}, WRAP {2, 4, 8, 16}, FIXED {1, 16} × legal AxSIZE per port width. On ports 2/3/4, keep WRAP/FIXED non-modifiable ( AxCACHE[1]=0 )
+     per §9.
+     Width conversion: aligned and unaligned addresses; full and partial strobes on ports 2/3/4.
+     IDs: same/different IDs from one and from multiple ports; max outstanding per port (ports 0/1/5 → up to 16; ports 2/3/4 → 1 write + 1 read).
+     Responses: OKAY, SLVERR (from a target model), and DECERR (unmapped address).
+     Concurrency: all six sources active simultaneously; flows 3–5 contending on manager M1.
+
+12.3 Corner & stress cases
+
+     Back-to-back max-length bursts with zero idle (throughput / performance sequences).
+     Read/write interleaving to the same manager with reordered completion.
+     Back-pressure: responder stalls READY mid-burst; initiator stalls RREADY / BREADY .
+     Reset asserted mid-transaction — confirm clean recovery with no orphaned responses.
+     Unmapped-address access mixed into a legal stream — confirm only that transaction gets DECERR .
+
+12.4 Suggested agent ↔ port mapping
+
+Role       Port prefix                                   Agent
+Initiator  AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M0             axi_slave_ifs_fis_nic_nvme_dma_m0_agent
+Initiator  AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M1             axi_slave_ifs_fis_nic_nvme_dma_m1_agent
+Initiator  AXI_SLAVE_IFS_NIC_FEACE_AXIM                  axi_slave_ifs_nic_feace_axim_agent
+Initiator  AXI_SLAVE_IFS_BEACE_NIC_M_IF_WR               axi_slave_ifs_beace_nic_m_if_wr_agent
+Initiator  AXI_SLAVE_IFS_BEACE_NIC_M_IF_RD               axi_slave_ifs_beace_nic_m_if_rd_agent
+Initiator  AXI_SLAVE_IFS_BEBM_NIC_AXI4_M0                axi_slave_ifs_bebm_nic_axi4_m0_agent
+Responder  AXI_MASTER_IFM_NIC_FEBM_AXI4                  axi_master_ifm_nic_febm_axi4_agent
+Responder  AXI_MASTER_IFM_NIC_CPUSS_R82_ACELS_TCM_LLRAM  axi_master_ifm_nic_cpuss_r82_acels_tcm_llram_agent
+Responder  AXI_MASTER_IFM_NIC_DPS_ASLV1                  axi_master_ifm_nic_dps_aslv1_agent
+
+12.5 Performance testing
+
+For throughput measurement, drive a chosen source port with back-to-back maximum-length bursts (no idle between transactions, honoring only READY back-pressure) addressed
+at the target manager's window, for a fixed number of transactions. The theoretical ceiling of a port is data_width × clock_frequency (e.g. a 512-bit port at 1 GHz ≈ 64 GB/s). Delivered
+throughput is computed from the transaction log: bytes transferred between the first and last completion timestamp. A single active source with all others idle isolates that port's
+achievable throughput; multiple concurrent sources on one manager measure arbitration fairness and aggregate bandwidth.
+
+Full AXI4 protocol reference: specs/supporting_specs/AXI_protocol.pdf . The fabric wraps the MIT-licensed verilog-axi crossbar; internal RTL is vendored under rtl/ .
+
+Appendix A — Complete per-port signal reference (normative)
+
+Every port of axi_nic_fabric carries the full AXI4 signal set below, flattened as <PORT_PREFIX>_<SIGNAL> (e.g. AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M0_AWLEN ). Direction
+is given for a subordinate port (external initiator drives the request side); on the three manager ports every direction is mirrored. WD = the port's data width
+(512/128/256 per §5), WID = the port's ID width (4 on subordinate ports; 14/18/18 on manager ports). Total: 37 signals per port × 9 ports + clk , rst = 335 top-level
+ports.
+
+Write address channel (AW) — 11 signals
+
+Signal   Width  Dir (sub.)                     Function
+AWID     WID    in                             Write transaction ID
+AWADDR   40     in                             Write address (routes the transaction, §6)
+AWLEN    8      in                             Burst length − 1 (INCR 1–256, WRAP 2/4/8/16, FIXED 1–16, §8)
+AWSIZE   3      in                             Bytes per beat = 2AWSIZE
+AWBURST  2      in                             Burst type: FIXED / INCR / WRAP
+AWLOCK   1      in                             AxLOCK forwarded; exclusive semantics owned by targets (§8)
+AWCACHE  4      in                             Memory attributes; bit 1 (modifiable) gates width-conversion packing (§9)
+AWPROT   3      in                             Protection attributes, forwarded unmodified
+AWQOS    4      in                             QoS hint, forwarded unmodified (not used for arbitration)
+AWVALID  1      in                             AW handshake valid
+AWREADY  1      out                            AW handshake ready
+
+Write data channel (W) — 5 signals
+
+Signal          Width                          Dir (sub.)  Function
+WDATA           WD                             in          Write data
+WSTRB           WD/8                           in          Byte strobes
+WLAST           1                              in          Last beat of burst
+WVALID          1                              in          W handshake valid
+WREADY          1                              out         W handshake ready
+
+Write response channel (B) — 4 signals
+
+Signal   Width                     Dir (sub.)  Function
+BID      WID                       out         Response ID (echoes AWID)
+BRESP    2                         out         OKAY / SLVERR / DECERR (DECERR for unmapped, §6)
+BVALID   1                         out         B handshake valid
+BREADY   1                         in          B handshake ready
+
+Read address channel (AR) — 11 signals
+
+Mirror of the AW channel: ARID, ARADDR, ARLEN, ARSIZE, ARBURST, ARLOCK, ARCACHE, ARPROT, ARQOS, ARVALID (in) and ARREADY (out), with identical widths and
+semantics applied to reads.
+
+Read data channel (R) — 6 signals
+
+Signal          Width                          Dir (sub.)  Function
+RID             WID                            out         Read-data ID (echoes ARID)
+RDATA           WD                             out         Read data
+RRESP           2                              out         OKAY / SLVERR / DECERR
+RLAST           1                              out         Last beat of burst
+RVALID          1                              out         R handshake valid
+RREADY          1                              in          R handshake ready
+
+Signals deliberately NOT present
+
+The fabric exposes no AWREGION/ARREGION (region signals unused — routing is purely address-decoded) and no AWUSER/WUSER/BUSER/ARUSER/RUSER (no user sideband).
+A UVM agent config must not expect them. Clock/reset: single clk (rising edge) and synchronous, active-high rst — one domain for all 9 ports (§5.3).
+

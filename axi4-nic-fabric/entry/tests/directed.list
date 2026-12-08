@@ -12,3 +12,4 @@ nic_reset_test    # TS-08
 nic_random_test   # TS-09
 nic_excl_test     # TS-10
 nic_ilv_test      # TS-05b
+nic_out_test      # TS-05c

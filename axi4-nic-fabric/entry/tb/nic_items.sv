@@ -43,6 +43,7 @@ class nic_txn extends uvm_sequence_item;
   bit [2:0]         fwd_size;
   bit [1:0]         fwd_burst;
   bit [7:0]         wb [bit [39:0]];  // bytes written by this write, collected from its W beats (last beat wins)
+  bit [7:0]         wb_all [bit [39:0]][$];  // every value its W beats strobed per byte (FIXED bursts rewrite a byte; reset resync)
   bit [63:0]        obs_strb[$];  // WSTRB of each W beat as accepted at the subordinate port (coverage)
   // timing and concurrency facts gathered by the scoreboard for coverage
   int unsigned      done_cycle;   // B, or the last R beat, at the subordinate port
@@ -54,6 +55,33 @@ class nic_txn extends uvm_sequence_item;
   int               last_r_owner; // scoreboard bookkeeping for ilv_depth
   bit               ooo;          // completed while an older transaction on the same port was outstanding
   int unsigned      n_same_out, n_diff_out, n_active;  // outstanding same-ID / other-ID on the port, busy ports
+  int unsigned      depth;        // same-direction transactions outstanding on the port when this one was accepted
+  int unsigned      opp_out;      // opposite-direction transactions outstanding on the port at acceptance
+  bit               xdir_pass;    // completed while an older opposite-direction transaction on the port was outstanding
+  int unsigned      resp_stall;   // cycles BVALID (largest over the R beats: RVALID) waited for BREADY / RREADY
+  bit [7:0]         mwb [bit [39:0]];  // bytes this write strobed at the manager port (forwarded W beats, last beat wins)
+  int unsigned      mgr_wbeat;    // forwarded W beats seen so far at the manager port
+  bit               mgr_w_early;  // the first forwarded W beat reached the manager port before the forwarded AW
+
+  // ---- constrained-random generation (nic_base_vseq::rand_txn_c: randomize() with { ... }) ----
+  // The sequence sets max_sz / adapted from the port, then constrains direction and the 4 KB page.
+  int               max_sz  = 6;  // log2(port data bytes)
+  bit               adapted = 0;  // width-adapted port 2/3/4 (MAS §9)
+  rand bit          sz_full;      // beat size = port width (3:1 against a narrower beat)
+  rand int unsigned len_cls;      // INCR length class: 0 short 1..4 beats, 1 medium 5..32, 2 max 256, 3 exactly 16
+  constraint c_dir_mix    { burst dist {B_INCR := 6, B_WRAP := 2, B_FIXED := 1}; }                // INCR : WRAP : FIXED = 6:2:1
+  constraint c_size       { size <= max_sz; sz_full dist {1'b1 := 3, 1'b0 := 1}; sz_full -> size == max_sz; }
+  constraint c_len_cls    { len_cls dist {0 := 3, 1 := 3, 2 := 1, 3 := 1}; }                   // 3:3:1:1
+  constraint c_incr_len   { burst == B_INCR -> ((len_cls == 0 && len <= 3) || (len_cls == 1 && len inside {[4:31]}) ||
+                                                (len_cls == 2 && len == 255) || (len_cls == 3 && len == 15)); }
+  constraint c_wrap_len   { burst == B_WRAP -> len inside {1, 3, 7, 15}; }                     // AXI A3.4.1
+  constraint c_fixed_len  { burst == B_FIXED -> len <= 15; }                                    // AXI A3.4.1
+  // Page-offset arithmetic in 16 bits (only addr[11:0] matters; 256 beats x 64 bytes = 16 KB fits),
+  // which keeps the solver problem small.
+  constraint c_wrap_align { burst == B_WRAP -> (16'(addr[5:0]) & ((16'd1 << size) - 16'd1)) == 16'd0; }   // AXI A3.4.1
+  constraint c_4kb        { burst == B_INCR -> ((16'(addr[11:0]) & ~((16'd1 << size) - 16'd1)) + ((16'(len) + 16'd1) << size)) <= 16'd4096; }
+  constraint c_lock       { lock dist {1'b0 := 15, 1'b1 := 1}; }                                // 1 in 16 exclusive
+  constraint c_mod        { (adapted && burst != B_INCR) -> cache[1] == 1'b0; }                // MAS §9: WRAP/FIXED non-modifiable on 2/3/4
 
   `uvm_object_utils(nic_txn)
   function new(string name = "nic_txn"); super.new(name); endfunction

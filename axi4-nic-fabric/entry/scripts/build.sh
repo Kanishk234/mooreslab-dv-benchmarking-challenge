@@ -11,6 +11,7 @@
 #              UVM_HOME  (Accellera uvm-core 2020.3.1 checkout; its src/ is used),
 #              BUILD_ROOT (default: <entry>/build), BUILD_JOBS (verilator -j; default 0 = all cores),
 #              DEFINES   (extra +define+ options; none needed for this DUT)
+# The checkers in sva/ are built with +define+NIC_SVA_UVM: their failures are also UVM_ERRORs.
 set -euo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 RTL_DIR="$(cd "${1:-${RTL_DIR:-$ENTRY/../sample/rtl}}" && pwd)"
@@ -31,7 +32,7 @@ cd "$ENTRY"
 "$VERILATOR" --binary --timing --assert --coverage-user -j "${BUILD_JOBS:-0}" --timescale 1ns/1ps \
   --top-module tb_top -Mdir "$OUT/obj" -o "$OUT/simv" \
   -Wno-fatal -Wno-lint -Wno-style -Wno-SYMRSVDWORD -Wno-CONSTRAINTIGN -Wno-ZERODLY \
-  +define+UVM_NO_DPI $DEFINES +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
+  +define+UVM_NO_DPI +define+NIC_SVA_UVM $DEFINES +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
   "${RTL_FILES[@]}" \
   -f tb/files.f \
   > "$OUT/build.log" 2>&1 || { grep -E '%Error' "$OUT/build.log" | head -40; echo "[build] FAILED (see $OUT/build.log)"; exit 1; }

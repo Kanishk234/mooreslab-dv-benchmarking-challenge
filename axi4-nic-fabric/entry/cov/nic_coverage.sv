@@ -24,8 +24,12 @@ endgroup
 //   size_rel   : log2(port bytes) - AxSIZE (0 = full port width)
 //   pos_4kb    : INCR only (sampled iff INCR). 0 interior, 1 starts on a 4 KB boundary, 2 ends on
 //                the last byte before one, 3 fills the whole 4 KB page
-//   WRAP / FIXED lengths the spec forbids are illegal bins (they would be fabric or stimulus bugs).
-covergroup nic_burst_cg with function sample(int port, bit [1:0] burst, int beats, int size_rel, bit modifiable, int pos_4kb);
+//   WRAP / FIXED lengths the spec forbids are illegal bins (they would be fabric or stimulus bugs),
+//   and so are an INCR burst that crosses a 4 KB boundary and a WRAP burst whose start address is
+//   not AxSIZE-aligned (AXI A3.4.1): sampling one means an illegal request was issued and checked.
+//   MAS §12.2 enumerates INCR {1, 2, 16, 256}: each of these lengths has its own bin.
+covergroup nic_burst_cg with function sample(int port, bit [1:0] burst, int beats, int size_rel, bit modifiable, int pos_4kb,
+                                             bit crosses_4kb, bit wrap_unaligned);
   option.per_instance = 1;
   cp_port  : coverpoint port { bins s[] = {[0:5]}; }
   cp_burst : coverpoint burst { bins fixed = {0}; bins incr = {1}; bins wrap = {2}; illegal_bins reserved = {3}; }
@@ -42,9 +46,15 @@ covergroup nic_burst_cg with function sample(int port, bit [1:0] burst, int beat
                                                          illegal_bins too_long = {[17:256]}; }                             // AXI A3.4.1
   // Lengths per burst type as separate points (a burst x beats cross would carry the AXI-illegal
   // WRAP / FIXED lengths as unhittable cells).
-  cp_incr_beats : coverpoint beats iff (burst == 2'b01) { bins one = {1}; bins two = {2}; bins short_incr = {[3:16]};
-                                                          bins long_incr = {[17:255]}; bins max_len = {256}; }
+  cp_incr_beats : coverpoint beats iff (burst == 2'b01) { bins one = {1}; bins two = {2}; bins short_incr = {[3:15]};
+                                                          bins sixteen = {16}; bins long_incr = {[17:255]}; bins max_len = {256}; }
+  // Intent: legality of the issued burst shape (AXI A3.4.1) - illegal_bins, never goals.
+  cp_4kb_cross  : coverpoint crosses_4kb iff (burst == 2'b01) { bins within_page = {0}; illegal_bins crosses_4kb = {1}; }
+  cp_wrap_align : coverpoint wrap_unaligned iff (burst == 2'b10) { bins aligned = {0}; illegal_bins misaligned = {1}; }
   x_port_burst  : cross cp_port, cp_burst;
+  // Intent: every burst type at every relative size (full / half / quarter / narrower beat) - the
+  // beat-address arithmetic differs per type and size (AXI A3.4.1, MAS §12.2 "legal AxSIZE per port").
+  x_burst_size  : cross cp_burst, cp_size;
   x_port_size   : cross cp_port, cp_size;
   x_port_mod    : cross cp_port, cp_mod;
   x_port_4kb    : cross cp_port, cp_4kb;
@@ -151,8 +161,9 @@ endgroup
 //   ooo       : completed ahead of an older outstanding transaction of the same direction
 //   w_order   : writes only: first W beat after (0), with (1) or before (2) the AW handshake
 //   ilv       : reads only: R beats interleaved with another read (AXI A5.3)
+//   resp_stall: cycles BVALID (largest over the R beats: RVALID) waited for the initiator's READY
 covergroup nic_time_cg with function sample(bit is_write, int latency, int req_stall, int beat_gap, bit ooo, int w_order,
-                                            int ilv, int beats);
+                                            int ilv, int beats, int resp_stall);
   option.per_instance = 1;
   cp_dir     : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_latency : coverpoint latency { bins fast = {[0:4]}; bins short_lat = {[5:16]}; bins mid_lat = {[17:64]};
@@ -169,6 +180,79 @@ covergroup nic_time_cg with function sample(bit is_write, int latency, int req_s
   x_dir_stall   : cross cp_dir, cp_stall;
   x_dir_ooo     : cross cp_dir, cp_ooo;
   x_dir_gap     : cross cp_dir, cp_gap;
+  // Intent: burst length against timing (MAS §12.3 back-pressure and max-length bursts): single,
+  // short and long bursts each accepted at once and held off; multi-beat bursts with back-to-back
+  // and gapped beats.
+  cp_len       : coverpoint beats { bins single = {1}; bins short_len = {[2:16]}; bins long_len = {[17:256]}; }
+  cp_len_multi : coverpoint beats iff (beats > 1) { bins short_len = {[2:16]}; bins long_len = {[17:256]}; }
+  x_len_stall  : cross cp_len, cp_stall;
+  x_len_gap    : cross cp_len_multi, cp_gap;
+  // Intent: the initiator stalling BREADY / RREADY (MAS §12.3): the response held at the port.
+  cp_rsp_stall : coverpoint resp_stall { bins taken_at_once = {0}; bins short_hold = {[1:3]}; bins long_hold = {[4:$]}; }
+  x_dir_rsp_stall : cross cp_dir, cp_rsp_stall;
+endgroup
+
+// COV-WSTRB: WSTRB of every W beat on every subordinate port, per 4-lane chunk of the beat's
+// valid lanes (AXI A3.4.3; MAS §9 up-sizer lane steering on ports 2/3/4, pass-through on 0/1/5).
+// Each chunk is full (all its valid lanes strobed), partial or none; the beat's worst chunk:
+//   0 every chunk full, 1 full and empty chunks only (holes), 2 a partial chunk, 3 no lane strobed
+covergroup nic_wstrb_cg with function sample(int port, int worst, bit has_full, bit has_partial, bit has_none);
+  option.per_instance = 1;
+  cp_port  : coverpoint port { bins s[] = {[0:5]}; }
+  cp_worst : coverpoint worst { bins all_full = {0}; bins with_holes = {1}; bins partial_chunk = {2}; bins all_none = {3}; }
+  cp_full    : coverpoint has_full;
+  cp_partial : coverpoint has_partial;
+  x_port_worst : cross cp_port, cp_worst;        // every strobe class on every port, incl. the direct 512-bit ports
+  x_full_partial : cross cp_full, cp_partial;    // partial chunks with and without full chunks in the same beat
+endgroup
+
+// COV-UPSIZE: what the up-sizer did with each forwarded burst on ports 2/3/4 (MAS §9, AMB-01):
+// passed through with the narrow AxSIZE, or merged into wider beats (modifiable INCR at the port
+// width), seen by comparing the manager-side AW with the request. Both directions.
+covergroup nic_upsize_cg with function sample(int port, bit merged, bit is_write);
+  option.per_instance = 1;
+  cp_port  : coverpoint port { bins p2 = {2}; bins p3 = {3}; bins p4 = {4}; }
+  cp_merge : coverpoint merged { bins passed_through = {0}; bins merged = {1}; }
+  cp_dir   : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
+  x_port_merge : cross cp_port, cp_merge;
+  x_merge_dir  : cross cp_merge, cp_dir;
+endgroup
+
+// COV-MGRW: manager-side write data order (AXI A3.3.1, AMB-07): the first forwarded W beat
+// reached each manager port after (or with) the forwarded AW, or before it.
+covergroup nic_mgr_w_cg with function sample(int mgr, bit w_first);
+  option.per_instance = 1;
+  cp_mgr   : coverpoint mgr { bins m0 = {0}; bins m1 = {1}; bins m2 = {2}; }
+  cp_order : coverpoint w_first { bins aw_first = {0}; bins w_first = {1}; }
+  x_mgr_order : cross cp_mgr, cp_order;
+endgroup
+
+// COV-OUT: outstanding depth and read/write concurrency per port (MAS §8.3, §12.2 "max
+// outstanding per port", §12.3 "read/write interleaving with reordered completion").
+//   depth  : same-direction transactions outstanding on the port when this one was accepted
+//   Direct 512-bit ports 0/1/5: buckets up to the effective limit S_THREADS x M_ISSUE = 8
+//   (AMB-13; the S_ACCEPT = 16 counter limit is not reachable). Width-adapted ports 2/3/4: one
+//   write and one read (MAS §8.3) - depth 1 is the at-limit case (accepted while the previous
+//   response is presented); more is an illegal bin (A_ONE_WR_OUT / A_ONE_RD_OUT also fire).
+//   Encoding of the depth points: reads 0.., writes 100.. (one point per port class).
+//   opp_out: opposite-direction transactions outstanding at acceptance; xdir_pass: completed
+//   while an older opposite-direction transaction of the port was still outstanding.
+covergroup nic_out_cg with function sample(int port, bit is_write, int depth, int opp_out, bit xdir_pass);
+  option.per_instance = 1;
+  cp_depth_direct : coverpoint (is_write ? 100 : 0) + depth iff (port inside {0, 1, 5}) {
+    bins rd_none = {0}; bins rd_one = {1}; bins rd_few = {[2:3]}; bins rd_several = {[4:7]}; bins rd_eff_limit = {[8:16]};
+    bins wr_none = {100}; bins wr_one = {101}; bins wr_few = {[102:103]}; bins wr_several = {[104:107]}; bins wr_eff_limit = {[108:116]};
+    illegal_bins over_accept = {[17:99], [117:$]};          // more than S_ACCEPT = 16 in flight
+  }
+  cp_depth_adapted : coverpoint (is_write ? 100 : 0) + depth iff (port inside {2, 3, 4}) {
+    bins rd_none = {0}; bins rd_at_limit = {1}; bins wr_none = {100}; bins wr_at_limit = {101};
+    illegal_bins over_limit = {[2:99], [102:$]};            // a second outstanding read / write (MAS §8.3)
+  }
+  cp_dir  : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
+  cp_opp  : coverpoint opp_out { bins none = {0}; bins some = {[1:3]}; bins many = {[4:$]}; }
+  cp_xdir : coverpoint xdir_pass { bins in_order = {0}; bins passed_older_other_dir = {1}; }
+  x_dir_opp  : cross cp_dir, cp_opp;                         // reads issued under writes and vice versa
+  x_dir_xdir : cross cp_dir, cp_xdir;                        // a read overtaking a write and a write overtaking a read
 endgroup
 
 class nic_coverage extends uvm_subscriber #(nic_txn);
@@ -183,12 +267,29 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
   nic_resp_cg  resp_cg;
   nic_err_cg   err_cg;
   nic_time_cg  time_cg;
-  int unsigned n_route, n_burst, n_width, n_strb, n_attr, n_resp, n_err, n_time;
+  nic_wstrb_cg  wstrb_cg;
+  nic_upsize_cg upsize_cg;
+  nic_mgr_w_cg  mgrw_cg;
+  nic_out_cg    out_cg;
+  int unsigned n_route, n_burst, n_width, n_strb, n_attr, n_resp, n_err, n_time, n_wstrb, n_upsize, n_mgrw, n_out;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     route_cg = new(); burst_cg = new(); width_cg = new(); strb_cg = new();
     attr_cg = new(); resp_cg = new(); err_cg = new(); time_cg = new();
+    wstrb_cg = new(); upsize_cg = new(); mgrw_cg = new(); out_cg = new();
+  endfunction
+
+  // Per-4-lane-chunk class of one W beat over its valid lanes [lo, lo + cnt) (see nic_wstrb_cg).
+  static function void chunk_class(bit [63:0] s, int lo, int cnt, output int worst, output bit has_full, output bit has_partial, output bit has_none);
+    int nlanes = 0, nset = 0;
+    has_full = 0; has_partial = 0; has_none = 0;
+    for (int c = lo / 4; c <= (lo + cnt - 1) / 4; c++) begin
+      nlanes = 0; nset = 0;
+      for (int k = c * 4; k < c * 4 + 4; k++) if (k >= lo && k < lo + cnt) begin nlanes++; if (s[k]) nset++; end
+      if (nset == nlanes) has_full = 1; else if (nset == 0) has_none = 1; else has_partial = 1;
+    end
+    worst = has_partial ? 2 : (has_full && has_none) ? 1 : has_full ? 0 : 3;
   endfunction
 
   // WSTRB shape over the port's lanes (see nic_strb_cg).
@@ -212,12 +313,26 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
     bit hi = (t.mgr >= 0) ? (last_byte == M_BASE[t.mgr] + WIN_SIZE - 1) : (last_byte == 40'hFF_FFFF_FFFF);
     bit partial = (t.addr % (1 << t.size)) != 0 || t.burst == B_FIXED;
     int pos = 0;
+    bit [39:0] al_start = t.addr & ~((40'd1 << t.size) - 1);           // INCR beats are size-aligned after the first
+    bit x4k = (t.burst == B_INCR) && (al_start >> 12) != ((al_start + bytes - 1) >> 12);
+    bit wunal = (t.burst == B_WRAP) && (t.addr % (1 << t.size)) != 0;
     if (t.burst == B_INCR) begin
       bit s4 = (t.addr[11:0] == 0), e4 = (last_byte[11:0] == 12'hFFF);
       pos = (s4 && e4) ? 3 : s4 ? 1 : e4 ? 2 : 0;
     end
     route_cg.sample(t.port, t.mgr, t.is_write, lo, hi); n_route++;
-    burst_cg.sample(t.port, t.burst, t.len + 1, size_rel, t.cache[1], pos); n_burst++;
+    burst_cg.sample(t.port, t.burst, t.len + 1, size_rel, t.cache[1], pos, x4k, wunal); n_burst++;
+    if (t.is_write) foreach (t.obs_strb[i]) begin
+      bit [39:0] first; int cnt, worst; bit hf, hp, hn;
+      beat_bytes(t.addr, t.len, t.size, t.burst, i, first, cnt);
+      chunk_class(t.obs_strb[i], int'(first % S_BYTES[t.port]), cnt, worst, hf, hp, hn);
+      wstrb_cg.sample(t.port, worst, hf, hp, hn); n_wstrb++;
+    end
+    if (S_BYTES[t.port] != M_BYTES && t.mgr >= 0 && t.fwd_seen) begin
+      upsize_cg.sample(t.port, t.fwd_len != t.len || t.fwd_size != t.size, t.is_write); n_upsize++;
+    end
+    if (t.is_write && t.mgr >= 0 && t.fwd_seen) begin mgrw_cg.sample(t.mgr, t.mgr_w_early); n_mgrw++; end
+    out_cg.sample(t.port, t.is_write, t.depth, t.opp_out, t.xdir_pass); n_out++;
     if (S_BYTES[t.port] != M_BYTES) begin
       width_cg.sample(t.port, (t.addr % S_BYTES[t.port]) != 0, partial, t.cache[1], size_rel, t.burst); n_width++;
       if (t.is_write) foreach (t.obs_strb[i]) begin
@@ -228,7 +343,7 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
     resp_cg.sample(t.port, t.is_write, t.obs_resp, t.n_same_out, t.n_diff_out, t.n_active); n_resp++;
     err_cg.sample(t.mgr < 0, t.obs_resp, t.mixed_resp, t.is_write, t.len + 1, t.port); n_err++;
     time_cg.sample(t.is_write, t.done_cycle - t.accept_cycle, t.req_stall, t.max_beat_gap, t.ooo, t.w_order,
-                   t.ilv_depth, t.len + 1); n_time++;
+                   t.ilv_depth, t.len + 1, t.resp_stall); n_time++;
   endfunction
 
   function void line(string name, int unsigned n, real pct);
@@ -242,6 +357,8 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
       "attr":  return attr_cg.get_inst_coverage();   "resp":  return resp_cg.get_inst_coverage();
       "err":   return err_cg.get_inst_coverage();    "time":  return time_cg.get_inst_coverage();
       "reset": return sb.rst_cg.get_inst_coverage();
+      "wstrb": return wstrb_cg.get_inst_coverage();  "upsize": return upsize_cg.get_inst_coverage();
+      "mgrw":  return mgrw_cg.get_inst_coverage();   "out":   return out_cg.get_inst_coverage();
       default: begin `uvm_error("CHK-COV-GOAL", $sformatf("unknown covergroup '%s'", g)) return 0; end
     endcase
   endfunction
@@ -265,5 +382,9 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
     line("err",   n_err,   err_cg.get_inst_coverage());
     line("time",  n_time,  time_cg.get_inst_coverage());
     line("reset", sb.n_rst, sb.rst_cg.get_inst_coverage());
+    line("wstrb", n_wstrb, wstrb_cg.get_inst_coverage());
+    line("upsize", n_upsize, upsize_cg.get_inst_coverage());
+    line("mgrw",  n_mgrw,  mgrw_cg.get_inst_coverage());
+    line("out",   n_out,   out_cg.get_inst_coverage());
   endfunction
 endclass

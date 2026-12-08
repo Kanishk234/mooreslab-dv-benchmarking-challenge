@@ -26,6 +26,9 @@ package nic_test_pkg;
       super.build_phase(phase);
       cfg = nic_env_cfg::type_id::create("cfg");
       configure(cfg);
+      // +NIC_R_ILV_SAME_PORT: targets interleave a part-way R burst only with bursts to the same
+      // subordinate port, which steps around BUG-010 (read-path deadlock) on the shipped RTL.
+      if ($test$plusargs("NIC_R_ILV_SAME_PORT")) cfg.m_r_ilv_xport = 0;
       uvm_report_server::get_server().set_max_quit_count(200);   // stop a broken run early, keep logs small
       uvm_config_db#(nic_env_cfg)::set(this, "*", "cfg", cfg);
       env = nic_env::type_id::create("env", this);
@@ -35,8 +38,9 @@ package nic_test_pkg;
       nic_base_vseq seq = make_seq();
       phase.raise_objection(this);
       seq.env = env;
-      `uvm_info("TEST", $sformatf("running %s (bready=%0d%% rready=%0d%% m_ready=%0d%% m_lat<=%0d reorder=%0b r_interleave=%0b w_early=%0d%%)",
-                seq.get_type_name(), cfg.bready_pct, cfg.rready_pct, cfg.m_ready_pct, cfg.m_lat_max, cfg.m_reorder, cfg.m_r_ilv, cfg.w_early_pct), UVM_NONE)
+      `uvm_info("TEST", $sformatf("running %s (bready=%0d%% rready=%0d%% m_ready=%0d%% m_lat<=%0d reorder=%0b r_interleave=%0b w_early=%0d%% ready_after_valid=%0b)",
+                seq.get_type_name(), cfg.bready_pct, cfg.rready_pct, cfg.m_ready_pct, cfg.m_lat_max, cfg.m_reorder, cfg.m_r_ilv, cfg.w_early_pct,
+                cfg.rdy_after_valid), UVM_NONE)
       repeat (5) @(posedge env.ctl.clk);
       #1 env.ctl.rst = 0;                                  // release power-on reset (synchronous)
       repeat (2) @(posedge env.ctl.clk);
@@ -50,7 +54,7 @@ package nic_test_pkg;
       uvm_report_server rs = uvm_report_server::get_server();
       int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
       failed = (n_err != 0);
-      foreach (nic_pkg::sva_hits[k]) `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", k, nic_pkg::sva_hits[k]), UVM_NONE)
+      foreach (nic_sva_cov_pkg::sva_hits[k]) `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", k, nic_sva_cov_pkg::sva_hits[k]), UVM_NONE)
       `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d)", get_type_name(),
                 failed ? "TEST FAILED" : "TEST PASSED", n_err), UVM_NONE)
     endfunction
@@ -80,16 +84,19 @@ package nic_test_pkg;
   `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 96; c.min_rd = 64; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0; c.cov_goal["resp"] = 30;)
   `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 96; c.min_rd = 64; c.bready_pct = 30; c.rready_pct = 30;
-                                              c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.cov_goal["time"] = 40;)
+                                              c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.rdy_after_valid = 1; c.cov_goal["time"] = 40;)
   `NIC_TEST(nic_arb_test,    nic_arb_vseq,    c.min_wr = 100; c.min_rd = 100; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0;)
   `NIC_TEST(nic_reset_test,  nic_reset_vseq,  c.min_wr = 10; c.min_rd = 10; c.cov_goal["reset"] = 40;)
-  `NIC_TEST(nic_random_test, nic_random_vseq, c.min_wr = 20; c.min_rd = 20; c.bready_pct = $urandom_range(30, 100);
+  `NIC_TEST(nic_random_test, nic_random_vseq, c.min_wr = 50; c.min_rd = 50; c.min_bytes = 2000; c.bready_pct = $urandom_range(30, 100);
                                               c.rready_pct = $urandom_range(30, 100); c.m_ready_pct = $urandom_range(30, 100);
                                               c.m_lat_max = $urandom_range(0, 12); c.m_reorder = $urandom_range(0, 1);
-                                              c.m_r_ilv = $urandom_range(0, 1); c.w_early_pct = $urandom_range(0, 1) ? 50 : 0;)
+                                              c.m_r_ilv = $urandom_range(0, 1); c.w_early_pct = $urandom_range(0, 1) ? 50 : 0;
+                                              c.rdy_after_valid = ($urandom_range(0, 2) == 0);)
   `NIC_TEST(nic_excl_test,   nic_excl_vseq,   c.min_wr = 100; c.min_rd = 100; c.min_exokay = 30; c.min_xfail = 30;
                                               c.min_slverr = 10; c.min_decerr = 10; c.cov_goal["attr"] = 50;)
   `NIC_TEST(nic_ilv_test,    nic_ilv_vseq,    c.min_rd = 400; c.min_ilv = 20; c.m_r_ilv = 1; c.m_reorder = 1; c.m_lat_max = 2;
                                               c.m_gap_max = 0; c.rready_pct = 90; c.cov_goal["time"] = 30;)
+  `NIC_TEST(nic_out_test,    nic_out_vseq,    c.min_wr = 70; c.min_rd = 70; c.m_lat_max = 40; c.m_ready_pct = 100; c.m_reorder = 1;
+                                              c.bready_pct = 10; c.rready_pct = 10; c.cov_goal["out"] = 80;)
 endpackage

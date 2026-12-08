@@ -17,6 +17,11 @@ class nic_env_cfg extends uvm_object;
   int unsigned m_gap_max   = 1;    // idle cycles between R beats (0..m_gap_max)
   bit          m_reorder   = 1;    // responders may answer different IDs out of order
   bit          m_r_ilv     = 0;    // responders interleave R beats of different IDs (AXI A5.3)
+  bit          m_r_ilv_xport = 1;  // ... also across bursts to different subordinate ports (AXI A5.3; BUG-010). 0 (+NIC_R_ILV_SAME_PORT):
+                                   // a part-way burst interleaves only with bursts to the same port, so the rest of the
+                                   // environment can run on the shipped RTL past BUG-010
+  // both sides
+  bit          rdy_after_valid = 0; // every agent-driven READY waits until its VALID has been seen (MAS §8.1)
   // initiator side
   int unsigned w_early_pct = 0;    // % of writes whose W beats may lead AWVALID (AMB-07)
   // non-vacuity floors (CHK-NONVACUOUS)

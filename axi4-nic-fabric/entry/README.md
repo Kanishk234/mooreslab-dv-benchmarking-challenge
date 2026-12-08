@@ -2,34 +2,38 @@
 
 A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4-nic-fabric" sample, a 6-subordinate × 3-manager AXI4 interconnect (axi_nic_fabric MAS Rev 1.0). It contains:
 - six AXI4 initiator agents, one per subordinate port, sized to each port's data width;
-- three reactive AXI4 target agents on a shared memory model, with random back-pressure, latency, reordering across IDs, R-beat interleaving across IDs, an exclusive-access monitor (EXOKAY), and SLVERR / per-beat SLVERR / target-DECERR regions;
-- a scoreboard written from the address map, the ID rules and AXI A3.4. It checks routing, ID extension, attribute forwarding, byte-exact write and read data on every port (including the up-sized ports 2/3/4), responses, ordering and drain;
-- per-port SVA (handshake, X, reset, per-ID response eligibility, RLAST/WLAST framing, burst legality, window, liveness, covers on every channel), Tier-2 checkers bound into the crossbar (round-robin arbiter bound, accept-counter underflow/overflow), nine covergroups and 12 tests.
+- three reactive AXI4 target agents on a shared memory model, with random back-pressure, latency, reordering across IDs (or strictly in order), R-beat interleaving across IDs, an exclusive-access monitor (EXOKAY), and SLVERR / per-beat SLVERR / target-DECERR regions;
+- a READY-after-VALID mode on every agent-driven READY (MAS §8.1: the fabric must not wait for READY before VALID);
+- a scoreboard written from the address map, the ID rules and AXI A3.4. It checks routing, ID extension, attribute forwarding, byte-exact write and read data on every port (including the up-sized ports 2/3/4), the W data forwarded to the manager for every write whatever its response, responses, ordering, reset recovery and drain;
+- per-port SVA (handshake, X, reset, per-ID response eligibility, per-ID exclusive credits, RLAST/WLAST framing, WSTRB byte lanes, burst legality, window, the one-outstanding limit of ports 2/3/4, liveness on both sides, covers on every channel), Tier-2 checkers bound into the crossbar (round-robin order and bound, accept and ID-thread counters, live reset checks), thirteen covergroups and 14 tests. The checkers need no UVM (`$error` plus the UVM-free `nic_sva_cov_pkg`); the bench adds UVM reporting with `+define+NIC_SVA_UVM`.
 
-Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds nine confirmed RTL bug reports (BUG-001..009), one per defect, and `dut_bugs/fixed_rtl/`, a copy of the shipped RTL with only those nine fixes applied (each marked `[FIX BUG-00n]`). The fixed copy serves as the reference that shows the environment passes on correct RTL.
+Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds ten confirmed RTL bug reports (BUG-001..010), one per defect, and `dut_bugs/fixed_rtl/`, a copy of the shipped RTL with only those ten fixes applied (each marked `[FIX BUG-00n]`). The fixed copy serves as the reference that shows the environment passes on correct RTL.
 
 ## Contents
 
 | Path | What it is |
 |---|---|
-| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`axi_nic_fabric_MAS.pdf`, `axi_nic_fabric_RM.md`, `axi_nic_fabric_registers.xml`); every MAS § reference in this entry points here |
+| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`axi_nic_fabric_MAS.pdf`, `axi_nic_fabric_RM.md`, `axi_nic_fabric_registers.xml`), plus `axi_nic_fabric_MAS.txt`, a plain-text rendering of the PDF (pdftotext -layout) for text tools; every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), traceability, coverage, failure-mode table |
+| `testplan_trace.json`, `scripts/gen_trace.py` | Machine-readable feature model generated from `testplan.md`: one record per requirement (feature id, statement, spec reference, tests, checks, coverage) and per test; `scripts/check_docs.sh` fails if it is stale |
 | `tb/nic_axi_if.sv` | One AXI4 interface at the maximum widths (512-bit data, 18-bit ID); unused upper bits are tied off in `tb_top` |
 | `tb/nic_ctl_if.sv` | Clock, synchronous active-high reset, cycle counter |
-| `tb/nic_items.sv` | Transaction item (with per-beat data/strobes and scoreboard bookkeeping) and per-handshake observation item |
+| `tb/nic_items.sv` | Transaction item (constraint blocks `c_*` for `randomize() with`, per-beat data/strobes, scoreboard bookkeeping) and per-handshake observation item |
 | `tb/nic_agents.sv` | Initiator driver (independent AW/W/AR threads, reset-aware delays and gaps, W may lead AW, random BREADY/RREADY), target responder (memory, latency, reorder, R interleave, exclusive monitor, error regions), monitor (with stall counts), agents |
 | `tb/nic_scoreboard.sv` | Outstanding-transaction tracking per port, manager-side matching, reference memory, all CHK-* checks |
 | `tb/nic_pkg.sv` | Configuration constants, address decode `route()`, AXI beat address function `beat_bytes()` |
 | `tb/nic_env.sv`, `nic_env_cfg.sv`, `tb_top.sv`, `files.f` | Environment, configuration (back-pressure, latency, test floors), top, filelist |
 | `tb/gen_dut_conn.sh`, `tb/nic_dut_conn.svh` | Generator and generated port map from the 9 interfaces to the DUT's flat ports |
-| `sva/nic_port_sva.sv` | Per-port AXI4 assertions and covers (instantiated for every port in `tb_top`) |
-| `sva/nic_xbar_sva.sv` | Tier-2 checkers bound by module name into every `arbiter` and `axi_crossbar_addr` |
-| `cov/nic_coverage.sv` | Route / burst / width / strobe / attribute / response / error / timing covergroups (reset group in `nic_scoreboard.sv`); one `FCOV` line per group in each log |
-| `tests/nic_seq_lib.sv`, `tests/nic_tests.sv` | Virtual sequences and tests (TS-01..TS-10, TS-05b) |
+| `sva/nic_port_sva.sv` | Per-port AXI4 assertions and covers (parameter `ONE_OUT` on ports 2/3/4) |
+| `sva/nic_sva_bind.sv` | Generated by `tb/gen_dut_conn.sh`: `nic_port_sva_attach` (flat port signals to a `nic_axi_if`) and nine `bind axi_nic_fabric_top` statements, one per port, so the Tier-1 checkers attach to the DUT itself, with no testbench and no UVM. The bench uses this bind; `+define+NIC_SVA_INST` (without the bind file) puts them on the TB interfaces instead |
+| `sva/nic_sva_defs.svh`, `sva/nic_sva_cov_pkg.sv` | Failure action (`$error`, plus a UVM error with `+define+NIC_SVA_UVM`) and the UVM-free cover-hit counters |
+| `sva/nic_xbar_sva.sv` | Tier-2 checkers bound by module name into every `arbiter` and `axi_crossbar_addr` (incl. its ID-thread counters) |
+| `cov/nic_coverage.sv` | Route / burst / width / strobe / attribute / response / error / timing / per-chunk WSTRB / up-sizer merge / manager-side W order / outstanding-depth covergroups (reset group in `nic_scoreboard.sv`); one `FCOV` line per group in each log |
+| `tests/nic_seq_lib.sv`, `tests/nic_tests.sv` | Virtual sequences and tests (TS-01..TS-10, TS-05b, TS-05c) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `scripts/build.sh`, `run.sh`, `regress.sh` | Build, single test, regression |
 | `dut_bugs/BUG-00*.md` | Bug reports: spec reference, RTL location, reproduction command, expected vs actual |
-| `dut_bugs/fixed_rtl/` | Shipped RTL plus the nine fixes (BUG-001..009); `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` |
+| `dut_bugs/fixed_rtl/` | Shipped RTL plus the ten fixes (BUG-001..010); `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` |
 
 ## Simulator and setup
 
@@ -70,10 +74,10 @@ Regression = the 13 directed tests in `tests/directed.list` at seed 1 plus `nic_
 
 | RTL | Command | Result |
 |---|---|---|
-| `dut_bugs/fixed_rtl` (shipped + BUG-001..009 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **25 / 25 pass** |
+| `dut_bugs/fixed_rtl` (shipped + BUG-001..010 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **25 / 25 pass** |
 | `../sample/rtl` (shipped) | `bash scripts/regress.sh ../sample/rtl baseline` | **12 / 25 pass, 13 fail** (route, burst, err, stress, bp, reset, excl, ilv, random ×5) |
 
-On the shipped RTL, every failure maps to one of the nine confirmed bugs. The smoke, width, ID and arbitration tests pass on both. `A_R_AFTER_AR` never fires on either RTL.
+On the shipped RTL, every failure maps to one of the ten confirmed bugs. The smoke, width, ID and arbitration tests pass on both. `A_R_AFTER_AR` never fires on either RTL.
 
 | Bug | Summary | First failing tests (seed 1) | First check to fire |
 |---|---|---|---|
@@ -86,6 +90,7 @@ On the shipped RTL, every failure maps to one of the nine confirmed bugs. The sm
 | [BUG-007](dut_bugs/BUG-007_write_adapter_wrap_not_wrapped.md) | Write up-sizer does not wrap a WRAP burst's lane address at the window boundary (isolated: mutant M10) | `nic_burst_test`, `nic_reset_test`, `nic_random_test` | CHK-M-WSTRB |
 | [BUG-008](dut_bugs/BUG-008_read_adapter_wrap_not_wrapped.md) | Read up-sizer does not wrap a WRAP burst's lane address at the window boundary (isolated: mutant M12) | `nic_burst_test` | CHK-RDATA |
 | [BUG-009](dut_bugs/BUG-009_decerr_overtakes_same_id_transaction.md) | Fabric DECERR response overtakes an older same-ID transaction still owed by a target | `nic_err_test` | CHK-DECERR-ORDER |
+| [BUG-010](dut_bugs/BUG-010_r_arbiter_holds_grant_cross_port_deadlock.md) | Read crossbar holds a target's R grant until RLAST, so targets interleaving beats across subordinate ports deadlock it (isolated: mutant M18) | `nic_ilv_test`, `nic_random_test` (seeds with `m_r_ilv`) | A_MR_LIVE, A_R_LIVE, then SEQ-TIMEOUT / CHK-DRAIN |
 
 ### Functional coverage (bin-level union)
 
@@ -120,6 +125,6 @@ Build: about 5 minutes and 4.9 GB peak with `BUILD_JOBS=1`. Each test runs in 10
 - **Merged bursts on ports 2/3/4** (AMB-01): only address, burst type and sideband are compared at the manager for modifiable full-width INCR bursts. Data is checked byte-exact end to end.
 - **Exclusive access** (AMB-03): the scoreboard checks pass-through of the target's EXOKAY/OKAY and the memory effect; it does not re-model reservations.
 - **Arbitration order** is not predicted cycle by cycle. The round-robin bound, one-hot grant and grant hold are checked by `nic_arb_sva` on every arbiter instance.
-- **Thread counters** of `axi_crossbar_addr` are not bound (only the per-port accept counter).
-- **X/Z checks:** Verilator is 2-state.
+- **S_ACCEPT = 16** is not reachable in this configuration (AMB-13: 2 ID threads × 4 issued per manager = 8); TS-05c reaches the effective limit of 8, and C_XB_CNT_FULL is reported as a waived cover.
+- **X/Z checks:** Verilator is 2-state, so the X assertions (WDATA on strobed bytes included) only bite on a 4-state simulator.
 - **Cross-bin exclusions:** Verilator 5.049 records `binsof`-selected illegal/ignore cross cells as ordinary bins, so the per-run percentages include them. `cov/fcov_exclusions.txt` lists those cells with the reason, and `scripts/fcov_union.py` removes them from the goal set when it merges every run's bins (the shipped `fcov_union.txt` evidence).

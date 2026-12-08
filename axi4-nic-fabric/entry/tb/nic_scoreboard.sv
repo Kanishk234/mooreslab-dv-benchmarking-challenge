@@ -21,6 +21,11 @@
 //   CHK-B-EARLY      B accepted while its write was still collecting W beats (AXI A3.3.1)
 //   CHK-RLAST        RLAST not on the last beat of the burst, as seen at the subordinate port
 //   CHK-WDATA        after a successful B (OKAY / EXOKAY), target memory differs from the written bytes (§9)
+//   CHK-WDATA-FWD    for every forwarded write, whatever its response (OKAY, EXOKAY, refused exclusive,
+//                    SLVERR, target DECERR): the bytes strobed in the W beats at the manager port differ
+//                    from the bytes strobed at the subordinate port (missing, extra or changed; §9, AXI A3.4.3)
+//   CHK-RST-RESYNC   at reset, a byte a flushed write could touch holds a value that is neither its
+//                    value before the write(s) nor a byte one of the flushed writes strobed (MAS §5.4)
 //   CHK-WSTRB-KEEP   a byte of the burst whose WSTRB was low on every beat was changed (§9, AXI A3.4.3)
 //   CHK-NOWRITE      an erroring write (SLVERR / DECERR) or a refused exclusive write changed target memory
 //   CHK-RDATA        read data differs from the reference memory (bytes with an overlapping
@@ -35,13 +40,19 @@
 
 // COV-RST: what was in flight when reset hit (MAS §5.4), sampled at each reset edge that
 // interrupts traffic or follows it. Counts are over all six subordinate ports.
-covergroup nic_reset_cg with function sample(int wr_out, int rd_out, bit w_mid_burst, bit err_in_flight, bit idle_since);
+// Intent per point: cp_wr / cp_rd how much was in flight (MAS §12.3 "reset mid-transaction"),
+// cp_wmid / cp_rmid whether reset cut a W or an R burst between beats, cp_err whether an error
+// response was owed; x_wmid_err / x_rmid_err a cut burst together with a pending error response.
+covergroup nic_reset_cg with function sample(int wr_out, int rd_out, bit w_mid_burst, bit r_mid_burst, bit err_in_flight);
   option.per_instance = 1;
   cp_wr   : coverpoint wr_out { bins none = {0}; bins few = {[1:3]}; bins many = {[4:$]}; }
   cp_rd   : coverpoint rd_out { bins none = {0}; bins few = {[1:3]}; bins many = {[4:$]}; }
   cp_wmid : coverpoint w_mid_burst { bins between_bursts = {0}; bins mid_w_burst = {1}; }
+  cp_rmid : coverpoint r_mid_burst { bins between_bursts = {0}; bins mid_r_burst = {1}; }
   cp_err  : coverpoint err_in_flight { bins no_err = {0}; bins err_pending = {1}; }
-  x_wr_rd : cross cp_wr, cp_rd;
+  x_wr_rd    : cross cp_wr, cp_rd;
+  x_wmid_err : cross cp_wmid, cp_err;
+  x_rmid_err : cross cp_rmid, cp_err;
 endgroup
 
 class nic_scoreboard extends uvm_component;
@@ -85,6 +96,9 @@ class nic_scoreboard extends uvm_component;
   nic_beat_evt  cyc_q[$];               // events sampled at the current posedge, not yet processed
   bit           trace;                   // +SB_TRACE: log every event as it is processed (debug aid)
   nic_beat_evt  parked[$];              // manager-side AW/AR seen before the subordinate handshake (AMB-09)
+  nic_txn       mgr_wq[M_COUNT][$];     // forwarded writes per manager port, in forwarded-AW order (W data owner)
+  nic_beat_evt  mgr_wearly[M_COUNT][$]; // manager-side W beats seen before their forwarded AW
+  int unsigned  n_fwd_bytes, n_rst_bytes;
   // Cycles a parked request may wait for its subordinate handshake. The fabric accepts an AW only
   // after the previous write burst on that port has finished its W beats, which under random
   // back-pressure on a 256-beat burst can take well over 1000 cycles (AMB-09). Anything still
@@ -180,27 +194,50 @@ class nic_scoreboard extends uvm_component;
   function void on_reset();
     int unsigned n_rs = 0;
     if (!in_rst) begin
-      int nw = 0, nr = 0; bit wmid = 0, errp = 0;
+      int nw = 0, nr = 0; bit wmid = 0, rmid = 0, errp = 0;
       for (int p = 0; p < S_COUNT; p++) begin
         nw += wr_out[p].size(); nr += rd_out[p].size();
         if (w_beat[p] != 0) wmid = 1;
+        foreach (rd_out[p][i]) if (rd_out[p][i].beats_done != 0) rmid = 1;
         foreach (wr_out[p][i]) if (wr_out[p][i].exp_resp != 0) errp = 1;
         foreach (rd_out[p][i]) if (rd_out[p][i].mgr < 0 || slverr_addr(rd_out[p][i].addr)) errp = 1;
       end
-      rst_cg.sample(nw, nr, wmid, errp, 0); n_rst++;
+      rst_cg.sample(nw, nr, wmid, rmid, errp); n_rst++;
       in_rst = 1;
     end
-    for (int p = 0; p < S_COUNT; p++) begin
-      foreach (wr_out[p][i]) begin
+    // Legal values of every byte a flushed write could touch: its value before the flushed writes
+    // (reference, or the overlap set if it was already ambiguous) and every byte a flushed write
+    // strobed at the subordinate port, on any of its beats. The target may hold any of them (the
+    // write may or may not have reached it, wholly or in part), never anything else.
+    begin
+      bit [7:0] legal [bit [39:0]][$];
+      int bad = 0;
+      for (int p = 0; p < S_COUNT; p++) foreach (wr_out[p][i]) begin
         bit [39:0] q[$];
         burst_span(wr_out[p][i], q);
         foreach (q[k]) begin
+          if (!legal.exists(q[k])) begin
+            legal[q[k]].push_back(ref_rd(q[k]));
+            if (amb_vals.exists(q[k])) foreach (amb_vals[q[k]][j]) legal[q[k]].push_back(amb_vals[q[k]][j]);
+          end
+          // every beat's value: a FIXED burst cut by reset may leave an earlier beat's byte behind
+          if (wr_out[p][i].wb_all.exists(q[k])) foreach (wr_out[p][i].wb_all[q[k]][j]) legal[q[k]].push_back(wr_out[p][i].wb_all[q[k]][j]);
           if (pend.exists(q[k]) && pend[q[k]]) pend[q[k]]--;
-          refm[q[k]] = mem.rd(q[k]); amb.delete(q[k]); amb_vals.delete(q[k]); n_rs++;
         end
       end
+      foreach (legal[a]) begin
+        bit [7:0] v = mem.rd(a); bit ok = 0;
+        foreach (legal[a][j]) if (legal[a][j] == v) ok = 1;
+        if (!ok) begin
+          if (bad++ < 4) err("CHK-RST-RESYNC", $sformatf("reset: byte %010h of a flushed write holds %02h, legal values %p", a, v, legal[a]));
+        end else n_rst_bytes++;
+        refm[a] = v; amb.delete(a); amb_vals.delete(a); n_rs++;
+      end
+    end
+    for (int p = 0; p < S_COUNT; p++) begin
       wr_out[p].delete(); rd_out[p].delete(); w_pend[p].delete(); w_beat[p] = 0; w_early[p].delete(); last_r[p] = null;
     end
+    for (int m = 0; m < M_COUNT; m++) begin mgr_wq[m].delete(); mgr_wearly[m].delete(); end
     foreach (parked[i]) park_pend(parked[i], -1);
     parked.delete();
     if (trace) `uvm_info("SB-TRACE", $sformatf("reset: reference resynchronised over %0d bytes of flushed writes", n_rs), UVM_NONE)
@@ -221,6 +258,8 @@ class nic_scoreboard extends uvm_component;
     t.n_same_out = 0; t.n_diff_out = 0; t.n_active = 0;
     foreach (wr_out[e.port][i]) if (wr_out[e.port][i].id == e.id[3:0]) t.n_same_out++; else t.n_diff_out++;
     foreach (rd_out[e.port][i]) if (rd_out[e.port][i].id == e.id[3:0]) t.n_same_out++; else t.n_diff_out++;
+    t.depth   = is_write ? wr_out[e.port].size() : rd_out[e.port].size();
+    t.opp_out = is_write ? rd_out[e.port].size() : wr_out[e.port].size();
     for (int q = 0; q < S_COUNT; q++) if (outstanding(q) || q == e.port) t.n_active++;
     return t;
   endfunction
@@ -271,6 +310,8 @@ class nic_scoreboard extends uvm_component;
         foreach (w_pend[p][i]) if (w_pend[p][i] == t)
           err("CHK-B-EARLY", $sformatf("%s: B accepted before the last W beat of %s (AXI A3.3.1)", e.convert2string(), t.convert2string()));
         t.ooo = (idx != 0);
+        t.resp_stall = e.stall;
+        foreach (rd_out[p][i]) if (rd_out[p][i].accept_cycle < t.accept_cycle) t.xdir_pass = 1;   // a write passed an older read
         wr_out[p].delete(idx);
         finish_write(t, e);
       end
@@ -322,9 +363,11 @@ class nic_scoreboard extends uvm_component;
           t.ilv_depth++; last_r[p].ilv_depth++;
         end
         last_r[p] = t;
+        if (e.stall > t.resp_stall) t.resp_stall = e.stall;
         read_beat(t, e);
         if (t.beats_done > t.len) begin
           t.ooo = (idx != 0);
+          foreach (wr_out[p][i]) if (wr_out[p][i].accept_cycle < t.accept_cycle) t.xdir_pass = 1;   // a read passed an older write
           t.done_cycle = e.cycle;
           rd_out[p].delete(idx);
           n_rd++;
@@ -349,6 +392,21 @@ class nic_scoreboard extends uvm_component;
     bit [39:0] q[$];
     bit ok_wr;
     t.obs_resp = e.resp; t.done_cycle = e.cycle;
+    // Forwarded data, independent of the response: what the manager port carried must be exactly
+    // what the subordinate port wrote (so the data of a SLVERR / target-DECERR / refused exclusive
+    // write, which never reaches memory, is still checked).
+    if (t.fwd_seen) begin
+      int bad = 0;
+      foreach (t.wb[a]) begin
+        if (!t.mwb.exists(a) || t.mwb[a] !== t.wb[a]) begin
+          if (bad++ < 4) err("CHK-WDATA-FWD", $sformatf("%s (resp %0d): byte %010h written %02h at S%0d, forwarded %s at M%0d", t.convert2string(), e.resp, a,
+                             t.wb[a], t.port, t.mwb.exists(a) ? $sformatf("%02h", t.mwb[a]) : "not strobed", t.mgr));
+        end else n_fwd_bytes++;
+      end
+      foreach (t.mwb[a]) if (!t.wb.exists(a))
+        if (bad++ < 4) err("CHK-WDATA-FWD", $sformatf("%s (resp %0d): byte %010h strobed at M%0d (%02h) but not written at S%0d", t.convert2string(), e.resp, a,
+                           t.mgr, t.mwb[a], t.port));
+    end
     // EXOKAY is passed through from the target, and only for an exclusive write (AXI A7.2).
     if (t.lock && t.mgr >= 0 && t.exp_resp == 2'b00 && t.responded && t.tgt_bresp == 2'b01) t.exp_resp = 2'b01;
     if (e.resp == 2'b01 && !t.lock)
@@ -403,6 +461,7 @@ class nic_scoreboard extends uvm_component;
       end
       t.wb.delete();
     end
+    t.mwb.delete();
     n_wr++;
     perf_note(t);
     count_resp(t);
@@ -476,7 +535,9 @@ class nic_scoreboard extends uvm_component;
         t = is_w ? wr_out[p][idx] : rd_out[p][idx];
         t.fwd_seen = 1; n_fwd++;
         check_attr(t, e);
+        if (is_w) mgr_fwd(t, e.cycle);
       end
+      EV_W: if (mgr_wq[m].size() == 0) mgr_wearly[m].push_back(e); else mgr_w(m, e);
       EV_B: begin
         foreach (wr_out[p][i]) if (wr_out[p][i].id == sid && wr_out[p][i].mgr == m && wr_out[p][i].fwd_seen && !wr_out[p][i].responded) begin
           wr_out[p][i].responded = 1; wr_out[p][i].rsp_seq = ++rsp_ctr; wr_out[p][i].tgt_bresp = e.resp;
@@ -515,9 +576,33 @@ class nic_scoreboard extends uvm_component;
     for (int k = 0; k < cnt; k++) begin
       bit [39:0] a = first + k;
       int lane = a % S_BYTES[p];
-      if (e.strb[lane]) t.wb[a] = e.data[lane*8 +: 8];
+      if (e.strb[lane]) begin t.wb[a] = e.data[lane*8 +: 8]; t.wb_all[a].push_back(e.data[lane*8 +: 8]); end
     end
     if (w_beat[p] == t.len) begin void'(w_pend[p].pop_front()); w_beat[p] = 0; end else w_beat[p]++;
+  endfunction
+
+  // A write forwarded to manager port t.mgr: it owns the next W burst there (AXI4 has no write
+  // interleaving, so forwarded W bursts follow forwarded-AW order). W beats that reached the
+  // manager port before this AW were held in mgr_wearly.
+  function void mgr_fwd(nic_txn t, int unsigned aw_cycle);
+    int m = t.mgr;
+    mgr_wq[m].push_back(t);
+    if (mgr_wearly[m].size() && mgr_wq[m].size() == 1) t.mgr_w_early = (mgr_wearly[m][0].cycle < aw_cycle);
+    while (mgr_wearly[m].size() && mgr_wq[m].size()) mgr_w(m, mgr_wearly[m].pop_front());
+  endfunction
+
+  // One W beat at manager port m: the bytes it strobes, by the beat addressing of the burst as
+  // forwarded (merged bursts on the up-sized ports use the forwarded AxLEN / AxSIZE).
+  function void mgr_w(int m, nic_beat_evt e);
+    bit [39:0] first; int cnt;
+    nic_txn t = mgr_wq[m][0];
+    beat_bytes(t.addr, t.fwd_len, t.fwd_size, t.fwd_burst, t.mgr_wbeat, first, cnt);
+    for (int k = 0; k < cnt; k++) begin
+      bit [39:0] a = first + k;
+      int lane = a % M_BYTES;
+      if (e.strb[lane]) t.mwb[a] = e.data[lane*8 +: 8];
+    end
+    if (t.mgr_wbeat == t.fwd_len) void'(mgr_wq[m].pop_front()); else t.mgr_wbeat++;
   endfunction
 
   // A request just accepted at a subordinate port: take the oldest parked manager-side
@@ -527,7 +612,11 @@ class nic_scoreboard extends uvm_component;
     foreach (parked[i]) if (parked[i].kind == k && parked[i].port == t.mgr && parked[i].id[6:4] == t.port && parked[i].id[3:0] == t.id) begin
       t.fwd_seen = 1; n_fwd++;
       check_attr(t, parked[i]);
-      park_pend(parked[i], -1); parked.delete(i);
+      begin
+        int unsigned c = parked[i].cycle;
+        park_pend(parked[i], -1); parked.delete(i);
+        if (k == EV_AW) mgr_fwd(t, c);
+      end
       return;
     end
   endfunction
@@ -587,6 +676,7 @@ class nic_scoreboard extends uvm_component;
               n_wr, n_rd, n_fwd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism), UVM_NONE)
     `uvm_info("SB", $sformatf("target_decerr=%0d exokay=%0d excl_refused=%0d interleaved_reads=%0d w_before_aw=%0d unstrobed_bytes_kept=%0d",
               n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep), UVM_NONE)
+    `uvm_info("SB", $sformatf("forwarded_w_bytes_compared=%0d reset_resync_bytes_checked=%0d", n_fwd_bytes, n_rst_bytes), UVM_NONE)
     for (int p = 0; p < S_COUNT; p++) if (perf_n[p] && perf_last[p] > perf_first[p]) begin
       real bpc = real'(perf_bytes[p]) / real'(perf_last[p] - perf_first[p]);
       `uvm_info("PERF", $sformatf("PERF S%0d txns=%0d bytes=%0d cycles=%0d bytes_per_cycle=%0.2f ceiling=%0d utilisation=%0.1f%%",

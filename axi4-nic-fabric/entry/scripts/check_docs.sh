@@ -30,4 +30,5 @@ for id in $ids; do
   fi
 done
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
+python3 "$(dirname "$0")/gen_trace.py" --check || missing=$((missing+1))
 [[ $missing -eq 0 ]]

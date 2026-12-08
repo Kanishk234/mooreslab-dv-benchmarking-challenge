@@ -11,7 +11,7 @@ set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 REF="$ENTRY/dut_bugs/fixed_rtl"
 WORK="${MUT_WORK:-$ENTRY/build/mut_src}"
-TESTS="${MUT_TESTS:-nic_smoke_test nic_arb_test nic_route_test nic_err_test nic_width_test nic_burst_test nic_stress_test nic_ilv_test nic_reset_test}"
+TESTS="${MUT_TESTS:-nic_smoke_test nic_arb_test nic_route_test nic_err_test nic_width_test nic_burst_test nic_stress_test nic_ilv_test nic_reset_test nic_out_test}"
 OUT="$ENTRY/results/mutation_results.md"
 
 # id | file | perl search (literal) | replacement (literal) | intent | [occurrence, default 1]
@@ -39,6 +39,15 @@ MUTANTS=(
 "M11|axi_adapter_rd.v|if (m_axi_arburst_reg == 2'b00) addr_next = addr_reg;|if (m_axi_arburst_reg == 2'b00) addr_next = addr_reg + (1 << burst_size_reg);|BUG-002 isolated: FIXED read beats step the lane address"
 "M12|axi_adapter_rd.v|((addr_reg + (1 << burst_size_reg)) & wrap_mask);|(addr_reg + (1 << burst_size_reg));|BUG-008 isolated: WRAP read beats do not wrap the lane address at the window boundary"
 "M13|axi_crossbar_addr.v|end else if (thread_match) begin|end else if (1'b0) begin|BUG-009 isolated: unmapped request not held behind an older same-ID transaction"
+# M14-M17 target the checks added for the v3 scorecard: the one-outstanding limit of ports 2/3/4
+# (MAS §8.3, A_ONE_WR_OUT / A_ONE_RD_OUT; occurrence 3 = the EXPAND branch's IDLE state) and the
+# live reset assertions of the Tier-2 checkers (A_ARB_RST, A_XB_RST; occurrence 2 = the reset branch).
+"M14|axi_adapter_wr.v|s_axi_awready_next = 1'b0;|s_axi_awready_next = !m_axi_awvalid;|up-sizer keeps AWREADY open after taking an AW: a second write accepted while one is outstanding|3"
+"M15|axi_adapter_rd.v|s_axi_arready_next = 1'b0;|s_axi_arready_next = !m_axi_arvalid;|up-sizer keeps ARREADY open after taking an AR: a second read accepted while one is outstanding|3"
+"M16|arbiter.v|grant_reg <= 0;|grant_reg <= grant_reg;|arbiter grant not cleared by reset"
+"M17|axi_crossbar_addr.v|thread_count_reg[n] <= 0;|thread_count_reg[n] <= thread_count_reg[n];|ID-thread counters not cleared by reset|2"
+# M18 isolates BUG-010: the subordinate-port R arbiter again holds a manager until RLAST.
+"M18|axi_crossbar_rd.v|.ARB_BLOCK_ACK(0),   // [FIX BUG-010]|.ARB_BLOCK_ACK(1),   // [FIX BUG-010]|BUG-010 isolated: R arbiter holds a manager until it is acknowledged again (stale grant; cross-port interleaving deadlocks)"
 )
 
 sel=("$@")

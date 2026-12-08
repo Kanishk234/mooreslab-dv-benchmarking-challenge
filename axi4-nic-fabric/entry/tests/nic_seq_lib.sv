@@ -43,7 +43,14 @@ class nic_base_vseq extends uvm_sequence #(nic_txn);
     if (S_BYTES[p] != M_BYTES && burst != B_INCR) t.cache[1] = 0;
     t.prot = $urandom; t.qos = $urandom; t.lock = ($urandom_range(0, 15) == 0);
     t.aw_delay = 0; t.w_gap_max = 0;
-    if (w) begin
+    if (w) fill_w(t, partial);
+    return t;
+  endfunction
+
+  // Random write data; strobes cover every valid byte of each beat unless partial = 1.
+  function void fill_w(nic_txn t, bit partial);
+    int p = t.port;
+    begin
       t.wdata = new[t.len + 1]; t.wstrb = new[t.len + 1];
       for (int b = 0; b <= t.len; b++) begin
         bit [39:0] first; int cnt;
@@ -56,8 +63,49 @@ class nic_base_vseq extends uvm_sequence #(nic_txn);
         if (t.wstrb[b] == 0 && !(partial && $urandom_range(0, 7) == 0)) t.wstrb[b][first % S_BYTES[p]] = 1'b1;
       end
     end
+  endfunction
+
+  // Constrained-random transaction (TS-09): nic_txn's constraint blocks (c_*) give the legal
+  // AXI4 shape and the distributions; this adds the direction and the 4 KB page. Pages:
+  //   shared = 0: the port's own 4 GB region of manager m (rgn), one of 256 pages
+  //   shared = 1: a pool of 8 pages per manager shared by ALL ports, so different ports read and
+  //               write the same bytes concurrently (the scoreboard's AMB-05 / AMB-08 rules decide
+  //               which values are legal while writes overlap)
+  //   m = -1: an unmapped page (DECERR); allow_err: 1 in 10 mapped pages moved to an error region.
+  static function bit [39:0] shared_page(int m);
+    return M_BASE[m] + 32'h0050_0000 + {$urandom_range(0, 7), 12'h000};
+  endfunction
+  function nic_txn rand_txn_c(int p, int m, bit w, bit allow_err = 0, bit shared = 0);
+    nic_txn t = nic_txn::type_id::create("t");
+    bit [39:0] page = (m < 0) ? unmapped() : shared ? shared_page(m) : rgn(m, p) + {$urandom_range(0, 255), 12'h000};
+    if (allow_err && m >= 0 && $urandom_range(0, 9) == 0) begin
+      int r3 = $urandom_range(0, 2);
+      page[37:32] = (r3 == 0) ? RGN_SLVERR : (r3 == 1) ? RGN_BEAT_SLVERR : RGN_TGT_DECERR;
+    end
+    t.port = p; t.max_sz = max_size(p); t.adapted = (S_BYTES[p] != M_BYTES);
+    if (!t.randomize() with { is_write == w; addr[39:12] == page[39:12]; })
+      `uvm_fatal("SEQ-RAND", $sformatf("randomize() failed for port %0d page %010h (the constraints are always satisfiable: solver problem)", p, page))
+    t.aw_delay = 0; t.w_gap_max = 0;
+    if (w) fill_w(t, $urandom_range(0, 4) == 0);
     return t;
   endfunction
+
+  // WSTRB chunk sweep (COV-WSTRB): 4-beat full-width INCR writes on port p whose beats are
+  // all-full, full/empty 4-lane chunks (holes), every chunk partial, and no strobe at all,
+  // then read back (the unstrobed bytes must keep their value, CHK-WSTRB-KEEP / CHK-RDATA).
+  task strb_sweep(int p);
+    nic_txn ws[$];
+    for (int k = 0; k < 4; k++) begin
+      nic_txn t = mk(p, 1, rgn(p % M_COUNT, p) + 32'h0030_0000 + k * 32'h1000, 3, max_size(p), B_INCR);
+      foreach (t.wstrb[b]) for (int l = 0; l < S_BYTES[p]; l++)
+        t.wstrb[b][l] = (k == 0) ? 1'b1 : (k == 1) ? ((l / 4) % 2 == 0) : (k == 2) ? (l % 4 != 0) : 1'b0;
+      ws.push_back(t);
+    end
+    foreach (ws[i]) send(ws[i]);
+    wait_idle();
+    foreach (ws[i]) send(mk(p, 0, ws[i].addr, 3, max_size(p), B_INCR));
+    wait_idle();
+  endtask
 
   // A random legal transaction from port p to manager m (m = -1: unmapped address).
   function nic_txn rand_txn(int p, int m, bit w, bit allow_err = 0);
@@ -188,6 +236,7 @@ class nic_burst_vseq extends nic_base_vseq;
         send(r);
       end
       wait_idle();
+      strb_sweep(p);
     end
   endtask
 endclass
@@ -337,6 +386,14 @@ class nic_stress_vseq extends nic_base_vseq;
       for (int p = 0; p < S_COUNT; p++) repeat (6) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
       wait_idle();
     end
+    // TS-07d (MAS §12.3 "back-to-back max-length bursts with zero idle"): four 256-beat INCR bursts
+    // per port, issued back to back (aw_delay = 0, no W gaps), writes and then reads. AxSIZE = 4
+    // (16 bytes) makes each burst exactly one 4 KB page (AXI A3.4.1) and is legal on every port.
+    for (int w = 1; w >= 0; w--) begin
+      for (int k = 0; k < 4; k++)
+        for (int p = 0; p < S_COUNT; p++) send(mk(p, w, rgn(p % M_COUNT, p) + 32'h0070_0000 + k * 32'h1000, 255, 4, B_INCR));
+      wait_idle();
+    end
   endtask
 endclass
 
@@ -399,6 +456,20 @@ class nic_reset_vseq extends nic_base_vseq;
         wait_idle();
       end
     end
+    // COV-RST x_rmid_err corners: (a) error responses owed but no read in progress - SLVERR writes
+    // only, reset 3 cycles after issue; (b) a read burst cut part-way with no error owed - 64-beat
+    // OKAY reads on the 512-bit ports only, reset once their data is streaming.
+    for (int p = 0; p < S_COUNT; p++)
+      send(mk(p, 1, rgn(p % M_COUNT, p) | (40'(RGN_SLVERR) << 32) | 40'h0038_0000, 3, max_size(p), B_INCR));
+    clk(3);
+    do_reset(2);
+    wait_idle();
+    send(mk(0, 0, rgn(0, 0) + 32'h0039_0000, 63, 6, B_INCR));
+    send(mk(5, 0, rgn(2, 5) + 32'h0039_0000, 63, 6, B_INCR));
+    clk(30);
+    do_reset(2);
+    for (int p = 0; p < S_COUNT; p++) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
+    wait_idle();
   endtask
 endclass
 
@@ -406,14 +477,16 @@ endclass
 // errors, random back-pressure on both sides.
 class nic_random_vseq extends nic_base_vseq;
   `uvm_object_utils(nic_random_vseq)
-  int unsigned rounds = 10;
+  int unsigned rounds = 16;
   bit          resets = 1;          // occasionally assert reset with random traffic in flight
   function new(string name = "nic_random_vseq"); super.new(name); endfunction
   task body();
+    bit shared = $urandom_range(0, 1);   // per seed: per-port pages or the cross-port shared pool
+    `uvm_info("SEQ", $sformatf("TS-09 knobs: rounds=%0d shared_pool=%0b resets=%0b", rounds, shared, resets), UVM_NONE)
     repeat (rounds) begin
       bit [S_COUNT-1:0] act = $urandom_range(1, 63);
       for (int p = 0; p < S_COUNT; p++) if (act[p]) repeat ($urandom_range(1, 8)) begin
-        nic_txn t = rand_txn(p, $urandom_range(0, 9) ? $urandom_range(0, 2) : -1, $urandom_range(0, 1), 1);
+        nic_txn t = rand_txn_c(p, $urandom_range(0, 9) ? $urandom_range(0, 2) : -1, $urandom_range(0, 1), 1, shared);
         t.aw_delay = $urandom_range(0, 1) ? 0 : $urandom_range(1, 5);
         t.w_gap_max = $urandom_range(0, 2);
         send(t);
@@ -499,5 +572,37 @@ class nic_ilv_vseq extends nic_base_vseq;
         for (int p = 0; p < S_COUNT; p++) send(mk(p, 1, rgn(m, p) + 32'h0078_0000 + 32'h1000 * $urandom_range(0, 23), 3, max_size(p), B_INCR));   // disjoint from the reads
         wait_idle();
       end
+  endtask
+endclass
+
+// TS-05c outstanding depth (MAS §8.3, §12.2 "max outstanding per port"):
+//  a) direct ports 0/1/5: 16 back-to-back single-beat requests per direction with two IDs to two
+//     managers (both ID threads busy) while the targets answer late and the initiator holds
+//     BREADY / RREADY, so the port fills to its effective limit S_THREADS x M_ISSUE = 8
+//     (C_XB_CNT_EFF_LIMIT, COV-OUT rd/wr_eff_limit; AMB-13 explains why S_ACCEPT = 16 is unreachable);
+//  b) adapted ports 2/3/4: back-to-back pairs per direction, so the second request is held off by
+//     the one-write / one-read limit (A_ONE_WR_OUT / A_ONE_RD_OUT, C_ONE_*_HELD, COV-OUT at_limit);
+//  c) every port: writes and reads to one manager interleaved, so reads are accepted under
+//     outstanding writes and complete ahead of them and vice versa (COV-OUT x_dir_opp, x_dir_xdir).
+class nic_out_vseq extends nic_base_vseq;
+  `uvm_object_utils(nic_out_vseq)
+  function new(string name = "nic_out_vseq"); super.new(name); endfunction
+  task body();
+    int dp[3] = '{0, 1, 5};
+    int ap[3] = '{2, 3, 4};
+    foreach (dp[i]) for (int w = 1; w >= 0; w--) begin
+      for (int k = 0; k < 16; k++)
+        send(mk(dp[i], w, rgn(k % 2, dp[i]) + 32'h0060_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
+      wait_idle();
+    end
+    foreach (ap[i]) for (int w = 1; w >= 0; w--) begin
+      for (int k = 0; k < 6; k++)
+        send(mk(ap[i], w, rgn(k % M_COUNT, ap[i]) + 32'h0061_0000 + k * 64, 1, max_size(ap[i]), B_INCR));
+      wait_idle();
+    end
+    for (int p = 0; p < S_COUNT; p++) begin
+      for (int k = 0; k < 8; k++) send(mk(p, k % 2, rgn(p % M_COUNT, p) + 32'h0062_0000 + k * 32'h100, 3, max_size(p), B_INCR));
+      wait_idle();
+    end
   endtask
 endclass

@@ -11,7 +11,14 @@
 // initiator (request delay, W-beat gap, handshake) watches rst and abandons the item, so no
 // VALID is raised while rst is sampled high and no beat of a flushed burst is sent after it.
 // rst is one shared synchronous reset (MAS §5.4): the port-0 monitor publishes the reset
-// event for the whole environment.
+// event for the whole environment (EV_RST to the scoreboard) and also triggers the global
+// uvm_event "reset_asserted", so any other component can hook reset without this monitor. If
+// the ports were ever split into separate reset domains, each monitor would publish its own.
+//
+// READY-after-VALID mode (cfg.rdy_after_valid, MAS §8.1 / AXI A3.2.1): every READY an agent
+// drives (BREADY/RREADY in the initiator, AWREADY/WREADY/ARREADY in the responder) stays low
+// until its VALID has been high for a full cycle, so every transfer starts with VALID high and
+// READY low. A fabric that waited for READY before raising VALID would then hang.
 
 typedef virtual nic_axi_if nic_vif_t;
 typedef virtual nic_ctl_if nic_ctl_vif_t;
@@ -173,11 +180,14 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
   endtask
 
   task ready_thread();
+    bit b_wait, r_wait;                       // VALID pending (high, not taken) at the coming edge
     forever begin
+      @(negedge vif.clk);
+      b_wait = vif.bvalid && !vif.bready; r_wait = vif.rvalid && !vif.rready;
       @(posedge vif.clk);
       #1;
-      vif.bready = !vif.rst && ($urandom_range(1, 100) <= cfg.bready_pct);
-      vif.rready = !vif.rst && ($urandom_range(1, 100) <= cfg.rready_pct);
+      vif.bready = !vif.rst && ($urandom_range(1, 100) <= cfg.bready_pct) && (!cfg.rdy_after_valid || (b_wait && vif.bvalid));
+      vif.rready = !vif.rst && ($urandom_range(1, 100) <= cfg.rready_pct) && (!cfg.rdy_after_valid || (r_wait && vif.rvalid));
     end
   endtask
 endclass
@@ -208,7 +218,7 @@ class nic_monitor extends uvm_monitor;
       @(negedge vif.clk);                     // values the next rising edge captures (see top of file)
       if (vif.rst) begin
         st_aw = 0; st_w = 0; st_b = 0; st_ar = 0; st_r = 0;
-        if (port == 0 && !mgr_side) ap.write(mk(EV_RST, 0));
+        if (port == 0 && !mgr_side) begin ap.write(mk(EV_RST, 0)); uvm_event_pool::get_global("reset_asserted").trigger(); end
         continue;
       end
       if (vif.awvalid && vif.awready) begin
@@ -257,7 +267,10 @@ endclass
 // oldest accepted AW (AXI4 has no write interleaving); responses after a random latency.
 //   m_reorder : responses to different IDs may be returned out of order (same ID: in order)
 //   m_r_ilv   : R beats of different IDs are interleaved beat by beat (AXI A5.3); the bursts
-//               of one ID are still returned whole and in order
+//               of one ID are still returned whole and in order. While a burst is part-way through,
+//               bursts returning to any subordinate port may interleave with it (m_r_ilv_xport = 1,
+//               default; on the shipped RTL this deadlocks the crossbar R path, BUG-010), or only bursts
+//               to the same port (m_r_ilv_xport = 0)
 // Responses: OKAY, the error regions of nic_pkg (SLVERR, per-beat SLVERR, target DECERR),
 // and EXOKAY from an exclusive-access monitor (AXI A7.2):
 //   - an exclusive read of a legal exclusive shape (<= 16 beats, power-of-two total of at
@@ -361,11 +374,17 @@ class nic_responder extends uvm_component;
 
   function bit coin(); return $urandom_range(1, 100) <= cfg.m_ready_pct; endfunction
 
-  // Pick the next response: the oldest entry of a randomly chosen ID that is due.
-  function int pick(ref req_t q[$]);
+  // Pick the next response. m_reorder = 1: the oldest entry of a randomly chosen ID that is due.
+  // m_reorder = 0: strictly in acceptance order - only the head of the queue may answer, and only
+  // once it is due (a later, already-due entry waits behind it).
+  // port_lock >= 0 (R interleaving): only bursts returning to that subordinate port (ID[6:4]) may
+  // be picked - see m_r_ilv_xport / BUG-010.
+  function int pick(ref req_t q[$], input int port_lock = -1);
     int cand[$];
+    if (!cfg.m_reorder) return (q.size() && vif.cycle >= q[0].due) ? 0 : -1;
     foreach (q[i]) begin
       bit older_same = 0;
+      if (port_lock >= 0 && q[i].id[6:4] != port_lock) continue;
       for (int j = 0; j < i; j++) if (q[j].id == q[i].id) older_same = 1;
       if (!older_same && vif.cycle >= q[i].due) cand.push_back(i);
       if (!cfg.m_reorder && cand.size()) break;
@@ -386,8 +405,10 @@ class nic_responder extends uvm_component;
       bit [1:0] s_awburst, s_arburst;
       bit [511:0] s_wdata;
       bit [63:0] s_wstrb;
+      bit aw_wait, w_wait, ar_wait;          // VALID pending at the coming edge (READY-after-VALID)
       @(negedge vif.clk);
       s_rst = vif.rst;
+      aw_wait = vif.awvalid && !vif.awready; w_wait = vif.wvalid && !vif.wready; ar_wait = vif.arvalid && !vif.arready;
       aw_hs = vif.awvalid && vif.awready; ar_hs = vif.arvalid && vif.arready; w_hs = vif.wvalid && vif.wready;
       b_hs  = vif.bvalid && vif.bready;   r_hs  = vif.rvalid && vif.rready;
       r_hold = vif.rvalid && !vif.rready;   // beat presented but not taken at this edge: hold it
@@ -426,14 +447,22 @@ class nic_responder extends uvm_component;
       end
       // ---- drive next cycle ----
       #1;
-      vif.awready = coin(); vif.wready = coin(); vif.arready = coin();
+      vif.awready = coin() && (!cfg.rdy_after_valid || (aw_wait && vif.awvalid));
+      vif.wready  = coin() && (!cfg.rdy_after_valid || (w_wait && vif.wvalid));
+      vif.arready = coin() && (!cfg.rdy_after_valid || (ar_wait && vif.arvalid));
       if (b_cur < 0) b_cur = pick(b_q);
       vif.bvalid = (b_cur >= 0);
       if (b_cur >= 0) begin vif.bid = b_q[b_cur].id; vif.bresp = b_q[b_cur].resp; end
       if (r_hold) ;                            // hold the current beat
       else if (r_gap > 0) begin r_gap--; vif.rvalid = 0; end
       else begin
-        if (r_cur < 0) r_cur = pick(r_q);
+        if (r_cur < 0) begin
+          // m_r_ilv_xport = 0: while a burst of this target is part-way through, interleave only with
+          // bursts to the same subordinate port (avoids BUG-010 on the shipped RTL).
+          int lock = -1;
+          if (cfg.m_r_ilv && !cfg.m_r_ilv_xport) foreach (r_q[i]) if (r_q[i].beat > 0) lock = r_q[i].id[6:4];
+          r_cur = pick(r_q, lock);
+        end
         vif.rvalid = (r_cur >= 0);
         if (r_cur >= 0) begin
           bit [39:0] first; int cnt;

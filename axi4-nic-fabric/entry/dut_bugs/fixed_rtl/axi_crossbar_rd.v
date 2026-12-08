@@ -332,7 +332,7 @@ generate
             .PORTS(M_COUNT_P1),
             .ARB_TYPE_ROUND_ROBIN(1),
             .ARB_BLOCK(1),
-            .ARB_BLOCK_ACK(1),
+            .ARB_BLOCK_ACK(0),   // [FIX BUG-010] hold a manager only while it presents a beat for this port
             .ARB_LSB_HIGH_PRIORITY(1)
         )
         r_arb_inst (
@@ -361,12 +361,18 @@ generate
 
         for (n = 0; n < M_COUNT; n = n + 1) begin
             assign r_valid_steered[n] = int_axi_rvalid[n*S_COUNT+m];   // [FIX BUG-005]
-            assign r_request[n] = int_axi_rvalid[n*S_COUNT+m] && !r_grant[n];
-            assign r_acknowledge[n] = r_grant[n] && int_axi_rvalid[n*S_COUNT+m] && m_axi_rlast_mux && m_axi_rready_mux;
+            // [FIX BUG-010] the grant is held only while the granted manager presents a beat for this
+            // port (ARB_BLOCK_ACK = 0, request = steered RVALID), not until RLAST: a target may interleave
+            // R beats of different IDs (AXI A5.3), including bursts for different subordinate ports, and
+            // holding a manager whose current beat belongs to another port lets two ports wait on each
+            // other forever. A manager streaming beats to this port keeps the grant (no bubble).
+            // (acknowledge is unused with ARB_BLOCK_ACK = 0.)
+            assign r_request[n] = int_axi_rvalid[n*S_COUNT+m];
+            assign r_acknowledge[n] = r_grant[n] && int_axi_rvalid[n*S_COUNT+m] && m_axi_rready_mux;
         end
 
-        assign r_request[M_COUNT_P1-1] = decerr_m_axi_rvalid_reg && !r_grant[M_COUNT_P1-1];
-        assign r_acknowledge[M_COUNT_P1-1] = r_grant[M_COUNT_P1-1] && decerr_m_axi_rvalid_reg && decerr_m_axi_rlast_reg && m_axi_rready_mux;
+        assign r_request[M_COUNT_P1-1] = decerr_m_axi_rvalid_reg;                                                      // [FIX BUG-010]
+        assign r_acknowledge[M_COUNT_P1-1] = r_grant[M_COUNT_P1-1] && decerr_m_axi_rvalid_reg && m_axi_rready_mux;   // [FIX BUG-010]
 
         assign s_cpl_id = m_axi_rid_mux;
         assign s_cpl_valid = m_axi_rvalid_mux && m_axi_rready_mux && m_axi_rlast_mux;

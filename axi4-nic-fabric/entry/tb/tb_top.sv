@@ -22,7 +22,9 @@ module tb_top;
     end
     assign s_if[k].bid[17:4] = '0;
     assign s_if[k].rid[17:4] = '0;
-    nic_port_sva #(.MGR(0), .IDW(4), .PORT(k), .MAXSIZE($clog2(S_BYTES[k]))) u_sva (.p(s_if[k]));
+`ifdef NIC_SVA_INST   // alternative: checker on the TB interface (default: sva/nic_sva_bind.sv binds it into the DUT)
+    nic_port_sva #(.MGR(0), .IDW(4), .PORT(k), .MAXSIZE($clog2(S_BYTES[k])), .ONE_OUT(S_BYTES[k] < M_BYTES)) u_sva (.p(s_if[k]));
+`endif
   end
   for (genvar k = 0; k < M_COUNT; k++) begin : g_m
     assign m_if[k].rst = ctl.rst;
@@ -30,7 +32,9 @@ module tb_top;
       assign m_if[k].awid[17:M_IDW[k]] = '0;
       assign m_if[k].arid[17:M_IDW[k]] = '0;
     end
+`ifdef NIC_SVA_INST
     nic_port_sva #(.MGR(1), .IDW(M_IDW[k]), .PORT(k), .MAXSIZE(6)) u_sva (.p(m_if[k]));
+`endif
   end
 
   axi_nic_fabric_top dut (
