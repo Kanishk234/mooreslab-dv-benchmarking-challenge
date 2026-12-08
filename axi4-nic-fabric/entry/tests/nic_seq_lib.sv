@@ -29,7 +29,7 @@ class nic_base_vseq extends uvm_sequence #(nic_txn);
   endfunction
 
   // Build a transaction with random data; strobes cover every valid byte unless
-  // partial = 1 (random subset, at least one byte per beat).
+  // partial = 1 (random subset; occasionally an all-zero beat).
   function nic_txn mk(int p, bit w, bit [39:0] addr, int len, int size, nic_burst_e burst,
                       bit modifiable = 1, bit partial = 0, int id = -1);
     nic_txn t = nic_txn::type_id::create("t");
@@ -51,7 +51,9 @@ class nic_base_vseq extends uvm_sequence #(nic_txn);
         t.wdata[b] = {16{$urandom}};
         t.wstrb[b] = '0;
         for (int k = 0; k < cnt; k++) t.wstrb[b][(first + k) % S_BYTES[p]] = partial ? $urandom_range(0, 1) : 1'b1;
-        if (t.wstrb[b] == 0) t.wstrb[b][first % S_BYTES[p]] = 1'b1;
+        // A partial beat may keep no strobe at all (legal, AXI A3.4.3: the beat writes nothing);
+        // one in eight such beats does, the rest get their first byte back.
+        if (t.wstrb[b] == 0 && !(partial && $urandom_range(0, 7) == 0)) t.wstrb[b][first % S_BYTES[p]] = 1'b1;
       end
     end
     return t;
@@ -103,8 +105,13 @@ class nic_base_vseq extends uvm_sequence #(nic_txn);
     end
   endtask
 
+  // Items not yet finished at the subordinate port: still queued in a driver, or popped and
+  // being presented (AxVALID / WVALID high, handshake not yet done). The second case matters
+  // when the fabric forwards a request before its own AxREADY (AMB-09): the scoreboard parks
+  // it, so it is not yet in the outstanding count.
   function bit pending_items();
     foreach (env.ini[p]) if (env.ini[p].drv.aw_q.size() || env.ini[p].drv.ar_q.size() || env.ini[p].drv.w_q.size()) return 1;
+    foreach (env.ini[p]) if (env.ini[p].drv.vif.awvalid || env.ini[p].drv.vif.arvalid || env.ini[p].drv.vif.wvalid) return 1;
     return 0;
   endfunction
 
@@ -233,6 +240,20 @@ class nic_id_vseq extends nic_base_vseq;
       repeat (6) send(mk(p, 0, rgn($urandom_range(0, 2), p) + 32'h0034_0000, $urandom_range(0, 3), max_size(p), B_INCR, 1, 0, 9));
       wait_idle();
     end
+    // Same-ID and other-ID transactions outstanding together (COV-RESP x_same_diff *_x_many),
+    // within the fabric's limits (two IDs per direction per port, S_THREADS = 2; four per
+    // manager and direction, M_ISSUE = 4): per port, two 16-beat writes with ID 7 to one
+    // manager and four with ID 3 to another, and four reads with ID 5 and four with ID 9 likewise.
+    // Responses return with 0, 1 or 2-3 same-ID and 4+ other-ID transactions still open.
+    for (int p = 0; p < S_COUNT; p++) begin
+      for (int k = 0; k < 4; k++) begin
+        if (k < 2) send(mk(p, 1, rgn(0, p) + 32'h0035_0000 + k * 32'h1000, 15, max_size(p), B_INCR, 1, 0, 7));   // two deep: one same-ID left open
+        send(mk(p, 1, rgn(1, p) + 32'h0035_0000 + k * 32'h1000, 15, max_size(p), B_INCR, 1, 0, 3));
+        send(mk(p, 0, rgn(2, p) + 32'h0035_0000 + k * 32'h1000, 15, max_size(p), B_INCR, 1, 0, 5));
+        send(mk(p, 0, rgn(0, p) + 32'h0038_0000 + k * 32'h1000, 15, max_size(p), B_INCR, 1, 0, 9));
+      end
+      wait_idle();
+    end
   endtask
 endclass
 
@@ -264,6 +285,12 @@ class nic_err_vseq extends nic_base_vseq;
         send(mk(p, 1, (rgn(m, p) | (40'(RGN_BEAT_SLVERR) << 32)) + 32'h1000 * $urandom_range(0, 15), $urandom_range(0, 7), max_size(p), B_INCR));
         send(rand_txn(p, m, $urandom_range(0, 1)));
       end
+      wait_idle();
+    end
+    // Target DECERR on long bursts in both directions (COV-ERR x_class_beats target_decerr x long_burst)
+    for (int p = 0; p < S_COUNT; p++) begin
+      send(mk(p, 0, rgn(p % M_COUNT, p) | (40'(RGN_TGT_DECERR) << 32), 31, max_size(p), B_INCR));
+      send(mk(p, 1, (rgn(p % M_COUNT, p) | (40'(RGN_TGT_DECERR) << 32)) + 32'h1000, 31, max_size(p), B_INCR));
       wait_idle();
     end
   endtask
@@ -334,6 +361,21 @@ class nic_reset_vseq extends nic_base_vseq;
       do_reset($urandom_range(1, 4));
       for (int p = 0; p < S_COUNT; p++) repeat (3) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
       wait_idle();
+    end
+    // Reset with each mix of outstanding writes and reads (COV-RST x_wr_rd): none / 2 / 6 of
+    // each, 16-beat bursts spread over the ports, reset a few cycles after they are issued.
+    begin
+      int ns[3] = '{0, 2, 6};
+      foreach (ns[a]) foreach (ns[b]) if (ns[a] + ns[b] != 0) begin
+        for (int i = 0; i < ns[a]; i++)
+          send(mk(i % S_COUNT, 1, rgn(i % M_COUNT, i % S_COUNT) + 32'h0036_0000 + i * 32'h1000, 15, max_size(i % S_COUNT), B_INCR));
+        for (int i = 0; i < ns[b]; i++)
+          send(mk((i + 3) % S_COUNT, 0, rgn(i % M_COUNT, (i + 3) % S_COUNT) + 32'h0037_0000 + i * 32'h1000, 15, max_size((i + 3) % S_COUNT), B_INCR));
+        clk(6);
+        do_reset(2);
+        for (int p = 0; p < S_COUNT; p++) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
+        wait_idle();
+      end
     end
   endtask
 endclass

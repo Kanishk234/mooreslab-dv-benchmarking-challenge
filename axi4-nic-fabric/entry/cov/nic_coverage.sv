@@ -131,7 +131,12 @@ covergroup nic_err_cg with function sample(bit unmapped, bit [1:0] resp, bit mix
   cp_beats : coverpoint beats { bins single = {1}; bins multi = {[2:16]}; bins long_burst = {[17:256]}; }
   cp_port  : coverpoint port { bins s[] = {[0:5]}; }
   x_class_dir   : cross cp_class, cp_dir;            // every class on both B and R
-  x_class_beats : cross cp_class, cp_dir, cp_beats;  // single / multi / long bursts, both directions
+  // single / multi / long bursts, both directions. EXOKAY needs an exclusive access, and an
+  // exclusive burst is at most 16 beats and 128 bytes (AXI A7.2.4), so EXOKAY on a 17+ beat
+  // burst cannot be produced by a legal manager: ignore_bins.
+  x_class_beats : cross cp_class, cp_dir, cp_beats {
+    ignore_bins excl_long = binsof(cp_class.exokay) && binsof(cp_beats.long_burst);
+  }
   x_class_port  : cross cp_class, cp_port;           // every port sees each class
 endgroup
 
@@ -148,7 +153,10 @@ covergroup nic_time_cg with function sample(bit is_write, int latency, int req_s
   cp_dir     : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_latency : coverpoint latency { bins fast = {[0:4]}; bins short_lat = {[5:16]}; bins mid_lat = {[17:64]};
                                     bins long_lat = {[65:512]}; bins very_long = {[513:$]}; }
-  cp_stall   : coverpoint req_stall { bins none = {0}; bins one = {1}; bins few = {[2:7]}; bins many = {[8:$]}; }
+  // Accepted at once, held off for a short arbitration / slice wait, or blocked behind a
+  // long burst. (A 1-cycle hold-off is folded into 'few': the input register slice accepts at
+  // once or waits a full arbitration round, so exactly one cycle was never observed.)
+  cp_stall   : coverpoint req_stall { bins none = {0}; bins few = {[1:7]}; bins many = {[8:$]}; }
   cp_gap     : coverpoint beat_gap iff (beats > 1) { bins back_to_back = {1}; bins short_gap = {[2:3]}; bins long_gap = {[4:$]}; }
   cp_ooo     : coverpoint ooo { bins in_order = {0}; bins out_of_order = {1}; }
   cp_w_order : coverpoint w_order iff (is_write) { bins w_after_aw = {0}; bins w_with_aw = {1}; bins w_before_aw = {2}; }

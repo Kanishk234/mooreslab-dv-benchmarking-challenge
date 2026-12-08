@@ -93,4 +93,4 @@ Build: about 5 minutes and 4.9 GB peak with `BUILD_JOBS=1`. Each test runs in 10
 - **Arbitration order** is not predicted cycle by cycle. The round-robin bound, one-hot grant and grant hold are checked by `nic_arb_sva` on every arbiter instance.
 - **Thread counters** of `axi_crossbar_addr` are not bound (only the per-port accept counter).
 - **X/Z checks:** Verilator is 2-state.
-- **Cross-bin exclusions:** Verilator 5.049 ignores `binsof ... intersect`; local cross percentages include excluded bins.
+- **Cross-bin exclusions:** Verilator 5.049 records `binsof`-selected illegal/ignore cross cells as ordinary bins, so the per-run percentages include them. `cov/fcov_exclusions.txt` lists those cells with the reason, and `scripts/fcov_union.py` removes them from the goal set when it merges every run's bins (the shipped `fcov_union.txt` evidence).

@@ -1,0 +1,5 @@
+# fcov_exclusions.txt - cross cells declared illegal_bins / ignore_bins in cov/nic_coverage.sv.
+# Verilator 5.049 records binsof-selected cross cells as ordinary bins; scripts/fcov_union.py
+# removes these from the goal set. Format: <illegal|ignore>[@config]  <regex>  <reason>
+# COV-ERR x_class_beats excl_long: exclusive bursts are at most 16 beats / 128 bytes (AXI A7.2.4)
+ignore ^nic_err_cg\.x_class_beats\.exokay_x_(rd|wr)_x_long_burst$   excl_long: EXOKAY only on exclusive bursts of at most 16 beats
