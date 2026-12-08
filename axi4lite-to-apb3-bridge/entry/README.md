@@ -37,7 +37,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (each change tagged `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
-| `scripts/collect_evidence.sh`, `results/evidence/` | Lines copied from the last local runs' logs: per-run verdicts (32-bit, 64-bit and shipped RTL, with the first failing checks on the shipped RTL), SVA cover hit counts, FCOV lines per log and the mutation output |
+| `scripts/collect_evidence.sh`, `results/evidence/` | Lines copied from the last local runs' logs: per-run verdicts (32-bit, 64-bit and shipped RTL, with the first failing checks on the shipped RTL), SVA cover hit counts, FCOV lines per log and the mutation output; `sb_checks.txt` = scoreboard comparisons per check over the regression |
 
 ## Simulator and setup
 

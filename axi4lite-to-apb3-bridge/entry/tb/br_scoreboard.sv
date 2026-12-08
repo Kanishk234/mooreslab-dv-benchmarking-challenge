@@ -58,6 +58,9 @@ class br_scoreboard extends uvm_component;
   bit           in_reset;
 
   int unsigned  n_resp, n_apb, n_err, n_csr, n_rmw, n_to, n_dec, n_mism, n_rst_aborts;
+  // Comparisons made per check ID (compare efficacy): printed as one SB-CHECKS line, and the
+  // core data/response checks must each have compared at least once when the test moved data.
+  int unsigned  n_cmp[string];
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -76,6 +79,8 @@ class br_scoreboard extends uvm_component;
 
   function void write_axi(br_axi_evt e);  axi_q.push_back(e); endfunction
   function void write_apb(br_apb_xfer x); apb_q.push_back(x); endfunction
+
+  function void cmp(string id); n_cmp[id] = n_cmp.exists(id) ? n_cmp[id] + 1 : 1; endfunction
 
   function void err(string id, string msg);
     n_mism++;
@@ -191,10 +196,11 @@ class br_scoreboard extends uvm_component;
 
   // CHK-ACCEPT-BUSY: the bridge must not accept a request while another is unanswered.
   function void check_accept_idle(br_txn t, int unsigned cyc);
+    cmp("CHK-ACCEPT-BUSY");
     if (cur != null || pending.size() != 0)
-      `uvm_error("CHK-ACCEPT-BUSY", $sformatf("@%0d %s %s accepted while %0d request(s) unanswered (in service: %s)",
+      err("CHK-ACCEPT-BUSY", $sformatf("@%0d %s %s accepted while %0d request(s) unanswered (in service: %s)",
                  cyc, t.is_write ? "write" : "read", $sformatf("%h", t.addr), pending.size() + (cur != null),
-                 cur != null ? cur.convert2string() : "none"))
+                 cur != null ? cur.convert2string() : "none"));
   endfunction
 
   function void start_next();
@@ -225,6 +231,7 @@ class br_scoreboard extends uvm_component;
     end
     s = steps[step_idx];
     last = (step_idx == steps.size() - 1);
+    cmp("CHK-APB-DIR"); cmp("CHK-APB-ADDR"); cmp("CHK-APB-TIMING"); cmp("CHK-TO");
     if (x.write != s.write)
       err("CHK-APB-DIR", $sformatf("%s: expected PWRITE=%0b for %s", x.convert2string(), s.write, cur.convert2string()));
     if (x.addr != s.addr)
@@ -232,6 +239,7 @@ class br_scoreboard extends uvm_component;
     if (x.setup_cycle != next_setup_exp)
       err("CHK-APB-TIMING", $sformatf("%s: SETUP expected at edge %0d for %s", x.convert2string(), next_setup_exp, cur.convert2string()));
     if (s.write) begin
+      cmp("CHK-APB-WDATA");
       exp_wd = (cur.kind == K_APB_WR_PART) ? br_predictor::merge(rmw_rdata, cur.data, cur.strb) : cur.data;
       if (x.wdata !== exp_wd)
         err("CHK-APB-WDATA", $sformatf("%s: expected PWDATA=%h for %s (read leg %h)", x.convert2string(), exp_wd,
@@ -271,6 +279,7 @@ class br_scoreboard extends uvm_component;
 
   function void on_resp(br_axi_evt e);
     bit is_b = (e.kind == EV_B);
+    cmp("CHK-RESP-UNEXPECTED");
     if (cur == null) begin
       err("CHK-RESP-UNEXPECTED", $sformatf("%s with no accepted transaction", e.convert2string()));
       return;
@@ -280,6 +289,7 @@ class br_scoreboard extends uvm_component;
       cur = null;    // retire it: one wrong-channel response is one error, not a cascade
       return;
     end
+    cmp("CHK-RESP"); cmp("CHK-RESP-EARLY");
     if (step_idx < steps.size())
       err("CHK-RESP-EARLY", $sformatf("%s before APB step %0d of %0d for %s", e.convert2string(),
           step_idx + 1, steps.size(), cur.convert2string()));
@@ -287,10 +297,12 @@ class br_scoreboard extends uvm_component;
       err("CHK-RESP", $sformatf("%s: expected resp=%0d for %s", e.convert2string(), cur.exp_resp, cur.convert2string()));
     else if (!is_b && cur.exp_resp == 2'b00 && cur.rdata_known) begin
       bit [DW-1:0] m = (cur.kind == K_CSR_RD) ? br_predictor::csr_read_mask(cur.addr) : '1;
+      cmp("CHK-RDATA");
       if ((e.data & m) !== (cur.exp_rdata & m))
         err("CHK-RDATA", $sformatf("%s: expected RDATA=%h (mask %h) for %s", e.convert2string(), cur.exp_rdata, m,
             cur.convert2string()));
     end
+    if (resp_cycle_known || cur.kind == K_CSR_RD || cur.kind == K_CSR_WR) cmp("CHK-RESP-TIMING");
     if (resp_cycle_known && e.valid_cycle != resp_cycle_exp)
       err("CHK-RESP-TIMING", $sformatf("%s: VALID expected first at edge %0d for %s", e.convert2string(),
           resp_cycle_exp, cur.convert2string()));
@@ -315,19 +327,29 @@ class br_scoreboard extends uvm_component;
   endfunction
 
   function void check_phase(uvm_phase phase);
+    string core_checks[$] = '{"CHK-APB-DIR", "CHK-APB-ADDR", "CHK-APB-TIMING", "CHK-RESP", "CHK-RESP-TIMING"};
     if (aw_q.size() != 0 || w_q.size() != 0)
-      `uvm_error("CHK-DRAIN", $sformatf("half-captured write at end of test: %0d AW and %0d W handshake(s) never paired",
-                 aw_q.size(), w_q.size()))
+      err("CHK-DRAIN", $sformatf("half-captured write at end of test: %0d AW and %0d W handshake(s) never paired",
+                 aw_q.size(), w_q.size()));
     if (cur != null || pending.size() != 0)
-      `uvm_error("CHK-DRAIN", $sformatf("%0d transaction(s) accepted but never answered (first: %s)",
-                 pending.size() + (cur != null), cur != null ? cur.convert2string() : pending[0].convert2string()))
+      err("CHK-DRAIN", $sformatf("%0d transaction(s) accepted but never answered (first: %s)",
+                 pending.size() + (cur != null), cur != null ? cur.convert2string() : pending[0].convert2string()));
     if (n_resp < cfg.min_resp) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d responses checked, need %0d", n_resp, cfg.min_resp))
     if (n_apb  < cfg.min_apb)  `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d APB transfers checked, need %0d", n_apb, cfg.min_apb))
     if (n_err  < cfg.min_err)  `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d error responses checked, need %0d", n_err, cfg.min_err))
+    // every core comparison actually ran in a test that moved APB data
+    if (n_apb > 0) foreach (core_checks[i])
+      if (!n_cmp.exists(core_checks[i]))
+        `uvm_error("CHK-NONVACUOUS", $sformatf("check %s never compared anything", core_checks[i]))
   endfunction
 
   function void report_phase(uvm_phase phase);
     `uvm_info("SB", $sformatf("responses=%0d apb=%0d csr=%0d rmw=%0d errors=%0d (timeouts=%0d decerr=%0d) reset_aborts=%0d mismatches=%0d",
               n_resp, n_apb, n_csr, n_rmw, n_err, n_to, n_dec, n_rst_aborts, n_mism), UVM_NONE)
+    begin
+      string l = "";
+      foreach (n_cmp[k]) l = {l, $sformatf(" %s=%0d", k, n_cmp[k])};
+      `uvm_info("SB", {"SB-CHECKS comparisons per check:", l}, UVM_NONE)
+    end
   endfunction
 endclass

@@ -63,6 +63,15 @@ done
   python3 scripts/fcov_union.py build/fixed build/dw64
 } | trim > "$E/fcov_union.txt"
 
+{
+  echo "# Scoreboard comparisons per check, summed over every fixed-RTL run (SB-CHECKS lines)"
+  for d in build/fixed build/dw64; do
+    echo "## configuration $d"
+    grep -a -h -o 'SB-CHECKS comparisons per check:.*' $d/logs/*.log 2>/dev/null |
+      sed 's/.*check://' | tr ' ' '\n' | awk -F= 'NF == 2 {n[$1] += $2} END {for (k in n) printf "%-22s %d\n", k, n[k]}' | sort
+  done
+} | trim > "$E/sb_checks.txt"
+
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 
 ls -l "$E"

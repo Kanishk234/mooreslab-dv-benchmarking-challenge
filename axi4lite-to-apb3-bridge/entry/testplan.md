@@ -124,7 +124,7 @@ Every item is closed with a DV decision so that sign-off does not wait on the MA
 | CHK-RESP-TIMING | VALID at last-ACCESS + 1; DECERR at acceptance + 2; register access within 4 cycles | scoreboard |
 | CHK-RESP-UNEXPECTED | No response without an accepted transaction | scoreboard |
 | CHK-DRAIN | Nothing accepted and unanswered at end of test | scoreboard |
-| CHK-NONVACUOUS | Per-test floors on responses, APB transfers and error responses | scoreboard |
+| CHK-NONVACUOUS | Per-test floors on responses, APB transfers and error responses; in any test that moved APB data, each core check (CHK-APB-DIR/ADDR/TIMING, CHK-RESP, CHK-RESP-TIMING) must have compared at least once. Every log prints `SB-CHECKS` (comparisons per check ID); `results/evidence/sb_checks.txt` sums them over the regression | scoreboard |
 | CHK-COV | Per-test target behaviours (`need_cov`) all exercised | coverage |
 | A_RST_OUTPUTS | REQ-RST-02 at every edge in reset | sva |
 | A_RST_ASYNC | REQ-RST-03: outputs safe 1 ns after ARESETn falls | sva |
