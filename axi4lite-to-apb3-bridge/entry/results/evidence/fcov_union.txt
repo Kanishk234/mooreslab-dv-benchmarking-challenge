@@ -12,9 +12,8 @@ FCOV-UNION fixed br_rst_cg        bins_hit=43/43 pct=100.0 (excluded illegal/ign
 FCOV-UNION fixed br_strb_cg       bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 2)
 FCOV-UNION fixed br_to_cg         bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed br_to_off_cg     bins_hit=12/12 pct=100.0 (excluded illegal/ignore: 1)
-FCOV-UNION fixed br_txn_cg        bins_hit=153/154 pct=99.4 (excluded illegal/ignore: 51)
-   unhit: br_txn_cg.x_kind_bp.csr_wr_x_one
-FCOV-UNION fixed ALL              bins_hit=416/417 pct=99.8 (excluded illegal/ignore: 98)
+FCOV-UNION fixed br_txn_cg        bins_hit=154/154 pct=100.0 (excluded illegal/ignore: 51)
+FCOV-UNION fixed ALL              bins_hit=417/417 pct=100.0 (excluded illegal/ignore: 98)
 ## configuration build/dw64: 14 runs merged
 FCOV-UNION dw64 br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 4)
 FCOV-UNION dw64 br_apb_xfer_cg   bins_hit=38/38 pct=100.0 (excluded illegal/ignore: 4)

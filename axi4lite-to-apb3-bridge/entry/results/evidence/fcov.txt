@@ -60,8 +60,8 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=360 pct=66.7
 FCOV br_txn_cg samples=360 pct=32.5
 ## br_csr_test_s1
-FCOV br_apb_phase_cg samples=750 pct=100.0
-FCOV br_apb_xfer_cg samples=8 pct=37.5
+FCOV br_apb_phase_cg samples=739 pct=100.0
+FCOV br_apb_xfer_cg samples=8 pct=45.0
 FCOV br_csr_cg samples=162 pct=100.0
 FCOV br_err_cg samples=6 pct=15.8
 FCOV br_errrec_cg samples=20 pct=36.4
@@ -70,10 +70,10 @@ FCOV br_rst_cg samples=1 pct=7.2
 FCOV br_strb_cg samples=4 pct=24.4
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=6 pct=50.0
-FCOV br_txn_cg samples=174 pct=45.6
+FCOV br_txn_cg samples=174 pct=47.6
 ## br_csr_test_s2
-FCOV br_apb_phase_cg samples=753 pct=100.0
-FCOV br_apb_xfer_cg samples=8 pct=37.5
+FCOV br_apb_phase_cg samples=742 pct=100.0
+FCOV br_apb_xfer_cg samples=8 pct=35.0
 FCOV br_csr_cg samples=162 pct=96.8
 FCOV br_err_cg samples=6 pct=15.8
 FCOV br_errrec_cg samples=18 pct=36.4
@@ -82,9 +82,9 @@ FCOV br_rst_cg samples=1 pct=7.2
 FCOV br_strb_cg samples=4 pct=24.4
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=6 pct=50.0
-FCOV br_txn_cg samples=174 pct=45.1
+FCOV br_txn_cg samples=174 pct=46.6
 ## br_csr_test_s3
-FCOV br_apb_phase_cg samples=754 pct=100.0
+FCOV br_apb_phase_cg samples=741 pct=100.0
 FCOV br_apb_xfer_cg samples=8 pct=42.5
 FCOV br_csr_cg samples=162 pct=98.4
 FCOV br_err_cg samples=6 pct=15.8
@@ -94,9 +94,9 @@ FCOV br_rst_cg samples=1 pct=7.2
 FCOV br_strb_cg samples=4 pct=24.4
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=6 pct=50.0
-FCOV br_txn_cg samples=174 pct=46.6
+FCOV br_txn_cg samples=174 pct=48.1
 ## br_csr_test_s4
-FCOV br_apb_phase_cg samples=750 pct=100.0
+FCOV br_apb_phase_cg samples=745 pct=100.0
 FCOV br_apb_xfer_cg samples=8 pct=37.5
 FCOV br_csr_cg samples=162 pct=98.4
 FCOV br_err_cg samples=6 pct=15.8
@@ -106,10 +106,10 @@ FCOV br_rst_cg samples=1 pct=7.2
 FCOV br_strb_cg samples=4 pct=24.4
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=6 pct=50.0
-FCOV br_txn_cg samples=174 pct=45.6
+FCOV br_txn_cg samples=174 pct=47.1
 ## br_csr_test_s5
-FCOV br_apb_phase_cg samples=751 pct=100.0
-FCOV br_apb_xfer_cg samples=8 pct=45.0
+FCOV br_apb_phase_cg samples=736 pct=100.0
+FCOV br_apb_xfer_cg samples=8 pct=40.0
 FCOV br_csr_cg samples=162 pct=98.4
 FCOV br_err_cg samples=6 pct=15.8
 FCOV br_errrec_cg samples=21 pct=36.4
@@ -118,7 +118,7 @@ FCOV br_rst_cg samples=1 pct=7.2
 FCOV br_strb_cg samples=4 pct=24.4
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=6 pct=50.0
-FCOV br_txn_cg samples=174 pct=46.1
+FCOV br_txn_cg samples=174 pct=47.6
 ## br_error_test_s1
 FCOV br_apb_phase_cg samples=1669 pct=100.0
 FCOV br_apb_xfer_cg samples=141 pct=85.0
