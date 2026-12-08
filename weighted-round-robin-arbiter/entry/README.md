@@ -126,22 +126,22 @@ bash scripts/build.sh ../sample/rtl baseline && bash scripts/run.sh wrr_reset_te
 
 Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run against the 8 directed tests and `wrr_random_test` (seed 1). "Killed" means at least one test failed. The script also records, per mutant, whether a transaction-level check (a scoreboard `CHK-*` error or a coverage `illegal_bins` hit) fails without help from the white-box SVA, and prints a `SCOREBOARD-ONLY: k / n` line, so the black-box checkers are shown to stand on their own. M12 forces the RTL's `+bug` path on: a refill that coincides with a priority update reloads the old weight (the AMB-08 alternative reading). `MUTANTS="M03 M07" bash scripts/mutate.sh` runs a subset.
 
-| Mutant | Fault | Result | First failing test (check) | Black-box errors in that test (scoreboard `CHK-*`, coverage `illegal_bins`) |
-|---|---|---|---|---|
-| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none |
-| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | illegal:cp_credit.zero(1)  |
-| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(5) illegal:cp_credit.zero(1)  |
-| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
-| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal:cp_credit.zero(1)  |
-| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (WB_PTR_HOLD) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
-| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
-| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal:cp_credit.zero(1)  |
-| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (WB_FIRST_ELIGIBLE) | illegal:cp_gnt_id_match.mismatch(1)  |
-| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(7) illegal:cp_credit.zero(1)  |
-| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(9) illegal:cp_credit.zero(1)  |
-| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-GNT-W(2) illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
+| Mutant | Fault | Result | First failing test (check) | Black-box errors in that test (scoreboard `CHK-*`, coverage `illegal_bins`) | Scoreboard alone, all 9 tests rerun with `+SB_ONLY` (tests failed by a `CHK-*` check: counts) |
+|---|---|---|---|---|---|
+| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none | 3 / 9: CHK-FAIR(5) CHK-GNT-W(310)  |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | illegal:cp_credit.zero(1)  | 9 / 9: CHK-GNT-W(1229) CHK-NONVACUOUS(1)  |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(5) illegal:cp_credit.zero(1)  | 9 / 9: CHK-GNT-W(5215) CHK-STARVE(1)  |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  | 5 / 9: CHK-FAIR(277) CHK-GNT-W(281)  |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal:cp_credit.zero(1)  | 9 / 9: CHK-GNT-W(4980) CHK-NONVACUOUS(1)  |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (WB_PTR_HOLD) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  | 7 / 9: CHK-FAIR(75) CHK-GNT-W(2110)  |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  | 8 / 9: CHK-FAIR(10723) CHK-GNT-W(13550) CHK-WORST-WAIT(1)  |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal:cp_credit.zero(1)  | 5 / 9: CHK-GNT-W(152)  |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (WB_FIRST_ELIGIBLE) | illegal:cp_gnt_id_match.mismatch(1)  | 9 / 9: CHK-FAIR(199) CHK-GNT-ID(2783)  |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(7) illegal:cp_credit.zero(1)  | 9 / 9: CHK-GNT-W(7240)  |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(9) illegal:cp_credit.zero(1)  | 9 / 9: CHK-FAIR(484) CHK-GNT-W(15202) CHK-WORST-WAIT(1)  |
+| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-GNT-W(2) illegal:cp_elig_ungranted.no_grant_while_eligible(1)  | 5 / 9: CHK-FAIR(36) CHK-GNT-W(7808)  |
 
-**Score: 12 / 12 killed**, including M01 (BUG-001 restored). `SCOREBOARD-ONLY: 11 / 12`: in 11 mutants the killing test also raised a black-box error. M01 is the exception by construction: the smoke test only resets on a clock edge, where an asynchronous and a synchronous reset agree, so only the white-box timing rule `WB_SYNC_RST` sees it there. The tests that move `rst` between edges (`wrr_reset_test`, `wrr_random_glitch_test`) catch the same fault at the transaction level with `CHK-GNT-W`, exactly as they do on the shipped RTL (table above).
+**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ALONE: 12 / 12` in `results/evidence/mutation.txt`, GitHub Actions run 47986037249). The last column reruns every killed mutant on all 9 tests with `+SB_ONLY`, which turns coverage sampling off: a white-box SVA failure does not stop a run, but an `illegal_bins` hit calls `$stop` in the same cycle, before the scoreboard has compared it, so without the switch a coverage stop could hide a scoreboard check (it did for M09, whose `CHK-GNT-ID` was preempted by `cp_gnt_id_match`). The test prints a `NOT A SIGN-OFF RUN` warning under `+SB_ONLY`, and `CHK-COVER` then fails, so it can never be used for sign-off. Every mutant fails at least one test on the scoreboard alone. M01 (BUG-001, asynchronous reset) is the weakest by construction: the smoke test only resets on a clock edge, where asynchronous and synchronous resets agree, so the white-box `WB_SYNC_RST` sees it first there, and the scoreboard alone still fails 3 of the 9 tests: `wrr_reset_test` (which moves `rst` between edges; CHK-GNT-W 294, CHK-FAIR 5), `wrr_random_test` (CHK-GNT-W 12) and `wrr_corner_test` (CHK-GNT-W 4). `wrr_random_glitch_test`, which is not in the 9-test mutation set, catches it the same way on the shipped RTL (table above). `SCOREBOARD-ONLY: 11 / 12` is the narrower first-killing-test measure (M01 again).
 
 Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped RTL), the first failing checks on the shipped RTL, SVA cover hits, FCOV lines, the mutation output and the TS-11 parameter negatives, all copied from the logs by `scripts/collect_evidence.sh`.
 
