@@ -41,13 +41,20 @@ module dma_channel(
   assign capped_len = (len_bytes_cfg > MAX_BLOCK_BYTES) ? MAX_BLOCK_BYTES : len_bytes_cfg;
 
   logic sync_event;
-  assign sync_event = (sync_en ? ext_sync : 1'b0) | sw_start_pulse;
+  logic ext_sync_q;   // [FIX BUG-009] previous external start level: the start is its rising edge
+  assign sync_event = (sync_en ? (ext_sync & ~ext_sync_q) : 1'b0) | sw_start_pulse;   // [FIX BUG-009]
+
+  // [FIX BUG-008] descriptors accepted and not yet completed: BUSY stays 1 while any is in flight
+  logic [3:0] n_inflight, n_inflight_nx;
+  assign n_inflight_nx = n_inflight + 4'(grant && xfer_accept && (eff_len_bytes != 0)) - 4'(xfer_done || xfer_error);
 
   always_ff @(posedge clk) begin   // [FIX BUG-002] synchronous reset
     if (!rstn) begin
       pending <= 1'b0; busy <= 1'b0; done <= 1'b0; error <= 1'b0; last_err_code <= 8'd0; sync_latched <= 1'b0;
       eff_len_bytes <= 32'd0; eff_src_addr <= 32'd0; eff_dst_addr <= 32'd0;
+      ext_sync_q <= 1'b0; n_inflight <= 4'd0;   // [FIX BUG-009] [FIX BUG-008]
     end else begin
+      ext_sync_q <= ext_sync;   // [FIX BUG-009]
       done  <= 1'b0;
       error <= 1'b0;
       if (enable && sync_event) begin
@@ -72,6 +79,9 @@ module dma_channel(
       if (grant && xfer_accept && (eff_len_bytes==0)) begin
         busy <= 1'b0; error <= 1'b1; last_err_code <= 8'h01;
       end
+      // [FIX BUG-008] BUSY follows the in-flight descriptor count (overrides the per-event updates above)
+      n_inflight <= n_inflight_nx;
+      busy       <= (n_inflight_nx != 0);
     end
   end
 

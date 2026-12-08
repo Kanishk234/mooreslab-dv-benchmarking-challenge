@@ -32,6 +32,8 @@ class dma_base_seq extends uvm_sequence #(dma_host_item);
   task rd_(bit [11:0] a); bit [31:0] d; rd(a, d); endtask
   task idle(int unsigned n); dma_host_item it; if (n) op(H_WAIT, 0, 0, n, 0, it); endtask
   task pulse_sync(bit [N_CH-1:0] m); dma_host_item it; op(H_SYNC, 0, 0, 1, m, it); endtask
+  // AMB-04 / BUG-009: hold the external start inputs high for n cycles (one rising edge = one start)
+  task hold_sync(bit [N_CH-1:0] m, int unsigned n); dma_host_item it; op(H_SYNC, 0, 0, n, m, it); endtask
   task do_reset(int unsigned n = 3); dma_host_item it; op(H_RESET, 0, 0, n, 0, it); endtask
   task glitch(); dma_host_item it; op(H_GLITCH, 0, 0, 1, 0, it); endtask
   task reset_in_apb_write(bit [11:0] a, bit [31:0] d, int unsigned n = 3); dma_host_item it; op(H_RESET_APB, a, d, n, 0, it); endtask
@@ -316,6 +318,14 @@ class dma_sync_seq extends dma_base_seq;
     end
     pulse_sync(8'b1010_0101); wait_all(8'b1010_0101);
     pulse_sync(8'b0101_1010); wait_all(8'b0101_1010);
+    // REQ-START-04 / BUG-009: an external start held high for 400 cycles is ONE start event (rising
+    // edge). Short transfers (16-40 bytes) finish well inside the hold, so a level-sensitive input
+    // would relaunch them; the scoreboard models one transfer per rising edge (CHK-AXI-UNEXPECTED,
+    // CHK-IRQ catch a relaunch).
+    for (int c = 0; c < N_CH; c++)
+      prog_ch(c, src_base(c), dst_base(c) + 32'h0800, 4 * $urandom_range(4, 10), C_EN | C_IRQ | C_BLK | C_SYNC);
+    hold_sync(8'b0011_1100, 400); wait_all(8'b0011_1100);
+    idle(200);
     // software start through SYNC_LATCH, block and packet mode
     for (int c = 0; c < N_CH; c++) begin
       fill(src_base(c) + 32'h1000, 64);

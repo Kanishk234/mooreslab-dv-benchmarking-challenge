@@ -37,8 +37,9 @@ class dma_host_driver extends uvm_driver #(dma_host_item);
       case (req.kind)
         H_WRITE, H_READ: apb_xfer(req);
         H_SYNC: begin
-          ctl.ch_sync = req.sync_mask;              // one-cycle pulse (AMB-05)
-          @(posedge ctl.clk); #1 ctl.ch_sync = '0;
+          ctl.ch_sync = req.sync_mask;              // held for req.cycles edges (1 = one-cycle pulse, AMB-04)
+          repeat ((req.cycles == 0) ? 1 : req.cycles) @(posedge ctl.clk);
+          #1 ctl.ch_sync = '0;
         end
         H_WAIT: repeat (req.cycles) begin @(posedge ctl.clk); #1; end
         H_RESET: begin                             // synchronous reset over req.cycles edges

@@ -87,17 +87,19 @@ First failing check per directed test on the shipped RTL (seed 1):
 | `dma_len_test` | `CHK-WR-RANGE`: a 1-byte transfer writes 4 bytes | BUG-004 |
 | `dma_zero_test` | `CHK-IRQ`: a second completion (DONE) after the zero-length ERROR | BUG-003 |
 
-BUG-001 masks the other bugs in most tests. BUG-002, BUG-005, BUG-006 and BUG-007 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
+BUG-001 masks the other bugs in most tests. BUG-002, BUG-005, BUG-006, BUG-007, BUG-008 and BUG-009 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
 - M02: `dma_glitch_test`, `A_W_HOLD`.
 - M18: `dma_fifo_test`, `CHK-COMPLETE` (DONE with one word never written) and `CHK-COPY`.
 - M24: BUG-006, read outstanding limit counted in beats (`CHK-OUTS`).
 - M25: BUG-007, round-robin pointer advanced by one instead of past the winner (`A_ARB_RR_ORDER`, `dma_sync_test`). On the shipped RTL, `dma_sync_test` seed 1 also fails `A_ARB_RR_ORDER` directly (see the BUG-007 report).
+- M26: BUG-008, CHANNEL_STATUS.BUSY cleared by the first completion while a re-triggered descriptor is still running (`CHK-REG`, `dma_busy_test`). On the shipped RTL `dma_busy_test` reports it directly: `read 010 = 00000002, expected 00000003`.
+- M27: BUG-009, external start level-sensitive: an input held high relaunches the transfer after every completion (`CHK-AXI-UNEXPECTED`, `dma_sync_test` held-input phase; 489 unexpected AXI events on the shipped RTL).
 
 BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) on the RTL with BUG-001..004 fixed.
 
 ### Mutation testing (`bash scripts/mutate.sh`)
 
-Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04, M18, M24 and M25 restore one reported bug each (BUG-001..007).
+Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04, M18, M24, M25, M26 and M27 restore one reported bug each (BUG-001..009).
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
@@ -126,6 +128,8 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
 | M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
+| M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |
+| M27 | BUG-009 back: external start is level-sensitive (a held input relaunches the transfer) | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 
 **Score: 25 / 25 killed** (GitHub Actions run 47965107295, job `dma mutate`, one pass over all 25 mutants). The seven bug-restore mutants (M01-M04, M18, M24, M25) are each killed on their own, so every reported bug is shown to be caught in isolation.
 

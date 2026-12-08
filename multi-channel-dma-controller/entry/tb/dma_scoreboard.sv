@@ -63,6 +63,8 @@ class dma_scoreboard extends uvm_component;
   dma_ctl_vif_t  ctl;
   dma_env_cfg    cfg;
   dma_axi_slave  mem;          // memory model (backdoor) for snapshots and CHK-COPY
+  bit [N_CH-1:0] sync_prev;    // external start inputs at the last reported edge (rising-edge detect)
+  int unsigned   sync_prev_cyc = 32'hFFFF_FFF0;
   dma_predictor  model;
 
   dma_apb_evt    apb_q[$];
@@ -127,8 +129,14 @@ class dma_scoreboard extends uvm_component;
     a = apb_q; apb_q.delete(); q = irq_q; irq_q.delete(); x = axi_q; axi_q.delete();
     foreach (q[i]) if (q[i].rst) begin on_reset(q[i].cycle); return; end
     // External starts first: pre-write ENABLE / SYNC_ENABLE and channel parameters.
-    foreach (q[i]) for (int c = 0; c < N_CH; c++)
-      if (q[i].sync[c] && model.en[c] && model.sync_en[c]) start_xfer(c, S_EXT, q[i].cycle);
+    // REQ-START-04 / BUG-009: an external start is the RISING edge of ch_sync_i[c]; a level held over
+    // consecutive edges is one start (the monitor reports every edge on which an input is high).
+    foreach (q[i]) begin
+      bit [N_CH-1:0] rise = q[i].sync & ~((sync_prev_cyc + 1 == q[i].cycle) ? sync_prev : '0);
+      for (int c = 0; c < N_CH; c++)
+        if (rise[c] && model.en[c] && model.sync_en[c]) start_xfer(c, S_EXT, q[i].cycle);
+      sync_prev = q[i].sync; sync_prev_cyc = q[i].cycle;
+    end
     foreach (a[i]) on_apb(a[i]);
     foreach (x[i]) on_axi(x[i]);
     foreach (q[i]) on_irq(q[i]);
@@ -286,10 +294,9 @@ class dma_scoreboard extends uvm_component;
       end
       if (dma_predictor::is_ch(e.addr)) begin
         idle = (active[c] == null) && (pend[c] == null) && (e.cycle > last_complete[c] + STATUS_WIN);
-        // AMB-06: BUSY is open for a transfer latched while the previous one was busy (the MAS does not
-        // define BUSY for a second queued descriptor; the RTL drops it when the first one completes).
-        if (active[c] != null && active[c].retriggered) busy = 2;
-        else if (active[c] != null && active[c].first_ar_seen && axi_done_cyc[c] == 0) busy = 1;
+        // REQ-STA-01 / BUG-008: BUSY = 1 while the channel's transfer is active, including a transfer
+        // latched by a re-trigger while the previous one was busy (XML: "1 = channel active").
+        if (active[c] != null && active[c].first_ar_seen && axi_done_cyc[c] == 0) busy = 1;
         else if (idle) busy = 0;
       end
       model.read(e.addr, e.cycle, busy, idle, exp, chk);

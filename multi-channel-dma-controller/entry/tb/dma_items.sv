@@ -15,7 +15,7 @@ class dma_host_item extends uvm_sequence_item;
   bit [11:0]        addr;
   bit [31:0]        data;
   bit [31:0]        rdata;        // H_READ: filled in by the driver
-  bit [N_CH-1:0]    sync_mask;    // H_SYNC: channels pulsed for one cycle
+  bit [N_CH-1:0]    sync_mask;    // H_SYNC: channels driven high for `cycles` edges
   bit [N_CH-1:0]    irq_seen;     // H_WAIT_IRQ: which ch_irq bits pulsed (filled in by the driver)
   int unsigned      cycles;       // H_WAIT / H_RESET / H_WAIT_IRQ timeout
   `uvm_object_utils(dma_host_item)

@@ -7,7 +7,7 @@
 #   scripts/mutate.sh            # all mutants
 #   MUTANTS="M06 M08" scripts/mutate.sh
 #
-# M01-M04, M18, M24 and M25 undo one bug fix each, so they also show that every reported RTL bug is caught
+# M01-M04, M18, M24, M25, M26 and M27 undo one bug fix each, so they also show that every reported RTL bug is caught
 # on its own, with the others fixed. A file field of "*" applies the edit to every .sv file.
 # The table is split on "|", so a literal | inside a pattern is written \x7c.
 set -uo pipefail
@@ -30,7 +30,7 @@ M10|dma_channel.sv|s/assign irq        = irq_en & \(done \x7c error\);/assign ir
 M11|dma.sv|s/assign dma_irq = \x7c\(w_irq_status_ro & w_irq_enable_mask\);/assign dma_irq = \x7cw_irq_status_ro;/|dma_irq ignores IRQ_ENABLE_MASK
 M12|dma_axi_mm_engine.sv|s/AXI_RESP_SLVERR: map_rresp_to_err_code = ERR_CODE_R_SLVERR;/AXI_RESP_SLVERR: map_rresp_to_err_code = 8'h00;/|ERR_CODE 0 after a read SLVERR
 M13|dma_axi_mm_engine.sv|s/ *\(wr_out_bursts == 0\) &&\n *\(wrq_count == 0\) &&\n//|completion without waiting for outstanding B
-M14|dma_channel.sv|s/\(sync_en \? ext_sync : 1'b0\)/ext_sync/|external start ignores SYNC_ENABLE
+M14|dma_channel.sv|s/\(sync_en \? \(ext_sync & ~ext_sync_q\) : 1'b0\)/(ext_sync \& ~ext_sync_q)/|external start ignores SYNC_ENABLE
 M15|dma_channel.sv|s/if \(enable && sync_event\) begin/if (sync_event) begin/|start accepted with ENABLE = 0
 M16|dma_axi_mm_engine.sv|s/assign axi_id = cur_ch\[AXI_ID_W-1:0\];/assign axi_id = '0;/|AXI ID not the channel index
 M17|dma_axi_mm_engine.sv|s/assign read_fault_now  = axi\.RVALID && axi\.RREADY && \(axi\.RRESP != AXI_RESP_OKAY\);/assign read_fault_now  = 1'b0;/|read error responses ignored
@@ -42,6 +42,8 @@ M22|dma_channel.sv|s/error <= 1'b0; last_err_code <= 8'd0; sync_latched <= 1'b0;
 M24|dma_axi_mm_engine.sv|s/ \&\& \(rd_out_bursts < OUTS_MAX\)\) begin/) begin/|BUG-006 back: read transactions limited by beats only
 M23|dma_axi_mm_engine.sv|s/assign write_fault_now = axi\.BVALID && axi\.BREADY && \(axi\.BRESP != AXI_RESP_OKAY\);/assign write_fault_now = axi.BVALID \&\& axi.BREADY \&\& (axi.BRESP != AXI_RESP_OKAY) \&\& (wr_out_bursts <= 1);/|write error dropped while other write bursts are outstanding
 M25|dma_rr_arbiter.sv|s/else if \(accept\) rr_ptr <= \(grant_idx == N-1\) \? '0 : grant_idx \+ 1'b1;/else if (accept) rr_ptr <= (rr_ptr == N-1) ? '0 : rr_ptr + 1'b1;/|BUG-007 back: arbiter pointer advances by one, not past the winner
+M26|dma_channel.sv|s/      busy       <= \(n_inflight_nx != 0\);\n//|BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight
+M27|dma_channel.sv|s/\(sync_en \? \(ext_sync & ~ext_sync_q\) : 1'b0\)/(sync_en ? ext_sync : 1'b0)/|BUG-009 back: external start is level-sensitive (a held input relaunches the transfer)
 TBL
 
 mkdir -p "$WORK"
