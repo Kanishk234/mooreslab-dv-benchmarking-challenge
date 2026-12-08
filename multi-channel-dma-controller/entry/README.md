@@ -71,7 +71,7 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
 Runs are reproducible: the same TEST + SEED + RTL gives the same log.
 
-## Results (Verilator 5.049; GitHub Actions run 47965107295, same scripts as locally)
+## Results (Verilator 5.049; GitHub Actions run 47999848345, same scripts as locally)
 
 | RTL | Command | Result |
 |---|---|---|
@@ -131,7 +131,7 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |
 | M27 | BUG-009 back: external start is level-sensitive (a held input relaunches the transfer) | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 
-**Score: 25 / 25 killed** (GitHub Actions run 47965107295, job `dma mutate`, one pass over all 25 mutants). The seven bug-restore mutants (M01-M04, M18, M24, M25) are each killed on their own, so every reported bug is shown to be caught in isolation.
+**Score: 27 / 27 killed** (GitHub Actions run 47999848345, job `dma mutate`, one pass over all 27 mutants). The nine bug-restore mutants (M01-M04, M18, M24, M25, M26, M27) are each killed on their own, so every reported bug is shown to be caught in isolation.
 
 ## What is not verified locally / known limitations
 

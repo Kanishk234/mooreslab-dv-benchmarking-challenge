@@ -6,7 +6,7 @@ FAIL  dma_4k_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_4k_tes
 FAIL  dma_multi_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_multi_test_s1.log
 FAIL  dma_err_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_err_test_s1.log
 FAIL  dma_zero_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_zero_test_s1.log
-FAIL  dma_sync_test seed=1 rc=1 sva_errors=2  log=./build/baseline/logs/dma_sync_test_s1.log
+FAIL  dma_sync_test seed=1 rc=1 sva_errors=12  log=./build/baseline/logs/dma_sync_test_s1.log
 FAIL  dma_irq_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_irq_test_s1.log
 FAIL  dma_reset_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_reset_test_s1.log
 FAIL  dma_glitch_test seed=1 rc=1 sva_errors=1001  log=./build/baseline/logs/dma_glitch_test_s1.log
@@ -31,8 +31,8 @@ REGRESSION [baseline] RTL=../sample/rtl N_CH=8 : 0 passed, 26 failed
 dma_4k_test_s1: dma_4k_test: TEST FAILED (uvm errors=625, sva failures=0)
 dma_arb_test_s1: dma_arb_test: TEST FAILED (uvm errors=4969, sva failures=1)
 dma_arb_test_s2: dma_arb_test: TEST FAILED (uvm errors=4941, sva failures=1)
-dma_busy_test_s1: dma_busy_test: TEST FAILED (uvm errors=1098, sva failures=0)
-dma_busy_test_s2: dma_busy_test: TEST FAILED (uvm errors=1186, sva failures=0)
+dma_busy_test_s1: dma_busy_test: TEST FAILED (uvm errors=1258, sva failures=0)
+dma_busy_test_s2: dma_busy_test: TEST FAILED (uvm errors=1380, sva failures=0)
 dma_err_test_s1: dma_err_test: TEST FAILED (uvm errors=627, sva failures=0)
 dma_err_test_s2: dma_err_test: TEST FAILED (uvm errors=720, sva failures=0)
 dma_errpos_test_s1: dma_errpos_test: TEST FAILED (uvm errors=1293, sva failures=0)
@@ -52,7 +52,7 @@ dma_reg_test_s1: dma_reg_test: TEST FAILED (uvm errors=1000, sva failures=0)
 dma_reset_test_s1: dma_reset_test: TEST FAILED (uvm errors=1190, sva failures=0)
 dma_reset_test_s2: dma_reset_test: TEST FAILED (uvm errors=1168, sva failures=0)
 dma_smoke_test_s1: dma_smoke_test: TEST FAILED (uvm errors=31, sva failures=0)
-dma_sync_test_s1: dma_sync_test: TEST FAILED (uvm errors=198, sva failures=1)
+dma_sync_test_s1: dma_sync_test: TEST FAILED (uvm errors=864, sva failures=11)
 dma_zero_test_s1: dma_zero_test: TEST FAILED (uvm errors=67, sva failures=0)
 
 # First two failing checks per log on the shipped RTL
@@ -110,6 +110,6 @@ dma_zero_test_s1: dma_zero_test: TEST FAILED (uvm errors=67, sva failures=0)
 %Error: tests/dma_tests.sv:65: Verilog $stop
 ## dma_sync_test_s1
 [3655000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=01011010 last served ch7 -> grant=00010000, expected 00000010
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[6825000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=00111100 last served ch3 -> grant=00000100, expected 00010000
 ## dma_zero_test_s1
 %Error: tests/dma_tests.sv:65: Verilog $stop

@@ -53,7 +53,7 @@ FCOV dma_burst_cg   samples=1393 pct=82.8
 FCOV dma_err_cg     samples=0 pct=0.0
 FCOV dma_irq_cg     samples=12 pct=45.8
 FCOV dma_irqpin_cg  samples=12 pct=66.7
-FCOV dma_reg_cg     samples=1116 pct=59.8
+FCOV dma_reg_cg     samples=1116 pct=60.9
 FCOV dma_resp_cg    samples=5672 pct=46.5
 FCOV dma_rst_cg     samples=1 pct=14.0
 FCOV dma_wbeat_cg   samples=4569 pct=90.9
@@ -65,7 +65,7 @@ FCOV dma_burst_cg   samples=1509 pct=87.5
 FCOV dma_err_cg     samples=0 pct=0.0
 FCOV dma_irq_cg     samples=12 pct=45.8
 FCOV dma_irqpin_cg  samples=12 pct=66.7
-FCOV dma_reg_cg     samples=1147 pct=59.8
+FCOV dma_reg_cg     samples=1147 pct=60.9
 FCOV dma_resp_cg    samples=5897 pct=46.5
 FCOV dma_rst_cg     samples=1 pct=14.0
 FCOV dma_wbeat_cg   samples=4687 pct=87.9
@@ -77,7 +77,7 @@ FCOV dma_burst_cg   samples=1427 pct=87.5
 FCOV dma_err_cg     samples=0 pct=0.0
 FCOV dma_irq_cg     samples=12 pct=45.8
 FCOV dma_irqpin_cg  samples=12 pct=66.7
-FCOV dma_reg_cg     samples=1122 pct=59.8
+FCOV dma_reg_cg     samples=1122 pct=60.9
 FCOV dma_resp_cg    samples=5691 pct=46.5
 FCOV dma_rst_cg     samples=1 pct=14.0
 FCOV dma_wbeat_cg   samples=4554 pct=81.8
@@ -384,16 +384,16 @@ FCOV dma_wbeat_cg   samples=21 pct=60.6
 FCOV dma_xfer_cg    samples=2 pct=12.6
 FCOV]    10
 ## dma_sync_test_s1
-FCOV dma_arb_cg     samples=17 pct=46.2
-FCOV dma_burst_cg   samples=114 pct=73.4
+FCOV dma_arb_cg     samples=21 pct=46.2
+FCOV dma_burst_cg   samples=136 pct=73.4
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=17 pct=54.2
-FCOV dma_irqpin_cg  samples=17 pct=80.0
-FCOV dma_reg_cg     samples=254 pct=70.7
-FCOV dma_resp_cg    samples=336 pct=46.5
+FCOV dma_irq_cg     samples=21 pct=54.2
+FCOV dma_irqpin_cg  samples=21 pct=80.0
+FCOV dma_reg_cg     samples=291 pct=70.7
+FCOV dma_resp_cg    samples=385 pct=46.5
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=247 pct=63.6
-FCOV dma_xfer_cg    samples=17 pct=26.9
+FCOV dma_wbeat_cg   samples=278 pct=63.6
+FCOV dma_xfer_cg    samples=21 pct=26.9
 FCOV]    10
 ## dma_zero_test_s1
 FCOV dma_arb_cg     samples=4 pct=15.4

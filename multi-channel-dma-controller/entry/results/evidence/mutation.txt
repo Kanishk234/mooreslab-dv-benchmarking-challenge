@@ -26,6 +26,9 @@ grep: write error: Broken pipe
 | M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
+| M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |
+grep: write error: Broken pipe
+| M27 | BUG-009 back: external start is level-sensitive (a held input relaunches the transfer) | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
@@ -54,5 +57,7 @@ grep: write error: Broken pipe
 | M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
+| M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |
+| M27 | BUG-009 back: external start is level-sensitive (a held input relaunches the transfer) | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 
-MUTATION SCORE: 25 / 25 killed
+MUTATION SCORE: 27 / 27 killed
