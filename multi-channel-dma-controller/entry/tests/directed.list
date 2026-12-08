@@ -16,3 +16,6 @@ dma_errpos_test
 dma_arb_test
 dma_outs_test
 dma_random_test
+dma_idfault_test
+dma_dqfull_test
+dma_sticky_test

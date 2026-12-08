@@ -133,6 +133,15 @@ class dma_reg_seq extends dma_base_seq;
     end
     wr(R_IRQ_MASK, 0);
     for (int c = 0; c < N_CH; c++) wr(ra(c, R_CTRL), 0);
+  endtask
+endclass
+
+// TS-21 sticky status (split from TS-02 so the register-map test has no datapath traffic):
+// read-to-clear DONE / ERROR seen together with BUSY and with each other.
+class dma_sticky_seq extends dma_base_seq;
+  `uvm_object_utils(dma_sticky_seq)
+  function new(string name = "dma_sticky_seq"); super.new(name); endfunction
+  task body();
     // Sticky read-to-clear DONE/ERROR seen together with BUSY and with each other (COV-REG
     // cp_status_rd busy_done / busy_error / done_and_error): STATUS is not read between the
     // end of one transfer and the read, so the sticky bit is still set.
@@ -458,42 +467,149 @@ endclass
 
 // TS-12 random: mixed lengths, alignments, start sources, modes, interrupt settings and
 // error regions across all channels, with random AXI back-pressure.
+// One random transfer of TS-12, as a constrained-random item: length class and length,
+// error region, start path, mode, interrupt enable, buffer offsets, and whether the channel is
+// re-triggered while busy (AMB-06). Weights come from uniform selector fields (w_*) mapped to
+// the choices by implications: Verilator 5.049 accepts dist but does not apply its weights
+// (measured: error transfers came out uniform), so the weights are written this way. An
+// implication keeps a re-trigger on long, error-free, START-launched block transfers so BUSY
+// is observable before it; the sequence asks for one per round with an inline constraint.
+class dma_rand_xfer extends uvm_object;
+  `uvm_object_utils(dma_rand_xfer)
+  typedef enum int { LEN_SHORT, LEN_MID, LEN_LONG, LEN_PAGES, LEN_ZERO } len_cls_e;
+  typedef enum int { EP_NONE, EP_RD_SLV, EP_RD_DEC, EP_WR_SLV, EP_WR_DEC } err_e;
+  typedef enum int { ST_CTRL, ST_SYNC_LATCH, ST_EXT } st_e;
+  rand len_cls_e    len_cls;
+  rand int unsigned len;
+  rand err_e        err;
+  rand st_e         st;
+  rand bit          irq, blk, retrig;
+  rand int unsigned s_off, d_off;          // word offsets into the channel's 1 MiB buffers
+  rand int unsigned w_cls, w_err, w_st, w_blk;   // uniform selectors -> weighted choices
+  constraint c_w    { w_cls < 9; w_err < 14; w_st < 5; w_blk < 6; }
+  // length class weights 2 : 4 : 1 : 1 : 1
+  constraint c_cls  { (w_cls < 2) -> len_cls == LEN_SHORT;  (w_cls inside {[2:5]}) -> len_cls == LEN_MID;
+                      (w_cls == 6) -> len_cls == LEN_LONG;  (w_cls == 7) -> len_cls == LEN_PAGES;
+                      (w_cls == 8) -> len_cls == LEN_ZERO; }
+  constraint c_len  { (len_cls == LEN_SHORT) -> len inside {[1:16]};
+                      (len_cls == LEN_MID)   -> len inside {[17:400]};
+                      (len_cls == LEN_LONG)  -> len inside {[401:3000]};
+                      (len_cls == LEN_PAGES) -> len inside {[3001:12000]};   // several 4 KB pages
+                      (len_cls == LEN_ZERO)  -> len == 0; }
+  // error region weights 10 : 1 : 1 : 1 : 1
+  constraint c_err  { (w_err < 10) -> err == EP_NONE;  (w_err == 10) -> err == EP_RD_SLV; (w_err == 11) -> err == EP_RD_DEC;
+                      (w_err == 12) -> err == EP_WR_SLV; (w_err == 13) -> err == EP_WR_DEC; }
+  // start path weights 3 : 1 : 1; block mode 5 : 1
+  constraint c_st   { (w_st < 3) -> st == ST_CTRL; (w_st == 3) -> st == ST_SYNC_LATCH; (w_st == 4) -> st == ST_EXT; }
+  constraint c_mode { blk == (w_blk != 0); }
+  constraint c_off  { s_off <= 2048; d_off <= 2048; }   // + 12000 bytes stays inside the 1 MiB window
+  constraint c_rt   { retrig -> (w_err < 10 && w_cls == 7 && w_st < 3 && w_blk != 0); }
+  function new(string name = "dma_rand_xfer"); super.new(name); endfunction
+endclass
+
+// TS-12 random: rounds of random channel subsets, each channel one dma_rand_xfer. Actions on
+// top of the transfers (weighted): re-trigger while busy with new register values (latched
+// second transfer, AMB-06) and a mid-run reset (MAS §10: everything in flight is dropped,
+// the registers return to their reset values, the next round starts from scratch).
 class dma_random_seq extends dma_base_seq;
   `uvm_object_utils(dma_random_seq)
-  int unsigned rounds = 12;
+  int unsigned rounds = 14;
   function new(string name = "dma_random_seq"); super.new(name); endfunction
   task body();
+    dma_rand_xfer x = dma_rand_xfer::type_id::create("x");
     repeat (rounds) begin
-      bit [N_CH-1:0] m = $urandom_range(1, 255), ext = 0;
+      bit [N_CH-1:0] m = $urandom_range(1, (1 << N_CH) - 1), ext = 0, rt = 0;
+      bit want_rt = ($urandom_range(0, 2) == 0);      // re-trigger action in one round of three
       wr(R_IRQ_MASK, $urandom);
       for (int c = 0; c < N_CH; c++) if (m[c]) begin
-        bit [31:0] ctrl = C_EN | ($urandom_range(0, 1) ? C_IRQ : 0) | ($urandom_range(0, 5) ? C_BLK : 0);
-        bit [31:0] s = src_base(c) + 4 * $urandom_range(0, 2048), d = dst_base(c) + 4 * $urandom_range(0, 2048);   // + 12000 stays in the 1 MiB window
-        int unsigned len;
-        randcase
-          2: len = $urandom_range(1, 16);
-          4: len = $urandom_range(17, 400);
-          1: len = $urandom_range(401, 3000);
-          1: len = $urandom_range(3001, 12000);      // several 4 KB pages
-          1: len = 0;
+        bit [31:0] ctrl, s, d;
+        if (want_rt) begin
+          if (!x.randomize() with { retrig == 1; }) `uvm_fatal("RAND", "dma_rand_xfer randomize (retrig) failed")
+          want_rt = 0;
+        end else if (!x.randomize() with { retrig == 0; }) `uvm_fatal("RAND", "dma_rand_xfer randomize failed")
+        ctrl = C_EN | (x.irq ? C_IRQ : 0) | (x.blk ? C_BLK : 0);
+        s = src_base(c) + 4 * x.s_off; d = dst_base(c) + 4 * x.d_off;
+        case (x.err)
+          dma_rand_xfer::EP_RD_SLV: s = 32'hE000_0000 + 4 * $urandom_range(0, 1023);
+          dma_rand_xfer::EP_RD_DEC: s = 32'hE100_0000 + 4 * $urandom_range(0, 1023);
+          dma_rand_xfer::EP_WR_SLV: d = 32'hE200_0000 + 4 * $urandom_range(0, 1023);
+          dma_rand_xfer::EP_WR_DEC: d = 32'hE300_0000 + 4 * $urandom_range(0, 1023);
+          default: ;
         endcase
-        randcase
-          10: ;
-          1: s = 32'hE000_0000 + 4 * $urandom_range(0, 1023);
-          1: s = 32'hE100_0000 + 4 * $urandom_range(0, 1023);
-          1: d = 32'hE200_0000 + 4 * $urandom_range(0, 1023);
-          1: d = 32'hE300_0000 + 4 * $urandom_range(0, 1023);
+        fill(s, x.len + 4);
+        case (x.st)
+          dma_rand_xfer::ST_CTRL:       begin prog_ch(c, s, d, x.len, ctrl); wr(ra(c, R_CTRL), ctrl | C_START); end
+          dma_rand_xfer::ST_SYNC_LATCH: begin prog_ch(c, s, d, x.len, ctrl); wr(ra(c, R_SYNC), 1); end
+          default:                      begin prog_ch(c, s, d, x.len, ctrl | C_SYNC); ext[c] = 1; end
         endcase
-        fill(s, len + 4);
-        randcase
-          3: begin prog_ch(c, s, d, len, ctrl); wr(ra(c, R_CTRL), ctrl | C_START); end
-          1: begin prog_ch(c, s, d, len, ctrl); wr(ra(c, R_SYNC), 1); end
-          1: begin prog_ch(c, s, d, len, ctrl | C_SYNC); ext[c] = 1; end
-        endcase
+        rt[c] = x.retrig;
       end
       if (ext) pulse_sync(ext);
-      wait_all(m);
+      // Re-trigger while BUSY: new LENGTH/SOURCE/DESTINATION, then START (runs once afterwards).
+      for (int c = 0; c < N_CH; c++) if (rt[c]) begin
+        bit [31:0] st; int unsigned polls = 0;
+        bit [31:0] s2 = src_base(c) + 32'h8_0000, d2 = dst_base(c) + 32'h8_0000;
+        int unsigned len2 = 4 * $urandom_range(16, 300) + $urandom_range(0, 3);
+        do begin rd(ra(c, R_STATUS), st); polls++; end while (!st[0] && !st[1] && !st[2] && polls < 100);
+        if (!st[0] || st[1] || st[2]) begin rt[c] = 0; if (st[1] || st[2]) m[c] = 0; continue; end   // already finished (status read cleared it)
+        fill(s2, len2 + 4);
+        wr(ra(c, R_LEN), len2); wr(ra(c, R_SRC), s2); wr(ra(c, R_DST), d2);
+        wr(ra(c, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
+      end
+      randcase
+        7: begin
+             wait_all(m);
+             if (rt) wait_all(rt);                 // the latched second transfers
+           end
+        1: begin                                   // mid-run reset: drops every transfer in flight
+             idle($urandom_range(20, 600));
+             do_reset($urandom_range(1, 4));
+           end
+      endcase
       idle($urandom_range(0, 30));
+    end
+  endtask
+endclass
+
+// TS-20 descriptor queue full (MAS §6.2, §7.3): channel 0 runs a long transfer, so the engine
+// keeps one descriptor and pops nothing; channels 1..N_CH-1 and a busy re-trigger of channel 0
+// fill the 8-entry queue. A re-trigger of channel 1 (its first descriptor still queued) then
+// finds the queue full: the request stays pending, SYNC_LATCH.LATCHED must read 1 (AMB-11,
+// predicted by dq_full_proved), and a second START before acceptance replaces its values
+// (AMB-06). When channel 0 finishes, the queue drains in grant order and every transfer,
+// including the latched ones, must complete with the values latched at its start.
+class dma_dqfull_seq extends dma_base_seq;
+  `uvm_object_utils(dma_dqfull_seq)
+  function new(string name = "dma_dqfull_seq"); super.new(name); endfunction
+  task body();
+    bit [31:0] st;
+    int unsigned polls;
+    bit [N_CH-1:0] all = '1;
+    wr(R_IRQ_MASK, '1);
+    for (int rep = 0; rep < 2; rep++) begin
+      xfer(0, src_base(0), dst_base(0), 24576 + 4096 * rep);              // keeps the engine busy
+      polls = 0;
+      do begin rd(ra(0, R_STATUS), st); polls++; end while (!st[0] && polls < 100);
+      idle(40);                                                          // channel 0's first AR has gone out
+      for (int c = 1; c < N_CH; c++) xfer(c, src_base(c), dst_base(c), 64 + 16 * c + 4 * rep);   // queued
+      fill(src_base(0) + 32'h8_0000, 300);
+      wr(ra(0, R_LEN), 256 + 4 * rep); wr(ra(0, R_SRC), src_base(0) + 32'h8_0000); wr(ra(0, R_DST), dst_base(0) + 32'h8_0000);
+      wr(ra(0, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);                  // re-trigger of the running channel: queued
+      idle(2 * 16);                                                      // > ACCEPT_MAX: every request so far accepted
+      // channel 1 re-trigger: the queue is full, the request waits
+      fill(src_base(1) + 32'h8_0000, 600);
+      wr(ra(1, R_LEN), 200); wr(ra(1, R_SRC), src_base(1) + 32'h8_0000); wr(ra(1, R_DST), dst_base(1) + 32'h8_0000);
+      if (rep == 0) wr(ra(1, R_CTRL), C_EN | C_IRQ | C_BLK | C_START); else wr(ra(1, R_SYNC), 1);
+      idle(2 * 16);
+      repeat (3) begin rd_(ra(1, R_SYNC)); idle(8); end                   // LATCHED = 1 (queue full)
+      // second request before acceptance: replaces the pending values (one transfer)
+      wr(ra(1, R_LEN), 512); wr(ra(1, R_SRC), src_base(1) + 32'h8_0100); wr(ra(1, R_DST), dst_base(1) + 32'h9_0000);
+      wr(ra(1, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
+      idle(2 * 16);
+      rd_(ra(1, R_SYNC));                                                  // still LATCHED = 1
+      wait_all(all);                                                       // channel 0 and the queued channels
+      wait_all(3);                                                         // latched: channel 0 and channel 1 second transfers
+      rd_(ra(1, R_SYNC));                                                  // idle: 0
     end
   endtask
 endclass
@@ -719,6 +835,25 @@ class dma_arb_seq extends dma_base_seq;
       idle(40);
       pulse_sync(others);
       wait_all('1);
+    end
+  endtask
+endclass
+
+// TS-19 (negative): the AXI slave returns wrong RID / BID values on some beats and responses
+// (cfg.id_fault_r / id_fault_b, set by dma_idfault_test). Multi-burst transfers on several
+// channels with 2-4 outstanding write bursts give the injector R beats and B responses to
+// corrupt. Expected (MAS addendum §24.3): the RTL's design-time assertion flags every wrong
+// RID / BID (scripts/run.sh counts its messages against the ID-FAULT line); the transfers
+// still complete with correct data, so every positive check stays live.
+class dma_idfault_seq extends dma_base_seq;
+  `uvm_object_utils(dma_idfault_seq)
+  function new(string name = "dma_idfault_seq"); super.new(name); endfunction
+  task body();
+    wr(R_IRQ_MASK, '1);
+    for (int i = 0; i < 6; i++) begin
+      int c = (i * 3) % N_CH;
+      xfer(c, src_base(c) + 4 * i, dst_base(c) + 32'h2000 + 8 * i, 160 + 36 * i);
+      wait_all(1 << c);
     end
   endtask
 endclass

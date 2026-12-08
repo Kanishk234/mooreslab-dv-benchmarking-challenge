@@ -30,6 +30,7 @@ class dma_axi_slave extends uvm_component;
   int unsigned r_gap;
   bit          r_on, b_on;
   bit [1:0]    aw_err;       // BRESP decided for aw_q[0] (by address)
+  bit          r_inj, b_inj; // the R beat / B response on the bus carries an injected wrong ID (TS-19)
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -65,7 +66,7 @@ class dma_axi_slave extends uvm_component;
 
   function void flush();
     ar_q.delete(); aw_q.delete(); w_q.delete(); b_q.delete();
-    w_beat = 0; r_beat = 0; r_gap = 0; r_on = 0; b_on = 0;
+    w_beat = 0; r_beat = 0; r_gap = 0; r_on = 0; b_on = 0; r_inj = 0; b_inj = 0;
   endfunction
 
   function void drive_idle();
@@ -76,22 +77,27 @@ class dma_axi_slave extends uvm_component;
 
   task run_phase(uvm_phase phase);
     drive_idle();
-    // AXI4 A3.1.2: RVALID/BVALID low throughout reset. This thread is level-sensitive, so the
-    // VALIDs drop as rstn falls instead of at the first edge that samples it low.
-    fork forever begin @(negedge ctl.rstn); r_on = 0; b_on = 0; drive_idle(); end join_none
+    // Reset is sampled at clock edges only, like the DUT (MAS §10: synchronous reset). A reset
+    // seen at an edge flushes every queue and drops RVALID/BVALID in that edge's drive slot
+    // (AXI4 A3.1.2: low from the first edge of reset). A glitch on rstn between two edges
+    // (TS-11) is ignored by the DUT and by this model alike, so no half-reset state arises.
     forever begin
       @(posedge ctl.clk);
-      if (!ctl.rstn) begin flush(); #1 drive_idle(); continue; end
+      if (!ctl.rstn) begin flush(); r_on = 0; b_on = 0; #1 drive_idle(); continue; end
       // ---- handshakes at this edge ----
       if (vif.ARVALID && vif.ARREADY) ar_q.push_back('{addr: vif.ARADDR, beats: vif.ARLEN + 1, id: vif.ARID});
       if (vif.AWVALID && vif.AWREADY) aw_q.push_back('{addr: vif.AWADDR, beats: vif.AWLEN + 1, id: vif.AWID});
       if (vif.WVALID  && vif.WREADY)  w_q.push_back('{data: vif.WDATA, strb: vif.WSTRB, last: vif.WLAST});
       if (r_on && vif.RREADY) begin
-        r_on = 0; r_beat++;
+        if (r_inj) cfg.id_inj_r++;            // a wrong RID completed a handshake
+        r_on = 0; r_inj = 0; r_beat++;
         if (r_beat == ar_q[0].beats) begin void'(ar_q.pop_front()); r_beat = 0; end
         r_gap = $urandom_range(0, cfg.r_gap_max);
       end
-      if (b_on && vif.BREADY) begin b_on = 0; void'(b_q.pop_front()); end
+      if (b_on && vif.BREADY) begin
+        if (b_inj) cfg.id_inj_b++;            // a wrong BID completed a handshake
+        b_on = 0; b_inj = 0; void'(b_q.pop_front());
+      end
       // ---- apply W beats to the oldest AW burst ----
       while (w_q.size() && aw_q.size()) begin
         wbeat_t     w = w_q.pop_front();
@@ -107,6 +113,9 @@ class dma_axi_slave extends uvm_component;
       end
       // ---- drive next cycle ----
       #1;
+      // Reset may have fallen in the 1 ns since the edge: the level-sensitive thread has
+      // already idled the bus, so drive nothing (no VALID re-asserted in the reset-entry cycle).
+      if (!ctl.rstn) begin flush(); drive_idle(); continue; end
       vif.ARREADY = coin(); vif.AWREADY = coin(); vif.WREADY = (cfg.w_ready_pct == 0) ? coin() : ($urandom_range(1, 100) <= cfg.w_ready_pct);
       if (!r_on && ar_q.size()) begin
         if (r_gap > 0) r_gap--;
@@ -114,6 +123,10 @@ class dma_axi_slave extends uvm_component;
           bit [31:0] a = {ar_q[0].addr[31:2], 2'b00} + 32'(r_beat) * 4;
           r_on = 1;
           vif.RDATA = rd_word(a); vif.RID = ar_q[0].id; vif.RRESP = rresp_for(a);   // per beat: a burst can start below an error region and run into it
+          // TS-19: wrong RID on some beats (another channel's ID, or one outside the channel range)
+          if (cfg.id_inj_r < cfg.id_fault_r && $urandom_range(0, 3) == 0) begin
+            r_inj = 1; vif.RID = ar_q[0].id ^ ((cfg.id_inj_r % 2) ? 4'h8 : 4'h1);
+          end
           vif.RLAST = (r_beat == ar_q[0].beats - 1);
         end
       end
@@ -121,6 +134,9 @@ class dma_axi_slave extends uvm_component;
       if (!r_on) begin vif.RLAST = 0; vif.RDATA = $urandom; end
       if (!b_on && b_q.size() && ctl.cycle >= b_q[0].due) begin
         b_on = 1; vif.BRESP = b_q[0].resp; vif.BID = b_q[0].id;
+        if (cfg.id_inj_b < cfg.id_fault_b && $urandom_range(0, 1) == 0) begin
+          b_inj = 1; vif.BID = b_q[0].id ^ ((cfg.id_inj_b % 2) ? 4'h8 : 4'h1);
+        end
       end
       vif.BVALID = b_on;
     end

@@ -38,11 +38,19 @@ module tb_top;
   // the descriptor queue hides unfair rotation from the AXI port unless it is full).
   bind dma_rr_arbiter dma_arb_sva #(.N(N)) u_arb_sva (.clk(clk), .rstn(rstn), .accept(accept), .req(req), .grant(grant));
 
+  // Tier-2 occupancy checkers inside the data FIFO and the descriptor queue (white-box:
+  // overflow / underflow are invisible on the ports until data is lost, BUG-005).
+  bind dma_fifo       dma_occ_sva #(.DEPTH(DEPTH), .NAME("data_fifo"))  u_occ_sva (.clk(clk), .rstn(rstn), .push(wr_en), .pop(rd_en), .full(full), .empty(empty), .count(count));
+  bind dma_desc_queue dma_occ_sva #(.DEPTH(DEPTH), .NAME("desc_queue")) u_occ_sva (.clk(clk), .rstn(rstn), .push(push),  .pop(pop),   .full(full), .empty(empty), .count(count));
+
   // APB3 protocol checker on the register port (stimulus legality + DUT PREADY/PRDATA rules)
   dma_apb_sva u_apb_sva (
     .clk(clk), .presetn(ctl.rstn), .psel(apb.Psel), .penable(apb.Penable), .pwrite(apb.Pwrite), .pready(apb.Pready),
     .paddr(apb.Paddr), .pwdata(apb.Pwdata), .prdata(apb.Prdata)
   );
+
+  // Cycle-sampled APB phase-transition coverage (illegal transitions are illegal_bins)
+  dma_apb_phase_cov u_apb_phase_cov (.clk(clk), .presetn(ctl.rstn), .psel(apb.Psel), .penable(apb.Penable), .pready(apb.Pready));
 
   // +TRACE=<n>: print the AXI/IRQ pins for the first n cycles (debug aid)
   int unsigned trace_n = 0;

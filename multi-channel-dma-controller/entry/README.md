@@ -6,7 +6,7 @@ It contains:
 - a reactive AXI4 memory slave with random back-pressure, several outstanding writes and error regions;
 - a register model and per-transfer predictor written from the MAS and the register XML;
 - a scoreboard that checks every AXI burst and every written byte, completion, status and interrupts;
-- black-box SVA on the AXI4 master port, the interrupts and the APB3 register port, ten covergroups and 18 tests;
+- black-box SVA on the AXI4 master port, the interrupts and the APB3 register port, white-box SVA on the arbiter, data buffer and descriptor queue, twelve covergroups and 21 tests;
 - confirmed RTL bugs, and a mutation script that shows the checks catch faults.
 
 Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds the bug reports and a reference-fixed RTL copy.
@@ -24,12 +24,12 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `tb/dma_predictor.sv` | Register model and start rules, written from the MAS and `dma_v2_register.xml` only |
 | `tb/dma_scoreboard.sv` | Per-transfer tracking (including starts latched while busy), AXI burst rules, byte-level write checking, completion and outcome, status, interrupts, round-robin bound, drain, non-vacuity floors |
 | `tb/dma_env.sv`, `dma_env_cfg.sv`, `dma_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config (slave behaviour and test floors), package, top, filelist |
-| `sva/dma_sva.sv` | `dma_sva`: AXI4 handshake, WLAST framing (AWLEN FIFO), liveness, burst, ID, X and reset assertions plus covers. `dma_apb_sva`: APB3 sequencing, stability, PREADY/PRDATA rules plus covers. Both instantiated in `tb_top` |
-| `cov/dma_coverage.sv` | Ten covergroups (transfer, arbitration, error position, burst, W strobe, response, register fields, interrupt routing, interrupt pins, reset); one `FCOV` line per group at the end of each run |
-| `cov/fcov_exclusions.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) |
-| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-18) |
+| `sva/dma_sva_pkg.sv`, `sva/dma_sva.sv` | `dma_sva_pkg`: UVM-free failure/hit counters shared by every checker. `dma_sva`: AXI4 handshake, WLAST framing (AWLEN FIFO), outstanding-transaction limit (A_OUTS_RD/WR), liveness, burst, ID, X and reset assertions plus covers. `dma_apb_sva`: APB3 sequencing, stability, PREADY/PRDATA rules plus covers. Both instantiated in `tb_top`. Bound into the RTL: `dma_arb_sva` (round-robin order, one-hot grant) in `dma_rr_arbiter`; `dma_occ_sva` (no overflow/underflow, occupancy count) in `dma_fifo` and `dma_desc_queue` |
+| `cov/dma_coverage.sv`, `cov/dma_apb_phase_cov.sv` | Twelve covergroups (transfer, arbitration, error position, burst, W strobe, response, AXI timing, register fields, interrupt routing, interrupt pins, reset; APB phase transitions sampled every clock); one `FCOV` line per group at the end of each run |
+| `cov/fcov_exclusions.txt`, `cov/fcov_expected.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), expected bin counts for the channel coverpoints (FCOV-BINCOUNT check), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) and checks a single run (`--run`, used by `run.sh` to fail on an illegal bin) |
+| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-21) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
-| `dut_bugs/BUG-00*.md` | Confirmed RTL bugs: spec reference, RTL location, reproduction, expected vs actual |
+| `dut_bugs/README.md`, `dut_bugs/BUG-00*.md` | Bug index and hypotheses H-01..H-06 (spec-ambiguous observations, not claimed as bugs); one report per confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (edits marked `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
 
@@ -139,5 +139,8 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 - **1 MiB transfers:** TS-14 `dma_max_test` (directed list) copies the full saturated 1 MiB and checks every byte (CHK-COPY) and the end of the written range (CHK-WR-RANGE). It runs on one seed per regression, because the copy is long; the seeded random tests use shorter descriptors.
 - **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning and records those cells as ordinary bins, so its per-log `FCOV` percentages include cells marked `ignore_bins`/`illegal_bins`. `cov/fcov_exclusions.txt` mirrors each such declaration (one regular expression per line, naming the declaration and its reason), and `scripts/fcov_union.py` applies it when it merges the per-run coverage files into the bin-level union in `results/evidence/fcov_union.txt`. The script reports any pattern that matches no bin, so the list cannot drift from the model, and it reports any illegal cell a run hit. The coverage source itself is standard IEEE 1800.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
+- **DATA_W = 64 (waiver W-01):** the verified configuration is the bundle's 32-bit data bus. The RTL hard-codes 4 bytes for the packet-mode length (`dma_channel.sv` `AXI_BYTES`, hypothesis H-05), and the MAS gives no 64-bit register or strobe layout, so a 64-bit build is not claimed (testplan W-01, query Q-01).
+- **Negative tests:** TS-19 `dma_idfault_test` injects wrong RID/BID values on purpose. `run.sh` exempts exactly the expected number of the RTL's own `AXI RID/BID mismatch` messages (NEG-CHECK) and fails on any other `%Error` or on a count mismatch.
+- **Throughput:** TS-14 measures about 88 % of one W beat per cycle on a full-rate slave, and CHK-THROUGHPUT enforces an 85 % floor. A strict one-beat-per-cycle reading of MAS §12.1 would make this a gap; it is recorded as hypothesis H-01, not as a bug.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.
 - **Coverage percentages** in each log's `FCOV` lines are per run and include Verilator's unmarked cross cells; the closure number is the bin-level union in `results/evidence/fcov_union.txt`.

@@ -18,7 +18,8 @@ list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$ENTRY/tests/$1"; }
 
 bash "$ENTRY/scripts/build.sh" "$RTL_DIR" "$TAG" || exit 2
 
-pass=0; fail=0; failed=()
+pass=0; fail=0; failed=(); skipped=()
+NEEDS_8CH="${NEEDS_8CH-dma_dqfull_test}"   # tests that need N_CH >= DESC_DEPTH (8)
 runone() { if bash "$ENTRY/scripts/run.sh" "$1" "$2" "$3"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$1:$2"); fi; }
 for t in $(list directed.list); do runone "$t" 1 "$TAG"; done
 for t in $(list random.list);   do for s in $SEEDS; do runone "$t" "$s" "$TAG"; done; done
@@ -28,11 +29,17 @@ for n in $NCH_CONFIGS; do
   if ! DEFINES="${DEFINES:-} +define+DMA_N_CH=$n" bash "$ENTRY/scripts/build.sh" "$RTL_DIR" "$vt"; then
     fail=$((fail+1)); failed+=("build:$vt"); continue
   fi
-  for t in $(list directed.list); do runone "$t" 1 "$vt"; done
+  for t in $(list directed.list); do
+    # TS-20 fills the 8-deep descriptor queue with one start per channel (plus re-triggers);
+    # with fewer than 8 channels that state is unreachable, so the test does not apply.
+    if [[ " $NEEDS_8CH " == *" $t "* && $n -lt 8 ]]; then echo "SKIP  $t ($vt: needs N_CH >= 8)"; skipped+=("$t:$vt"); continue; fi
+    runone "$t" 1 "$vt"
+  done
   for t in $(list random.list);   do runone "$t" "$first_seed" "$vt"; done
 done
 echo "=================================================="
 VAR_TXT=""; [[ -n "$NCH_CONFIGS" ]] && VAR_TXT=" + variants {$NCH_CONFIGS}"
 echo "REGRESSION [$TAG] RTL=$RTL_DIR N_CH=8$VAR_TXT : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
+for f in "${skipped[@]}"; do echo "  skipped (not applicable): $f"; done
 [[ $fail -eq 0 ]]

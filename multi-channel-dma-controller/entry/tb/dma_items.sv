@@ -109,6 +109,7 @@ class dma_xfer extends uvm_object;
   dma_outcome_e    outcome;
   // arbitration, latency and error-position observations (coverage + CHK-ARB-WAIT)
   int unsigned     first_ar_cycle, complete_cycle;
+  int unsigned     first_w_cycle, last_w_cycle, n_wbeats;   // W beats of this transfer (CHK-THROUGHPUT, TS-14)
   int unsigned     waiters_at_grant;   // other started transfers still waiting for their first AR
   int unsigned     max_served_while_waiting;  // most descriptors one other channel started while this one waited
   int unsigned     served_by[N_CH];    // descriptors each other channel started while this one waited
@@ -117,6 +118,9 @@ class dma_xfer extends uvm_object;
   int unsigned     wr_err_out;         // write bursts still outstanding when that error B arrived
   int unsigned     b_ok_after_err;     // OKAY B responses received after the first error B
   bit              retriggered;        // started by a request made while the previous transfer was busy
+  bit              dq_stalled;         // its request provably waited on a full descriptor queue (SYNC_LATCH read)
+  bit              early;              // re-trigger made before the active transfer's first AR: replaces
+                                       // its parameters if the descriptor was not yet accepted (AMB-06)
   `uvm_object_utils(dma_xfer)
   function new(string name = "dma_xfer"); super.new(name); endfunction
   function string convert2string();

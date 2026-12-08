@@ -10,7 +10,18 @@
 //   4. AXI handshakes
 //   5. interrupts
 //
+// Spec sources: MAS v2 (spec/dma_v2_mas.pdf) §5-§17 and its addendum §23-§26 (same PDF,
+// pages 12-15: §23 descriptor/ID rules, §24 AXI ordering and the RTL ID assertions), the
+// register XML (spec/dma_v2_register.xml) and AMBA AXI4 / APB3.
+//
 // Checks (IDs used in testplan.md):
+//   CHK-THROUGHPUT     TS-14: W beats per cycle over each clean >= 64 KiB transfer, first to last
+//                      W beat, at least cfg.min_w_rate_pct % (MAS §12.1: 1 beat per cycle)
+//   CHK-STATUS-LATE    IRQ_ENABLE = 0: a CHANNEL_STATUS read more than STATUS_WIN cycles after
+//                      the transfer's AXI work ended must report the completion (DONE or
+//                      ERROR); a read showing neither is a late completion (AMB-08 window)
+//   CHK-REG (LATCHED)  SYNC_LATCH.LATCHED predicted per AMB-11: 0 idle / once the request is
+//                      queued, 1 while the descriptor queue is provably full (TS-20)
 //   CHK-REG            APB read data vs the register model (masked where timing is open)
 //   CHK-STATUS-OUTCOME the CHANNEL_STATUS read that reports a completion shows DONE for a
 //                      clean transfer and ERROR for a failed one (and not the other bit,
@@ -20,6 +31,8 @@
 //   CHK-AXI-UNEXPECTED AXI traffic for a channel with no started transfer
 //   CHK-ONE-DESC       all outstanding AXI transactions belong to one descriptor (addendum §23.3)
 //   CHK-ID             ARID/AWID/RID/BID = channel index (addendum §23.3)
+//   CHK-ID-FAULT       TS-19 negative test: every wrong RID/BID the slave injected is seen,
+//                      and nothing else (the RTL's §24.3 assertion flags each one, run.sh)
 //   CHK-BURST          INCR, AxSIZE = bus width, no burst crosses a 4 KB boundary (§6.4, §17.2)
 //   CHK-RD-ADDR        read bursts walk the source contiguously from SOURCE_ADDRESS
 //   CHK-RD-RANGE       no read beyond the word containing the last source byte
@@ -59,6 +72,10 @@ class dma_scoreboard extends uvm_component;
   localparam int unsigned STATUS_WIN = 16;     // AMB-08: completion visible up to 16 cycles after the last response
   localparam int unsigned IRQ_LATE   = 64;     // CHK-IRQ-LATE bound
   localparam int unsigned OUTS_MAX   = 4;      // CHK-OUTS: MAX_OUTSTANDING_TXNS (MAS §15, §9.1; DUT default)
+  localparam int unsigned DESC_DEPTH = 8;      // descriptor queue depth (MAS §6.2 queue; depth RTL-derived, dma.sv DESC_DEPTH)
+  localparam int unsigned ACCEPT_MAX = 16;     // AMB-11: a request is accepted within 16 cycles while the queue has room
+  int unsigned   n_dq_full;                    // SYNC_LATCH reads made while the queue was provably full
+  int unsigned   n_thru;                       // transfers measured by CHK-THROUGHPUT
 
   dma_ctl_vif_t  ctl;
   dma_env_cfg    cfg;
@@ -90,6 +107,8 @@ class dma_scoreboard extends uvm_component;
   int unsigned   dma_irq_run;          // consecutive cycles dma_irq has been high
 
   int unsigned   n_xfers, n_bytes, n_reg_rd, n_err, n_mism, n_bursts, n_retrig, n_arb_chk;
+  int unsigned   n_idf_r, n_idf_b;   // TS-19: wrong RID / BID seen (expected only when injected)
+  int unsigned   n_replaced;         // early re-triggers that replaced a not-yet-accepted request (AMB-06)
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -189,10 +208,17 @@ class dma_scoreboard extends uvm_component;
     if (active[c] != null) begin
       if (active[c].trigger_cycle == cyc) return;      // START write and external pulse at the same edge: one start
       if (!active[c].first_ar_seen && active[c].len != 0) begin
-        // Between start and grant the DUT holds one pending descriptor; whether a second
-        // request replaces it or is dropped is not specified (AMB-06) and not modelled.
-        `uvm_warning("TB-RETRIGGER", $sformatf("ch%0d re-started before its first AXI request (%s); not modelled (AMB-06)",
-                     c, active[c].convert2string()))
+        // AMB-06 (closed): before its descriptor is accepted into the queue the channel holds one
+        // pending request, and a new START replaces its parameters (one transfer, latest values).
+        // After acceptance a START is latched as a second descriptor. Acceptance is internal, so
+        // the request is kept as an early candidate and the active transfer's first AR decides:
+        // ARADDR = the candidate's SOURCE (and not the original's) -> it replaced the original;
+        // otherwise it runs after the original (owner_for_request).
+        pend[c] = new_xfer(c, how, cyc);
+        pend[c].retriggered = 1; pend[c].early = 1;
+        n_retrig++;
+        `uvm_info("SB", $sformatf("early re-trigger %s before the first AR of %s (AMB-06: replacement or latched)",
+                  pend[c].convert2string(), active[c].convert2string()), UVM_MEDIUM)
         return;
       end
       // Busy: the request is latched and runs after the current transfer (AMB-06 resolution).
@@ -243,6 +269,18 @@ class dma_scoreboard extends uvm_component;
         bad++;
       end
       if (bad == 0) n_bytes += t.len;
+      // MAS §12.1: one data beat per cycle once streaming. With a full-rate slave the W side
+      // of a long transfer must sustain cfg.min_w_rate_pct percent of a beat per cycle.
+      if (cfg.min_w_rate_pct != 0 && t.len >= 65536 && t.n_wbeats > 1) begin
+        int unsigned span = t.last_w_cycle - t.first_w_cycle + 1;
+        int unsigned rate = (t.n_wbeats * 100) / span;
+        n_thru++;
+        `uvm_info("THROUGHPUT", $sformatf("%s: %0d W beats in %0d cycles = %0d %% of one beat per cycle (floor %0d %%)",
+                  t.convert2string(), t.n_wbeats, span, rate, cfg.min_w_rate_pct), UVM_NONE)
+        if (rate < cfg.min_w_rate_pct)
+          err("CHK-THROUGHPUT", $sformatf("%s: %0d W beats in %0d cycles = %0d %% < %0d %% of one beat per cycle (MAS §12.1)",
+              t.convert2string(), t.n_wbeats, span, rate, cfg.min_w_rate_pct));
+      end
     end else n_err++;
     model.on_complete(c, is_err, unsure);
     if (!model.irq_en[c] && model.mask[c] && done_cyc != 0) irq_free_until[c] = done_cyc + STATUS_WIN;
@@ -253,6 +291,53 @@ class dma_scoreboard extends uvm_component;
     if (closing[c] == t) closing[c] = null;
     else begin active[c] = null; axi_done_cyc[c] = 0; end
     if (active[c] == null && pend[c] != null) begin activate(c, pend[c]); pend[c] = null; end
+  endfunction
+
+  // ---------------- descriptor queue (AMB-11) ----------------
+  // True when channel c's newest request t has provably not been accepted: the engine has been
+  // busy with one descriptor R since before every request counted below (the engine takes the
+  // next descriptor only after finishing R, MAS §9.3), and at least DESC_DEPTH other non-zero
+  // descriptors were requested after R's first AR and at least ACCEPT_MAX cycles before t. Each
+  // of them is either in the queue or found it full (work-conserving arbitration, MAS §6.3), and
+  // nothing has left the queue since, so the queue was full when t was requested and still is.
+  // Early re-triggers whose replace/latch outcome is not known yet are not counted (lower bound).
+  function bit dq_full_proved(int c, output dma_xfer t);
+    int r = -1; int unsigned n = 0;
+    t = null;
+    // (nested ifs: each object is tested for null before any member is read)
+    if (active[c] == null) return 0;
+    if (pend[c] != null) t = pend[c];
+    else if (!active[c].first_ar_seen) t = active[c];
+    if (t == null) return 0;
+    if (t.len == 0) return 0;
+    foreach (active[o]) if (active[o] != null) begin
+      if (active[o] != t && active[o].first_ar_seen && active[o].len != 0 && axi_done_cyc[o] == 0) r = o;
+    end
+    if (r < 0) return 0;
+    foreach (active[o]) begin
+      if (o != r && active[o] != null) begin
+        if (active[o] != t && !active[o].first_ar_seen && active[o].len != 0 &&
+            active[o].trigger_cycle > active[r].first_ar_cycle && active[o].trigger_cycle + ACCEPT_MAX <= t.trigger_cycle) n++;
+      end
+      if (pend[o] != null) begin
+        if (pend[o] != t && !pend[o].early && pend[o].len != 0 &&
+            pend[o].trigger_cycle > active[r].first_ar_cycle && pend[o].trigger_cycle + ACCEPT_MAX <= t.trigger_cycle) n++;
+      end
+    end
+    return n >= DESC_DEPTH;
+  endfunction
+
+  // Expected SYNC_LATCH.LATCHED (AMB-11): 0 when idle or once the channel's newest transfer has
+  // issued its first AR (accepted before that) with no later request; 1 while the queue is
+  // provably full (dq_full_proved); otherwise not determined (2).
+  function int latched_exp(int c, bit idle);
+    dma_xfer t;
+    if (idle) return 0;
+    if (pend[c] == null && active[c] != null) begin
+      if (active[c].first_ar_seen) return 0;
+    end
+    if (dq_full_proved(c, t)) begin t.dq_stalled = 1; n_dq_full++; return 1; end
+    return 2;
   endfunction
 
   // ---------------- APB ----------------
@@ -284,6 +369,19 @@ class dma_scoreboard extends uvm_component;
           if (e.data[1] && !prior_done) err("CHK-STATUS-OUTCOME", $sformatf("CHANNEL_STATUS=%08h at %0d: DONE set for failed transfer %s (%s)", e.data, e.cycle, t.convert2string(), t.outcome.name()));
         end
       end
+      // IRQ_ENABLE = 0 lateness bound: the AXI work of the reported transfer ended more than
+      // STATUS_WIN cycles ago, so this CHANNEL_STATUS read must show DONE or ERROR.
+      if (dma_predictor::is_ch(e.addr) && e.addr[7:0] == 8'h10 && !model.irq_en[c] && !e.data[1] && !e.data[2]) begin
+        dma_xfer t = reporting(c);
+        if (t != null) begin
+          int unsigned d = reporting_done_cyc(c);
+          if (t.len != 0 && d != 0 && e.cycle > d + STATUS_WIN) begin
+            err("CHK-STATUS-LATE", $sformatf("CHANNEL_STATUS=%08h at %0d: %s finished its AXI work at %0d, no DONE/ERROR within %0d cycles (IRQ_ENABLE = 0)",
+                e.data, e.cycle, t.convert2string(), d, STATUS_WIN));
+            finish(c, e.cycle, e.cycle);
+          end
+        end
+      end
       // Likewise an IRQ_STATUS bit for a channel whose transfer is still open (IRQ_ENABLE = 0).
       if (e.addr == 12'hF00) for (int k = 0; k < N_CH; k++) if (e.data[k] && !model.irq_en[k] && reporting(k) != null) begin
         dma_xfer t;
@@ -299,7 +397,8 @@ class dma_scoreboard extends uvm_component;
         if (active[c] != null && active[c].first_ar_seen && axi_done_cyc[c] == 0) busy = 1;
         else if (idle) busy = 0;
       end
-      model.read(e.addr, e.cycle, busy, idle, exp, chk);
+      model.read(e.addr, e.cycle, busy, idle,
+                 (dma_predictor::is_ch(e.addr) && e.addr[7:0] == 8'h14) ? latched_exp(c, idle) : 2, exp, chk);
       n_reg_rd++;
       if ((e.data & chk) !== (exp & chk))
         err("CHK-REG", $sformatf("read %03h = %08h, expected %08h (checked bits %08h)", e.addr, e.data, exp, chk));
@@ -344,6 +443,17 @@ class dma_scoreboard extends uvm_component;
   function dma_xfer owner_for_request(dma_axi_evt e);
     int c = e.id;
     if (e.id >= N_CH) return null;
+    // AMB-06: an early re-trigger is resolved by the active transfer's first read address.
+    if (e.kind == AX_AR && active[c] != null && pend[c] != null) if (!active[c].first_ar_seen && pend[c].early) begin
+      if (e.addr == pend[c].src && e.addr != active[c].src) begin
+        `uvm_info("SB", $sformatf("ch%0d: %s replaced the not-yet-accepted %s (AMB-06)", c,
+                  pend[c].convert2string(), active[c].convert2string()), UVM_MEDIUM)
+        pend[c].trigger_cycle = active[c].trigger_cycle;   // the request has been pending since the first START
+        pend[c].retriggered = 0; pend[c].early = 0;
+        n_replaced++;
+        activate(c, pend[c]); pend[c] = null;
+      end else pend[c].early = 0;                           // accepted before the re-trigger: latched
+    end
     if (active[c] != null && axi_done_cyc[c] != 0 && pend[c] != null) begin
       closing[c] = active[c]; closing_done_cyc[c] = axi_done_cyc[c];
       activate(c, pend[c]); pend[c] = null;
@@ -392,7 +502,10 @@ class dma_scoreboard extends uvm_component;
         if (rq.size() == 0) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s with no outstanding read", e.convert2string())); return; end
         burst_ap.write(e);   // response coverage (dma_resp_cg)
         t = rq[0];
-        if (e.id != t.ch) err("CHK-ID", $sformatf("%s: RID must be %0d (the slave echoes ARID)", e.convert2string(), t.ch));
+        if (e.id != t.ch) begin
+          if (cfg.id_fault_r != 0) n_idf_r++;   // TS-19: injected by the slave, flagged by the RTL (§24.3)
+          else err("CHK-ID", $sformatf("%s: RID must be %0d (the slave echoes ARID)", e.convert2string(), t.ch));
+        end
         t.rd_beats_got++;
         if (e.resp == 2'b00 && !t.rd_err) t.rd_ok_bytes += 4;
         if (e.resp != 2'b00 && !t.rd_err) begin t.rd_err = 1; t.rd_err_resp = e.resp; end
@@ -423,6 +536,8 @@ class dma_scoreboard extends uvm_component;
         t = wq[0];
         base = {t.wbursts[0].addr[31:2], 2'b00} + t.wbursts[0].seen * 4;
         t.wbursts[0].seen++;
+        if (t.n_wbeats == 0) t.first_w_cycle = e.cycle;
+        t.last_w_cycle = e.cycle; t.n_wbeats++;
         if (e.last != (t.wbursts[0].seen == t.wbursts[0].beats))
           err("CHK-WLAST", $sformatf("%s: beat %0d of %0d", e.convert2string(), t.wbursts[0].seen, t.wbursts[0].beats));
         for (int i = 0; i < 4; i++) if (e.strb[i]) begin
@@ -443,7 +558,10 @@ class dma_scoreboard extends uvm_component;
         if (bq.size() == 0) begin err("CHK-AXI-UNEXPECTED", $sformatf("%s with no outstanding write", e.convert2string())); return; end
         burst_ap.write(e);   // response coverage (dma_resp_cg)
         t = bq.pop_front();
-        if (e.id != t.ch) err("CHK-ID", $sformatf("%s: BID must be %0d", e.convert2string(), t.ch));
+        if (e.id != t.ch) begin
+          if (cfg.id_fault_b != 0) n_idf_b++;   // TS-19: injected by the slave, flagged by the RTL (§24.3)
+          else err("CHK-ID", $sformatf("%s: BID must be %0d", e.convert2string(), t.ch));
+        end
         if (e.resp != 2'b00 && !t.wr_err) begin
           t.wr_err = 1; t.wr_err_resp = e.resp; t.wr_err_burst = t.b_count; t.wr_err_out = bq.size() + 1;
         end else if (e.resp == 2'b00 && t.wr_err) t.b_ok_after_err++;   // error was not the last response
@@ -514,11 +632,24 @@ class dma_scoreboard extends uvm_component;
     if (n_reg_rd  < cfg.min_reg_rd) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d register reads checked, need %0d", n_reg_rd, cfg.min_reg_rd))
     if (n_err     < cfg.min_err)    `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d error completions, need %0d", n_err, cfg.min_err))
     if (n_retrig  < cfg.min_retrig) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d busy re-triggers, need %0d", n_retrig, cfg.min_retrig))
+    if (cfg.min_w_rate_pct != 0 && n_thru == 0) `uvm_error("CHK-NONVACUOUS", "CHK-THROUGHPUT enabled but no clean transfer of 64 KiB or more was measured")
+    if (n_dq_full < cfg.min_dq_full) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d SYNC_LATCH reads with the descriptor queue provably full (LATCHED = 1 checked), need %0d", n_dq_full, cfg.min_dq_full))
     if (n_arb_chk < cfg.min_arb)    `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d arbitration-wait observations, need %0d", n_arb_chk, cfg.min_arb))
+    // CHK-ID-FAULT (TS-19): the mismatching RID/BID values the monitor saw are exactly the
+    // faults the slave injected, and at least one of each kind was injected. The RTL's
+    // §24.3 assertion must flag each one: scripts/run.sh compares its message count with
+    // the ID-FAULT line printed here.
+    if (cfg.id_fault_r != 0 || cfg.id_fault_b != 0) begin
+      `uvm_info("ID-FAULT", $sformatf("ID-FAULT injected r=%0d b=%0d seen r=%0d b=%0d", cfg.id_inj_r, cfg.id_inj_b, n_idf_r, n_idf_b), UVM_NONE)
+      if (n_idf_r != cfg.id_inj_r || n_idf_b != cfg.id_inj_b)
+        `uvm_error("CHK-ID-FAULT", $sformatf("monitor saw %0d wrong RID / %0d wrong BID, slave injected %0d / %0d", n_idf_r, n_idf_b, cfg.id_inj_r, cfg.id_inj_b))
+      if ((cfg.id_fault_r != 0 && cfg.id_inj_r == 0) || (cfg.id_fault_b != 0 && cfg.id_inj_b == 0))
+        `uvm_error("CHK-NONVACUOUS", $sformatf("ID faults requested r=%0d b=%0d but injected r=%0d b=%0d", cfg.id_fault_r, cfg.id_fault_b, cfg.id_inj_r, cfg.id_inj_b))
+    end
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("transfers=%0d bytes_compared=%0d error_completions=%0d bursts=%0d register_reads=%0d retriggers=%0d arb_waits=%0d mismatches=%0d",
-              n_xfers, n_bytes, n_err, n_bursts, n_reg_rd, n_retrig, n_arb_chk, n_mism), UVM_NONE)
+    `uvm_info("SB", $sformatf("transfers=%0d bytes_compared=%0d error_completions=%0d bursts=%0d register_reads=%0d retriggers=%0d (replaced=%0d) queue_full_reads=%0d arb_waits=%0d mismatches=%0d",
+              n_xfers, n_bytes, n_err, n_bursts, n_reg_rd, n_retrig, n_replaced, n_dq_full, n_arb_chk, n_mism), UVM_NONE)
   endfunction
 endclass

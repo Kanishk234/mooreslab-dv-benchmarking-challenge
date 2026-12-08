@@ -15,8 +15,8 @@ ignore  ^dma_xfer_cg\.x_len_tail\.(one_word|max_1MiB)_x_t[123]$      whole_words
 ignore  ^dma_xfer_cg\.x_len_tail\.sub_word_x_t0$                     sub_word_tail: 1-3 bytes are never a multiple of 4
 # COV-XFER x_len_split
 ignore  ^dma_xfer_cg\.x_len_split\.zero_x_auto_1$                    zero_split: a zero-length transfer issues no burst
-ignore  ^dma_xfer_cg\.x_len_split\.max_1MiB_x_auto_0$                max_unsplit: 1 MiB spans 256 pages, so a full run always splits
-ignore  ^dma_xfer_cg\.x_len_split\.huge_x_auto_0$                    huge_unsplit: >= 64 KiB spans at least 16 pages, so a full run always splits
+ignore  ^dma_xfer_cg\.x_len_split\.max_1MiB_x_auto_0$                max_unsplit: reachable non-goal - a 1 MiB transfer splits unless an error ends it inside its first page (error tests use short transfers)
+ignore  ^dma_xfer_cg\.x_len_split\.huge_x_auto_0$                    huge_unsplit: reachable non-goal - a >= 64 KiB transfer splits unless an error ends it inside its first page
 # COV-XFER x_len_out
 ignore  ^dma_xfer_cg\.x_len_out\.zero_x_(done|rd_slverr|rd_decerr|wr_slverr|wr_decerr)$   zero_class: len = 0 is always classed zero_len
 ignore  ^dma_xfer_cg\.x_len_out\.(sub_word|one_word|few_words|burst16|big|huge|max_1MiB)_x_zero_len$   nonzero_zero: zero_len is the class of len = 0 only
@@ -24,3 +24,9 @@ ignore  ^dma_xfer_cg\.x_len_out\.(sub_word|one_word|few_words|burst16|big|huge|m
 illegal ^dma_wbeat_cg\.x_strb_last\.tail_[123]_x_auto_0$             partial_not_last: a partial strobe only on the last beat (MAS §7.2)
 # COV-IRQPIN: one engine, so never several completion pulses in the same cycle (MAS §9.3)
 ignore ^dma_irqpin_cg\.x_n_dma\.several_x_auto_[01]$   several: one descriptor completes per cycle at most
+# Variant builds (+define+DMA_N_CH=<n>, tag <TAG>_nch<n>): DMA_CH_BINS declares ch0..ch7 and
+# ch_hi (8..n-1); channels n and above do not exist, so their bins and crosses are ignored.
+ignore@\w*_n(ch)?4 ^dma_\w+\.(cp_ch|x_\w+)\.(\w+_x_)?(ch[4-7]|ch_hi)(_x_\w+)?$   DMA_CH_BINS: channels 4..14 do not exist when N_CH = 4
+ignore@\w*_n(ch)?4 ^dma_arb_cg\.(cp_waiters\.four_plus|x_waiters_wait\.four_plus_x_\w+)$   arb_cg four_plus: with N_CH = 4 at most 3 other channels can wait
+ignore@\w*_n(ch)?4 ^dma_xfer_cg\.cp_conc\.many$   xfer_cg cp_conc many (5+): with N_CH = 4 at most 3 other channels are in flight
+ignore@\w*_n(ch)?4 ^dma_xfer_cg\.cp_dq_full\.waited_queue_full$   xfer_cg cp_dq_full: the 8-deep descriptor queue cannot fill with 4 channels (TS-20 skipped on the variant)

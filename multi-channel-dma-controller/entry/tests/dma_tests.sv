@@ -9,6 +9,7 @@ package dma_test_pkg;
   import uvm_pkg::*;
   `include "uvm_macros.svh"
   import dma_pkg::*;
+  import dma_sva_pkg::*;        // SVA failure count and cover hits (UVM-free checker package)
   `include "dma_seq_lib.sv"
 
   class dma_base_test extends uvm_test;
@@ -87,12 +88,17 @@ package dma_test_pkg;
   `DMA_TEST(dma_glitch_test, dma_glitch_seq, c.min_xfers = 24; c.min_bytes = 1536; c.req_cov.push_back("arb_wait");)
   `DMA_TEST(dma_fifo_test,   dma_fifo_seq,   c.min_xfers = 24; c.min_bytes = 29000; c.ready_pct = 100; c.r_gap_max = 0; c.req_cov.push_back("aw_while_b");   // no r_backpressure: unreachable under the MAS §6.4 headroom rule (see cp_rbp)
                                               c.w_ready_pct = 15; c.b_lat_min = 4; c.b_lat_max = 16;)
-  `DMA_TEST(dma_random_test, dma_random_seq, c.min_xfers = 30; c.min_bytes = 2000; c.ready_pct = $urandom_range(30, 100);
+  `DMA_TEST(dma_random_test, dma_random_seq, c.min_xfers = 30; c.min_bytes = 2000; c.min_retrig = 1; c.ready_pct = $urandom_range(30, 100);
                                              c.r_gap_max = $urandom_range(0, 3); c.b_lat_max = $urandom_range(0, 12);)
-  `DMA_TEST(dma_max_test,    dma_max_seq,    c.min_xfers = 2;  c.min_bytes = 1048580; c.req_cov.push_back("len_1MiB"); c.ready_pct = 100; c.r_gap_max = 0; c.b_lat_max = 3;)
+  `DMA_TEST(dma_max_test,    dma_max_seq,    c.min_xfers = 2;  c.min_bytes = 1048580; c.min_w_rate_pct = 85; c.req_cov.push_back("len_1MiB"); c.ready_pct = 100; c.r_gap_max = 0; c.b_lat_max = 3;)
   `DMA_TEST(dma_busy_test,   dma_busy_seq,   c.min_xfers = 12; c.min_retrig = 6; c.min_bytes = 12288; c.req_cov.push_back("retrig");)
   `DMA_TEST(dma_errpos_test, dma_errpos_seq, c.min_xfers = 24; c.min_err = 12; c.b_lat_min = 6; c.b_lat_max = 14;
                                               c.req_cov.push_back("wr_err_out2"); c.req_cov.push_back("wr_err_then_okay"); c.req_cov.push_back("wr_err_after_progress"); c.req_cov.push_back("rd_err_after_progress");)
   `DMA_TEST(dma_outs_test,   dma_outs_seq,   c.min_xfers = 6;  c.min_bytes = 1500; c.ready_pct = 100; c.r_gap_max = 8; c.b_lat_max = 2; c.req_cov.push_back("burst_4k_end");)   // TS-18
   `DMA_TEST(dma_arb_test,    dma_arb_seq,    c.min_xfers = 16; c.min_arb = 20; c.req_cov.push_back("arb_wait");)
+  // TS-19 negative: wrong RID on 4 R beats and wrong BID on 3 B responses; run.sh passes it only
+  // if the RTL's §24.3 ID assertion fires exactly once per injected fault (tests/negative.list).
+  `DMA_TEST(dma_dqfull_test, dma_dqfull_seq, c.min_xfers = 20; c.min_retrig = 4; c.min_dq_full = 8; c.req_cov.push_back("dq_full"); c.req_cov.push_back("retrig");)   // TS-20
+  `DMA_TEST(dma_sticky_test, dma_sticky_seq, c.min_xfers = 6; c.min_err = 2; c.req_cov.push_back("status_busy_and_sticky");)   // TS-21
+  `DMA_TEST(dma_idfault_test, dma_idfault_seq, c.min_xfers = 6; c.min_bytes = 1500; c.id_fault_r = 4; c.id_fault_b = 3; c.b_lat_max = 8;)
 endpackage

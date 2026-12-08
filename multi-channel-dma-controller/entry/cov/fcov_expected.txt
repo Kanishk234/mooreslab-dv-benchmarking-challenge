@@ -1,0 +1,18 @@
+# Bin counts checked by scripts/fcov_union.py: <config regex> <bin-name regex> <bins>
+# Every per-channel coverpoint and cross must have one bin per channel (cross: per channel and
+# per bin of the other point). Verilator would record "bins ch[]" as one bin; this check fails
+# the coverage report if that ever comes back. N_CH = 8: ch0..ch7. Variant builds: + ch_hi.
+fixed\w*(?<!4)  ^dma_xfer_cg\.cp_ch\.              8
+fixed\w*(?<!4)  ^dma_xfer_cg\.x_ch_out\.          48   # 8 channels x 6 outcomes
+fixed\w*(?<!4)  ^dma_xfer_cg\.x_start_ch\.        24   # 3 start sources x 8
+fixed\w*(?<!4)  ^dma_xfer_cg\.x_off_ch\.          32   # 4 source offsets x 8
+fixed\w*(?<!4)  ^dma_reg_cg\.cp_ch\.               9   # 8 channels + unmapped windows
+fixed\w*(?<!4)  ^dma_irq_cg\.cp_ch\.               8
+fixed\w*(?<!4)  ^dma_irq_cg\.x_ch_en\.            16   # 8 x IRQ_ENABLE
+fixed\w*(?<!4)  ^dma_irqpin_cg\.cp_ch\.            8
+fixed\w*(?<!4)  ^dma_irqpin_cg\.x_ch_dma\.        16   # 8 x dma_irq
+fixed\w*(?<!4)  ^dma_resp_cg\.cp_ch\.              8
+fixed\w*(?<!4)  ^dma_resp_cg\.x_resp_ch\.         24   # 3 response classes x 8
+\w*_n(ch)?4         ^dma_xfer_cg\.cp_ch\.              9
+\w*_n(ch)?4         ^dma_xfer_cg\.x_ch_out\.          54
+\w*_n(ch)?4         ^dma_resp_cg\.x_resp_ch\.         27

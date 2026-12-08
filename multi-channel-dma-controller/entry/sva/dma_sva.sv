@@ -1,7 +1,7 @@
 // dma_sva.sv - black-box assertions on the DMA's AXI4 master port and interrupt outputs
 // (module dma_sva), on its APB3 register port (module dma_apb_sva) and white-box round-robin
 // order checks bound into the arbiter (module dma_arb_sva).
-// Sources: AMBA AXI4 handshake/burst rules, MAS §5-§10, §17.2, addendum §23-§24, APB3 §3.
+// Sources: AMBA AXI4 handshake/burst rules, MAS §5-§10, §17.2, MAS addendum §23-§24 (in spec/dma_v2_mas.pdf, pages 12-15), APB3 §3.
 // All clocked properties are disabled while reset is low, except the reset properties.
 //
 // Each property carries a doc block:
@@ -11,13 +11,14 @@
 //   Fail    - what a failure means for the DUT
 //   Cover   - the cover property that shows the antecedent occurs (non-vacuity)
 // Failure messages print %m, the sampled operands and the expected value. Every failure also
-// increments dma_pkg::sva_errors, which the test adds to its UVM error count, so an SVA
+// increments dma_sva_pkg::sva_errors, which the test adds to its UVM error count, so an SVA
 // failure fails the test verdict as well as the simulator log.
 `timescale 1ns/1ps
-`define DMA_SVA_FAIL(ARGS) begin dma_pkg::sva_errors++; $error ARGS; end
+`define DMA_SVA_FAIL(ARGS) begin dma_sva_pkg::sva_errors++; $error ARGS; end
 
 module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parameter int R_LIVE_MAX = 2048,
-                 parameter int B_LIVE_MAX = 64) (
+                 parameter int B_LIVE_MAX = 64,
+                 parameter int OUTS_MAX = 4) (    // MAS §15 MAX_OUTSTANDING_TXNS (RTL default 4)
   input logic        clk, rstn,
   input logic [3:0]  awid,  input logic [31:0] awaddr, input logic [7:0] awlen, input logic [2:0] awsize,
   input logic [1:0]  awburst, input logic awvalid, input logic awready,
@@ -44,7 +45,8 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   int unsigned w_idle_cyc;              // consecutive cycles with W owed but WVALID low
   int unsigned r_bp_cyc;                // consecutive cycles with RVALID high and RREADY low
   int unsigned b_bp_cyc;                // consecutive cycles with BVALID high and BREADY low
-  int unsigned wr_out;                  // AW accepted minus B accepted
+  int unsigned wr_out;                  // AW accepted minus B accepted (write transactions outstanding)
+  int unsigned rd_out;                  // AR accepted minus RLAST accepted (read transactions outstanding)
 
   assign aw_hs = awvalid && awready;
   assign w_hs  = wvalid && wready;
@@ -57,7 +59,7 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   always_ff @(posedge clk) begin
     if (!rstn) begin
       awq_wp <= 0; awq_rp <= 0; awq_n <= 0; w_beat <= 0;
-      w_idle_cyc <= 0; r_bp_cyc <= 0; b_bp_cyc <= 0; wr_out <= 0;
+      w_idle_cyc <= 0; r_bp_cyc <= 0; b_bp_cyc <= 0; wr_out <= 0; rd_out <= 0;
     end else begin
       automatic int unsigned n = awq_n;
       automatic int unsigned rp = awq_rp;
@@ -71,8 +73,37 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
       r_bp_cyc   <= (rvalid && !rready) ? r_bp_cyc + 1 : 0;
       b_bp_cyc   <= (bvalid && !bready) ? b_bp_cyc + 1 : 0;
       wr_out     <= wr_out + aw_hs - b_hs;
+      rd_out     <= rd_out + ar_hs - (r_hs && rlast);
     end
   end
+
+  // ======================================================================================
+  // Outstanding-transaction limit (MAS §15 MAX_OUTSTANDING_TXNS, §6.4, §9.1 stage 2)
+  // ======================================================================================
+  // Intent : at most OUTS_MAX read transactions outstanding: a new AR is accepted only while
+  //          fewer than OUTS_MAX earlier read bursts still owe their RLAST beat.
+  // Spec   : MAS §15 ("Limit on concurrently outstanding transactions"), §6.4 / §9.1 (the read
+  //          path issues bursts "respecting outstanding transaction limits").
+  // How    : rd_out = AR handshakes - RLAST handshakes; at an AR handshake, rd_out (an RLAST in the
+  //          same cycle frees its slot) must be below OUTS_MAX.
+  // Fail   : a slave or interconnect sized for OUTS_MAX transactions is overrun (BUG-006: the
+  //          shipped RTL limits beats, not bursts).                  Cover: C_OUTS_RD_AT_LIMIT
+  A_OUTS_RD: assert property (disable iff (!rstn) ar_hs |-> rd_out - (r_hs && rlast) < OUTS_MAX)
+    else `DMA_SVA_FAIL(("%m A_OUTS_RD: read transaction %0d accepted while %0d are outstanding (limit OUTS_MAX = %0d)",
+                $sampled(rd_out) + 1, $sampled(rd_out), OUTS_MAX))
+  // Intent : at most OUTS_MAX write transactions awaiting B.   Spec: MAS §15, addendum §24.2.
+  // How    : wr_out = AW handshakes - B handshakes; at an AW handshake, wr_out (a B in the same
+  //          cycle frees its slot) must be below OUTS_MAX.
+  // Fail   : more write bursts in flight than the configured limit.  Cover: C_OUTS_WR_AT_LIMIT
+  A_OUTS_WR: assert property (disable iff (!rstn) aw_hs |-> wr_out - b_hs < OUTS_MAX)
+    else `DMA_SVA_FAIL(("%m A_OUTS_WR: write transaction %0d accepted while %0d await B (limit OUTS_MAX = %0d)",
+                $sampled(wr_out) + 1, $sampled(wr_out), OUTS_MAX))
+  // Antecedent / limit covers: the limit is reached on both paths, and a request is presented
+  // while at the limit (it must wait).
+  C_OUTS_RD_AT_LIMIT: cover property (disable iff (!rstn) rd_out == OUTS_MAX) dma_sva_pkg::sva_hit("C_OUTS_RD_AT_LIMIT");
+  C_OUTS_WR_AT_LIMIT: cover property (disable iff (!rstn) wr_out == OUTS_MAX) dma_sva_pkg::sva_hit("C_OUTS_WR_AT_LIMIT");
+  C_OUTS_RD_3:        cover property (disable iff (!rstn) ar_hs && rd_out == OUTS_MAX - 1) dma_sva_pkg::sva_hit("C_OUTS_RD_3");
+  C_OUTS_WR_3:        cover property (disable iff (!rstn) aw_hs && wr_out == OUTS_MAX - 1) dma_sva_pkg::sva_hit("C_OUTS_WR_3");
 
   // ======================================================================================
   // Reset (MAS §10; AXI4 A3.1.2)
@@ -125,19 +156,19 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   // Fail   : burst framing broken; the slave would misplace beats or hang.   Cover: C_WLAST_HS, C_W_MULTI
   A_WLAST: assert property (disable iff (!rstn) w_hs && have_aw |-> wlast == (w_beat == cur_awlen))
     else `DMA_SVA_FAIL(("%m A_WLAST: W beat %0d of a %0d-beat burst has WLAST=%0b (expected %0b)",
-                w_beat, cur_awlen + 1, $sampled(wlast), (w_beat == cur_awlen)))
+                $sampled(w_beat), $sampled(cur_awlen) + 1, $sampled(wlast), ($sampled(w_beat) == $sampled(cur_awlen))))
   // Intent : no W beat is accepted without an accepted (or same-cycle) AW to own it.
   // Spec   : addendum §24.2 (the DMA issues each AW before its data).
   // How    : on a W handshake the AWLEN FIFO is non-empty or an AW handshake happens in the same cycle.
   // Fail   : orphan write data.                        Cover: C_W_HS
   A_W_HAS_AW: assert property (disable iff (!rstn) w_hs |-> have_aw)
-    else `DMA_SVA_FAIL(("%m A_W_HAS_AW: W beat accepted with no outstanding AW (WDATA=%08h WLAST=%0b, AW FIFO=%0d)", $sampled(wdata), $sampled(wlast), awq_n))
+    else `DMA_SVA_FAIL(("%m A_W_HAS_AW: W beat accepted with no outstanding AW (WDATA=%08h WLAST=%0b, AW FIFO=%0d)", $sampled(wdata), $sampled(wlast), $sampled(awq_n)))
   // Intent : bounded progress - once a write burst is accepted, the DMA presents its data within W_LIVE_MAX cycles.
   // Spec   : MAS §6.4, AXI4 A3.3.1.
   // How    : w_idle_cyc counts consecutive cycles with W beats owed (FIFO non-empty) and WVALID low.
   // Fail   : write path hang.                          Cover: C_W_OWED
   A_W_LIVE: assert property (disable iff (!rstn) w_idle_cyc < W_LIVE_MAX)
-    else `DMA_SVA_FAIL(("%m A_W_LIVE: %0d W burst(s) owed but WVALID low for %0d cycles (limit %0d)", awq_n, w_idle_cyc, W_LIVE_MAX))
+    else `DMA_SVA_FAIL(("%m A_W_LIVE: %0d W burst(s) owed but WVALID low for %0d cycles (limit %0d)", $sampled(awq_n), $sampled(w_idle_cyc), W_LIVE_MAX))
   // Intent : the DMA eventually accepts read data - buffer back-pressure is bounded.
   // Spec   : MAS §7.3, §9.3.     How: r_bp_cyc counts consecutive RVALID && !RREADY cycles.
   // Fail   : read path deadlock.                       Cover: C_RREADY_LOW
@@ -145,12 +176,12 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   // issued only with buffer headroom for every beat), so C_RREADY_LOW stays at 0 on the
   // fixed RTL and this assertion is a deadlock guard for an engine that breaks that rule.
   A_R_LIVE: assert property (disable iff (!rstn) r_bp_cyc < R_LIVE_MAX)
-    else `DMA_SVA_FAIL(("%m A_R_LIVE: RVALID high with RREADY low for %0d cycles (limit %0d)", r_bp_cyc, R_LIVE_MAX))
+    else `DMA_SVA_FAIL(("%m A_R_LIVE: RVALID high with RREADY low for %0d cycles (limit %0d)", $sampled(r_bp_cyc), R_LIVE_MAX))
   // Intent : the DMA accepts write responses within B_LIVE_MAX cycles.
   // Spec   : addendum §24.1.     How: b_bp_cyc counts consecutive BVALID && !BREADY cycles.
   // Fail   : B channel stalled by the master.          Cover: C_B_STALL (unreached if BREADY is always high)
   A_B_LIVE: assert property (disable iff (!rstn) b_bp_cyc < B_LIVE_MAX)
-    else `DMA_SVA_FAIL(("%m A_B_LIVE: BVALID high with BREADY low for %0d cycles (limit %0d)", b_bp_cyc, B_LIVE_MAX))
+    else `DMA_SVA_FAIL(("%m A_B_LIVE: BVALID high with BREADY low for %0d cycles (limit %0d)", $sampled(b_bp_cyc), B_LIVE_MAX))
 
   // ======================================================================================
   // Burst legality (MAS §6.4, §17.2; AXI4 A3.4.1)
@@ -178,11 +209,14 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
     else `DMA_SVA_FAIL(("%m A_AW_4KB: write burst at %08h len %0d ends at page offset %0d (limit 4096)",
                 $sampled(awaddr), $sampled(awlen) + 1, {20'd0, awaddr[11:0]} + ({24'd0, awlen} + 1) * 4))
   // Intent : read burst addresses are word aligned (stimulus programs word-aligned SOURCE, AMB-09).
-  // Spec   : MAS §6.4.           How: ARADDR[1:0] == 0 while ARVALID.
+  // Spec   : DV decision AMB-09 (see note). How: ARADDR[1:0] == 0 while ARVALID.
   // Fail   : misaligned burst.                         Cover: C_AR_HS
+  // (Spec note: word alignment of ARADDR / AWADDR follows from the AMB-09 DV decision - SOURCE
+  //  and DESTINATION are word aligned in all stimulus - plus INCR bursts of 4-byte beats; the
+  //  MAS does not state it, so these two are DV-decision checks, not MAS clauses.)
   A_AR_ALIGNED: assert property (disable iff (!rstn) arvalid |-> araddr[1:0] == 2'b00)
     else `DMA_SVA_FAIL(("%m A_AR_ALIGNED: ARADDR=%08h not word aligned", $sampled(araddr)))
-  // Intent : write burst addresses are word aligned.  Spec: MAS §6.4.   How: AWADDR[1:0] == 0 while AWVALID.
+  // Intent : write burst addresses are word aligned.  Spec: DV decision AMB-09.   How: AWADDR[1:0] == 0 while AWVALID.
   // Fail   : misaligned burst.                         Cover: C_AW_HS
   A_AW_ALIGNED: assert property (disable iff (!rstn) awvalid |-> awaddr[1:0] == 2'b00)
     else `DMA_SVA_FAIL(("%m A_AW_ALIGNED: AWADDR=%08h not word aligned", $sampled(awaddr)))
@@ -224,34 +258,34 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   // ======================================================================================
   // Covers (antecedent witnesses; every assertion above names its cover)
   // ======================================================================================
-  C_RST_HELD: cover property (@(posedge clk) !rstn && $past(!rstn)) dma_pkg::sva_hit("C_RST_HELD");
-  C_RST_EXIT: cover property (@(posedge clk) !rstn ##1 rstn) dma_pkg::sva_hit("C_RST_EXIT");
-  C_AR_HS: cover property (disable iff (!rstn) ar_hs) dma_pkg::sva_hit("C_AR_HS");
-  C_AW_HS: cover property (disable iff (!rstn) aw_hs) dma_pkg::sva_hit("C_AW_HS");
-  C_W_HS: cover property (disable iff (!rstn) w_hs) dma_pkg::sva_hit("C_W_HS");
-  C_B_HS: cover property (disable iff (!rstn) b_hs) dma_pkg::sva_hit("C_B_HS");
-  C_R_HS: cover property (disable iff (!rstn) r_hs) dma_pkg::sva_hit("C_R_HS");
-  C_WLAST_HS: cover property (disable iff (!rstn) w_hs && wlast) dma_pkg::sva_hit("C_WLAST_HS");
-  C_W_MULTI: cover property (disable iff (!rstn) w_hs && wlast && w_beat != 0) dma_pkg::sva_hit("C_W_MULTI");   // last beat of a multi-beat burst
-  C_AR_STALL: cover property (disable iff (!rstn) arvalid && !arready ##1 arvalid) dma_pkg::sva_hit("C_AR_STALL");
-  C_AW_STALL: cover property (disable iff (!rstn) awvalid && !awready ##1 awvalid) dma_pkg::sva_hit("C_AW_STALL");
-  C_W_STALL: cover property (disable iff (!rstn) wvalid && !wready ##1 wvalid) dma_pkg::sva_hit("C_W_STALL");
-  C_W_OWED: cover property (disable iff (!rstn) awq_n != 0 && !wvalid) dma_pkg::sva_hit("C_W_OWED");
-  C_B_STALL: cover property (disable iff (!rstn) bvalid && !bready) dma_pkg::sva_hit("C_B_STALL");
-  C_RREADY_LOW: cover property (disable iff (!rstn) rvalid && !rready) dma_pkg::sva_hit("C_RREADY_LOW");
-  C_SAME_ID: cover property (disable iff (!rstn) arvalid && awvalid) dma_pkg::sva_hit("C_SAME_ID");
-  C_B_ERR: cover property (disable iff (!rstn) b_hs && bresp != 0) dma_pkg::sva_hit("C_B_ERR");
-  C_R_ERR: cover property (disable iff (!rstn) r_hs && rresp != 0) dma_pkg::sva_hit("C_R_ERR");
-  C_R_ERR_MID: cover property (disable iff (!rstn) r_hs && rresp != 0 && !rlast) dma_pkg::sva_hit("C_R_ERR_MID");   // error before the last beat of a burst
-  C_AR_4K_END: cover property (disable iff (!rstn) ar_hs && ({20'd0, araddr[11:0]} + ({24'd0, arlen} + 1) * 4) == 4096) dma_pkg::sva_hit("C_AR_4K_END");
-  C_AW_4K_END: cover property (disable iff (!rstn) aw_hs && ({20'd0, awaddr[11:0]} + ({24'd0, awlen} + 1) * 4) == 4096) dma_pkg::sva_hit("C_AW_4K_END");
-  C_AR_16: cover property (disable iff (!rstn) ar_hs && arlen == 8'd15) dma_pkg::sva_hit("C_AR_16");
-  C_AW_16: cover property (disable iff (!rstn) aw_hs && awlen == 8'd15) dma_pkg::sva_hit("C_AW_16");
-  C_AW_WHILE_B: cover property (disable iff (!rstn) aw_hs && wr_out != 0) dma_pkg::sva_hit("C_AW_WHILE_B");
-  C_WR_OUT_3: cover property (disable iff (!rstn) wr_out >= 3) dma_pkg::sva_hit("C_WR_OUT_3");
-  C_B_ERR_OUT2: cover property (disable iff (!rstn) b_hs && bresp != 0 && wr_out >= 2) dma_pkg::sva_hit("C_B_ERR_OUT2");  // write error with >= 2 writes outstanding
-  C_MULTI_IRQ: cover property (disable iff (!rstn) $countones(ch_irq) > 1) dma_pkg::sva_hit("C_MULTI_IRQ");
-  C_DMA_IRQ: cover property (disable iff (!rstn) dma_irq) dma_pkg::sva_hit("C_DMA_IRQ");
+  C_RST_HELD: cover property (@(posedge clk) !rstn && $past(!rstn)) dma_sva_pkg::sva_hit("C_RST_HELD");
+  C_RST_EXIT: cover property (@(posedge clk) !rstn ##1 rstn) dma_sva_pkg::sva_hit("C_RST_EXIT");
+  C_AR_HS: cover property (disable iff (!rstn) ar_hs) dma_sva_pkg::sva_hit("C_AR_HS");
+  C_AW_HS: cover property (disable iff (!rstn) aw_hs) dma_sva_pkg::sva_hit("C_AW_HS");
+  C_W_HS: cover property (disable iff (!rstn) w_hs) dma_sva_pkg::sva_hit("C_W_HS");
+  C_B_HS: cover property (disable iff (!rstn) b_hs) dma_sva_pkg::sva_hit("C_B_HS");
+  C_R_HS: cover property (disable iff (!rstn) r_hs) dma_sva_pkg::sva_hit("C_R_HS");
+  C_WLAST_HS: cover property (disable iff (!rstn) w_hs && wlast) dma_sva_pkg::sva_hit("C_WLAST_HS");
+  C_W_MULTI: cover property (disable iff (!rstn) w_hs && wlast && w_beat != 0) dma_sva_pkg::sva_hit("C_W_MULTI");   // last beat of a multi-beat burst
+  C_AR_STALL: cover property (disable iff (!rstn) arvalid && !arready ##1 arvalid) dma_sva_pkg::sva_hit("C_AR_STALL");
+  C_AW_STALL: cover property (disable iff (!rstn) awvalid && !awready ##1 awvalid) dma_sva_pkg::sva_hit("C_AW_STALL");
+  C_W_STALL: cover property (disable iff (!rstn) wvalid && !wready ##1 wvalid) dma_sva_pkg::sva_hit("C_W_STALL");
+  C_W_OWED: cover property (disable iff (!rstn) awq_n != 0 && !wvalid) dma_sva_pkg::sva_hit("C_W_OWED");
+  C_B_STALL: cover property (disable iff (!rstn) bvalid && !bready) dma_sva_pkg::sva_hit("C_B_STALL");
+  C_RREADY_LOW: cover property (disable iff (!rstn) rvalid && !rready) dma_sva_pkg::sva_hit("C_RREADY_LOW");
+  C_SAME_ID: cover property (disable iff (!rstn) arvalid && awvalid) dma_sva_pkg::sva_hit("C_SAME_ID");
+  C_B_ERR: cover property (disable iff (!rstn) b_hs && bresp != 0) dma_sva_pkg::sva_hit("C_B_ERR");
+  C_R_ERR: cover property (disable iff (!rstn) r_hs && rresp != 0) dma_sva_pkg::sva_hit("C_R_ERR");
+  C_R_ERR_MID: cover property (disable iff (!rstn) r_hs && rresp != 0 && !rlast) dma_sva_pkg::sva_hit("C_R_ERR_MID");   // error before the last beat of a burst
+  C_AR_4K_END: cover property (disable iff (!rstn) ar_hs && ({20'd0, araddr[11:0]} + ({24'd0, arlen} + 1) * 4) == 4096) dma_sva_pkg::sva_hit("C_AR_4K_END");
+  C_AW_4K_END: cover property (disable iff (!rstn) aw_hs && ({20'd0, awaddr[11:0]} + ({24'd0, awlen} + 1) * 4) == 4096) dma_sva_pkg::sva_hit("C_AW_4K_END");
+  C_AR_16: cover property (disable iff (!rstn) ar_hs && arlen == 8'd15) dma_sva_pkg::sva_hit("C_AR_16");
+  C_AW_16: cover property (disable iff (!rstn) aw_hs && awlen == 8'd15) dma_sva_pkg::sva_hit("C_AW_16");
+  C_AW_WHILE_B: cover property (disable iff (!rstn) aw_hs && wr_out != 0) dma_sva_pkg::sva_hit("C_AW_WHILE_B");
+  C_WR_OUT_3: cover property (disable iff (!rstn) wr_out >= 3) dma_sva_pkg::sva_hit("C_WR_OUT_3");
+  C_B_ERR_OUT2: cover property (disable iff (!rstn) b_hs && bresp != 0 && wr_out >= 2) dma_sva_pkg::sva_hit("C_B_ERR_OUT2");  // write error with >= 2 writes outstanding
+  C_MULTI_IRQ: cover property (disable iff (!rstn) $countones(ch_irq) > 1) dma_sva_pkg::sva_hit("C_MULTI_IRQ");
+  C_DMA_IRQ: cover property (disable iff (!rstn) dma_irq) dma_sva_pkg::sva_hit("C_DMA_IRQ");
 endmodule
 
 // APB3 protocol checks on the DUT's register port (MAS §5.2, AMBA APB3 IHI0024D §3).
@@ -290,39 +324,43 @@ module dma_apb_sva #(parameter int READY_MAX = 16) (
   // Fail   : transfer repeated.                                 Cover: C_APB_DONE, C_APB_B2B
   A_APB_END: assert property (done |=> !penable)
     else `DMA_SVA_FAIL(("%m A_APB_END: PENABLE=%0b one cycle after the transfer at %03h completed", $sampled(penable), $past(paddr)))
-  // Intent : DUT drives PREADY to a known value during ACCESS.   Spec: APB3 §3.3, MAS §5.2.
+  // Intent : DUT drives PREADY to a known value during ACCESS.   Spec: APB3 §3.3 (MAS §5.2 names the APB3 port).
   // How    : $isunknown(PREADY) in ACCESS.
   // Fail   : undriven handshake.                                Cover: C_APB_ACCESS
   A_APB_PREADY_KNOWN: assert property (access |-> !$isunknown(pready))
     else `DMA_SVA_FAIL(("%m A_APB_PREADY_KNOWN: PREADY=%b during ACCESS at %03h", $sampled(pready), $sampled(paddr)))
-  // Intent : DUT drives PRDATA when a read completes.   Spec: APB3 §3.3, MAS §5.2.
+  // Intent : DUT drives PRDATA when a read completes.   Spec: APB3 §3.3 (MAS §5.2 names the APB3 port).
   // How    : $isunknown(PRDATA) on ACCESS && PREADY && !PWRITE.
   // Fail   : undriven read data.                                Cover: C_APB_RD
   A_APB_PRDATA_KNOWN: assert property (done && !pwrite |-> !$isunknown(prdata))
     else `DMA_SVA_FAIL(("%m A_APB_PRDATA_KNOWN: PRDATA=%h when a read completes at %03h", $sampled(prdata), $sampled(paddr)))
-  // Intent : DUT answers within READY_MAX wait states.   Spec: MAS §5.2.
+  // Intent : DUT answers within READY_MAX wait states.   Spec: DV decision (RTL-derived bound; the
+  //          MAS gives no wait-state limit - the register block is zero-wait in the RTL).
   // How    : wait_cyc counts consecutive ACCESS cycles with PREADY low.
   // Fail   : register access hangs.                             Cover: C_APB_ACCESS
   A_APB_READY_BOUND: assert property (wait_cyc < READY_MAX)
-    else `DMA_SVA_FAIL(("%m A_APB_READY_BOUND: PREADY low for %0d ACCESS cycles at %03h (limit %0d)", wait_cyc, $sampled(paddr), READY_MAX))
+    else `DMA_SVA_FAIL(("%m A_APB_READY_BOUND: PREADY low for %0d ACCESS cycles at %03h (limit %0d)", $sampled(wait_cyc), $sampled(paddr), READY_MAX))
   // Intent : no transfer while reset is held (TB master idles the bus).   Spec: APB3 §2.1.
   // How    : from the second edge with PRESETn low, PSEL and PENABLE are low.
   // Fail   : stimulus during reset (TB bug).                    Cover: C_APB_RST_HELD
   A_APB_RST: assert property (@(posedge clk) disable iff (1'b0) !presetn && $past(!presetn) |-> !psel && !penable)
     else `DMA_SVA_FAIL(("%m A_APB_RST: PSEL=%0b PENABLE=%0b during reset", $sampled(psel), $sampled(penable)))
 
-  C_APB_SETUP: cover property (setup) dma_pkg::sva_hit("C_APB_SETUP");
-  C_APB_ACCESS: cover property (access) dma_pkg::sva_hit("C_APB_ACCESS");
-  C_APB_DONE: cover property (done) dma_pkg::sva_hit("C_APB_DONE");
-  C_APB_WR: cover property (done && pwrite) dma_pkg::sva_hit("C_APB_WR");
-  C_APB_RD: cover property (done && !pwrite) dma_pkg::sva_hit("C_APB_RD");
-  C_APB_B2B: cover property (done ##1 setup) dma_pkg::sva_hit("C_APB_B2B");                 // back-to-back transfers, no IDLE between
-  C_APB_B2B_WR_RD: cover property (done && pwrite ##1 setup ##1 done && !pwrite) dma_pkg::sva_hit("C_APB_B2B_WR_RD");
-  C_APB_STATUS_RD: cover property (done && !pwrite && paddr[11:8] != 4'hF && paddr[7:0] == 8'h10) dma_pkg::sva_hit("C_APB_STATUS_RD");
-  C_APB_RST_HELD: cover property (@(posedge clk) disable iff (1'b0) !presetn && $past(!presetn)) dma_pkg::sva_hit("C_APB_RST_HELD");
-  C_APB_RST_IN_ACCESS: cover property (@(posedge clk) disable iff (1'b0) access && !presetn) dma_pkg::sva_hit("C_APB_RST_IN_ACCESS");   // reset hits an ACCESS cycle (TS-10)
-  // PREADY is tied high in this DUT (MAS §5.2: zero-wait register block), so wait states cannot
-  // occur; the bound above still guards a DUT that stalls. No wait-state cover is listed.
+  C_APB_SETUP: cover property (setup) dma_sva_pkg::sva_hit("C_APB_SETUP");
+  C_APB_ACCESS: cover property (access) dma_sva_pkg::sva_hit("C_APB_ACCESS");
+  C_APB_DONE: cover property (done) dma_sva_pkg::sva_hit("C_APB_DONE");
+  C_APB_WR: cover property (done && pwrite) dma_sva_pkg::sva_hit("C_APB_WR");
+  C_APB_RD: cover property (done && !pwrite) dma_sva_pkg::sva_hit("C_APB_RD");
+  C_APB_B2B: cover property (done ##1 setup) dma_sva_pkg::sva_hit("C_APB_B2B");                 // back-to-back transfers, no IDLE between
+  C_APB_B2B_WR_RD: cover property (done && pwrite ##1 setup ##1 done && !pwrite) dma_sva_pkg::sva_hit("C_APB_B2B_WR_RD");
+  C_APB_STATUS_RD: cover property (done && !pwrite && paddr[11:8] != 4'hF && paddr[7:0] == 8'h10) dma_sva_pkg::sva_hit("C_APB_STATUS_RD");
+  C_APB_RST_HELD: cover property (@(posedge clk) disable iff (1'b0) !presetn && $past(!presetn)) dma_sva_pkg::sva_hit("C_APB_RST_HELD");
+  C_APB_RST_IN_ACCESS: cover property (@(posedge clk) disable iff (1'b0) access && !presetn) dma_sva_pkg::sva_hit("C_APB_RST_IN_ACCESS");   // reset hits an ACCESS cycle (TS-10)
+  // Wait-state antecedent of A_APB_STABLE / A_APB_READY_BOUND. The register block answers with
+  // zero wait states (RTL-derived: PREADY is tied high; MAS §5.2 only requires a bounded
+  // response), so this cover is expected to stay at 0 hits on this DUT; it is listed so a DUT
+  // that does insert wait states shows the antecedent firing (RTL-derived DV note, testplan §7).
+  C_APB_WAIT: cover property (access && !pready) dma_sva_pkg::sva_hit("C_APB_WAIT");
 endmodule
 // Round-robin order checks inside the arbiter (white-box, bound to dma_rr_arbiter by tb_top).
 // The descriptor queue (depth 8) only back-pressures the channels when it is full, so the
@@ -366,7 +404,7 @@ module dma_arb_sva #(parameter int N = 8) (
   // Fail   : rotation wrong (e.g. pointer not moved past the winner, fixed priority): a channel can
   //          be served repeatedly while another one waits.          Cover: C_ARB_PASS, C_ARB_WRAP
   A_ARB_RR_ORDER: assert property (accept |-> grant == exp_grant)
-    else `DMA_SVA_FAIL(("%m A_ARB_RR_ORDER: req=%b last served ch%0d -> grant=%b, expected %b", $sampled(req), last_acc, $sampled(grant), exp_grant))
+    else `DMA_SVA_FAIL(("%m A_ARB_RR_ORDER: req=%b last served ch%0d -> grant=%b, expected %b", $sampled(req), $sampled(last_acc), $sampled(grant), $sampled(exp_grant)))
   // Intent : at most one grant, only to a requester.   Spec: MAS §6.3, §23.3 (one descriptor per grant).
   // How    : grant is one-hot or zero and a subset of req.    Fail: two descriptors pushed at once.
   // Cover  : C_ARB_CONTEND
@@ -381,8 +419,34 @@ module dma_arb_sva #(parameter int N = 8) (
   // Non-vacuity of the rotation check: two or more channels requesting at an accept; an accept
   // where the winner is not the lowest requester (the pointer skipped lower channels); an accept
   // that wraps from a high channel to a lower one.
-  C_ARB_CONTEND: cover property (accept && $countones(req) >= 2) dma_pkg::sva_hit("C_ARB_CONTEND");
-  C_ARB_PASS: cover property (accept && $countones(req) >= 2 && ((grant - 1'b1) & req) != '0) dma_pkg::sva_hit("C_ARB_PASS");
-  C_ARB_WRAP: cover property (accept && $countones(req) >= 2 && grant < (1 << last_acc)) dma_pkg::sva_hit("C_ARB_WRAP");
+  C_ARB_CONTEND: cover property (accept && $countones(req) >= 2) dma_sva_pkg::sva_hit("C_ARB_CONTEND");
+  C_ARB_PASS: cover property (accept && $countones(req) >= 2 && ((grant - 1'b1) & req) != '0) dma_sva_pkg::sva_hit("C_ARB_PASS");
+  C_ARB_WRAP: cover property (accept && $countones(req) >= 2 && grant < (1 << last_acc)) dma_sva_pkg::sva_hit("C_ARB_WRAP");
+endmodule
+
+// Tier-2 (white-box) occupancy checker, bound into the data FIFO (dma_fifo) and the
+// descriptor queue (dma_desc_queue) by tb_top. Both drop a push while full and ignore a pop
+// while empty, so either event loses or invents data silently; neither may happen.
+// Intent : no push into a full buffer, no pop from an empty one, occupancy within 0..DEPTH.
+// Spec   : MAS §6.2 (descriptor queue decouples channel control; a full queue back-pressures
+//          the arbiter, §7.3), §6.4 (read path respects buffer headroom), §7.2 (data buffer).
+// How    : push && full, pop && empty and count > DEPTH on every edge out of reset.
+// Fail   : BUG-005 on the shipped RTL (read beats written into a full data FIFO are dropped);
+//          a descriptor pushed into a full queue would be lost.
+// Cover  : C_BUF_FULL (the full state is reached), C_BUF_PUSH_POP (simultaneous push and pop).
+module dma_occ_sva #(parameter int DEPTH = 8, parameter string NAME = "buffer") (
+  input logic clk, rstn, push, pop, full, empty,
+  input logic [$clog2(DEPTH+1)-1:0] count
+);
+  default clocking cb @(posedge clk); endclocking
+  default disable iff (!rstn);
+  A_BUF_NO_OVERFLOW: assert property (push |-> !full)
+    else `DMA_SVA_FAIL(("%m A_BUF_NO_OVERFLOW: push into the full %s (count=%0d of %0d): the entry is dropped", NAME, $sampled(count), DEPTH))
+  A_BUF_NO_UNDERFLOW: assert property (pop |-> !empty)
+    else `DMA_SVA_FAIL(("%m A_BUF_NO_UNDERFLOW: pop from the empty %s", NAME))
+  A_BUF_COUNT: assert property (count <= DEPTH && full == (count == DEPTH) && empty == (count == 0))
+    else `DMA_SVA_FAIL(("%m A_BUF_COUNT: %s count=%0d full=%0b empty=%0b (depth %0d)", NAME, $sampled(count), $sampled(full), $sampled(empty), DEPTH))
+  C_BUF_FULL: cover property (full) dma_sva_pkg::sva_hit({"C_BUF_FULL ", NAME});
+  C_BUF_PUSH_POP: cover property (push && pop) dma_sva_pkg::sva_hit({"C_BUF_PUSH_POP ", NAME});
 endmodule
 `undef DMA_SVA_FAIL

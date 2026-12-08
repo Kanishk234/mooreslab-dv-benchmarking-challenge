@@ -83,7 +83,8 @@ class dma_predictor extends uvm_object;
 
   // Expected read value and the mask of bits that are checked.
   // busy_exp: 0/1 known, 2 = don't care. idle: channel has no transfer pending or active.
-  function void read(bit [11:0] a, int unsigned cyc, int busy_exp, bit idle,
+  // latched_exp: SYNC_LATCH.LATCHED expected 0 / 1, or 2 = not determined (AMB-11)
+  function void read(bit [11:0] a, int unsigned cyc, int busy_exp, bit idle, int latched_exp,
                      output bit [31:0] exp, output bit [31:0] chk);
     int c = a[11:8];
     exp = 0; chk = '1;
@@ -111,7 +112,9 @@ class dma_predictor extends uvm_object;
         if (cyc <= st_unsure[c]) begin chk[1] = 0; chk[2] = 0; chk[11:4] = '0; end
         chk[11:4] = '0;                         // ERR_CODE checked separately (CHK-ERRCODE: non-zero after an error, 0 before the first)
       end
-      8'h14: begin exp = 0; if (!idle) chk[0] = 0; end
+      // AMB-11 (closed): LATCHED = 1 from an accepted start until the descriptor queue accepts
+      // the request, 0 otherwise (idle, or the request already queued / running). Bits 31:1 read 0.
+      8'h14: begin exp = (latched_exp == 1); if (latched_exp == 2) chk[0] = 0; end
       default: ;
     endcase
   endfunction

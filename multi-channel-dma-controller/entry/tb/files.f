@@ -5,7 +5,9 @@
 +incdir+cov
 +incdir+tests
 tb/dma_ctl_if.sv
+sva/dma_sva_pkg.sv
 tb/dma_pkg.sv
 tests/dma_tests.sv
 sva/dma_sva.sv
+cov/dma_apb_phase_cov.sv
 tb/tb_top.sv

@@ -24,7 +24,17 @@ class dma_env_cfg extends uvm_object;
   int unsigned min_reg_rd  = 0;    // register reads compared
   int unsigned min_err     = 0;    // transfers completed with an error
   int unsigned min_retrig  = 0;    // starts accepted while the channel was busy (AMB-06 path)
+  int unsigned min_w_rate_pct = 0;  // CHK-THROUGHPUT (TS-14, MAS §12.1): W beats per cycle (in %) over each clean
+                                    // transfer of at least 64 KiB, first to last W beat; 0 = not checked
+  int unsigned min_dq_full = 0;    // SYNC_LATCH reads with the descriptor queue provably full (TS-20, LATCHED = 1 checked)
   int unsigned min_arb     = 0;    // arbitration-wait observations (a descriptor granted while another channel waited)
+  // Negative test TS-19 (MAS addendum §24.3): number of R beats / B responses the slave
+  // returns with a wrong RID / BID (0 = never). The slave counts the faults that completed a
+  // handshake in id_inj_r / id_inj_b; the scoreboard expects exactly those mismatches, and
+  // scripts/run.sh requires the RTL's design-time ID assertion to flag each one.
+  int unsigned id_fault_r  = 0;
+  int unsigned id_fault_b  = 0;
+  int unsigned id_inj_r, id_inj_b;
   string       req_cov[$];         // named coverage events this test must reach (COV-REQ, cov/dma_coverage.sv)
   function new(string name = "dma_env_cfg"); super.new(name); endfunction
 endclass
