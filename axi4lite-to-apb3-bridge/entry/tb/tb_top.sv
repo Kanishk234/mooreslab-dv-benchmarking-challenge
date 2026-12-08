@@ -1,4 +1,4 @@
-// tb_top.sv - clock, bundle interfaces, DUT, black-box SVA, UVM start-up.
+// tb_top.sv - clock, bundle interfaces, DUT (br_sva bound to it by sva/br_sva_bind.sv), UVM start-up.
 `timescale 1ns/1ps
 module tb_top;
   import uvm_pkg::*;
@@ -16,16 +16,7 @@ module tb_top;
 
   axi2apb_bridge #(.ADDR_WIDTH(32), .DATA_WIDTH(DW)) dut (.axi4_lite(axi.slave), .apb3(apb.master));
 
-  br_sva #(.DW(DW)) u_sva (
-    .clk(clk), .aresetn(ctl.aresetn),
-    .awaddr(axi.AWADDR), .awvalid(axi.AWVALID), .awready(axi.AWREADY),
-    .wdata(axi.WDATA), .wstrb(axi.WSTRB), .wvalid(axi.WVALID), .wready(axi.WREADY),
-    .bresp(axi.BRESP), .bvalid(axi.BVALID), .bready(axi.BREADY),
-    .araddr(axi.ARADDR), .arvalid(axi.ARVALID), .arready(axi.ARREADY),
-    .rdata(axi.RDATA), .rresp(axi.RRESP), .rvalid(axi.RVALID), .rready(axi.RREADY),
-    .paddr(apb.PADDR), .psel(apb.PSEL), .penable(apb.PENABLE), .pwrite(apb.PWRITE),
-    .pwdata(apb.PWDATA), .prdata(apb.PRDATA), .pready(apb.PREADY), .pslverr(apb.PSLVERR)
-  );
+  // br_sva is attached to the DUT by sva/br_sva_bind.sv (bind axi2apb_bridge ...): dut.u_br_sva
 
   // +TRACE=<n>: print both buses at the first n edges (failure triage)
   int unsigned trace_n = 0;

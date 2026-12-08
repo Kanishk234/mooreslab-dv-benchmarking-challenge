@@ -38,6 +38,19 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
                  int unsigned awd, int unsigned wd, int unsigned ard, int rdl = -1);
     send(BR_RACE, wa, d, s, awd, wd, rdl, ra, -1, 0, 1, int'(ard));
   endtask
+  // Constrained-random item: the item's own constraints (br_axi_item c_*) pick delays, response
+  // READY policy, data and (unless the caller fixes it) strobes; the caller pins the kind and
+  // address, and optionally an in-flight reset.
+  task send_rand(br_kind_e k_, bit [31:0] a_, bit [31:0] ra_ = 0, bit pin_strb = 0, bit [SW-1:0] s_ = '1,
+                 bit with_rst = 0);
+    br_axi_item it = br_axi_item::type_id::create("it");
+    start_item(it);
+    if (!it.randomize() with { kind == k_; addr == a_;
+                               (k_ == BR_RACE) -> raddr == ra_;
+                               pin_strb -> strb == s_;
+                               with_rst -> rst_at inside {[0:8]}; }) `uvm_fatal("RAND", "br_axi_item randomize failed")
+    finish_item(it);
+  endtask
   task idle(int unsigned n = 1);                  send(BR_IDLE, 0, '0, '1, 0, 0, -1, 0, -1, 0, n); endtask
   task do_reset(int unsigned n = 2, bit mid = 0); send(BR_RESET, 0, '0, '1, 0, 0, -1, 0, -1, mid, n); endtask
 
@@ -68,6 +81,36 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
   task blocking();
     cfg.outstanding = 1;
     rd(32'h000);                                  // issued only once the pipeline drained
+  endtask
+
+  // COV-TXN x_kind_gap: every transaction class issued after a short (2-4 edge) and a long
+  // (5+ edge) idle gap following the previous response, blocking mode (REQ-AXI-07: the bridge
+  // is back in IDLE with READY pre-asserted). DECERR kinds run with the bridge disabled.
+  task gap_sweep();
+    int unsigned gaps[2] = '{2, 6};
+    blocking();
+    foreach (gaps[g]) begin
+      idle(gaps[g]); rd(32'h000);                                  // register read
+      if (SW == 4) begin idle(gaps[g]); wr(32'h008, DW'(32'h0000_1000)); end   // register write (32-bit map only, AMB-11)
+      idle(gaps[g]); rd(pool_addr());                              // APB read
+      idle(gaps[g]); wr(pool_addr(), rnd_data());                  // APB full write
+      idle(gaps[g]); wr(pool_addr(), rnd_data(), SW'(1));          // APB partial write (RMW)
+      if (SW == 4) begin                                           // DECERR needs a CTRL write (32-bit map, AMB-11)
+        wr(32'h004, DW'(0));                                       // disable: window -> DECERR
+        idle(gaps[g]); rd(pool_addr());                            // DECERR read
+        idle(gaps[g]); wr(pool_addr(), rnd_data());                // DECERR write
+        wr(32'h004, DW'(1));
+      end
+    end
+  endtask
+
+  // COV-APB cp_region: transfers in every PADDR region, read and write: first window word,
+  // low 64 KB, lower half, upper half (PADDR[31] = 1), last window word.
+  task region_sweep();
+    bit [31:0] r[5] = '{32'h0000_1000, 32'h0000_1000 + 32'(SW) * $urandom_range(1, 32'h3BFF / SW),
+                        32'h0001_0000 + 32'(SW) * $urandom_range(0, 32'h0FFF_FFFF),
+                        32'h8000_0000 + 32'(SW) * $urandom_range(0, 32'h0FFF_FFFF), 32'hFFFF_FFFF & ~32'(SW - 1)};
+    foreach (r[i]) begin wr(r[i], rnd_data()); rd(r[i]); end
   endtask
 
   function bit [DW-1:0] rnd_data();
@@ -378,7 +421,9 @@ class br_reset_seq extends br_base_seq;
     // which walks the reset across capture, read leg, write-back leg and response.
     for (int at = 1; at <= 3; at++)
       for (int m = 0; m <= 1; m++) begin           // on the edge and mid-cycle (x_phase_mid)
-        send(BR_WRITE, pool_addr(), rnd_data(), '1, 0, 4, -1, 0, at, m, 1);
+        send(BR_WRITE, pool_addr(), rnd_data(), '1, 0, 4, -1, 0, at, m, 1);   // AW captured, W pending
+        rd(32'h008);
+        send(BR_WRITE, pool_addr(), rnd_data(), '1, 4, 0, -1, 0, at, m, 1);   // W captured, AW pending
         rd(32'h008);
       end
     for (int at = 2; at <= 9; at++) begin
@@ -404,10 +449,11 @@ class br_reset_seq extends br_base_seq;
       int at = $urandom_range(0, 9);
       bit mid = $urandom_range(0, 1);
       wr(32'h008, 32'h0000_0055);                 // non-reset register value
+      // random AW/W/AR launch skew, so the reset also lands on half-captured writes of either order
       case ($urandom_range(0, 2))
-        0: send(BR_WRITE, a, rnd_data(), '1, 0, 0, $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
-        1: send(BR_WRITE, a, rnd_data(), 4'b0101, 0, 0, $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
-        2: send(BR_READ,  a, '0, '1, 0, 0, $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
+        0: send(BR_WRITE, a, rnd_data(), '1, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
+        1: send(BR_WRITE, a, rnd_data(), 4'b0101, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
+        2: send(BR_READ,  a, '0, '1, $urandom_range(0, 3), 0, $urandom_range(0, 4) - 1, 0, at, mid, $urandom_range(1, 3));
       endcase
       rd(32'h008);                                // 0x1000 again if the reset hit
       rd(32'h004);
@@ -449,25 +495,25 @@ class br_random_seq extends br_base_seq;
       bit [SW-1:0] s = ($urandom_range(0, 1)) ? '1 : SW'($urandom);
       if ($urandom_range(0, 4) == 0) a = a | ($urandom & (SW - 1)); // unaligned: any offset inside the data word (0..SW-1)
       if (i % 50 == 0) cfg.outstanding = $urandom_range(1, 3);   // blocking or pipelined phases
-      if (i % 100 == 99) wr(32'h004, 32'h1);                     // keep the bridge mostly enabled
+      if (i % 50 == 49) wr(32'h004, 32'h1);                      // keep the bridge mostly enabled
       randcase
-        30: wr(a, rnd_data(), s, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1);
-        30: rd(a, $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+        30: send_rand(BR_WRITE, a);                               // item constraints: delays, READY policy, strobes
+        30: send_rand(BR_READ, a);
         6:  rd(32'($urandom_range(0, 9)) * 4);                   // registers incl. reserved
         2:  wr(32'h004, DW'($urandom_range(0, 3)));              // enable / TO_EN
         2:  wr(32'h008, DW'($urandom_range(0, 12)));             // small thresholds
         6:  wr(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)), rnd_data(), s);
         6:  rd(wait_addr($urandom_range(0, 14), $urandom_range(0, 15)));
-        4:  race_skew(a, rnd_data(), s, pool_addr(32), $urandom_range(0, 3), $urandom_range(0, 3),
-                      $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+        4:  send_rand(BR_RACE, a, pool_addr(32));                 // AW/W/AR skew from c_delays
         4:  if ($urandom_range(0, 1)) wr(($urandom_range(0, 1) ? 32'hE000_0000 : 32'hE100_0000) | a[15:0], rnd_data(), s);   // PSLVERR: every leg (E0) or write leg only (E1)
             else rd(32'hE000_0000 | a[15:0]);                                                          // read PSLVERR (E0 errors every transfer)
-        2:  send($urandom_range(0, 1) ? BR_WRITE : BR_READ, a, rnd_data(), s, 0, 0, -1, 0,
-                 $urandom_range(0, 8), $urandom_range(0, 1), $urandom_range(1, 3));
+        2:  send_rand($urandom_range(0, 1) ? BR_WRITE : BR_READ, a, 0, 0, '1, 1);   // in-flight reset (c_rst), random skew
         2:  idle($urandom_range(1, 6));
       endcase
     end
     wr(32'h004, 32'h1);
     blocking();
+    region_sweep();
+    gap_sweep();
   endtask
 endclass

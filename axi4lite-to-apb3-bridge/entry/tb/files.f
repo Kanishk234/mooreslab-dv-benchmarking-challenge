@@ -8,4 +8,5 @@ tb/br_ctl_if.sv
 tb/br_pkg.sv
 tests/br_tests.sv
 sva/br_sva.sv
+sva/br_sva_bind.sv
 tb/tb_top.sv

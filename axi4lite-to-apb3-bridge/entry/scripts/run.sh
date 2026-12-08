@@ -17,6 +17,10 @@ mkdir -p "$OUT/logs"
   +verilator+coverage+file+"$OUT/logs/${TEST}_s${SEED}.fcov" "$@" > "$LOG" 2>&1
 RC=$?
 NERR=$(grep -c '%Error' "$LOG")
+# goal-only functional coverage of this run (illegal/ignore cells removed), appended to the log
+if [[ -f "$OUT/logs/${TEST}_s${SEED}.fcov" ]] && command -v python3 > /dev/null; then
+  (cd "$ENTRY" && python3 scripts/fcov_union.py --run "$OUT/logs/${TEST}_s${SEED}.fcov" "$TAG") >> "$LOG" 2>&1
+fi
 if [[ $RC -eq 0 && $NERR -eq 0 ]] && grep -q 'TEST PASSED' "$LOG"; then
   echo "PASS  $TEST seed=$SEED"
   exit 0

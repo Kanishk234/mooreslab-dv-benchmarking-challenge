@@ -22,16 +22,14 @@ typedef struct {
 class br_predictor extends uvm_object;
   `uvm_object_utils(br_predictor)
 
-  // Register model (MAS §9.2-§9.6): the authoritative register state. The fields below are a
-  // copy of its mirror, refreshed by sync() after every prediction, used by plan().
+  // Register model (MAS §9.2-§9.6): the authoritative register state, including the error
+  // record (STATUS, ERR_ADDR, ERR_INFO), which is read only through rm. The three fields
+  // below are the control values plan() needs for every transaction, copied from the mirror
+  // by sync() after every prediction.
   br_reg_block rm;
   bit        enable;
   bit        to_en;
   bit [15:0] to_cycles;
-  bit        last_err_valid;
-  bit [1:0]  last_err_code;
-  bit [31:0] err_addr;
-  bit [3:0]  err_info;        // {TIMEOUT, DECODE_ERR, APB_PSLVERR, IS_WRITE}
 
   function new(string name = "br_predictor");
     super.new(name);
@@ -50,10 +48,6 @@ class br_predictor extends uvm_object;
     enable         = rm.CTRL.ENABLE.get_mirrored_value();
     to_en          = rm.CTRL.TO_EN.get_mirrored_value();
     to_cycles      = rm.TIMEOUT.TO_CYCLES.get_mirrored_value();
-    last_err_valid = rm.STATUS.LAST_ERR_VALID.get_mirrored_value();
-    last_err_code  = rm.STATUS.LAST_ERR_CODE.get_mirrored_value();
-    err_addr       = rm.ERR_ADDR.ADDR.get_mirrored_value();
-    err_info       = rm.ERR_INFO.get_mirrored_value();
   endfunction
 
   // Register at a control-block offset, null for reserved space.

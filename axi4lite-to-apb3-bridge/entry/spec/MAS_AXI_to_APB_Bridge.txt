@@ -1,0 +1,535 @@
+MAS_AXI_to_APB_Bridge.txt - plain-text rendering of spec/MAS_AXI_to_APB_Bridge.pdf (the sample's
+MAS, unchanged), produced with pdftotext -layout so text tools can read the specification.
+The PDF is authoritative; tables and figure captions keep the PDF's layout. Section numbers
+(§x.y) used in testplan.md refer to this document.
+==========================================================================================
+
+                          Micro-Architecture Specification
+                                MAS AXI to APB Bridge
+
+                                             Version 1.0 | January 17, 2026
+
+This document describes the micro-architecture, interfaces, timing, control state machines, and register
+                      programming model for a synthesizable AXI4-Lite to APB3 bridge IP.
+
+Assumption                          Value
+AXI side                            AXI4-Lite Slave, single-beat read/write
+APB side                            APB3 Master, supports wait states
+                                    32-bit default; parameterizable to 64-bit (AXI_DATA_W = APB_DATA_W = 64). All
+Data width                          data-path signals and byte strobes scale with the configured width.
+                                    32-bit
+Address width                       Little-endian
+Endianness                          1 (simplifies ordering and response mapping)
+Outstanding transactions
+
+Revision History  Date              Description
+                  January 17, 2026  Initial MAS draft with assumed programming model and diagrams.
+     Version      Current update    Refreshed diagrams, improved layout, and cleaned formatting.
+     1.0
+     1.0a
+
+Note: This MAS is written to be comprehensive for a first project. Real projects often tailor features such as bursts,
+multiple outstanding transactions, APB4 strobes, secure/non-secure attributes, and low-power handshakes.
+
+1. Overview and Background
+
+An AXI to APB bridge connects two common on-chip bus protocols: AXI (Advanced eXtensible Interface), a high-
+performance pipelined bus typically used by CPUs, DMAs, and interconnects; and APB (Advanced Peripheral Bus), a
+simpler bus for low-bandwidth peripherals such as UART, GPIO, timers, and control registers.
+The bridge allows an AXI master to access APB peripherals through memory-mapped reads and writes. Conceptually,
+the bridge converts AXI transactions into APB transfers while preserving ordering and returning responses back to AXI.
+AXI supports independent read and write channels, handshake-based flow control, and higher throughput. APB uses a
+simple two-phase transfer of SETUP followed by ACCESS and does not pipeline transfers. The bridge absorbs these
+differences so software can treat APB peripherals as normal memory-mapped locations.
+
+2. Functional Requirements and Assumptions
+
+- AXI4-Lite slave interface with single-beat reads and writes.
+- APB3 master interface that generates PSEL/PENABLE and supports APB wait states through PREADY.
+- Single outstanding transaction to keep response tracking simple and deterministic.
+- Requests are accepted only when the bridge is idle; responses are returned in-order.
+- APB PSLVERR maps to AXI SLVERR; decode errors map to AXI DECERR.
+- Timeout counter prevents deadlock if PREADY never asserts.
+
+3. Architecture Overview
+
+At a high level, the bridge contains an AXI-Lite slave front-end to capture address and data, request capture and
+decode logic, a control FSM to sequence the APB transaction, an APB master driver, and response logic that returns
+BRESP or RRESP/RDATA back to the AXI side.
+
+                                           Figure 1. High-level block diagram. 4. External Interfaces
+
+4.1 Clock and reset
+
+All signals are synchronous to ACLK. Active-low reset ARESETn resets the bridge state machine, internal latches, and
+the control and status registers. This MAS assumes a single clock domain so PCLK equals ACLK and PRESETn equals
+ARESETn.
+
+ARESETn is asserted asynchronously and deasserted synchronously to ACLK: while ARESETn is low the bridge is forced into its reset
+state immediately, without waiting for a clock edge, and reset release is passed through a two-flop synchronizer so the FSM leaves
+reset on a clean rising ACLK edge. PRESETn follows ARESETn identically.
+
+While reset is asserted, the architecturally relevant state takes the following values:
+
+- FSM state: IDLE.
+- Request latches (req_is_write, req_addr, req_wdata, req_wstrb): cleared to 0; contents are don't-care until a request is
+
+     captured.
+- Response latches (rsp_rdata, rsp_err): cleared to 0.
+- APB outputs: PSEL = 0, PENABLE = 0, PWRITE = 0, PADDR = 0, PWDATA = 0.
+- AXI handshake outputs: AWREADY = WREADY = ARREADY = 0 during reset (re-asserted in IDLE after release per the write-first
+
+     policy); BVALID = 0, RVALID = 0.
+- Timeout counter: 0.
+- Control and status registers: reset to the values listed in -9.2 (ID = 0xA2B3_0001, CTRL = 0x0000_0001, TIMEOUT =
+
+     0x0000_1000, STATUS = 0x0000_0000, ERR_ADDR = 0x0000_0000, ERR_INFO = 0x0000_0000).
+
+4.2 AXI4-Lite Slave Interface
+
+Signal   Dir                   Width    Description
+
+ACLK     In                    1        Clock
+
+ARESETn  In                    1        Active-low reset
+
+AWADDR   In                    32       Write address
+
+AWVALID  In                    1        Write address valid
+
+AWREADY  Out                   1        Write address ready
+
+                               AXI_DAT
+
+WDATA    In                    A_W (32 Write data
+
+                               or 64)
+
+                               AXI_DAT
+
+WSTRB    In                    A_W/8 (4 Write strobes (byte enables)
+
+                               or 8)
+
+WVALID   In                    1        Write data valid
+
+WREADY   Out                   1        Write data ready
+
+BRESP    Out                   2        Write response (OKAY / SLVERR / DECERR)
+
+BVALID   Out                   1        Write response valid
+
+BREADY   In                    1        Write response ready
+
+ARADDR   In                    32       Read address
+
+ARVALID  In                    1        Read address valid
+
+ARREADY  Out                   1        Read address ready
+
+                               AXI_DAT
+
+RDATA    Out                   A_W (32 Read data
+
+                               or 64)
+
+RRESP    Out                   2        Read response (OKAY / SLVERR / DECERR)
+
+RVALID   Out                   1        Read data valid
+
+RREADY   In                    1        Read data ready
+
+AXI4-Lite permits independent AW and W handshakes. In this MAS, the bridge captures address, data, and strobes,
+
+then starts an APB write after both write channels have been accepted. AW and W are accepted independently and
+may arrive in either order (see -7.4).
+
+4.3 APB3 Master Interface
+
+Signal   Dir                   Width    Description
+                               1        Same as ACLK
+PCLK     Out                   1        Same as ARESETn
+                               32       Peripheral address
+PRESETn  Out
+
+PADDR    Out
+
+Signal   Dir  Width    Description
+PSEL
+PENABLE  Out  1        Peripheral select
+PWRITE
+         Out  1        Access phase indicator
+PWDATA
+         Out  1        1 = write, 0 = read
+PRDATA
+              APB_DAT
+PREADY
+PSLVERR  Out  A_W (32 Write data
+
+              or 64)
+
+              APB_DAT
+
+         In   A_W (32 Read data
+
+              or 64)
+
+         In   1        Wait-state extension
+
+         In   1        Transfer error
+
+5. Addressing, Alignment, and Data Handling
+
+AXI byte addresses map directly to APB PADDR. For a 32-bit data bus, word accesses are naturally aligned to 4-byte
+boundaries; for a 64-bit data bus (AXI_DATA_W = 64), doubleword accesses are naturally aligned to 8-byte
+boundaries. In both configurations, byte and halfword writes are indicated on the AXI side through WSTRB (width
+AXI_DATA_W/8); because APB3 provides no byte-strobe signal, the bridge realizes partial writes on the APB side using
+a read-modify-write sequence.
+All accesses are treated as naturally aligned. The low log2(AXI_DATA_W/8) address bits (AxADDR[1:0] for a 32-bit data bus,
+AxADDR[2:0] for a 64-bit data bus) are ignored when forming PADDR -- they are treated as 0 -- so a transfer can never span a
+word boundary. Sub-word selection is expressed solely through WSTRB; the bridge does not reject an access whose low address
+bits are non-zero and returns OKAY, subject to the normal PSLVERR and timeout mapping.
+
+5.1 Write strobes
+
+WSTRB indicates which bytes of WDATA are valid. Since APB3 provides no byte-strobe signal, the bridge implements
+partial (byte and halfword) writes using a read-modify-write sequence.
+The read-modify-write applies to a partial write (one or more WSTRB bits deasserted). A full-word write, with all WSTRB bits set,
+skips the read phase and issues the APB write directly; reads are unaffected. For a partial write the sequence is:
+
+1. Read phase: the bridge issues an APB read (PWRITE = 0) to the target word and captures PRDATA.
+2. Modify: WDATA is merged into the captured word for the byte lanes whose WSTRB bit is set; lanes with WSTRB = 0 retain the
+
+     read value.
+3. Write phase: the bridge issues an APB write (PWRITE = 1) of the merged word.
+
+The read-modify-write is atomic with respect to AXI: because the bridge supports a single outstanding transaction, it remains busy
+for the entire read-then-write and accepts no new AXI request until the AXI write response is returned. The sequence is not
+guaranteed atomic against other masters on the APB peripheral.
+
+Error mapping: a PSLVERR or timeout during the read phase aborts the operation -- the write-back is not performed -- and the
+AXI write returns SLVERR (with the TIMEOUT flag latched when the cause was a timeout). A PSLVERR or timeout during the write
+phase likewise returns SLVERR.
+
+5.2 Endianness
+
+Little-endian is assumed: byte lane 0 corresponds to the least-significant byte of WDATA or RDATA and the lowest byte
+address.
+
+5.3 Access types
+
+Supported accesses are AXI4-Lite single-beat reads and writes. Burst-related AXI signals are absent in AXI4-Lite, so
+the bridge never issues multi-beat APB transfers.
+
+6. Transaction Flow (Timing and Waveforms)
+
+6.1 Write flow
+
+The steps below describe a full-word write (all WSTRB bits asserted), in which the bridge issues a single APB write. For a partial
+write (one or more WSTRB bits deasserted), the bridge first executes the read-modify-write read phase defined in -5.1 and then
+performs the APB write steps below to store the merged word.
+- AXI master asserts AWVALID and WVALID with address, data, and strobes.
+- Bridge asserts AWREADY and WREADY when idle and captures AWADDR, WDATA, and WSTRB.
+- Bridge starts APB SETUP with PSEL = 1, PENABLE = 0, and PWRITE = 1.
+- Bridge asserts PENABLE = 1 for ACCESS and waits for PREADY.
+- When PREADY = 1, the transfer completes and PSLVERR is sampled.
+- Bridge returns BRESP/BVALID and waits for BREADY.
+
+       Figure 2a. AXI4-Lite Write Channel Timing. AWREADY/WREADY are pre-asserted before the master drives VALID.
+
+          Figure 2b. APB Write Transfer Timing. PADDR and PWDATA are stable across SETUP and ACCESS phases.
+
+6.2 Read flow
+
+- AXI master asserts ARVALID with the read address.
+- Bridge asserts ARREADY when idle and captures ARADDR.
+- Bridge starts APB SETUP with PSEL = 1 and PWRITE = 0.
+- Bridge asserts PENABLE = 1 for ACCESS and waits for PREADY.
+- When PREADY = 1, the bridge captures PRDATA and PSLVERR.
+- Bridge returns RDATA/RRESP/RVALID and waits for RREADY.
+
+Figure 3a. AXI4-Lite Read Channel Timing. ARREADY is pre-asserted and blocked while a write is pending.
+
+                  Figure 3b. APB Read Transfer Timing. PRDATA is captured into rdata_lat on the cycle PREADY=1.
+
+7. Internal Micro-Architecture
+
+The following partitioning is practical and verification-friendly. Implementations can vary, but request capture, protocol
+conversion, and response generation are made explicit so the design is easy to reason about and verify.
+
+7.1 Internal latches and flags
+
+- req_is_write: indicates write versus read.
+- req_addr: latched AXI address used to drive PADDR.
+- req_wdata and req_wstrb: latched AXI write payload.
+- aw_captured, w_captured: indicate which write channels (AW, W) have been latched while the bridge waits in IDLE
+
+     for the other; cleared on entry to CAPTURE_AXI and on reset.
+- rsp_rdata: captured PRDATA for reads.
+- rsp_err: captured error condition such as PSLVERR, decode error, or timeout.
+
+7.2 Control FSM
+
+A single combined FSM is sufficient because the design accepts only one outstanding transaction. The FSM serializes
+AXI requests into APB transfers and controls AXI READY/VALID generation.
+
+                        Figure 4. Combined bridge FSM.
+
+7.3 State descriptions  Responsibilities
+                        Ready to accept a new AXI request. AWREADY/WREADY/ARREADY are asserted according to
+     State              storage availability and the fixed write-first arbitration policy (a write pending in the same cycle as a
+                        read wins). AWREADY and WREADY are asserted together; the bridge latches AW and W
+     IDLE               independently -- setting aw_captured / w_captured and deasserting that channel's READY as
+                        each is accepted -- and proceeds to CAPTURE_AXI only once both are captured.
+     CAPTURE_AXI        Capture address/data, classify read or write, check address decode, and apply base permission
+     APB_SETUP          checks.
+     APB_ACCESS         Drive PADDR, PWRITE, PWDATA, and assert PSEL with PENABLE = 0.
+     RETURN_RESP        Assert PENABLE = 1 and remain in this state until PREADY = 1. APB controls remain stable during
+     APB_RD_SETUP       wait states.
+     APB_RD_ACCESS      Drive BVALID or RVALID with the proper response code and wait for BREADY or RREADY.
+                        Read phase of a read-modify-write (partial writes only): drive PADDR and PWRITE = 0, assert
+                        PSEL with PENABLE = 0.
+                        Assert PENABLE = 1 and wait for PREADY = 1, then capture PRDATA for the byte merge. APB
+                        controls remain stable during wait states.
+
+7.4 State transitions
+
+The table below defines the legal state transitions of the control FSM. Each row gives the source state, the condition
+that triggers the transition, the resulting next state, and the key outputs or actions asserted during the transition. On
+
+reset the FSM enters IDLE, and any unreachable state also returns to IDLE; transitions not listed are illegal and are
+treated as no-ops, with the FSM holding its current state.
+
+From state     Condition                  Next state     Key outputs / actions
+Any            Reset asserted             IDLE
+IDLE           (ARESETn = 0)                             PSEL = 0, PENABLE = 0, all AXI
+IDLE                                      IDLE           VALID low; internal latches
+               No request pending                        cleared
+IDLE                                                     AWREADY/WREADY/ARREADY
+CAPTURE_AXI    Write fully captured:      CAPTURE_AXI    asserted per storage availability
+               aw_captured &                             (write-first)
+CAPTURE_AXI    w_captured (AW and W       CAPTURE_AXI    Proceed with the latched AW/W
+APB_SETUP      accepted, same cycle or    APB_SETUP      payload and clear the capture
+APB_ACCESS     staggered); on a same-                    flags; ARREADY held low while
+APB_ACCESS     cycle read race the write  RETURN_RESP    a read waits
+APB_ACCESS     wins                       APB_ACCESS
+RETURN_RESP    Read accepted              APB_ACCESS     Latch ARADDR
+CAPTURE_AXI    (ARVALID, no write         RETURN_RESP
+               pending)                                  Drive
+APB_RD_SETUP   Decode hit in APB                         PADDR/PWRITE/PWDATA;
+APB_RD_ACCESS  window AND bridge                         PSEL = 1, PENABLE = 0
+APB_RD_ACCESS  enabled
+APB_RD_ACCESS  (CTRL.ENABLE = 1);                        Set DECERR; no APB transfer
+IDLE           full-word write or read                   issued
+               Bridge disabled
+               (CTRL.ENABLE = 0) on                      PENABLE = 1; APB controls held
+               an APB-window access                      stable
+               Unconditional (next                       Hold PADDR/PWRITE/PWDATA
+               cycle)                                    stable; advance timeout counter
+               PREADY = 0 and                            when TO_EN = 1
+               (TO_EN = 0 or timeout                     Sample PRDATA (reads) and
+               not yet reached)                          PSLVERR; resp = OKAY or
+               PREADY = 1                                SLVERR
+                                                         Abort APB; resp = SLVERR;
+               TO_EN = 1 and timeout      RETURN_RESP    latch STATUS/ERR_INFO
+               counter reaches            IDLE           TIMEOUT
+               TO_CYCLES                  APB_RD_SETUP   Deassert BVALID/RVALID; ready
+               Response accepted                         for next request
+               (BREADY for writes,        APB_RD_ACCESS
+               RREADY for reads)          APB_RD_ACCESS  Begin read-modify-write: drive
+               Decode hit, bridge         APB_SETUP      PADDR, PWRITE = 0; PSEL = 1,
+               enabled, partial write                    PENABLE = 0
+               (one or more WSTRB
+               bits = 0)                                 PENABLE = 1; APB controls held
+               Unconditional (next                       stable
+               cycle)                                    Hold APB controls stable;
+               PREADY = 0 and                            advance timeout counter when
+               (TO_EN = 0 or timeout                     TO_EN = 1
+               not yet reached)                          Capture PRDATA; merge
+               PREADY = 1 with no                        WDATA per WSTRB; proceed to
+               read error                                write-back (PWRITE = 1)
+                                                         Abort; no write-back; resp =
+               PREADY = 1 with            RETURN_RESP    SLVERR (latch TIMEOUT if
+               PSLVERR, or a timeout      IDLE           timeout)
+               in the read phase                         Latch AWADDR, set
+               AW accepted                               aw_captured, deassert
+               (AWVALID &
+
+IDLE                     AWREADY) while W not           IDLE         AWREADY; keep WREADY
+                         yet captured                                asserted
+                         W accepted (WVALID &                        Latch WDATA/WSTRB, set
+                         WREADY) while AW not                        w_captured, deassert WREADY;
+                         yet captured                                keep AWREADY asserted
+
+8. Error Handling and Corner Cases
+
+8.1 Response codes
+
+Condition                                                            AXI BRESP/RRESP
+
+Normal completion                                                    OKAY (2'b00)
+
+APB PSLVERR asserted                                                 SLVERR (2'b10)
+
+APB-window access (0x1000-0xFFFF_FFFF) while the bridge is disabled  DECERR (2'b11)
+(CTRL.ENABLE = 0)
+
+Timeout waiting for PREADY                                           SLVERR (2'b10)
+
+DECERR is returned only for the condition above. Because the control block and the APB window tile the entire 32-bit address
+
+space (-9), there is no undecoded-address DECERR: accesses to reserved control-block offsets are read-as-zero / write-ignored
+
+with an OKAY response (-9.2), and the control block remains accessible (OKAY) even while the bridge is disabled. A write to a
+
+read-only register completes with OKAY and is ignored.
+
+8.2 Corner cases
+
+- AW can arrive before W, or W can arrive before AW. The bridge may latch whichever channel arrives first and wait
+     for the other while deasserting READY on the accepted channel.
+
+- Simultaneous read and write requests are serialized because only one outstanding transaction is supported. The
+     bridge uses a fixed write-first priority: when an AW/W request and an AR request are pending in the same cycle,
+     the write is accepted first and the read is held off (ARREADY deasserted) until the write transaction's response has
+     been accepted.
+
+- APB wait states are handled by holding PADDR, PWDATA, and PWRITE stable while PENABLE remains asserted.
+- If reset occurs during a transfer, outputs return to safe defaults with PSEL = 0, PENABLE = 0, and AXI VALID
+
+     outputs low.
+
+9. Register Map and Field Definitions
+
+A pure bridge does not require programmer-visible registers. In this MAS, AXI_BASE is fixed at 0x0000_0000. The
+bridge provides a 4 KB control block occupying 0x0000_0000-0x0000_0FFF, followed by an APB peripheral window
+occupying 0x0000_1000-0xFFFF_FFFF. Forwarding uses full address passthrough: for any access that hits the APB
+window, PADDR = AXI_ADDR with no offset subtraction. The control block and APB window together tile the entire 32-
+bit address space.
+
+9.1 Address map             Offset range                      Description
+                            0x0000 - 0x0FFF                   Registers implemented inside the bridge
+   Region                                                     Forwarded to the APB master with full address
+   Bridge control block     0x1000 - 0xFFFF_FFFF              passthrough (PADDR = AXI_ADDR, AXI_BASE = 0, no
+                                                              offset subtraction)
+   APB window
+
+9.2 Register summary
+
+Offset     Name             Reset                       Access       Description
+0x000      ID               0xA2B3_0001                 RO           Bridge identification and version
+0x004      CTRL             0x0000_0001                 RW           Enable, timeout enable
+0x008      TIMEOUT          0x0000_1000                 RW           APB timeout in cycles
+0x00C      STATUS           0x0000_0000                 RO           Busy and last error summary
+0x010      ERR_ADDR         0x0000_0000                 RO           Address of last errored transaction
+
+Offset           Name          Reset                  Access  Description
+
+0x014            ERR_INFO      0x0000_0000            RO      Last error type and flags
+
+Unmapped offsets within the control block -- any offset in 0x0000-0x0FFF not assigned a register in the table above (0x0018-
+
+0x0FFF) -- are reserved and behave as read-as-zero / write-ignored: reads return 0x0000_0000, writes are discarded with no side
+
+effects, and the AXI response is OKAY. Reserved bit fields within defined registers behave the same way.
+
+9.3 CTRL (0x004)
+
+Bits    Field                  Reset            Type      Description
+                               1                          1 = bridge enabled; 0 = reject APB-window accesses
+0       ENABLE                                  RW        (0x1000-0xFFFF_FFFF) with DECERR. The bridge
+                                                          control block (0x0000-0x0FFF), including this CTRL
+1       TO_EN                  0                RW        register, remains accessible while disabled so software
+                               0                RO        can re-enable the bridge.
+7:2     RSVD                   0                RO        1 = enable timeout counter while waiting for PREADY,
+                                                          covering both APB_ACCESS and the
+31:8    RSVD                   Reset                      APB_RD_ACCESS read-modify-write read phase
+                               0x1000                     Reserved, read as 0
+                               0                          Reserved, read as 0
+
+9.4 TIMEOUT (0x008)            Reset
+                               0
+Bits    Field                  0                Type      Description
+                               0                RW        Timeout threshold in ACLK cycles while waiting for
+15:0    TO_CYCLES              0                RO        PREADY
+                               0                          Reserved
+31:16   RSVD
+
+9.5 STATUS (0x00C)
+
+Bits    Field                                   Type      Description
+                                                RO        1 = transaction in progress
+0       BUSY                                    RO        1 = ERR_* registers contain a valid error record
+                                                          00 = none, 01 = PSLVERR, 10 = DECERR, 11 =
+1       LAST_ERR_VALID                          RO        TIMEOUT
+                                                          Reserved
+3:2     LAST_ERR_CODE                           RO        Reserved
+                                                RO
+7:4     RSVD
+
+31:8    RSVD
+
+9.6 ERR_INFO (0x014)
+
+Bits    Field                  Reset            Type      Description
+0       IS_WRITE               0                RO        1 = error occurred on a write; 0 = on a read
+1       APB_PSLVERR            0                RO        Snapshot of PSLVERR
+2       DECODE_ERR             0                RO        1 = address decode failure
+3       TIMEOUT                0                RO        1 = timeout waiting for PREADY
+31:4    RSVD                   0                RO        Reserved
+
+10. Parameters and Implementation Notes
+
+      Parameter            Default          Meaning
+
+      AXI_ADDR_W           32               AXI address width
+                                            AXI data width (32 or 64 typical)
+      AXI_DATA_W           32               APB address width
+                                            APB data width
+      APB_ADDR_W           32               Timeout counter width
+
+      APB_DATA_W           32
+
+      TIMEOUT_W            16
+
+- Throughput (normative; single outstanding transaction, zero APB wait states): a full-word write completes in 4
+
+   ACLK cycles, measured from the cycle the AXI write is accepted (AWVALID & WVALID with AWREADY &
+
+   WREADY) to the cycle BVALID is asserted -- CAPTURE_AXI (1) + APB_SETUP (1) + APB_ACCESS (1) +
+
+   RETURN_RESP (1). A read has the same 4-cycle best case, measured from ARVALID & ARREADY to RVALID. A
+
+   partial write adds 2 cycles for the read-modify-write read phase (APB_RD_SETUP + APB_RD_ACCESS). Each
+
+   APB wait state (PREADY held low) adds one ACLK cycle, and each cycle of AXI response back-pressure
+
+   (BREADY or RREADY low) adds one ACLK cycle.
+
+- Backpressure: READY signals are asserted only when internal storage is available.
+
+- Timing closure: keep the AXI capture path shallow and register address and data early.
+- CDC: this MAS assumes a single clock domain. If APB uses a different clock, add CDC FIFOs or synchronizers.
+- Data width: AXI_DATA_W and APB_DATA_W must be equal (32 or 64). WSTRB width is AXI_DATA_W/8 -- 4 bits
+
+     in the 32-bit configuration and 8 bits in the 64-bit configuration -- and all data-path latches (req_wdata, rsp_rdata)
+     scale accordingly. The APB side carries no byte strobes (APB3).
+
+11. Verification Checklist
+
+- Reset: outputs deasserted and registers at reset values.
+- AXI protocol: handshake rules for AW, W, AR, B, and R maintained; VALID held until READY; READY asserted
+
+     only when able to accept.
+- Write path: all WSTRB combinations handled correctly -- direct write for full-word writes and correct read-modify-
+
+     write merge for partial writes; full-word and partial writes validated.
+- Read path: PRDATA captured only on successful APB completion.
+- Wait states: PREADY low for N cycles; APB controls remain stable; no premature response.
+- Error path: PSLVERR maps to SLVERR; decode errors return DECERR without issuing APB.
+- Timeout path: when enabled, timeout forces an error response and latches STATUS and ERR_* fields correctly.
+- Back-to-back requests: new request accepted only after the previous response is accepted.
+Recommended assertions include: if AWVALID && !AWREADY then AWADDR remains stable until handshake; if
+PENABLE == 1 then PSEL must be 1; during APB_ACCESS while PREADY == 0, PADDR, PWRITE, and PWDATA
+remain stable; BVALID remains asserted until BREADY and RVALID remains asserted until RREADY.
+

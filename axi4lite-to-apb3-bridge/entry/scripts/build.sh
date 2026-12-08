@@ -10,6 +10,7 @@
 # Environment: VERILATOR (default: verilator on PATH, >= 5.036 required for UVM),
 #              UVM_HOME  (Accellera uvm-core 2020.3.1 checkout; its src/ is used),
 #              BUILD_ROOT (default: <entry>/build), BUILD_JOBS (verilator -j; default 0 = all cores),
+#              (br_sva is built with +define+BR_SVA_UVM: its failures are also UVM_ERRORs)
 #              DEFINES   (e.g. "+define+BR_DW=64" for the 64-bit data-width option)
 set -euo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,7 +32,7 @@ cd "$ENTRY"
 "$VERILATOR" --binary --timing --assert --coverage-user -j "${BUILD_JOBS:-0}" --timescale 1ns/1ps \
   --top-module tb_top -Mdir "$OUT/obj" -o "$OUT/simv" \
   -Wno-fatal -Wno-lint -Wno-style -Wno-SYMRSVDWORD -Wno-CONSTRAINTIGN -Wno-ZERODLY \
-  +define+UVM_NO_DPI $DEFINES +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
+  +define+UVM_NO_DPI +define+BR_SVA_UVM $DEFINES +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
   "${RTL_FILES[@]}" \
   -f tb/files.f \
   > "$OUT/build.log" 2>&1 || { grep -E '%Error' "$OUT/build.log" | head -40; echo "[build] FAILED (see $OUT/build.log)"; exit 1; }

@@ -32,6 +32,11 @@ M13|axi2apb_bridge.sv|s/(ST_APB_ENABLE_R: begin\n\s*)if \(apb3.PREADY\) begin/${
 M14|axi2apb_bridge.sv|s/err_addr_q      <= ar_addr;/err_addr_q      <= aw_addr;/|ERR_ADDR wrong on read errors
 M15|axi2apb_bridge.sv|s/assign to_expired = ctrl_to_en && /assign to_expired = /|timeout active with TO_EN = 0
 M16|axi2apb_bridge.sv|s/!aw_seen && !ar_seen\)/!aw_seen)/; s/!w_seen  && !ar_seen\)/!w_seen) /|BUG-003 write side back: AW/W accepted while a read is captured
+M17|axi2apb_bridge.sv|s/(if \(rstn_int && !aw_seen && !ar_seen\))/if (rstn_int \&\& !aw_seen \&\& !ar_seen \&\& axi4_lite.AWVALID)/|AWREADY waits for AWVALID (no READY pre-assertion in IDLE)
+M18|axi2apb_bridge.sv|s/if \(rstn_int && !w_seen  && !ar_seen\)/if (rstn_int \&\& !w_seen \&\& !ar_seen \&\& !aw_seen)/|WREADY dropped once AW is captured alone (partial acceptance)
+M19|axi2apb_bridge.sv|s/(err_addr_q      <= aw_addr;\n\s*)state           <= ST_AXI_BRESP;(\n\s*end else begin\n\s*\/\/ Merge)/${1}state           <= ST_APB_SETUP_W;${2}/|RMW write-back issued after a failed read leg
+M20|axi2apb_bridge.sv|s/assign to_expired = ctrl_to_en && /assign to_expired = 1'b0 \&\& ctrl_to_en \&\& /|timeout never fires (missing abort)
+M21|axi2apb_bridge.sv|s/apb3.PADDR   = '0;/apb3.PADDR   = 32'h0000_1000;/|PADDR not 0 while idle or in reset
 EOF
 
 mkdir -p "$WORK"

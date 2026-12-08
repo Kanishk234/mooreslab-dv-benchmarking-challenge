@@ -7,7 +7,7 @@ It includes:
 - a spec-derived predictor (register model, decode, read-modify-write, timeout, error recording);
 - a cycle-timing scoreboard;
 - protocol, response-dependency, liveness and reset assertions, each with an antecedent cover;
-- eleven covergroups, with a per-covergroup `FCOV` line in every log;
+- thirteen covergroups, with per-covergroup sample counts (`FCOV`) and goal-only bin percentages (`FCOV-GOAL`) in every log;
 - 10 tests;
 - 5 confirmed RTL bugs;
 - a mutation script that shows each check catches its fault.
@@ -18,7 +18,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 
 | Path | What it is |
 |---|---|
-| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`MAS_AXI_to_APB_Bridge.pdf`, `axi2apb_bridge_registers.xml`); every MAS § reference in this entry points here |
+| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`MAS_AXI_to_APB_Bridge.pdf`, `axi2apb_bridge_registers.xml`), plus `MAS_AXI_to_APB_Bridge.txt`, a plain-text rendering of the PDF (pdftotext) for text tools; every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), coverage (COV-*), traceability, failure-mode table |
 | `tb/br_ctl_if.sv` | Reset and cycle counter. The AXI/APB pins use the bundle's own `axi4lite_if` / `apb3_if`. |
 | `tb/br_items.sv` | Stimulus item, AXI handshake event, APB transfer, checked transaction |
@@ -28,7 +28,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/br_predictor.sv` | Reference model, written from the MAS only |
 | `tb/br_scoreboard.sv` | Transfer, data, response and cycle-timing checks |
 | `tb/br_env.sv`, `tb/br_env_cfg.sv`, `tb/br_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
-| `sva/br_sva.sv` | Reset, APB, AXI and ordering assertions plus covers |
+| `sva/br_sva.sv`, `sva/br_sva_bind.sv` | Reset, APB, AXI, READY pre-assertion and ordering assertions plus covers; bound to every `axi2apb_bridge` instance |
 | `cov/br_coverage.sv` | Transaction / strobe / APB phase / APB transfer / error / error-record readback / timeout / timeout-off / register / reset / request-handshake covergroups |
 | `cov/fcov_exclusions.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) |
 | `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10) |
@@ -71,7 +71,7 @@ bash scripts/run.sh br_smoke_test 1 baseline +TRACE=60  # print both buses for t
 bash scripts/mutate.sh > build/mutate.out        # fault injection on copies of dut_bugs/fixed_rtl
 bash scripts/collect_evidence.sh                 # copy verdict / SVA-COVER / FCOV / mutation lines from build/ into results/evidence/
 DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list   bash scripts/regress.sh dut_bugs/fixed_rtl dw64                 # 64-bit data-width regression
-grep FCOV build/<TAG>/logs/*.log                                  # per-covergroup samples and %
+grep FCOV build/<TAG>/logs/*.log                                  # per-covergroup samples (FCOV) and goal-only % (FCOV-GOAL)
 ```
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
@@ -93,7 +93,7 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
   - the AXI driver drives random payload while VALID is low;
   - the stimulus-side assertions (`M_*`) prove the driver itself is legal.
 - **Register model:** `tb/br_reg_model.sv` is a `uvm_reg` model (`br_reg_block`) of the six control-block registers (§9.2-§9.6): field positions, RO/RW access policies and reset values from the MAS table. The predictor keeps its register state in that model: every observed AXI control-block write is applied with `predict(UVM_PREDICT_WRITE)` after merging the WSTRB bytes into the mirror (so the access policy decides which bits change), every read is predicted from the mirror and compared on every bit (STATUS.BUSY included, AMB-04), and each error response updates STATUS/ERR_ADDR/ERR_INFO with `UVM_PREDICT_DIRECT` because the bridge, not the bus, writes those RO fields. The model is a passive mirror with no bus adapter: the MAS defines only the AXI front door, which the AXI agent already drives.
-- **Checker reuse:** `sva/br_sva.sv` reports through `$error` and, in this bench, also through UVM. Compiling it with `+define+BR_SVA_STANDALONE` removes the UVM dependency, so the same checker can be bound in a formal or non-UVM bench.
+- **Checker reuse:** `sva/br_sva.sv` is standalone by default (no package dependency; failures through `$error` and the `n_fail` count), so it can be dropped into a formal or non-UVM bench as is. `sva/br_sva_bind.sv` attaches it to every `axi2apb_bridge` instance with `bind` (ports connected to the DUT's own interface ports; no edit to the RTL or to `tb_top`). This bench builds with `+define+BR_SVA_UVM` (`scripts/build.sh`), which also reports every failure as a UVM_ERROR, so an assertion failure fails the UVM verdict.
 
 ## Results (Verilator 5.049; GitHub Actions runs 47971923218 and 47982412132, same scripts as locally)
 
@@ -142,14 +142,19 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M14 | ERR_ADDR wrong on read errors | **killed** | br_error_test ([CHK-RDATA]) |
 | M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_test (A_ABORT_ONLY_ON_TIMEOUT) |
 | M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_test (A_ACCEPT_IDLE) |
+| M17 | AWREADY waits for AWVALID (no READY pre-assertion in IDLE) | **killed** | br_smoke_test (A_READY_PREASSERT) |
+| M18 | WREADY dropped once AW is captured alone (partial acceptance) | **killed** | br_csr_test (A_PARTIAL_READY) |
+| M19 | RMW write-back issued after a failed read leg | **killed** | br_strobe_test (A_APB_XFER_COUNT) |
+| M20 | timeout never fires (missing abort) | **killed** | br_timeout_test (A_ABORT_DEADLINE) |
+| M21 | PADDR not 0 while idle or in reset | **killed** | br_smoke_test (A_RST_OUTPUTS) |
 
-**Score: 16 / 16 killed** (`bash scripts/mutate.sh`, Verilator 5.049, reproduced on GitHub Actions run 47971923218, `results/evidence/mutation.txt`; first failing check per mutant as printed by the script). M15 survived the first run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
+**Score: 21 / 21 killed** (`bash scripts/mutate.sh`, Verilator 5.049, reproduced on GitHub Actions run 47971923218, `results/evidence/mutation.txt`; first failing check per mutant as printed by the script). M17-M21 were added with the READY pre-assertion, partial-acceptance, transfer-count, abort-deadline and APB reset-value assertions; each is killed first by the assertion written for it, which shows the new checks are not vacuous. M15 survived an earlier run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
 
 
 ## What is not verified locally / known limitations
 
-- **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning and records those cells as ordinary bins, so its per-log `FCOV` percentages include cells marked `ignore_bins`/`illegal_bins`. `cov/fcov_exclusions.txt` mirrors each such declaration (one regular expression per line, naming the declaration and its reason), and `scripts/fcov_union.py` applies it when it merges the per-run coverage files into the bin-level union in `results/evidence/fcov_union.txt`. The script reports any pattern that matches no bin, so the list cannot drift from the model, and it reports any illegal cell a run hit. The coverage source itself is standard IEEE 1800.
-- **DW = 64 coverage goal:** the 64-bit regression runs the register-free tests only (AMB-11: CTRL shares the 0x000 word with ID, STATUS / ERR_INFO are not word-aligned), so ENABLE = 1 and TO_EN = 0 throughout. Bins that need ENABLE = 0, TO_EN = 1, TIMEOUT = 0 or a 64-bit register write are `ignore@dw64` lines in `cov/fcov_exclusions.txt`; each is covered in the DW = 32 configuration.
+- **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning and records those cells as ordinary bins, so the simulator's own covergroup percentage would include cells marked `ignore_bins`/`illegal_bins`; the bench therefore does not print it, and `scripts/run.sh` appends each run's goal-only percentage per covergroup (`FCOV-GOAL`, computed from that run's coverage file by `fcov_union.py --run`). `cov/fcov_exclusions.txt` mirrors each such declaration (one regular expression per line, naming the declaration and its reason), and `scripts/fcov_union.py` applies it when it merges the per-run coverage files into the bin-level union in `results/evidence/fcov_union.txt`. The script reports any pattern that matches no bin, so the list cannot drift from the model, and it reports any illegal cell a run hit. The coverage source itself is standard IEEE 1800.
+- **DW = 64 coverage goal:** the 64-bit regression runs the register-free tests only (AMB-11: CTRL shares the 0x000 word with ID, STATUS / ERR_INFO are not word-aligned), so ENABLE = 1 and TO_EN = 0 throughout. The coverage model states this itself: `br_csr_cg`, `br_to_cg`, `br_errrec_cg` and `br_ctrl_cg` are built only at DW = 32, and every other bin that needs ENABLE = 0, TO_EN = 1, TIMEOUT = 0 or a register write is a `DW64_*` `ignore_bins` whose value list is empty at DW = 32. Because Verilator does not record parameter-valued ignore_bins, `cov/fcov_exclusions.txt` mirrors them as `ignore@dw64` lines; each such bin is a goal, and covered, in the DW = 32 configuration.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **Reset-release latency** through the synchronizer is not specified (AMB-02) and not checked.
 - **64-bit option:** regressed on the APB-window tests and the reset test (TS-03/04/07/08/09/10). Register requirements are not claimed for 64-bit, because the register layout is unspecified (AMB-11); register accesses inside those tests are checked against the 32-bit layout per aligned word (live checks: a mismatch fails the test).

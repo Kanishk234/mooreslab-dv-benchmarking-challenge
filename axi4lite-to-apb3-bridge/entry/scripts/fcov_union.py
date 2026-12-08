@@ -2,6 +2,8 @@
 """fcov_union.py - merge Verilator covergroup bins across runs and report the union.
 
     python3 scripts/fcov_union.py build/fixed*/        (run from entry/)
+    python3 scripts/fcov_union.py --run <file.fcov> <config>
+                                  (one run, goal-only: scripts/run.sh prints these FCOV-GOAL lines)
 
 Each argument is a build directory (one configuration). Every run writes its covergroup
 bins to <dir>/logs/<test>_s<seed>.fcov (scripts/run.sh passes +verilator+coverage+file+...).
@@ -72,8 +74,9 @@ def load_exclusions():
     return excl
 
 
-def union(build_dir):
-    files = sorted(glob.glob(os.path.join(build_dir, "logs", "*.fcov")))
+def union(build_dir, files=None):
+    if files is None:
+        files = sorted(glob.glob(os.path.join(build_dir, "logs", "*.fcov")))
     hits = defaultdict(int)          # bin name -> summed count
     kind = {}                        # bin name -> "" | "illegal" | "ignore"
     for f in files:
@@ -84,10 +87,11 @@ def union(build_dir):
     return files, hits, kind
 
 
-def report(build_dir, excl):
-    files, hits, kind = union(build_dir)
-    tag = os.path.basename(os.path.normpath(build_dir))
-    print(f"## configuration build/{tag}: {len(files)} runs merged")
+def report(build_dir, excl, files=None, tag=None, label="FCOV-UNION"):
+    files, hits, kind = union(build_dir, files)
+    tag = tag or os.path.basename(os.path.normpath(build_dir))
+    if label == "FCOV-UNION":
+        print(f"## configuration build/{tag}: {len(files)} runs merged")
     if not files:
         print("   (no .fcov files)")
         return
@@ -113,14 +117,14 @@ def report(build_dir, excl):
         tot_all += len(goal)
         tot_ex += n_ex
         pct = 100.0 * len(hit) / len(goal) if goal else 100.0
-        print(f"FCOV-UNION {tag} {cg:<16} bins_hit={len(hit)}/{len(goal)} pct={pct:.1f} (excluded illegal/ignore: {n_ex})")
+        print(f"{label} {tag} {cg:<16} bins_hit={len(hit)}/{len(goal)} pct={pct:.1f} (excluded illegal/ignore: {n_ex})")
         for n in goal:
-            if hits[n] == 0:
+            if hits[n] == 0 and label == "FCOV-UNION":
                 print(f"   unhit: {n}")
         for n in bad:
             print(f"   ILLEGAL BIN HIT: {n} ({hits[n]})")
     pct = 100.0 * tot_hit / tot_all if tot_all else 100.0
-    print(f"FCOV-UNION {tag} {'ALL':<16} bins_hit={tot_hit}/{tot_all} pct={pct:.1f} (excluded illegal/ignore: {tot_ex})")
+    print(f"{label} {tag} {'ALL':<16} bins_hit={tot_hit}/{tot_all} pct={pct:.1f} (excluded illegal/ignore: {tot_ex})")
 
 
 def main(argv):
@@ -128,6 +132,11 @@ def main(argv):
         print(__doc__)
         return 2
     excl = load_exclusions()
+    if argv[1] == "--run":
+        # one run's goal-only percentages (illegal/ignore cells and the exclusion list removed)
+        report(os.path.dirname(argv[2]), excl, files=[argv[2]], tag=argv[3] if len(argv) > 3 else "fixed",
+               label="FCOV-GOAL")
+        return 0
     if excl:
         print(f"# {len(excl)} exclusion patterns from {EXCL_FILE}")
     for d in argv[1:]:

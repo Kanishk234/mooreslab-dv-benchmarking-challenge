@@ -174,6 +174,7 @@ class br_scoreboard extends uvm_component;
       t.accept_cycle = (a.cycle > w.cycle) ? a.cycle : w.cycle;
       t.order = (a.cycle == w.cycle) ? O_SAME : (a.cycle < w.cycle) ? O_AW_FIRST : O_W_FIRST;
       t.queued = presented_while_busy((a.valid_cycle < w.valid_cycle) ? a.valid_cycle : w.valid_cycle);
+      t.gap    = request_gap((a.valid_cycle < w.valid_cycle) ? a.valid_cycle : w.valid_cycle);
       check_accept_idle(t, t.accept_cycle);
       pending.push_back(t);
     end
@@ -183,6 +184,7 @@ class br_scoreboard extends uvm_component;
     br_txn t = br_txn::type_id::create("t");
     t.is_write = 0; t.addr = e.addr; t.accept_cycle = e.cycle; t.order = O_READ;
     t.queued = presented_while_busy(e.valid_cycle);
+    t.gap    = request_gap(e.valid_cycle);
     check_accept_idle(t, e.cycle);
     pending.push_back(t);
   endfunction
@@ -192,6 +194,13 @@ class br_scoreboard extends uvm_component;
   // handshake. A correct bridge holds the request off (READY low) until then.
   function bit presented_while_busy(int unsigned first_valid);
     return resp_seen && first_valid <= last_resp;
+  endfunction
+
+  // Inter-request gap for COV-TXN cp_gap: edges from the previous response handshake to this
+  // request's first VALID (0 = presented before that handshake, i.e. queued behind it).
+  function int unsigned request_gap(int unsigned first_valid);
+    if (!resp_seen) return GAP_FIRST;
+    return (first_valid > last_resp) ? first_valid - last_resp : 0;
   endfunction
 
   // CHK-ACCEPT-BUSY: the bridge must not accept a request while another is unanswered.
@@ -311,6 +320,8 @@ class br_scoreboard extends uvm_component;
           e.convert2string(), cur.start_ref));
     cur.resp_wait = e.cycle - e.valid_cycle;
     cur.obs_resp  = e.resp;
+    cur.obs_rdata = e.data;
+    cur.latency   = e.valid_cycle - cur.accept_cycle;
     if (cur.exp_resp != 2'b00) begin model.record_error(cur); n_err++; end
     n_resp++;
     case (cur.kind)

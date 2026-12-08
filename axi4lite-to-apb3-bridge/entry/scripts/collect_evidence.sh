@@ -49,7 +49,7 @@ done
 } | trim > "$E/sva_covers.txt"
 
 {
-  echo "# FCOV lines (sample counts and local percentages) per fixed-RTL log"
+  echo "# FCOV lines per fixed-RTL log: sample counts per covergroup, and FCOV-GOAL goal-only bin percentages of that run"
   for f in build/fixed/logs/*.log; do
     [[ -f $f ]] || continue
     echo "## $(basename "$f" .log)"

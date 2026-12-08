@@ -1,6 +1,7 @@
 // br_sva.sv - black-box protocol, ordering, liveness and reset assertions on the bridge
-// pins, each paired with a cover of its antecedent. Instantiated in tb_top on the same
-// nets the DUT uses (no RTL internals are referenced).
+// pins, each paired with a cover of its antecedent. Attached to every axi2apb_bridge
+// instance by sva/br_sva_bind.sv (bind on the module type, ports connected to the DUT's
+// own interface ports); no RTL internals are referenced.
 //
 // Sources: MAS §4.1 (reset), §6/§7.3/§7.4 (APB sequencing, timeout), §8.1 (responses),
 // §8.2 (corner cases), §9.3/§9.4 (CTRL, TIMEOUT), §11 recommended assertions,
@@ -18,7 +19,11 @@ module br_sva #(
   // unless the address selects a never-ready region, which the tests only use with
   // CTRL.TO_EN = 1; a partial write has two transfers: 2 x (255 + 3) + margin < 1024.
   // With TO_EN = 1 the bound follows the observed TO_CYCLES: 2 x (TO_CYCLES + 3) + margin.
-  parameter int LIVE_MAX = 1024
+  parameter int LIVE_MAX = 1024,
+  // Edges after ARESETn is released before the request READYs must be pre-asserted in IDLE:
+  // the MAS §4.1 two-flop release synchronizer (the FSM leaves reset on the 2nd edge, READY
+  // is driven from the 3rd sampled edge on).
+  parameter int RST_SYNC = 2
 ) (
   input logic           clk,
   input logic           aresetn,
@@ -32,21 +37,22 @@ module br_sva #(
   input logic [31:0]    paddr,   input logic psel, input logic penable, input logic pwrite,
   input logic [DW-1:0]  pwdata,  input logic [DW-1:0] prdata, input logic pready, input logic pslverr
 );
-`ifndef BR_SVA_STANDALONE
+`ifdef BR_SVA_UVM
   import uvm_pkg::*;
 `endif
   localparam int LSB = $clog2(DW / 8);
 
   // Every assertion failure is reported as a simulator error ($error, counted by
-  // scripts/run.sh). In the UVM bench it is also reported as a UVM_ERROR with ID "SVA", so
-  // it fails the UVM verdict in br_base_test::report_phase. Define BR_SVA_STANDALONE to use
-  // the checker without UVM (formal or another bench): only $error and n_fail remain.
+  // scripts/run.sh) and counted in n_fail. The checker is standalone by default (no package
+  // dependency: usable in formal or in any bench). The UVM bench opts in with
+  // +define+BR_SVA_UVM (scripts/build.sh), which also reports each failure as a UVM_ERROR
+  // with ID "SVA", so it fails the UVM verdict in br_base_test::report_phase.
   // Messages start with the assertion scope (%m).
   int unsigned n_fail;
   function automatic void fail(string msg);
     n_fail++;
     $error("%s", msg);
-`ifndef BR_SVA_STANDALONE
+`ifdef BR_SVA_UVM
     uvm_report_error("SVA", msg, UVM_NONE);
 `endif
   endfunction
@@ -127,6 +133,16 @@ module br_sva #(
     for (int i = 0; i < DW/8; i++) if (st[i]) r[i*8 +: 8] = new_w[i*8 +: 8];
     return r;
   endfunction
+  // Edges sampled with ARESETn high since the last reset (saturating): READY pre-assertion
+  // is required once the release synchronizer has passed (RST_SYNC).
+  int unsigned rst_age;
+  // Pin-observed IDLE: out of reset, nothing accepted and unanswered, no half-captured write,
+  // no response pending and no APB transfer (§7.3 IDLE: "Ready to accept a new AXI request").
+  wire idle_pins = rst_age > RST_SYNC && ord_n == 0 && !aw_have && !w_have && !bvalid && !rvalid && !psel;
+  // APB SETUP phases issued for the current transaction (REQ-WR-02, REQ-RD-01).
+  int unsigned n_setup;
+  // Cycles the oldest presented request VALID has waited without a handshake, per channel.
+  int unsigned aw_wait, w_wait, ar_wait;
   // An ACCESS phase left without PREADY: the bridge abandoned the transfer.
   logic was_wait;     // the previous edge sampled a not-ready ACCESS cycle
   wire  abort_now = was_wait && !(psel && penable);
@@ -137,7 +153,14 @@ module br_sva #(
       to_en_sh <= 1'b0; to_sh <= 16'h1000; aw_have <= 0; w_have <= 0;
       csr_wr_seen <= 1'b0; ord_q <= '0; ord_n <= 0;
       apb_seen <= 1'b0; leg_err <= 1'b0; en_sh <= 1'b1;
+      rst_age <= 0; n_setup <= 0; aw_wait <= 0; w_wait <= 0; ar_wait <= 0;
     end else begin
+      if (rst_age < 1000) rst_age <= rst_age + 1;
+      aw_wait <= (awvalid && !awready) ? aw_wait + 1 : 0;
+      w_wait  <= (wvalid  && !wready)  ? w_wait  + 1 : 0;
+      ar_wait <= (arvalid && !arready) ? ar_wait + 1 : 0;
+      if (wr_acc_now || ar_hs)   n_setup <= 0;
+      else if (psel && !penable) n_setup <= n_setup + 1;
       begin : order_track
         bit [3:0]    q;
         int unsigned n;
@@ -182,13 +205,18 @@ module br_sva #(
   // =====================================================================================
   // Reset (MAS §4.1, §8.2)
   // =====================================================================================
-  // Intent: no READY, VALID or APB select while ARESETn is low | Spec: §4.1 |
-  // Failure: BUG-001 class (READY during reset) | Cover: C_RST_HELD
-  // How: every edge with ARESETn low, all request READYs, response VALIDs and PSEL/PENABLE sampled 0.
+  // Intent: no READY, VALID or APB select while ARESETn is low, and the APB payload outputs
+  // at their reset values | Spec: §4.1 ("APB outputs: PSEL = 0, PENABLE = 0, PWRITE = 0,
+  // PADDR = 0, PWDATA = 0"; READY and VALID 0) | Failure: BUG-001 class (READY during reset),
+  // stale PADDR/PWDATA/PWRITE held through reset | Cover: C_RST_HELD
+  // How: every edge with ARESETn low, all request READYs, response VALIDs, PSEL/PENABLE and
+  // PWRITE sampled 0, PADDR and PWDATA sampled all-zero.
   A_RST_OUTPUTS: assert property (@(posedge clk)
-      !aresetn |-> !awready && !wready && !arready && !bvalid && !rvalid && !psel && !penable)
-    else fail($sformatf("%m A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=%0b wready=%0b arready=%0b bvalid=%0b rvalid=%0b psel=%0b penable=%0b)",
-                $sampled(awready), $sampled(wready), $sampled(arready), $sampled(bvalid), $sampled(rvalid), $sampled(psel), $sampled(penable)));
+      !aresetn |-> !awready && !wready && !arready && !bvalid && !rvalid && !psel && !penable &&
+                   !pwrite && paddr == '0 && pwdata == '0)
+    else fail($sformatf("%m A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=%0b wready=%0b arready=%0b bvalid=%0b rvalid=%0b psel=%0b penable=%0b pwrite=%0b paddr=%h pwdata=%h)",
+                $sampled(awready), $sampled(wready), $sampled(arready), $sampled(bvalid), $sampled(rvalid), $sampled(psel), $sampled(penable),
+                $sampled(pwrite), $sampled(paddr), $sampled(pwdata)));
 
   // Intent: reset assertion is asynchronous - 1 ns after ARESETn falls (no clock edge in
   // between when it falls mid-cycle) the outputs are already at reset values |
@@ -196,10 +224,12 @@ module br_sva #(
   always @(negedge aresetn) begin
     #1;
     if (!aresetn && $time > 0)
-      // How: immediate check 1 ns after each ARESETn fall, before any clock edge can act.
-  A_RST_ASYNC: assert (!awready && !wready && !arready && !bvalid && !rvalid && !psel && !penable)
-        else fail($sformatf("%m A_RST_ASYNC: 1 ns after ARESETn fell: awready=%0b wready=%0b arready=%0b bvalid=%0b rvalid=%0b psel=%0b penable=%0b",
-                    awready, wready, arready, bvalid, rvalid, psel, penable));
+      // How: immediate check 1 ns after each ARESETn fall, before any clock edge can act:
+      // READY/VALID/PSEL/PENABLE/PWRITE 0 and PADDR/PWDATA 0 (§4.1 reset values).
+  A_RST_ASYNC: assert (!awready && !wready && !arready && !bvalid && !rvalid && !psel && !penable &&
+                       !pwrite && paddr == '0 && pwdata == '0)
+        else fail($sformatf("%m A_RST_ASYNC: 1 ns after ARESETn fell: awready=%0b wready=%0b arready=%0b bvalid=%0b rvalid=%0b psel=%0b penable=%0b pwrite=%0b paddr=%h pwdata=%h",
+                    awready, wready, arready, bvalid, rvalid, psel, penable, pwrite, paddr, pwdata));
   end
 
   // =====================================================================================
@@ -245,6 +275,19 @@ module br_sva #(
       abort_now |-> to_en_sh && wcnt == to_sh + 1)
     else fail($sformatf("%m A_ABORT_ONLY_ON_TIMEOUT: abort after %0d not-ready cycles, expected TO_EN=1 and %0d (to_en=%0b TO_CYCLES=%0d)",
                 $sampled(wcnt), $sampled(to_sh) + 1, $sampled(to_en_sh), $sampled(to_sh)));
+
+  // Intent: the abort is scheduled - with TO_EN = 1, an ACCESS phase still not ready in its
+  // (TO_CYCLES + 1)-th not-ready cycle is abandoned at the end of that cycle, not later
+  // (REQ-TO-01, AMB-03). A_ABORT_ONLY_ON_TIMEOUT rejects early or unwarranted aborts; this one
+  // rejects a missing or late abort at the exact deadline cycle, instead of leaving it to the
+  // A_RESP_LIVENESS bound | Spec: §7.4, §9.3, §9.4 | Failure: timeout never fires or fires late
+  // (a never-ready slave hangs the bus) | Cover: C_TIMEOUT_ABORT
+  // How: on a not-ready ACCESS edge with the TO_EN shadow 1 and TO_CYCLES not-ready cycles
+  // already counted, the next edge samples PSEL and PENABLE low.
+  A_ABORT_DEADLINE: assert property (disable iff (!aresetn || DW != 32)
+      psel && penable && !pready && to_en_sh && wcnt == to_sh |=> !psel && !penable)
+    else fail($sformatf("%m A_ABORT_DEADLINE: ACCESS still active after %0d not-ready cycles with TO_EN=1, TO_CYCLES=%0d (abort due at the end of cycle %0d)",
+                $past(wcnt) + 1, $past(to_sh), $past(to_sh) + 1));
 
   // Intent: responses return in acceptance order, one per accepted request (REQ-ORD-01) |
   // Spec: §2 (single outstanding), §8.2 (write-first: a write accepted with a read is
@@ -431,6 +474,66 @@ module br_sva #(
     else fail($sformatf("%m A_WRITE_FIRST: AR handshake while a write is pending (awvalid=%0b wvalid=%0b araddr=%h)",
                 $sampled(awvalid), $sampled(wvalid), $sampled(araddr)));
 
+  // Intent: READY pre-assertion in IDLE - the bridge waits for a request with AWREADY and
+  // WREADY already high, independent of AWVALID/WVALID, and ARREADY high unless a write is
+  // presented in the same cycle (write-first) (REQ-AXI-07) | Spec: Fig. 2a ("AWREADY/WREADY
+  // are pre-asserted before the master drives VALID"), Fig. 3a ("ARREADY is pre-asserted and
+  // blocked while a write is pending"), §7.3 IDLE, §7.4 IDLE row, §8.2 | Failure: READY
+  // that waits for VALID (an extra cycle per request, breaks the §10 4-cycle throughput),
+  // READY missing after reset release, ARREADY high with a write presented (BUG-003) |
+  // Cover: C_IDLE_READY_NOVALID, C_IDLE_READY_WR, C_IDLE_READY_RD
+  // How: on every pin-observed IDLE edge (RST_SYNC edges after release, nothing accepted or
+  // half-captured, no response VALID, no PSEL): AWREADY = WREADY = 1 and
+  // ARREADY = !(AWVALID || WVALID).
+  A_READY_PREASSERT: assert property (disable iff (!aresetn)
+      idle_pins |-> awready && wready && (arready == !(awvalid || wvalid)))
+    else fail($sformatf("%m A_READY_PREASSERT: IDLE with awready=%0b wready=%0b arready=%0b (awvalid=%0b wvalid=%0b arvalid=%0b), expected 1/1/%0b",
+                $sampled(awready), $sampled(wready), $sampled(arready), $sampled(awvalid), $sampled(wvalid), $sampled(arvalid),
+                !($sampled(awvalid) || $sampled(wvalid))));
+
+  // Intent: partial write acceptance - after only AW (only W) of a write is captured, the
+  // other write channel keeps its READY high, the captured channel's READY is low and AR is
+  // held off until the write completes (REQ-AXI-08) | Spec: §7.3 IDLE ("latches AW and W
+  // independently ... deasserting that channel's READY as each is accepted"), §7.4 IDLE rows
+  // ("deassert AWREADY; keep WREADY asserted" and the converse), §8.2 | Failure: the second
+  // half of a staggered write never accepted, a channel accepted twice, a read slipped in
+  // between AW and W | Cover: C_AW_ONLY_HELD, C_W_ONLY_HELD
+  // How: while aw_have && !w_have (w_have && !aw_have) with nothing outstanding: WREADY
+  // (AWREADY) = 1, AWREADY (WREADY) = 0, ARREADY = 0.
+  A_PARTIAL_READY: assert property (disable iff (!aresetn)
+      ((aw_have && !w_have && ord_n == 0) |-> wready && !awready && !arready) and
+      ((w_have && !aw_have && ord_n == 0) |-> awready && !wready && !arready))
+    else fail($sformatf("%m A_PARTIAL_READY: %s captured alone, awready=%0b wready=%0b arready=%0b",
+                $sampled(aw_have) ? "AW" : "W", $sampled(awready), $sampled(wready), $sampled(arready)));
+
+  // Intent: acceptance liveness - a presented request is accepted within a bound: at most one
+  // transaction ahead of it plus the write-first hold-off (REQ-AXI-07) | Spec: §7.3, §7.4,
+  // §8.2, §11 ("READY asserted only when able to accept", "new request accepted only after the
+  // previous response is accepted") | Failure: a channel starved or deadlocked in IDLE |
+  // Cover: C_AW_STALL, C_W_STALL, C_AR_STALL, C_AR_WAITS_FOR_WRITE
+  // How: consecutive edges with VALID high and READY low, per channel, stay below
+  // 2 x live_lim + 64 (one transaction in service, one write-first winner, margin).
+  A_REQ_ACCEPT_LIVENESS: assert property (disable iff (!aresetn)
+      aw_wait < 2 * live_lim + 64 && w_wait < 2 * live_lim + 64 && ar_wait < 2 * live_lim + 64)
+    else fail($sformatf("%m A_REQ_ACCEPT_LIVENESS: request VALID not accepted (AW waited %0d, W %0d, AR %0d edges; bound %0d)",
+                $sampled(aw_wait), $sampled(w_wait), $sampled(ar_wait), 2 * $sampled(live_lim) + 64));
+
+  // Intent: APB transfers per transaction - a read or full-strobe write is one APB transfer, a
+  // partial write at most two (read leg, write leg), a register access none, and no leg is
+  // issued after a leg of the same transaction ended in PSLVERR or a timeout abort (no RMW
+  // write-back after an errored read leg) (REQ-WR-02, REQ-ERR-01, REQ-ERR-03) | Spec: §5.1,
+  // §7.3, §7.4 (APB_RD_ACCESS: PSLVERR or timeout in the read phase -> RETURN_RESP), §9.1 |
+  // Failure: duplicate or extra APB transfer (a side-effecting peripheral is accessed twice),
+  // write-back of merged data after a failed read | Cover: C_RMW, C_RMW_RD_ERR, C_SETUP
+  // How: at each SETUP edge of the single outstanding transaction, the SETUPs already issued
+  // for it are fewer than its allowed count, and no earlier leg of it failed.
+  A_APB_XFER_COUNT: assert property (disable iff (!aresetn)
+      psel && !penable && ord_n == 1 |->
+        !cur_csr && !leg_err && n_setup < ((cur_wr && !(&s_cap)) ? 2 : 1))
+    else fail($sformatf("%m A_APB_XFER_COUNT: APB SETUP #%0d (paddr=%h pwrite=%0b) for a %s at %h (wstrb=%b, earlier leg failed=%0b)",
+                $sampled(n_setup) + 1, $sampled(paddr), $sampled(pwrite), $sampled(cur_csr) ? "register access" : $sampled(cur_wr) ? "write" : "read",
+                $sampled(cur_addr), $sampled(s_cap), $sampled(leg_err)));
+
   // Intent: no X/Z on control outputs or on VALID-qualified payload (4-state simulators) |
   // Spec: §11 | Cover: C_B_HS, C_R_HS, C_SETUP
   // How: no X/Z on the control outputs, every edge out of reset.
@@ -524,6 +627,14 @@ module br_sva #(
   C_WR_WAITS_FOR_RD:   cover property (disable iff (!aresetn) awvalid && rd_out != 0) hit("C_WR_WAITS_FOR_RD");
   C_RD_WAITS_FOR_WR:   cover property (disable iff (!aresetn) arvalid && (wr_out != 0 || aw_have || w_have)) hit("C_RD_WAITS_FOR_WR");
   C_ACCEPT_AFTER_RESP: cover property (disable iff (!aresetn) (b_hs || r_hs) ##[1:4] (aw_hs || w_hs || ar_hs)) hit("C_ACCEPT_AFTER_RESP");
+  // READY pre-assertion and partial acceptance (A_READY_PREASSERT, A_PARTIAL_READY antecedents)
+  C_IDLE_READY_NOVALID: cover property (disable iff (!aresetn) idle_pins && !awvalid && !wvalid && !arvalid) hit("C_IDLE_READY_NOVALID");
+  C_IDLE_READY_WR:      cover property (disable iff (!aresetn) idle_pins && (awvalid || wvalid)) hit("C_IDLE_READY_WR");
+  C_IDLE_READY_RD:      cover property (disable iff (!aresetn) idle_pins && arvalid && !awvalid && !wvalid) hit("C_IDLE_READY_RD");
+  C_AW_ONLY_HELD:       cover property (disable iff (!aresetn) aw_have && !w_have && ord_n == 0) hit("C_AW_ONLY_HELD");
+  C_W_ONLY_HELD:        cover property (disable iff (!aresetn) w_have && !aw_have && ord_n == 0) hit("C_W_ONLY_HELD");
+  // A_APB_XFER_COUNT: a partial write whose read leg failed is answered without a write leg
+  C_RMW_RD_ERR:         cover property (disable iff (!aresetn) ord_n == 1 && cur_wr && !(&s_cap) && leg_err && bvalid) hit("C_RMW_RD_ERR");
   // reset
   C_RST_HELD:     cover property (!aresetn ##1 !aresetn) hit("C_RST_HELD");
   C_RESET_IN_APB: cover property (psel ##1 !aresetn) hit("C_RESET_IN_APB");
@@ -570,6 +681,12 @@ module br_sva #(
     cov_hits["C_WR_WAITS_FOR_RD"] = 0;
     cov_hits["C_RD_WAITS_FOR_WR"] = 0;
     cov_hits["C_ACCEPT_AFTER_RESP"] = 0;
+    cov_hits["C_IDLE_READY_NOVALID"] = 0;
+    cov_hits["C_IDLE_READY_WR"] = 0;
+    cov_hits["C_IDLE_READY_RD"] = 0;
+    cov_hits["C_AW_ONLY_HELD"] = 0;
+    cov_hits["C_W_ONLY_HELD"] = 0;
+    cov_hits["C_RMW_RD_ERR"] = 0;
     cov_hits["C_RST_HELD"] = 0;
     cov_hits["C_RESET_IN_APB"] = 0;
     cov_hits["C_RESET_IN_RESP"] = 0;

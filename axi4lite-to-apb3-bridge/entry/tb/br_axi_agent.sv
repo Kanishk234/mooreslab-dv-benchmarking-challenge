@@ -126,7 +126,9 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
           repeat (it.rst_cycles) @(posedge ctl.clk);
           #1 ctl.aresetn = 1'b1;
           abort = 0;
-        end
+        end else
+          #1;   // the reset-watch thread may end the item exactly at a posedge: move off the edge so
+                // the next item's zero-delay drive never lands at posedge+0 (races the DUT sampling)
       end
     endcase
   endtask
@@ -174,7 +176,10 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     forever begin
       int          rd, left;
       int unsigned g;
-      while ((is_b ? b_dly_q.size() : r_dly_q.size()) == 0) begin @(posedge ctl.clk); #1; end
+      // Poll at edge + 2 ns: issue_write/issue_read push at edge + 1 ns (after the handshake
+      // edge), so the poll always sees a push from the same cycle and READY for a rd < 0 policy
+      // is up before the next edge (no one-cycle-late early READY).
+      while ((is_b ? b_dly_q.size() : r_dly_q.size()) == 0) begin @(posedge ctl.clk); #2; end
       g    = gen;
       rd   = is_b ? b_dly_q[0] : r_dly_q[0];
       left = (rd > 0) ? rd : 0;

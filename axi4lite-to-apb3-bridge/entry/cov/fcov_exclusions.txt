@@ -34,16 +34,14 @@ ignore  ^br_rst_cg\.x_phase_kind\.half_write_x_(apb_rd|wr_full|wr_part|csr|decer
 ignore  ^br_rst_cg\.x_phase_kind\.(captured|response)_x_unplanned$             planned: a planned transaction is never 'unplanned'
 ignore  ^br_rst_cg\.x_phase_kind\.(apb|rmw_writeback)_x_(csr|decerr|unplanned)$  no_apb: register and DECERR kinds have no APB phase
 ignore  ^br_rst_cg\.x_phase_kind\.rmw_writeback_x_(apb_rd|wr_full)$            wb_only: only a partial write has a write-back leg
-# COV-ERRREC at DW = 64: STATUS (0x00C) and ERR_INFO (0x014) are not word-aligned, so a read returns TIMEOUT / ERR_ADDR (MAS §5)
-ignore@dw64 ^br_errrec_cg\.   STATUS / ERR_INFO not addressable at DW = 64 (low address bits ignored, MAS §5)
-# DW = 64 configuration, register-driven behaviour (AMB-11): CTRL (0x004) shares the 0x000 data word with
-# ID and STATUS / ERR_INFO are not word-aligned, so at DW = 64 ENABLE stays 1 and TO_EN stays 0 (reset
-# values) and the register tests are not run. Every bin below needs ENABLE = 0, TO_EN = 1, TIMEOUT = 0 or a
-# 64-bit register write, and every one of them is covered in the DW = 32 configuration (fcov_union.txt).
-ignore@dw64 ^br_csr_cg\.   register access classes: 64-bit register layout unspecified (AMB-11)
-ignore@dw64 ^br_to_cg\.    timeout enabled: TO_EN not writable at DW = 64 (AMB-11)
-ignore@dw64 ^br_to_off_cg\.(cp_thr\.zero|x_thr_waits\.zero_x_\w+)$   TO_CYCLES = 0 needs a register write (AMB-11)
-ignore@dw64 ^br_err_cg\.(cp_leg\.none|cp_src\.(decerr|timeout)|x_src_leg\.(decerr|timeout)_x_\w+)$   DECERR / timeout need ENABLE = 0 / TO_EN = 1 (AMB-11)
-ignore@dw64 ^br_apb_xfer_cg\.cp_abort\.timeout_abort$   timeout abort needs TO_EN = 1 (AMB-11)
-ignore@dw64 ^br_rst_cg\.(cp_kind\.decerr|x_phase_kind\.\w+_x_decerr)$   DECERR in service needs ENABLE = 0 (AMB-11)
-ignore@dw64 ^br_txn_cg\.(cp_en\.disabled|cp_kind\.dec_(rd|wr)|cp_resp\.decerr|cp_to_en\.on|x_kind_\w+\.dec_(rd|wr)_x_\w+|x_kind_cfg\.\w+_x_(disabled_x_\w+|on)|x_region_en\.\w+_x_disabled|x_resp_bp\.decerr_x_\w+|x_kind_(bp|order)\.csr_wr_x_\w+)$   needs ENABLE = 0, TO_EN = 1 or 64-bit register writes (AMB-11)
+# DW = 64 configuration (AMB-11). The model declares these itself: br_csr_cg, br_to_cg, br_errrec_cg
+# and br_ctrl_cg are not built at DW = 64 (no lines needed), and every bin below is a DW64_* ignore_bins
+# in cov/br_coverage.sv whose value list is empty at DW = 32. Verilator 5.049 does not record
+# parameter-valued ignore_bins, so they are mirrored here. Every one of these bins is a goal, and is
+# covered, in the DW = 32 configuration (fcov_union.txt).
+ignore@dw64 ^br_to_off_cg\.(cp_thr\.zero|x_thr_waits\.zero_x_\w+)$   DW64_zero (cp_thr): TO_CYCLES = 0 needs a register write
+ignore@dw64 ^br_err_cg\.(cp_leg\.none|cp_src\.(decerr|timeout)|x_src_leg\.(decerr|timeout)_x_\w+|x_src_leg\.\w+_x_none)$   DW64_needs_regs (cp_src), DW64_none (cp_leg): DECERR / timeout need ENABLE = 0 / TO_EN = 1
+ignore@dw64 ^br_apb_xfer_cg\.cp_abort\.timeout_abort$   DW64_timeout_abort (cp_abort): needs TO_EN = 1
+ignore@dw64 ^br_rst_cg\.(cp_kind\.decerr|x_phase_kind\.\w+_x_decerr)$   DW64_decerr (cp_kind): DECERR in service needs ENABLE = 0
+ignore@dw64 ^br_txn_cg\.(cp_en\.disabled|cp_kind\.dec_(rd|wr)|cp_resp\.decerr|cp_to_en\.on|x_kind_\w+\.dec_(rd|wr)_x_\w+|x_kind_cfg\.\w+_x_(disabled_x_\w+|on)|x_region_en\.\w+_x_disabled|x_resp_bp\.decerr_x_\w+)$   DW64_disabled (cp_en), DW64_decerr (cp_kind, cp_resp), DW64_on (cp_to_en): need ENABLE = 0 or TO_EN = 1
+ignore@dw64 ^br_txn_cg\.x_kind_(bp|order|gap)\.csr_wr_x_\w+$   DW64_csr_wr (x_kind_bp, x_kind_order, x_kind_gap): register writes are not issued at DW = 64 beyond the reset check

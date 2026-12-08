@@ -21,7 +21,9 @@ class br_apb_responder extends uvm_component;
     if (!uvm_config_db#(br_apb_vif_t)::get(this, "", "apb_vif", vif)) `uvm_fatal("NOVIF", "apb_vif")
     if (!uvm_config_db#(br_ctl_vif_t)::get(this, "", "ctl_vif", ctl)) `uvm_fatal("NOVIF", "ctl_vif")
     if (!uvm_config_db#(br_env_cfg)::get(this, "", "cfg", cfg))       `uvm_fatal("NOCFG", "cfg")
-    if (!uvm_config_db#(br_apb_mem)::get(this, "", "apb_mem", mem)) mem = br_apb_mem::type_id::create("apb_mem");
+    // The responder must serve the same memory the scoreboard/predictor read: a private
+    // fallback copy would make every data check compare against a different model.
+    if (!uvm_config_db#(br_apb_mem)::get(this, "", "apb_mem", mem))  `uvm_fatal("NOMEM", "apb_mem not set: br_env must build and publish the shared br_apb_mem")
   endfunction
 
   function bit [DW-1:0] read_word(bit [31:0] a); return mem.read_word(a); endfunction

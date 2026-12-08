@@ -14,22 +14,36 @@ typedef enum {
 } br_kind_e;
 
 class br_axi_item extends uvm_sequence_item;
-  // Fields are set procedurally by the sequences (br_seq_lib.sv) with $urandom_range, seeded
-  // per run by +verilator+seed, so the legal ranges live next to each scenario. Ranges in use:
-  // channel delays 0-3, resp_delay -1..4, idle 1-8, reset length 1-4 cycles.
-  br_kind_e     kind;
-  bit [31:0]    addr;        // write or read address (BR_RACE: write address)
-  bit [31:0]    raddr;       // BR_RACE: read address
-  bit [DW-1:0]  data;
-  bit [SW-1:0]  strb;
-  int unsigned  aw_delay;    // cycles before AWVALID rises
-  int unsigned  w_delay;     // cycles before WVALID rises
-  int unsigned  ar_delay;    // cycles before ARVALID rises
-  int           resp_delay;  // -1: B/RREADY high before VALID; n >= 0: raised n cycles after VALID
-  int unsigned  idle_cycles;
-  int           rst_at;      // -1: none; n: assert reset n cycles into this item (in flight)
-  bit           rst_mid;     // assert reset in the middle of a clock cycle (MAS §4.1 async assert)
-  int unsigned  rst_cycles;
+  // Every knob is rand with a named constraint stating its legal range. The constrained-random
+  // test (br_random_seq) randomizes items with inline constraints (randomize() with {...});
+  // directed sequences set the fields procedurally (no randomize), which the constraints do
+  // not restrict. Seeded per run by +verilator+seed.
+  rand br_kind_e     kind;
+  rand bit [31:0]    addr;        // write or read address (BR_RACE: write address)
+  rand bit [31:0]    raddr;       // BR_RACE: read address
+  rand bit [DW-1:0]  data;
+  rand bit [SW-1:0]  strb;
+  rand int unsigned  aw_delay;    // cycles before AWVALID rises
+  rand int unsigned  w_delay;     // cycles before WVALID rises
+  rand int unsigned  ar_delay;    // cycles before ARVALID rises
+  rand int           resp_delay;  // -1: B/RREADY high before VALID; n >= 0: raised n cycles after VALID
+  rand int unsigned  idle_cycles;
+  rand int           rst_at;      // -1: none; n: assert reset n cycles into this item (in flight)
+  rand bit           rst_mid;     // assert reset in the middle of a clock cycle (MAS §4.1 async assert)
+  rand int unsigned  rst_cycles;
+
+  // AXI channel launch delays: 0 = same cycle (races, §8.2), up to 3 = skewed AW/W/AR
+  // (REQ-ORD-02); zero-delay launches weighted up so same-edge cases are frequent.
+  constraint c_delays    { aw_delay inside {[0:3]}; w_delay inside {[0:3]}; ar_delay inside {[0:3]};
+                           aw_delay dist {0 := 4, [1:3] := 3}; w_delay dist {0 := 4, [1:3] := 3}; }
+  // Response READY policy (AXI A3.2.1 back-pressure): READY early (-1) or 0-4 cycles late.
+  constraint c_resp      { resp_delay inside {[-1:4]}; resp_delay dist {-1 := 3, [0:4] := 5}; }
+  // Idle gaps and reset pulse lengths.
+  constraint c_idle      { idle_cycles inside {[1:8]}; rst_cycles inside {[1:4]}; }
+  // In-flight reset: off by default; when used, 0-9 cycles into the item (every phase, REQ-RST-04).
+  constraint c_rst       { rst_at inside {[-1:9]}; soft rst_at == -1; }
+  // Byte strobes: full words half of the time, any pattern (incl. none) otherwise (§5.1).
+  constraint c_strb      { strb dist {{SW{1'b1}} := 1, [0:{SW{1'b1}} - 1] := 1}; }
 
   `uvm_object_utils_begin(br_axi_item)
     `uvm_field_enum(br_kind_e, kind, UVM_ALL_ON)
@@ -91,6 +105,7 @@ class br_apb_xfer extends uvm_object;
   endfunction
 endclass
 
+localparam int unsigned GAP_FIRST = 32'hFFFF_FFFF;   // br_txn.gap: first request after reset
 // Kinds of checked transaction (testplan COV-TXN)
 typedef enum { K_CSR_RD, K_CSR_WR, K_APB_RD, K_APB_WR_FULL, K_APB_WR_PART, K_DEC_RD, K_DEC_WR } br_txn_kind_e;
 typedef enum { E_NONE, E_PSLVERR, E_TIMEOUT, E_DECERR } br_err_src_e;
@@ -118,6 +133,11 @@ class br_txn extends uvm_object;
   int unsigned      to_cycles;
   bit               to_boundary;   // completed with exactly TO_CYCLES wait states
   bit [1:0]         obs_resp;      // BRESP/RRESP the bridge returned (sampled by coverage)
+  bit [DW-1:0]      obs_rdata;     // RDATA the bridge returned (reads; sampled by coverage)
+  int unsigned      latency;       // edges from acceptance to the first response VALID edge
+  int unsigned      gap;           // edges from the previous response handshake to this request's
+                                   // first VALID; 0 = presented while the previous was in service
+                                   // (queued); GAP_FIRST = first request after reset
   bit               enabled;       // CTRL.ENABLE when the transaction was planned
   `uvm_object_utils(br_txn)
   function new(string name = "br_txn"); super.new(name); endfunction
