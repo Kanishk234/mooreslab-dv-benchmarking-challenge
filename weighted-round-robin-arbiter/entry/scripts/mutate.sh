@@ -35,7 +35,7 @@ M12|weighted_round_robin.sv|s/if \(\$test\$plusargs\("bug"\)\)/if (1'b1)/|refill
 TBL
 
 mkdir -p "$WORK"
-killed=0; total=0; sbk=0; sb=""; rows=(); mrows=()
+killed=0; total=0; sbk=0; sba=0; sb=""; rows=(); mrows=()
 while IFS='|' read -r id file sub desc; do
   [[ -z "$id" ]] && continue
   [[ -n "${MUTANTS:-}" && " $MUTANTS " != *" $id "* ]] && continue
@@ -45,10 +45,10 @@ while IFS='|' read -r id file sub desc; do
   cp "$ENTRY"/dut_bugs/fixed_rtl/* "$D/"
   perl -0pi -e "$sub" "$D/$file"
   if diff -rq "$ENTRY/dut_bugs/fixed_rtl" "$D" > /dev/null; then
-    rows+=("| $id | $desc | NOT APPLIED (substitution matched nothing) | |"); echo "${rows[-1]}"; continue
+    rows+=("| $id | $desc | NOT APPLIED (substitution matched nothing) | | | |"); echo "${rows[-1]}"; continue
   fi
   if ! BUILD_ROOT="$MD" bash "$ENTRY/scripts/build.sh" "$D" sim > "$MD/build.out" 2>&1; then
-    rows+=("| $id | $desc | build failed | |"); echo "${rows[-1]}"; continue
+    rows+=("| $id | $desc | build failed | | | |"); echo "${rows[-1]}"; continue
   fi
   first=""; killers=(); passers=()
   for t in $TESTS; do
@@ -67,20 +67,37 @@ while IFS='|' read -r id file sub desc; do
       passers+=("$t")
     fi
   done
+  # Scoreboard alone, across every test: the killing test above may have been caught first by
+  # a white-box SVA or a white-box illegal bin, and the loop stops there. So for every killed
+  # mutant the remaining tests are run too, and the column counts the tests in which the
+  # transaction-level scoreboard raised a CHK-* error by itself (runs continue after SVA
+  # failures, so the scoreboard always gets to compare; CHK-COVER is a coverage gate and is
+  # not counted).
+  sbt=0; sball=""
+  if [[ -n "$first" ]]; then
+    for t in $TESTS; do
+      L="$MD/sim/logs/${t}_s1.log"
+      [[ -f "$L" ]] || BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$MD/$t.out" 2>&1
+      n=$(grep -a -oE 'UVM_ERROR[^[]*\[CHK-[A-Z-]+\]' "$L" 2>/dev/null | grep -vc 'CHK-COVER')
+      [[ $n -gt 0 ]] && sbt=$((sbt+1))
+    done
+    sball=$(cat "$MD"/sim/logs/*_s1.log 2>/dev/null | grep -a -oE 'UVM_ERROR[^[]*\[CHK-[A-Z-]+\]' | grep -oE 'CHK-[A-Z-]+' | grep -v '^CHK-COVER$' | sort | uniq -c | awk '{printf "%s(%d) ", $2, $1}')
+    [[ $sbt -gt 0 ]] && sba=$((sba+1))
+  fi
   if [[ "${MATRIX:-0}" == 1 ]]; then
     mrows+=("| $id | ${#killers[@]} / $(wc -w <<< "$TESTS") | ${killers[*]:-none} | ${passers[*]:-none} |")
     killers=(); passers=()
   fi
-  if [[ -n "$first" ]]; then killed=$((killed+1)); [[ -n "${sb// /}" ]] && sbk=$((sbk+1)); rows+=("| $id | $desc | **killed** | $first | ${sb:-none} |")
-  else rows+=("| $id | $desc | survived | | |"); fi
+  if [[ -n "$first" ]]; then killed=$((killed+1)); [[ -n "${sb// /}" ]] && sbk=$((sbk+1)); rows+=("| $id | $desc | **killed** | $first | ${sb:-none} | $sbt / $(wc -w <<< "$TESTS"): ${sball:-none} |")
+  else rows+=("| $id | $desc | survived | | | |"); fi
   sb=""
   echo "${rows[-1]}"
   rm -rf "$MD/sim/obj"     # keep disk use down; logs stay
 done <<< "$TABLE"
 
 echo
-echo "| Mutant | Fault | Result | First failing test (check) | Scoreboard / coverage errors in that test |"
-echo "|---|---|---|---|---|"
+echo "| Mutant | Fault | Result | First failing test (check) | Scoreboard / coverage errors in that test | Scoreboard alone, every test (tests failed by CHK-*: checks) |"
+echo "|---|---|---|---|---|---|"
 printf '%s\n' "${rows[@]}"
 echo
 if [[ "${MATRIX:-0}" == 1 ]]; then
@@ -93,4 +110,5 @@ if [[ "${MATRIX:-0}" == 1 ]]; then
 fi
 echo "MUTATION SCORE: $killed / $total killed"
 echo "SCOREBOARD-ONLY: $sbk / $total killed mutants also raised a CHK-* error or an illegal coverage bin in the killing test"
+echo "SCOREBOARD-ALONE: $sba / $total mutants make the transaction-level scoreboard fail at least one test by itself (CHK-* error, any of the $(wc -w <<< "$TESTS") tests)"
 [[ $killed -eq $total ]]
