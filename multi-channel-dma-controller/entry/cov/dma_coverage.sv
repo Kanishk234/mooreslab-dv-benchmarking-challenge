@@ -154,7 +154,10 @@ covergroup dma_resp_cg with function sample(bit is_write, bit [1:0] resp, int un
   // through BUG-005 (headroom off by the beat in the FIFO write register), which CHK-COMPLETE
   // and CHK-COPY catch on the data side (TS-13, mutant M18).
   cp_rbp  : coverpoint wait_cyc iff (!is_write) { bins none = {0}; ignore_bins headroom_bp = {[1:$]}; }
-  cp_bstall : coverpoint wait_cyc iff (is_write) { bins none = {0}; bins stalled = {[1:$]}; }
+  // The engine holds BREADY high (it never back-pressures B), so every B is accepted in
+  // the cycle it is presented. A stalled B would be legal AXI, so ignore_bins, not illegal;
+  // A_B_LIVE bounds it if a revision ever stalls B.
+  cp_bstall : coverpoint wait_cyc iff (is_write) { bins none = {0}; ignore_bins stalled = {[1:$]}; }
   cp_blat : coverpoint b_lat iff (is_write) { bins quick = {[0:1]}; bins short = {[2:5]}; bins moderate = {[6:15]}; bins long = {[16:$]}; }
   x_dir_resp   : cross cp_dir, cp_resp;
   // Response class x the error region that produced it (region already filtered by direction, so
@@ -231,7 +234,10 @@ endgroup
 covergroup dma_irqpin_cg with function sample(int unsigned ch, int unsigned n_together, bit dma_irq);
   option.per_instance = 1;
   cp_ch  : coverpoint ch { bins ch[] = {[0:N_CH-1]}; }
-  cp_n   : coverpoint n_together { bins single = {1}; bins several = {[2:N_CH]}; }
+  // One engine serves one descriptor at a time (MAS §9.3) and a zero-length error is raised
+  // at grant, which also needs the engine, so two channels never complete in the same cycle.
+  // Legal by the pin contract, unreachable by architecture: ignore_bins, not illegal.
+  cp_n   : coverpoint n_together { bins single = {1}; ignore_bins several = {[2:N_CH]}; }
   cp_dma : coverpoint dma_irq;
   x_n_dma : cross cp_n, cp_dma;
   x_ch_dma: cross cp_ch, cp_dma;

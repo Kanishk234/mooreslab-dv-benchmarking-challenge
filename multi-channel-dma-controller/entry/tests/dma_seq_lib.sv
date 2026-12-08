@@ -125,8 +125,29 @@ class dma_reg_seq extends dma_base_seq;
     repeat (4) begin wr(R_IRQ_MASK, $urandom); rd_(R_IRQ_MASK); end
     wr(12'hF08, $urandom); rd_(12'hF08);
     wr(R_IRQ_STATUS, '1); rd_(R_IRQ_STATUS);                             // read-only
+    for (int c = 0; c < N_CH; c++) begin
+      wr(ra(c, R_STATUS), '1); rd_(ra(c, R_STATUS));                   // CHANNEL_STATUS is read-only
+      wr(ra(c, R_SYNC), 0);    rd_(ra(c, R_SYNC));                     // bit 0 = 0: no software start
+    end
     wr(R_IRQ_MASK, 0);
     for (int c = 0; c < N_CH; c++) wr(ra(c, R_CTRL), 0);
+    // Sticky read-to-clear DONE/ERROR seen together with BUSY and with each other (COV-REG
+    // cp_status_rd busy_done / busy_error / done_and_error): STATUS is not read between the
+    // end of one transfer and the read, so the sticky bit is still set.
+    begin
+      bit [31:0] s;
+      xfer(1, src_base(1), dst_base(1), 128);                 idle(2500);   // DONE, unread
+      xfer(1, src_base(1), dst_base(1) + 32'h1000, 8192);     idle(30); rd(ra(1, R_STATUS), s);   // BUSY + DONE
+      wait_all(1 << 1);
+      xfer(2, 32'hE000_0000, dst_base(2), 64);                idle(1500);   // ERROR, unread
+      xfer(2, src_base(2), dst_base(2), 8192);                idle(30); rd(ra(2, R_STATUS), s);   // BUSY + ERROR
+      wait_all(1 << 2);
+      xfer(3, src_base(3), dst_base(3), 128);                 idle(2500);   // DONE, unread
+      xfer(3, 32'hE100_0000, dst_base(3), 64);                idle(1500);   // then ERROR, unread
+      rd(ra(3, R_STATUS), s);                                               // DONE + ERROR
+      rd_(ra(3, R_STATUS));                                                 // cleared by the read
+      for (int c = 1; c < 4; c++) wr(ra(c, R_CTRL), 0);
+    end
   endtask
 endclass
 
@@ -226,7 +247,7 @@ class dma_err_seq extends dma_base_seq;
       wait_all(1 << c);
     end
     // Each error kind at the length extremes (COV-XFER x_len_out): a 1-3 byte transfer, a
-    // 1025..65535-byte one, a >= 64 KiB one, and for the read errors a saturated 1 MiB length.
+    // 1025..65535-byte one, a >= 64 KiB one, and a saturated 1 MiB length (all four kinds).
     poll_timeout = 1_500_000;                            // a long transfer that does not stop at the error still ends
     for (int k = 0; k < 4; k++) begin
       int unsigned lens[3] = '{$urandom_range(1, 3), 2000 + $urandom_range(0, 3), 65536 + 4 * $urandom_range(0, 64) + k};
@@ -241,11 +262,13 @@ class dma_err_seq extends dma_base_seq;
         wait_done(1 << c, e);
         if (!e[c]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: error transfer of %0d bytes reported DONE without ERROR", c, lens[i]))
       end
-      if (k < 2) begin                                    // LENGTH saturates to 1 MiB; no fill (reads error at once)
-        prog_ch(k, (k == 0) ? 32'hE000_0000 : 32'hE100_0000, dst_base(k), 32'hFFFF_FFFF, C_EN | C_IRQ | C_BLK);
+      begin                                               // LENGTH saturates to 1 MiB; no fill (unwritten bytes read as the pattern)
+        bit [31:0] srcs[4] = '{32'hE000_0000, 32'hE100_0000, src_base(k), src_base(k)};
+        bit [31:0] dsts[4] = '{dst_base(k), dst_base(k), 32'hE200_0000, 32'hE300_0000};
+        prog_ch(k, srcs[k], dsts[k], 32'hFFFF_FFFF, C_EN | C_IRQ | C_BLK);
         wr(ra(k, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
         wait_done(1 << k, e);
-        if (!e[k]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: 1 MiB read-error transfer reported DONE without ERROR", k))
+        if (!e[k]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: 1 MiB error transfer (kind %0d) reported DONE without ERROR", k, k))
       end
     end
     poll_timeout = 200000;
@@ -484,6 +507,17 @@ class dma_fifo_seq extends dma_base_seq;
       xfer(c, src_base(c) + 4 * $urandom_range(0, 1023), dst_base(c) + 4 * $urandom_range(0, 1023), lens[i]);
       wait_all(1 << c);
     end
+    // Address channels held off for 16+ cycles (COV-BURST cp_stall long): READY drops to a
+    // 4% chance per cycle for two transfers, so AR and AW wait long before the handshake.
+    begin
+      int unsigned rp = env.cfg.ready_pct;
+      env.cfg.ready_pct = 4;
+      for (int c = 0; c < 2; c++) begin
+        xfer(c, src_base(c), dst_base(c) + 32'h3000, 512);
+        wait_all(1 << c);
+      end
+      env.cfg.ready_pct = rp;
+    end
   endtask
 endclass
 
@@ -591,6 +625,33 @@ class dma_errpos_seq extends dma_base_seq;
       xfer(c, src_base(c), dst_base(c) + 32'h1000, 4 * $urandom_range(1, 64));   // recovery
       wait_all(1 << c);
     end
+    // Write-error position x bursts outstanding at the error B (COV-ERR x_wr_burst_out). The
+    // destination starts n words below the 4 KB-aligned SLVERR region at 0xE200_0000, so the
+    // first n words go out in bursts below it (a burst never crosses 4 KB, and the engine sizes
+    // write bursts by the data it holds) and the error lands on burst 1 (n = 1) or later
+    // (n = 3, 12, 64). The B latency sets how many bursts are still outstanding at that B:
+    //   last  - one word into the region ends the transfer, so the error burst is the last
+    //   quick - B after 0-1 cycles   medium - B after 3-8 cycles (about two outstanding)
+    //   slow  - B after 24-40 cycles (several outstanding)
+    begin
+      int unsigned ns[4] = '{1, 3, 12, 64};
+      int unsigned blo = env.cfg.b_lat_min, bhi = env.cfg.b_lat_max;
+      foreach (ns[i]) for (int mode = 0; mode < 4; mode++) begin
+        int c = (4 * i + mode) % N_CH;
+        int unsigned tail = (mode == 0) ? 4 : 64 * 6;
+        case (mode)
+          2:       begin env.cfg.b_lat_min = 24; env.cfg.b_lat_max = 40; end
+          3:       begin env.cfg.b_lat_min = 3;  env.cfg.b_lat_max = 8;  end
+          default: begin env.cfg.b_lat_min = 0;  env.cfg.b_lat_max = 1;  end
+        endcase
+        xfer(c, src_base(c), 32'hE200_0000 - 4 * ns[i], 4 * ns[i] + tail, C_EN | C_BLK);
+        wait_done(1 << c, e);
+        if (!e[c]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: write error after %0d words reported DONE without ERROR", c, ns[i]))
+        env.cfg.b_lat_min = blo; env.cfg.b_lat_max = bhi;
+        xfer(c, src_base(c), dst_base(c) + 32'h2000, 4 * $urandom_range(1, 64));   // recovery
+        wait_all(1 << c);
+      end
+    end
   endtask
 endclass
 
@@ -631,6 +692,23 @@ class dma_arb_seq extends dma_base_seq;
       end
       if (left != 0) `uvm_error("SEQ-TIMEOUT", $sformatf("channels %b did not complete", left))
       if (busy0) wait_all(1);
+    end
+    // Long waits behind a 64 KiB descriptor (COV-ARB x_waiters_wait *_x_very_long): channel 0
+    // owns the engine while every other channel is triggered behind it, so each of them waits
+    // more than 4096 cycles with two or more others still queued.
+    begin
+      bit [N_CH-1:0] others = '1;
+      others[0] = 0;
+      fill(src_base(0), 65536);
+      prog_ch(0, src_base(0), dst_base(0) + 32'h4_0000, 65536, C_EN | C_IRQ | C_BLK | C_SYNC);
+      for (int c = 1; c < N_CH; c++) begin
+        fill(src_base(c), 64);
+        prog_ch(c, src_base(c), dst_base(c) + 32'h8000, 64, C_EN | C_IRQ | C_BLK | C_SYNC);
+      end
+      pulse_sync(1);
+      idle(40);
+      pulse_sync(others);
+      wait_all('1);
     end
   endtask
 endclass

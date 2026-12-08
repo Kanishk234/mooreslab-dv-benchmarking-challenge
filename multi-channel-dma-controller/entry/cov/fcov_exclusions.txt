@@ -22,3 +22,5 @@ ignore  ^dma_xfer_cg\.x_len_out\.zero_x_(done|rd_slverr|rd_decerr|wr_slverr|wr_d
 ignore  ^dma_xfer_cg\.x_len_out\.(sub_word|one_word|few_words|burst16|big|huge|max_1MiB)_x_zero_len$   nonzero_zero: zero_len is the class of len = 0 only
 # COV-WBEAT x_strb_last
 illegal ^dma_wbeat_cg\.x_strb_last\.tail_[123]_x_auto_0$             partial_not_last: a partial strobe only on the last beat (MAS §7.2)
+# COV-IRQPIN: one engine, so never several completion pulses in the same cycle (MAS §9.3)
+ignore ^dma_irqpin_cg\.x_n_dma\.several_x_auto_[01]$   several: one descriptor completes per cycle at most
