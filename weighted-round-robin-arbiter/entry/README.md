@@ -5,7 +5,7 @@ It contains:
 - a cycle-accurate credit/pointer/priority predictor with a per-cycle grant scoreboard;
 - fairness and starvation checkers that work from the pins only, independent of the predictor;
 - port-level SVA (work conservation, per-requestor bounded liveness, X checks), plus white-box SVA bound to the debug-visible state the MAS names (§14.1): first-eligible selection, no grant-free cycle while eligible, a live synchronous-reset check;
-- functional coverage in seven covergroups, with bins derived from N/PRIORITY_W, plus transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage;
+- functional coverage in seven covergroups in `cov/` plus the white-box `wb_state_cg` bound into the DUT (eight in all), with bins derived from N/PRIORITY_W, plus transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage;
 - 10 tests, run in nine DUT configurations (N = 4, 8, 16, 32, 64 at PRIORITY_W = 4; PRIORITY_W = 2 and 5 at N = 8; and the CREDIT_W corners N = 8 / CREDIT_W = 5 and N = 64 / PRIORITY_W = 5 / CREDIT_W = 16);
 - one confirmed RTL bug.
 
