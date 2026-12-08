@@ -165,18 +165,20 @@ module serial_if_sva (
   A_KNOWN_DATA: assert property (@(posedge clk) seen_rst && done === 1'b1 |-> !$isunknown(out_byte))
     else `SER_SVA_FAIL("A_KNOWN_DATA", $sformatf("X/Z on out_byte while done=1: out_byte=%b", $sampled(out_byte)))
 
-  // A_OUT_STABLE (AMB-05 alternative reading, off by default)
-  //   Intent: if the spec owner rules that out_byte must hold its value between done pulses
-  //   (MAS §7.1 "latched when STOP bit is verified"), out_byte may change only on the edge
-  //   that raises done.   Spec: AMB-05 (testplan.md §1.1), MAS §7.1 vs §17.
-  //   How: enabled by +AMB05_HOLD; $changed(out_byte) |-> done, after the first reset.
-  //   Default: disabled, because the §17 waveform (the decision in AMB-05) marks out_byte as
-  //   don't-care outside done. The RTL uses out_byte as its shift register, so under the hold
-  //   reading this assertion would fire on every frame: that is what overriding AMB-05 means.
-  bit amb05_hold = $test$plusargs("AMB05_HOLD");
-  A_OUT_STABLE: assert property (@(posedge clk) disable iff (reset || !seen_rst || !amb05_hold)
-                                 $changed(out_byte) |-> done)
-    else `SER_SVA_FAIL("A_OUT_STABLE", $sformatf("+AMB05_HOLD: out_byte changed to %02h without done", $sampled(out_byte)))
+  // A_OUT_STABLE (REQ-OUT-04, AMB-05 decision)
+  //   Intent: out_byte is latched when the stop bit is verified and holds that value until the
+  //   next valid byte: it may change only on the edge that raises done.
+  //   Spec: MAS §7.1 "out_byte latched when STOP bit is verified", §5.2 "Parallel byte output
+  //   after successful reception"; §17 hatches out_byte outside done, which a held value meets.
+  //   How: $changed(out_byte) |-> done, after the first reset; the first cycle after a reset is
+  //   excluded (the reset value itself is not specified, AMB-05). +AMB05_DONTCARE switches the
+  //   rule off (the §17-only reading, run by scripts/amb_check.sh case E).
+  //   Fail: out_byte shows a partial frame or changes after an invalid frame (BUG-003).
+  bit amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
+  A_OUT_STABLE: assert property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
+                                 !$past(reset) && $changed(out_byte) |-> done)
+    else `SER_SVA_FAIL("A_OUT_STABLE", $sformatf("out_byte changed %02h -> %02h without done (MAS §7.1: latched on a verified stop bit)",
+                                                 $past(out_byte), $sampled(out_byte)))
 
   // ---------------------------------------------------------------- antecedent coverage
   // Each cover reports into serial_sva_pkg, so the end-of-run SVA-COVER table shows the
@@ -184,9 +186,14 @@ module serial_if_sva (
   C_RST_SEEN:            cover property (@(posedge clk) reset ##1 !reset)                      `SER_SVA_HIT("C_RST_SEEN")
   C_DONE:                cover property (@(posedge clk) disable iff (reset) done)              `SER_SVA_HIT("C_DONE")
   C_DONE_B2B:            cover property (@(posedge clk) disable iff (reset) done ##11 done)    `SER_SVA_HIT("C_DONE_B2B")
-  // C_OUT_CHANGED: antecedent of A_OUT_STABLE (out_byte changes after reset). It is hit in
-  // every run whether or not +AMB05_HOLD is set; amb_check.sh case E runs the assertion.
-  C_OUT_CHANGED:         cover property (@(posedge clk) disable iff (reset || !seen_rst) $changed(out_byte)) `SER_SVA_HIT("C_OUT_CHANGED")
+  // C_OUT_CHANGED: antecedent of A_OUT_STABLE under the same disable iff (out_byte loaded
+  // with a new byte; on a correct receiver only on a done edge).
+  C_OUT_CHANGED:         cover property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
+                                         !$past(reset) && $changed(out_byte)) `SER_SVA_HIT("C_OUT_CHANGED")
+  // C_OUT_HELD_INVALID: an invalid frame ended (FSM tracker in WAIT_STOP) while out_byte kept the
+  // last valid byte: the hold rule exercised across an error, not just between good frames.
+  C_OUT_HELD_INVALID:    cover property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
+                                         t_st == T_WAIT && $stable(out_byte))   `SER_SVA_HIT("C_OUT_HELD_INVALID")
   C_DONE_SOON_AFTER_RST: cover property (@(posedge clk) disable iff (reset) done && since_rst <= 12) `SER_SVA_HIT("C_DONE_SOON_AFTER_RST")
   C_RST_MID_FRAME:       cover property (@(posedge clk) reset && t_st inside {T_DATA, T_PARITY, T_STOP}) `SER_SVA_HIT("C_RST_MID_FRAME")
   C_RST_IN_WAIT:         cover property (@(posedge clk) reset && t_st == T_WAIT)               `SER_SVA_HIT("C_RST_IN_WAIT")

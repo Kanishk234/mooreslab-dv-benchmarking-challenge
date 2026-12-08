@@ -21,6 +21,11 @@ module serial_dp(
     // Counter for 8 data bits
     reg [3:0] bit_count;
 
+    // [FIX BUG-003] Receive shift register. out_byte is loaded from it only on the edge that
+    // raises done (MAS §7.1 "out_byte latched when STOP bit is verified"), so out_byte holds
+    // the last valid byte between done pulses instead of showing partial frames.
+    reg [7:0] shift;
+
     // -------------------------
     // State machine definition
     // -------------------------
@@ -113,6 +118,7 @@ module serial_dp(
             state       <= IDLE;
             bit_count   <= 4'd0;
             out_byte    <= 8'd0;
+            shift       <= 8'd0;
             done        <= 1'b0;
             parity_reset <= 1'b1;  // Reset the TFF on system reset
         end
@@ -138,13 +144,13 @@ module serial_dp(
                 START: begin
                     // [FIX BUG-001] The start bit was sampled in IDLE; this cycle carries D0
                     // (MAS §5.4/§9.2/§17: one bit per clock, done 10 cycles after the start bit).
-                    out_byte    <= {in, 7'd0};
+                    shift       <= {in, 7'd0};   // [FIX BUG-003] shift, not out_byte
                     bit_count   <= 4'd1;
                 end
 
                 DATA: begin
-                    // Shift in the LSB first: the first received data bit lands in out_byte[0].
-                    out_byte <= {in, out_byte[7:1]};
+                    // Shift in the LSB first: the first received data bit lands in bit 0.
+                    shift <= {in, shift[7:1]};
                     bit_count <= bit_count + 1;
                 end
 
@@ -158,7 +164,8 @@ module serial_dp(
                     // If stop bit == 1 and the overall parity was correct (odd_parity == 1),
                     // then we have a valid byte
                     if (in == 1'b1 && odd_parity == 1'b1) begin
-                        done <= 1'b1;  // Good frame + correct parity
+                        done     <= 1'b1;   // Good frame + correct parity
+                        out_byte <= shift;  // [FIX BUG-003] latched together with done
                     end
                     // If in == 1'b0 (bad stop bit) or odd_parity == 0 (bad parity),
                     // we do not assert done. Next_state logic moves us to WAIT_STOP or IDLE.

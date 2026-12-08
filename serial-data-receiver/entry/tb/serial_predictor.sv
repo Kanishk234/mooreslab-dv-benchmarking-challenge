@@ -63,7 +63,11 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
       if (seen_known_rst)
         `uvm_error("CHK-SB-XIN", $sformatf("cycle %0d: reset=%b in=%b, the spec model needs known inputs",
                                            t.cycle, t.reset, t.in))
-      st = P_IDLE; have_last = 0;
+      st = P_IDLE;
+      // The done-spacing reference restarts only when reset itself is unknown, exactly as in
+      // the output monitor (seen_done = 0 on reset !== 0). An X on `in` with reset known-0
+      // does not reset the DUT, so both sides keep counting from the same previous done.
+      if (t.reset !== 1'b0) have_last = 0;
       return;
     end
     if (t.reset) seen_known_rst = 1;

@@ -232,6 +232,9 @@ class serial_out_monitor extends uvm_monitor;
   uvm_analysis_port #(serial_out_item) ap;
   int unsigned last_done_cycle;
   bit          seen_done;
+  bit [7:0]    held;            // CHK-SB-HOLD: out_byte value that must hold until the next done
+  bit          hold_valid;
+  bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -266,6 +269,15 @@ class serial_out_monitor extends uvm_monitor;
       // (same rule as the predictor: the done of this cycle keeps its spacing).
       // An X/Z reset restarts it as well, matching the predictor, which clears have_last on
       // any unknown input (CHK-SB-XIN), so both sides keep the same spacing reference.
+      // CHK-SB-HOLD (REQ-OUT-04, MAS §7.1): out_byte changes only together with done. The first
+      // out-of-reset value is taken as the reference (the reset value is not specified, AMB-05).
+      if (vif.mon_cb.reset !== 1'b0) hold_valid = 0;
+      else if (vif.mon_cb.done === 1'b1 || !hold_valid) begin held = vif.mon_cb.out_byte; hold_valid = 1; end
+      else if (vif.mon_cb.out_byte !== held && !amb05_dontcare) begin
+        `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte changed %02h -> %02h without done (MAS §7.1)",
+                                            vif.mon_cb.cycle, held, vif.mon_cb.out_byte))
+        held = vif.mon_cb.out_byte;   // one error per change, not one per cycle
+      end
       if (vif.mon_cb.reset !== 1'b0) seen_done = 0;
     end
   endtask

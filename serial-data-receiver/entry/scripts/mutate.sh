@@ -14,7 +14,7 @@ TESTS="serial_smoke_test serial_parity_err_test serial_stop_err_test serial_err_
 
 declare -A DESC SED
 DESC[M1]="parity sense inverted (even parity accepted)";  SED[M1]="s/if (in == 1'b1 \&\& odd_parity == 1'b1) begin/if (in == 1'b1 \&\& odd_parity == 1'b0) begin/"
-DESC[M2]="MSB-first shift instead of LSB-first";          SED[M2]="s/out_byte <= {in, out_byte\[7:1\]};/out_byte <= {out_byte[6:0], in};/"
+DESC[M2]="MSB-first shift instead of LSB-first";          SED[M2]="s/shift <= {in, shift\[7:1\]};/shift <= {shift[6:0], in};/"
 DESC[M3]="done not cleared while IDLE (multi-cycle done)"; SED[M3]="s/^            done         <= 1'b0;/            if (state != IDLE) done <= 1'b0;/"
 DESC[M4]="stop bit ignored for done";                      SED[M4]="s/if (in == 1'b1 \&\& odd_parity == 1'b1) begin/if (odd_parity == 1'b1) begin/"
 DESC[M5]="WAIT_STOP exits without waiting for a high line"; SED[M5]="s|// Stay here until the line goes high to re-sync|next_state = IDLE;|"
@@ -22,14 +22,16 @@ DESC[M6]="reset does not return the FSM to IDLE";          SED[M6]="s/state     
 DESC[M7]="7 data bits instead of 8 (bit counter limit)";   SED[M7]="s/if (bit_count == 4'd7)/if (bit_count == 4'd6)/"
 DESC[M8]="parity bit not fed to the parity checker";       SED[M8]="s/(state == START) || (state == DATA) || (state == PARITY) )/(state == START) || (state == DATA) )/"
 DESC[M9]="reset does not clear done";                      SED[M9]="s/^            done        <= 1'b0;/            ;/"
-# M10/M11 restore one reported bug each (the other stays fixed). M10 starts from the shipped
+# M10/M11/M12 restore reported bugs (M11 and M12 each alone; M10 is the shipped datapath). M10 starts from the shipped
 # serial_dp.sv (both bugs) and applies only the BUG-002 fix, leaving BUG-001 alone.
 declare -A SRC
-DESC[M10]="BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed)"; SRC[M10]="${RTL_DIR:-$ENTRY/../sample/rtl}/serial_dp.sv"
+DESC[M10]="BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed; BUG-003 present too)"; SRC[M10]="${RTL_DIR:-$ENTRY/../sample/rtl}/serial_dp.sv"
 SED[M10]="0,/if (in == 1'b1)\$/s//if (in == 1'b1 \&\& odd_parity == 1'b1)/"
 DESC[M11]="BUG-002 back: parity error returns to IDLE instead of WAIT_STOP"; SED[M11]="s/if (in == 1'b1 \&\& odd_parity == 1'b1)\$/if (in == 1'b1)/"
+# M12 restores BUG-003: out_byte follows the shift register again (partial frames visible).
+DESC[M12]="BUG-003 back: out_byte shows the shift register (not latched on done)"; SED[M12]="s/shift <= {in, shift\[7:1\]};/shift <= {in, shift[7:1]}; out_byte <= {in, shift[7:1]};/"
 
-IDS=("$@"); [[ ${#IDS[@]} -eq 0 ]] && IDS=(M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11)
+IDS=("$@"); [[ ${#IDS[@]} -eq 0 ]] && IDS=(M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12)
 killed=0; survived=0; sbkilled=0; rows=()
 for id in "${IDS[@]}"; do
   dir="$ROOT/$id/rtl"; rm -rf "$ROOT/$id"; mkdir -p "$dir"
