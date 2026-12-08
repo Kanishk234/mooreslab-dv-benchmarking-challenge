@@ -1,0 +1,8 @@
+# Functional coverage, union over all fixed-RTL runs (bin level, every coverpoint and cross)
+# scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins
+## configuration build/fixed: 31 runs merged
+FCOV-UNION fixed cg_fsm           bins_hit=33/33 pct=100.0 (excluded illegal/ignore: 4)
+FCOV-UNION fixed serial_frame_cg  bins_hit=160/160 pct=100.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed serial_out_cg    bins_hit=19/19 pct=100.0 (excluded illegal/ignore: 4)
+FCOV-UNION fixed serial_reset_cg  bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed ALL              bins_hit=247/247 pct=100.0 (excluded illegal/ignore: 12)

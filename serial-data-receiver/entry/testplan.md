@@ -274,7 +274,7 @@ Cross cells. Total = product of the coverpoint bins; excluded = `ignore_bins`/`i
 | `x_where_len` | 36 | 0 | 36 | none |
 | `cp_after_spacing` (point-level code) | 20 | 10 | 10 | `illegal_bins`: reset_only_first (3), valid_never_first (1), error_frame_between (6) |
 
-Closure status: Verilator 5.049 cannot report coverage per cross (no member access on a covergroup) and counts excluded cells as holes, so local runs give only the group percentage (`FCOV` lines, `results/evidence/fcov.txt`). Per-cross hit/excluded closure is signed off on an IEEE 1800-2017 simulator with cross-select support (for example Questa, Xcelium or VCS), using the table above as the target; the coverage source needs no change for that.
+Closure status: **every coverpoint and cross bin is closed, 247 / 247 goal bins (100%)**, union over the 31 fixed-RTL runs of the default regression (`results/evidence/fcov_union.txt`, GitHub Actions run 47991915632): cg_fsm 33/33, serial_frame_cg 160/160, serial_out_cg 19/19, serial_reset_cg 35/35. Verilator 5.049 has no per-coverpoint query API, so each run writes its bin-level coverage file (`+verilator+coverage+file+`) and `scripts/fcov_union.py` merges them bin by bin; illegal_bins / ignore_bins (12) are not goals, and `cov/fcov_exclusions.txt` lists any extra exclusion (none are needed for this model).
 
 Seed budget: the regression runs TS-08 and TS-09 on seeds 1–5 (`SEEDS` in scripts/regress.sh). If a group is below target after 5 seeds, add seeds in steps of 5, up to 25; a cell still missing after 25 seeds gets a directed sequence or a documented exclusion in this section, not more seeds. Merged coverage is read from the per-run `coverage.dat` files with `verilator_coverage`.
 

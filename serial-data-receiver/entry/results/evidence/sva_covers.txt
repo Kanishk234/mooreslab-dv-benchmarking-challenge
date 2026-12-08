@@ -1,33 +1,33 @@
 # SVA cover hits: union over build/fixed/logs/*.log (max hits per label)
-C_DONE                       max_hits=863
-C_DONE_B2B                   max_hits=183
+C_DONE                       max_hits=864
+C_DONE_B2B                   max_hits=180
 C_DONE_DATA_00               max_hits=5
-C_DONE_DATA_FF               max_hits=10
-C_DONE_SOON_AFTER_RST        max_hits=52
+C_DONE_DATA_FF               max_hits=9
+C_DONE_SOON_AFTER_RST        max_hits=48
 C_OUT_CHANGED                max_hits=858
-C_OUT_HELD_INVALID           max_hits=2343
-C_RST_IN_WAIT                max_hits=16
-C_RST_MID_FRAME              max_hits=86
+C_OUT_HELD_INVALID           max_hits=2344
+C_RST_IN_WAIT                max_hits=17
+C_RST_MID_FRAME              max_hits=85
 C_RST_SEEN                   max_hits=141
-C_TRK_WAIT_RECOVER           max_hits=182
-C_VALID_FRAME                max_hits=863
+C_TRK_WAIT_RECOVER           max_hits=187
+C_VALID_FRAME                max_hits=864
 WC_BITCNT_MAX                max_hits=1318
-WC_DATA_EXIT                 max_hits=1311
-WC_DATA_STAY                 max_hits=8015
-WC_DONE                      max_hits=863
-WC_IDLE_HOLD                 max_hits=7238
+WC_DATA_EXIT                 max_hits=1310
+WC_DATA_STAY                 max_hits=8018
+WC_DONE                      max_hits=864
+WC_IDLE_HOLD                 max_hits=7047
 WC_IDLE_START                max_hits=1381
-WC_PARITY                    max_hits=1311
-WC_RST_ANY_STATE             max_hits=101
-WC_RST_DATA                  max_hits=62
+WC_PARITY                    max_hits=1310
+WC_RST_ANY_STATE             max_hits=102
+WC_RST_DATA                  max_hits=64
 WC_START                     max_hits=1373
-WC_STATE_WAIT                max_hits=2343
-WC_STOP_BOTH                 max_hits=95
+WC_STATE_WAIT                max_hits=2344
+WC_STOP_BOTH                 max_hits=111
 WC_STOP_GOOD                 max_hits=892
 WC_STOP_PERR                 max_hits=256
-WC_STOP_SERR                 max_hits=150
-WC_WAIT_EXIT                 max_hits=407
-WC_WAIT_HOLD                 max_hits=1548
+WC_STOP_SERR                 max_hits=149
+WC_WAIT_EXIT                 max_hits=405
+WC_WAIT_HOLD                 max_hits=1557
 
 # Labels declared in sva/*.sv
 C_DONE C_DONE_B2B C_DONE_DATA_00 C_DONE_DATA_FF C_DONE_SOON_AFTER_RST C_OUT_CHANGED C_OUT_HELD_INVALID C_RST_IN_WAIT C_RST_MID_FRAME C_RST_SEEN C_TRK_WAIT_RECOVER C_VALID_FRAME WC_BITCNT_MAX WC_DATA_EXIT WC_DATA_STAY WC_DONE WC_IDLE_HOLD WC_IDLE_START WC_PARITY WC_RST_ANY_STATE 

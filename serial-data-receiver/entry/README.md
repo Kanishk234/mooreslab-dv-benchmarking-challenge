@@ -28,6 +28,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
+| `scripts/fcov_union.py`, `cov/fcov_exclusions.txt` | Bin-level coverage union over all runs (every coverpoint and cross), read from the per-run Verilator coverage files; result in `results/evidence/fcov_union.txt` (247 / 247 bins) |
 | `scripts/check_docs.sh` | Traceability lint: every check, assertion, cover and coverpoint named in the documents exists in the source |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL. It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
@@ -102,6 +103,8 @@ Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 base
 
 No group is ever unsampled. Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 100.0 / 97.6 / 100.0 / 99.4 / 100.0, cg_out 100.0 / 97.4 / 100.0 / 100.0 / 100.0, cg_reset 97.6 / 100.0 / 100.0 / 100.0 / 100.0, cg_fsm 100.0 in all five; every group reaches 100% in at least one seed. Per-log figures are in `results/evidence/fcov.txt`.
 
+**Bin-level union: 247 / 247 goal bins (100%)** over the 31 fixed-RTL runs (`results/evidence/fcov_union.txt`, run 47991915632): cg_fsm 33/33 (including the new `cp_wait_dwell` and `cp_rst_entry` bins), serial_frame_cg 160/160, serial_out_cg 19/19, serial_reset_cg 35/35. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
+
 ### Checker efficacy (mutation testing)
 
 `bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs all 9 tests against it. A mutant is killed if any test fails. M10, M11 and M12 restore the reported bugs: M11 (BUG-002) and M12 (BUG-003) each alone on the fixed RTL, and M10 starts from the shipped datapath with only the BUG-002 fix applied (BUG-001, and the shipped `out_byte` shift register of BUG-003). Each bug is shown to be caught on its own.
@@ -123,7 +126,7 @@ After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every
 | M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random line_noise | `cg_fsm` illegal STOP arc (`u_fsm_cov`) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(39) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(43) CHK-SB-UNEXPECTED(111) |
 | M12 | BUG-003 back: out_byte shows the shift register (not latched on done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(9) | 9/9: CHK-SB-HOLD(17524) |
 
-**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 47978975379). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
+**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 47991915632). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
 - **M3:** the held `done` level appears as extra output events, which CHK-SB-UNEXPECTED and CHK-SB-SPACING flag.
 - **M11:** the frame after a parity error is resynchronised differently. The 13-byte TS-06 golden sequence (CHK-SB-GOLDEN) and the per-frame predictor both see it.
 - **M12:** `out_byte` changes on every data bit of every frame. The output monitor's CHK-SB-HOLD fires in all 9 tests on its own, and A_OUT_STABLE is the first assertion to fire. `amb_check.sh` case E shows these two are the only checks that fire, and case F shows the mutant passes under the §17-only reading (`+AMB05_DONTCARE`).
