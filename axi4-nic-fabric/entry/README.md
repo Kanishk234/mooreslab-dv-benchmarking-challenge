@@ -64,7 +64,7 @@ SEEDS="2 3 4 5 6" bash scripts/regress.sh
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure). `regress.sh` exits non-zero if any test fails. Runs are reproducible for a given TEST + SEED + RTL.
 
-## Results (Verilator 5.049; GitHub Actions run 47921099101, same scripts as locally)
+## Results (Verilator 5.049; GitHub Actions run 47978536965, same scripts as locally)
 
 Regression = the 13 directed tests in `tests/directed.list` at seed 1 plus `nic_random_test`, `nic_width_test` and `nic_id_test` at seeds 2–5 (25 runs). Logs: `results/evidence/regress_fixed.txt`, `regress_baseline.txt`.
 
@@ -83,6 +83,27 @@ On the shipped RTL, every failure maps to one of the six confirmed bugs. The smo
 | [BUG-004](dut_bugs/BUG-004_decerr_bresp_before_aw_and_wlast.md) | DECERR write response issued before AWREADY and WLAST | `nic_route_test`, `nic_random_test` (all seeds); `nic_err_test` before BUG-003 is fixed | A_B_AFTER_WLAST, CHK-B |
 | [BUG-005](dut_bugs/BUG-005_r_mux_uses_unsteered_rvalid.md) | R mux of a subordinate port takes interleaved beats meant for another port | `nic_ilv_test`, `nic_random_test` (seeds with `m_r_ilv`) | CHK-RDATA, A_RLAST_FRAME |
 | [BUG-006](dut_bugs/BUG-006_wdrop_not_reset.md) | Decode-error W-drop flag not reset; next write's data swallowed after reset | `nic_reset_test` | A_B_LIVE, SEQ-TIMEOUT |
+
+### Functional coverage (bin-level union)
+
+`python3 scripts/fcov_union.py build/fixed` sums every covergroup bin over the 25 fixed-RTL runs (`results/evidence/fcov_union.txt`): **376 / 376 goal bins hit (100 %)**. Illegal and ignore bins are not goals; the 7 cross cells Verilator records as ordinary bins are excluded by `cov/fcov_exclusions.txt`, each with its reason. Per-run `FCOV` lines are in `results/evidence/fcov.txt`.
+
+### Checker efficacy (mutation testing)
+
+`bash scripts/mutate.sh` applies one fault at a time to a copy of `dut_bugs/fixed_rtl` and runs the test list against it (`results/evidence/mutation.txt`): **8 / 8 killed**.
+
+| Mutant | Fault | Killed by | Checks that fired (count) |
+|---|---|---|---|
+| M1 | AWQOS not forwarded to M0 | `nic_smoke_test` | CHK-ATTR (6) |
+| M2 | wrong port field in M0 AWID extension | `nic_smoke_test` | CHK-ROUTE (6), A_B_ID_ELIG (5), SEQ-TIMEOUT (3) |
+| M3 | decode-error reads answer SLVERR instead of DECERR | `nic_route_test` | CHK-RESP (4), illegal coverage bin (1) |
+| M4 | decode-error writes answer OKAY instead of DECERR | `nic_route_test` | CHK-RESP (1), illegal coverage bin (1) |
+| M5 | round robin degraded to fixed priority | `nic_arb_test` | A_ARB_RR_BOUND (163), A_ARB_RR_ORDER (39) |
+| M6 | R skid buffer returns the wrong RID after a stall | `nic_route_test` | CHK-RDATA (20), SEQ-TIMEOUT (24), A_RLAST_FRAME (5) |
+| M7 | up-sizer merge path ignores WSTRB | `nic_err_test` | CHK-M-WSTRB (60) |
+| M8 | up-sizer EXPAND branch inverts AWPROT | `nic_smoke_test` | CHK-ATTR (9) |
+
+Seven of the eight are caught by a transaction-level scoreboard check (CHK-*). M5 is an arbitration-fairness fault, which the plan assigns to the arbiter assertions (arbitration order is not predicted cycle by cycle; see the limitations below).
 
 Build: about 5 minutes and 4.9 GB peak with `BUILD_JOBS=1`. Each test runs in 10–60 s.
 
