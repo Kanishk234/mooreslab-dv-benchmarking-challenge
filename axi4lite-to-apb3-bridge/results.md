@@ -4,6 +4,9 @@
 |---|---|---|---|---|---|
 | 2026-12-04 22:22 CST | (fill after commit) | `dist/axi4lite-to-apb3-bridge-entry-v1.zip` | `175f6436-68c6-4b7a-9f1a-b718ce25019d` | 81.0 | First entry: UVM + SVA + coverage, 10 tests; BUG-001..005. Local: fixed RTL 26/26, shipped 0/26, mutation 15/15 |
 | 2026-12-05 22:53 CST | (see git log) | `dist/axi4lite-to-apb3-bridge-entry-v2.zip` | `d9d20584-c01e-4690-9bae-423c49563881` | 90.6 | v2: scorecard fixes; random PSLVERR read region fixed; DW=64 coverage list corrected. Local: fixed 26/26, DW64 13/13, shipped 0/26 and 0/13, mutation 15/15 |
+| 2026-12-08 00:32 CST | (see git log) | `dist/axi4lite-to-apb3-bridge-entry-v3.zip` | `a61ecf43-23fe-4e07-a153-1ad6732e3688` | 93.9 | v3: v2 findings addressed |
+| 2026-12-08 12:10 CST | (see git log) | `dist/axi4lite-to-apb3-bridge-entry-v4.zip` | `a7ba5c02-83bc-4f77-b2cb-6216a3e4721c` | 96.6 | v4: known bugs 3/3 matched, BUG-005 in review; rank 2 of 4 on the sample |
+| (not yet submitted) | 3d2f540, e1bcc54 | `dist/axi4lite-to-apb3-bridge-entry-v5.zip` | - | - | v5: all v4 findings fixed. Cloud run 48140975687: fixed 34/34, DW64 18/18, shipped 0/34 and 0/18 (local), mutation 21/21, fcov 511/511 and 512/512 |
 
 ## Scorecard feedback
 
