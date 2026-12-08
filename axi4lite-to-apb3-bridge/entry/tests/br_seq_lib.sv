@@ -151,6 +151,9 @@ class br_csr_seq extends br_base_seq;
       wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);       // BREADY held d cycles
       rd(32'h008);
     end
+    // The BREADY hold starts when the request is presented and a register write answers within
+    // a few cycles, so sweep the hold length until VALID has waited exactly 1 cycle as well
+    for (int d = 3; d <= 6; d++) wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);
     decode_boundaries();
   endtask
 endclass
@@ -166,6 +169,24 @@ class br_apb_rw_seq extends br_base_seq;
       bit [31:0] a = ($urandom_range(0, 9) == 0) ? any_apb_addr() : pool_addr();
       if ($urandom_range(0, 1)) wr(a, rnd_data(), '1, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1);
       else                      rd(a, $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+    end
+    // Long APB waits (16-24 wait states; CTRL.TO_EN is 0 out of reset, so nothing times out),
+    // completing OKAY and PSLVERR, with B/R held off 1-3 cycles (COV-APB cp_waits long,
+    // x_dir_waits_err long, COV-TXN x_kind_waits *_x_long, x_resp_bp slverr). Nothing here
+    // touches a register, so it also runs in the DW = 64 regression (tests/dw64.list), where the
+    // register-driven error and timeout tests cannot (AMB-11).
+    begin
+      int unsigned mw = cfg.max_wait, zp = cfg.zero_wait_pct, ep = cfg.err_pct;
+      cfg.max_wait = 24; cfg.zero_wait_pct = 0;
+      for (int e = 0; e < 2; e++) begin
+        cfg.err_pct = e ? 100 : 0;
+        repeat (10) begin
+          wr(pool_addr(), rnd_data(), '1, 0, 0, $urandom_range(1, 3));
+          rd(pool_addr(), 0, $urandom_range(1, 3));
+          wr(pool_addr(), rnd_data(), SW'($urandom_range(1, (1 << SW) - 2)), 0, 0, $urandom_range(0, 3));   // RMW legs
+        end
+      end
+      cfg.max_wait = mw; cfg.zero_wait_pct = zp; cfg.err_pct = ep;
     end
   endtask
 endclass
