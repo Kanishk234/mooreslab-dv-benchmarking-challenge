@@ -1,5 +1,49 @@
 # SVA cover hits: union over build/fixed/logs/*.log (max hits per label)
+C_ACCEPT_AFTER_RESP          max_hits=628
+C_ACCESS                     max_hits=611
+C_ACCESS_DONE                max_hits=608
+C_AR_HS                      max_hits=319
+C_AR_STALL                   max_hits=1658
+C_AR_WAITS_FOR_WRITE         max_hits=167
+C_AW_BEFORE_W                max_hits=131
+C_AW_HS                      max_hits=340
+C_AW_STALL                   max_hits=1565
+C_B_BACKPRESS                max_hits=271
+C_B_DEP                      max_hits=333
+C_B_HS                       max_hits=333
+C_DECERR                     max_hits=520
+C_LONG_SERVICE               max_hits=7
+C_LONG_WAIT                  max_hits=140341
+C_ORDER_RD_THEN_WR           max_hits=176
+C_ORDER_SAME_EDGE            max_hits=52
+C_ORDER_WR_THEN_RD           max_hits=177
+C_PSLVERR                    max_hits=70
+C_RACE                       max_hits=152
+C_RD_WAITS_FOR_WR            max_hits=1053
+C_RESET_IN_APB               max_hits=33
+C_RESET_IN_RESP              max_hits=15
+C_RESP_APB_ERR               max_hits=119
+C_RESP_APB_OK                max_hits=1200
+C_RESP_CSR                   max_hits=189
+C_RESP_DEC                   max_hits=520
+C_RMW                        max_hits=125
+C_RST_HELD                   max_hits=100
+C_R_APB_OK                   max_hits=601
+C_R_BACKPRESS                max_hits=262
+C_R_DEP                      max_hits=316
+C_R_HS                       max_hits=315
+C_SETUP                      max_hits=613
+C_SETUP_RD                   max_hits=237
+C_SETUP_WR                   max_hits=247
+C_TIMEOUT_ABORT              max_hits=32
+C_TO_EN_SHADOW               max_hits=88
+C_UNALIGNED                  max_hits=333
+C_WAIT_STATE                 max_hits=140610
+C_WR_WAITS_FOR_RD            max_hits=663
+C_W_BEFORE_AW                max_hits=131
+C_W_HS                       max_hits=340
+C_W_STALL                    max_hits=1551
 
 # Cover properties declared in sva/*.sv
 C_ACCEPT_AFTER_RESP C_ACCESS C_ACCESS_DONE C_AR_HS C_AR_STALL C_AR_WAITS_FOR_WRITE C_AW_BEFORE_W C_AW_HS C_AW_STALL C_B_BACKPRESS C_B_DEP C_B_HS C_DECERR C_LONG_SERVICE C_LONG_WAIT C_ORDER_RD_THEN_WR C_ORDER_SAME_EDGE C_ORDER_WR_THEN_RD C_PSLVERR C_RACE C_RD_WAITS_FOR_WR 
-C_RESET_IN_APB C_RESET_IN_RESP C_RMW C_RST_HELD C_R_BACKPRESS C_R_DEP C_R_HS C_SETUP C_TIMEOUT_ABORT C_TO_EN_SHADOW C_UNALIGNED C_WAIT_STATE C_WR_WAITS_FOR_RD C_W_BEFORE_AW C_W_HS C_W_STALL
+C_RESET_IN_APB C_RESET_IN_RESP C_RESP_APB_ERR C_RESP_APB_OK C_RESP_CSR C_RESP_DEC C_RMW C_RST_HELD C_R_APB_OK C_R_BACKPRESS C_R_DEP C_R_HS C_SETUP C_SETUP_RD C_SETUP_WR C_TIMEOUT_ABORT C_TO_EN_SHADOW C_UNALIGNED C_WAIT_STATE C_WR_WAITS_FOR_RD C_W_BEFORE_AW C_W_HS C_W_STALL

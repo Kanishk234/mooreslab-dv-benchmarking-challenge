@@ -151,9 +151,10 @@ class br_csr_seq extends br_base_seq;
       wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);       // BREADY held d cycles
       rd(32'h008);
     end
-    // The BREADY hold starts when the request is presented and a register write answers within
-    // a few cycles, so sweep the hold length until VALID has waited exactly 1 cycle as well
-    for (int d = 3; d <= 6; d++) wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);
+    // Register writes under B back-pressure. The collector's policy rdl = n raises BREADY n
+    // cycles after BVALID is first seen, so rdl = 0 makes BVALID wait exactly 1 cycle
+    // (x_kind_bp csr_wr x one) and rdl = 1..3 longer (x more).
+    for (int d = 0; d <= 3; d++) wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);
     decode_boundaries();
   endtask
 endclass

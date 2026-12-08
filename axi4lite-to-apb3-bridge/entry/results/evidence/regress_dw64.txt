@@ -13,7 +13,7 @@ PASS  br_ordering_test seed=2
 PASS  br_ordering_test seed=3
 PASS  br_ordering_test seed=4
 PASS  br_ordering_test seed=5
-REGRESSION [dw64] RTL=./dut_bugs/fixed_rtl : 14 passed, 0 failed
+REGRESSION [dw64] RTL=dut_bugs/fixed_rtl : 14 passed, 0 failed
 
 # Final TEST line of every UVM log (build/dw64/logs/*.log)
 br_apb_rw_test_s1: br_apb_rw_test: TEST PASSED (uvm errors=0)

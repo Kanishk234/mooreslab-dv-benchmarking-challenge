@@ -1,0 +1,25 @@
+# Scoreboard comparisons per check, summed over every fixed-RTL run (SB-CHECKS lines)
+## configuration build/fixed
+CHK-ACCEPT-BUSY        10081
+CHK-APB-ADDR           7298
+CHK-APB-DIR            7298
+CHK-APB-TIMING         7298
+CHK-APB-WDATA          3217
+CHK-RDATA              4718
+CHK-RESP               9786
+CHK-RESP-EARLY         9786
+CHK-RESP-TIMING        9786
+CHK-RESP-UNEXPECTED    9786
+CHK-TO                 7298
+## configuration build/dw64
+CHK-ACCEPT-BUSY        6038
+CHK-APB-ADDR           6757
+CHK-APB-DIR            6757
+CHK-APB-TIMING         6757
+CHK-APB-WDATA          2806
+CHK-RDATA              2780
+CHK-RESP               5941
+CHK-RESP-EARLY         5941
+CHK-RESP-TIMING        5941
+CHK-RESP-UNEXPECTED    5941
+CHK-TO                 6757

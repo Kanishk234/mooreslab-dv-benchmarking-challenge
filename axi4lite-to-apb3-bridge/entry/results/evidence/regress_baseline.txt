@@ -3,24 +3,24 @@ FAIL  br_smoke_test seed=1 rc=1 sva_errors=6  log=./build/baseline/logs/br_smoke
 FAIL  br_csr_test seed=1 rc=1 sva_errors=6  log=./build/baseline/logs/br_csr_test_s1.log
 FAIL  br_apb_rw_test seed=1 rc=1 sva_errors=6  log=./build/baseline/logs/br_apb_rw_test_s1.log
 FAIL  br_strobe_test seed=1 rc=1 sva_errors=6  log=./build/baseline/logs/br_strobe_test_s1.log
-FAIL  br_error_test seed=1 rc=1 sva_errors=16  log=./build/baseline/logs/br_error_test_s1.log
+FAIL  br_error_test seed=1 rc=1 sva_errors=19  log=./build/baseline/logs/br_error_test_s1.log
 FAIL  br_timeout_test seed=1 rc=1 sva_errors=6  log=./build/baseline/logs/br_timeout_test_s1.log
-FAIL  br_ordering_test seed=1 rc=1 sva_errors=363  log=./build/baseline/logs/br_ordering_test_s1.log
-FAIL  br_reset_test seed=1 rc=1 sva_errors=185  log=./build/baseline/logs/br_reset_test_s1.log
-FAIL  br_unaligned_test seed=1 rc=1 sva_errors=42  log=./build/baseline/logs/br_unaligned_test_s1.log
-FAIL  br_random_test seed=1 rc=1 sva_errors=697  log=./build/baseline/logs/br_random_test_s1.log
-FAIL  br_random_test seed=2 rc=1 sva_errors=764  log=./build/baseline/logs/br_random_test_s2.log
-FAIL  br_random_test seed=3 rc=1 sva_errors=491  log=./build/baseline/logs/br_random_test_s3.log
-FAIL  br_random_test seed=4 rc=1 sva_errors=447  log=./build/baseline/logs/br_random_test_s4.log
-FAIL  br_random_test seed=5 rc=1 sva_errors=528  log=./build/baseline/logs/br_random_test_s5.log
-FAIL  br_reset_test seed=2 rc=1 sva_errors=202  log=./build/baseline/logs/br_reset_test_s2.log
-FAIL  br_reset_test seed=3 rc=1 sva_errors=202  log=./build/baseline/logs/br_reset_test_s3.log
-FAIL  br_reset_test seed=4 rc=1 sva_errors=207  log=./build/baseline/logs/br_reset_test_s4.log
-FAIL  br_reset_test seed=5 rc=1 sva_errors=200  log=./build/baseline/logs/br_reset_test_s5.log
-FAIL  br_ordering_test seed=2 rc=1 sva_errors=350  log=./build/baseline/logs/br_ordering_test_s2.log
+FAIL  br_ordering_test seed=1 rc=1 sva_errors=364  log=./build/baseline/logs/br_ordering_test_s1.log
+FAIL  br_reset_test seed=1 rc=1 sva_errors=211  log=./build/baseline/logs/br_reset_test_s1.log
+FAIL  br_unaligned_test seed=1 rc=1 sva_errors=54  log=./build/baseline/logs/br_unaligned_test_s1.log
+FAIL  br_random_test seed=1 rc=1 sva_errors=790  log=./build/baseline/logs/br_random_test_s1.log
+FAIL  br_random_test seed=2 rc=1 sva_errors=842  log=./build/baseline/logs/br_random_test_s2.log
+FAIL  br_random_test seed=3 rc=1 sva_errors=561  log=./build/baseline/logs/br_random_test_s3.log
+FAIL  br_random_test seed=4 rc=1 sva_errors=527  log=./build/baseline/logs/br_random_test_s4.log
+FAIL  br_random_test seed=5 rc=1 sva_errors=584  log=./build/baseline/logs/br_random_test_s5.log
+FAIL  br_reset_test seed=2 rc=1 sva_errors=198  log=./build/baseline/logs/br_reset_test_s2.log
+FAIL  br_reset_test seed=3 rc=1 sva_errors=209  log=./build/baseline/logs/br_reset_test_s3.log
+FAIL  br_reset_test seed=4 rc=1 sva_errors=211  log=./build/baseline/logs/br_reset_test_s4.log
+FAIL  br_reset_test seed=5 rc=1 sva_errors=214  log=./build/baseline/logs/br_reset_test_s5.log
+FAIL  br_ordering_test seed=2 rc=1 sva_errors=352  log=./build/baseline/logs/br_ordering_test_s2.log
 FAIL  br_ordering_test seed=3 rc=1 sva_errors=346  log=./build/baseline/logs/br_ordering_test_s3.log
 FAIL  br_ordering_test seed=4 rc=1 sva_errors=357  log=./build/baseline/logs/br_ordering_test_s4.log
-FAIL  br_ordering_test seed=5 rc=1 sva_errors=369  log=./build/baseline/logs/br_ordering_test_s5.log
+FAIL  br_ordering_test seed=5 rc=1 sva_errors=372  log=./build/baseline/logs/br_ordering_test_s5.log
 FAIL  br_apb_rw_test seed=2 rc=1 sva_errors=6  log=./build/baseline/logs/br_apb_rw_test_s2.log
 FAIL  br_apb_rw_test seed=3 rc=1 sva_errors=6  log=./build/baseline/logs/br_apb_rw_test_s3.log
 FAIL  br_apb_rw_test seed=4 rc=1 sva_errors=6  log=./build/baseline/logs/br_apb_rw_test_s4.log
@@ -29,11 +29,11 @@ FAIL  br_csr_test seed=2 rc=1 sva_errors=6  log=./build/baseline/logs/br_csr_tes
 FAIL  br_csr_test seed=3 rc=1 sva_errors=6  log=./build/baseline/logs/br_csr_test_s3.log
 FAIL  br_csr_test seed=4 rc=1 sva_errors=6  log=./build/baseline/logs/br_csr_test_s4.log
 FAIL  br_csr_test seed=5 rc=1 sva_errors=6  log=./build/baseline/logs/br_csr_test_s5.log
-FAIL  br_error_test seed=2 rc=1 sva_errors=12  log=./build/baseline/logs/br_error_test_s2.log
-FAIL  br_error_test seed=3 rc=1 sva_errors=16  log=./build/baseline/logs/br_error_test_s3.log
-FAIL  br_error_test seed=4 rc=1 sva_errors=13  log=./build/baseline/logs/br_error_test_s4.log
-FAIL  br_error_test seed=5 rc=1 sva_errors=16  log=./build/baseline/logs/br_error_test_s5.log
-REGRESSION [baseline] RTL=./../sample/rtl : 0 passed, 34 failed
+FAIL  br_error_test seed=2 rc=1 sva_errors=15  log=./build/baseline/logs/br_error_test_s2.log
+FAIL  br_error_test seed=3 rc=1 sva_errors=19  log=./build/baseline/logs/br_error_test_s3.log
+FAIL  br_error_test seed=4 rc=1 sva_errors=16  log=./build/baseline/logs/br_error_test_s4.log
+FAIL  br_error_test seed=5 rc=1 sva_errors=19  log=./build/baseline/logs/br_error_test_s5.log
+REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 34 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
 br_apb_rw_test_s1: br_apb_rw_test: TEST FAILED (uvm errors=5)
@@ -46,30 +46,30 @@ br_csr_test_s2: br_csr_test: TEST FAILED (uvm errors=5)
 br_csr_test_s3: br_csr_test: TEST FAILED (uvm errors=5)
 br_csr_test_s4: br_csr_test: TEST FAILED (uvm errors=5)
 br_csr_test_s5: br_csr_test: TEST FAILED (uvm errors=5)
-br_error_test_s1: br_error_test: TEST FAILED (uvm errors=18)
-br_error_test_s2: br_error_test: TEST FAILED (uvm errors=14)
-br_error_test_s3: br_error_test: TEST FAILED (uvm errors=18)
-br_error_test_s4: br_error_test: TEST FAILED (uvm errors=15)
-br_error_test_s5: br_error_test: TEST FAILED (uvm errors=18)
-br_ordering_test_s1: br_ordering_test: TEST FAILED (uvm errors=407)
-br_ordering_test_s2: br_ordering_test: TEST FAILED (uvm errors=393)
+br_error_test_s1: br_error_test: TEST FAILED (uvm errors=21)
+br_error_test_s2: br_error_test: TEST FAILED (uvm errors=17)
+br_error_test_s3: br_error_test: TEST FAILED (uvm errors=21)
+br_error_test_s4: br_error_test: TEST FAILED (uvm errors=18)
+br_error_test_s5: br_error_test: TEST FAILED (uvm errors=21)
+br_ordering_test_s1: br_ordering_test: TEST FAILED (uvm errors=408)
+br_ordering_test_s2: br_ordering_test: TEST FAILED (uvm errors=395)
 br_ordering_test_s3: br_ordering_test: TEST FAILED (uvm errors=390)
 br_ordering_test_s4: br_ordering_test: TEST FAILED (uvm errors=398)
-br_ordering_test_s5: br_ordering_test: TEST FAILED (uvm errors=416)
-br_random_test_s1: br_random_test: TEST FAILED (uvm errors=823)
-br_random_test_s2: br_random_test: TEST FAILED (uvm errors=890)
-br_random_test_s3: br_random_test: TEST FAILED (uvm errors=580)
-br_random_test_s4: br_random_test: TEST FAILED (uvm errors=546)
-br_random_test_s5: br_random_test: TEST FAILED (uvm errors=615)
-br_reset_test_s1: br_reset_test: TEST FAILED (uvm errors=184)
-br_reset_test_s2: br_reset_test: TEST FAILED (uvm errors=201)
-br_reset_test_s3: br_reset_test: TEST FAILED (uvm errors=201)
-br_reset_test_s4: br_reset_test: TEST FAILED (uvm errors=206)
-br_reset_test_s5: br_reset_test: TEST FAILED (uvm errors=199)
+br_ordering_test_s5: br_ordering_test: TEST FAILED (uvm errors=419)
+br_random_test_s1: br_random_test: TEST FAILED (uvm errors=916)
+br_random_test_s2: br_random_test: TEST FAILED (uvm errors=968)
+br_random_test_s3: br_random_test: TEST FAILED (uvm errors=650)
+br_random_test_s4: br_random_test: TEST FAILED (uvm errors=626)
+br_random_test_s5: br_random_test: TEST FAILED (uvm errors=671)
+br_reset_test_s1: br_reset_test: TEST FAILED (uvm errors=210)
+br_reset_test_s2: br_reset_test: TEST FAILED (uvm errors=197)
+br_reset_test_s3: br_reset_test: TEST FAILED (uvm errors=208)
+br_reset_test_s4: br_reset_test: TEST FAILED (uvm errors=210)
+br_reset_test_s5: br_reset_test: TEST FAILED (uvm errors=213)
 br_smoke_test_s1: br_smoke_test: TEST FAILED (uvm errors=5)
 br_strobe_test_s1: br_strobe_test: TEST FAILED (uvm errors=5)
 br_timeout_test_s1: br_timeout_test: TEST FAILED (uvm errors=5)
-br_unaligned_test_s1: br_unaligned_test: TEST FAILED (uvm errors=62)
+br_unaligned_test_s1: br_unaligned_test: TEST FAILED (uvm errors=74)
 
 # First two failing checks per log on the shipped RTL
 ## br_apb_rw_test_s1
