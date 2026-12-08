@@ -4,7 +4,7 @@ FCOV attr      samples=432 pct=97.0
 FCOV burst     samples=432 pct=34.6
 FCOV err       samples=432 pct=31.7
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=432 pct=67.4
+FCOV resp      samples=432 pct=64.4
 FCOV route     samples=432 pct=37.1
 FCOV strb      samples=108 pct=19.1
 FCOV time      samples=432 pct=50.0
@@ -14,7 +14,7 @@ FCOV attr      samples=336 pct=100.0
 FCOV burst     samples=336 pct=96.2
 FCOV err       samples=336 pct=41.3
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=336 pct=72.1
+FCOV resp      samples=336 pct=68.9
 FCOV route     samples=336 pct=60.0
 FCOV strb      samples=624 pct=78.7
 FCOV time      samples=336 pct=93.5
@@ -24,27 +24,27 @@ FCOV attr      samples=760 pct=100.0
 FCOV burst     samples=760 pct=90.4
 FCOV err       samples=760 pct=42.9
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=760 pct=62.8
+FCOV resp      samples=760 pct=60.0
 FCOV route     samples=760 pct=60.0
 FCOV strb      samples=5218 pct=74.5
 FCOV time      samples=760 pct=89.1
 FCOV width     samples=340 pct=100.0
 ## nic_err_test_s1
-FCOV attr      samples=300 pct=100.0
-FCOV burst     samples=300 pct=100.0
-FCOV err       samples=300 pct=88.9
+FCOV attr      samples=324 pct=100.0
+FCOV burst     samples=324 pct=96.2
+FCOV err       samples=324 pct=88.9
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=300 pct=81.4
-FCOV route     samples=300 pct=77.1
-FCOV strb      samples=1465 pct=89.4
-FCOV time      samples=300 pct=89.1
-FCOV width     samples=150 pct=76.4
+FCOV resp      samples=324 pct=91.1
+FCOV route     samples=324 pct=77.1
+FCOV strb      samples=902 pct=76.6
+FCOV time      samples=324 pct=91.3
+FCOV width     samples=162 pct=77.8
 ## nic_excl_test_s1
 FCOV attr      samples=228 pct=100.0
 FCOV burst     samples=228 pct=48.1
 FCOV err       samples=228 pct=58.7
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=228 pct=76.7
+FCOV resp      samples=228 pct=77.8
 FCOV route     samples=228 pct=77.1
 FCOV strb      samples=268 pct=23.4
 FCOV time      samples=228 pct=78.3
@@ -54,7 +54,7 @@ FCOV attr      samples=456 pct=97.0
 FCOV burst     samples=456 pct=51.9
 FCOV err       samples=456 pct=38.1
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=456 pct=79.1
+FCOV resp      samples=456 pct=75.6
 FCOV route     samples=456 pct=60.0
 FCOV strb      samples=934 pct=23.4
 FCOV time      samples=456 pct=89.1
@@ -64,7 +64,7 @@ FCOV attr      samples=456 pct=97.0
 FCOV burst     samples=456 pct=51.9
 FCOV err       samples=456 pct=38.1
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=456 pct=79.1
+FCOV resp      samples=456 pct=75.6
 FCOV route     samples=456 pct=60.0
 FCOV strb      samples=820 pct=23.4
 FCOV time      samples=456 pct=84.8
@@ -74,7 +74,7 @@ FCOV attr      samples=456 pct=97.0
 FCOV burst     samples=456 pct=51.9
 FCOV err       samples=456 pct=38.1
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=456 pct=79.1
+FCOV resp      samples=456 pct=75.6
 FCOV route     samples=456 pct=60.0
 FCOV strb      samples=849 pct=23.4
 FCOV time      samples=456 pct=89.1
@@ -84,7 +84,7 @@ FCOV attr      samples=456 pct=97.0
 FCOV burst     samples=456 pct=51.9
 FCOV err       samples=456 pct=38.1
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=456 pct=79.1
+FCOV resp      samples=456 pct=75.6
 FCOV route     samples=456 pct=60.0
 FCOV strb      samples=834 pct=23.4
 FCOV time      samples=456 pct=87.0
@@ -94,7 +94,7 @@ FCOV attr      samples=456 pct=97.0
 FCOV burst     samples=456 pct=51.9
 FCOV err       samples=456 pct=38.1
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=456 pct=79.1
+FCOV resp      samples=456 pct=75.6
 FCOV route     samples=456 pct=60.0
 FCOV strb      samples=878 pct=23.4
 FCOV time      samples=456 pct=89.1
@@ -104,7 +104,7 @@ FCOV attr      samples=648 pct=97.0
 FCOV burst     samples=648 pct=44.2
 FCOV err       samples=648 pct=31.7
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=648 pct=62.8
+FCOV resp      samples=648 pct=60.0
 FCOV route     samples=648 pct=60.0
 FCOV strb      samples=144 pct=23.4
 FCOV time      samples=648 pct=82.6
@@ -114,7 +114,7 @@ FCOV attr      samples=104 pct=97.0
 FCOV burst     samples=104 pct=92.3
 FCOV err       samples=104 pct=66.7
 FCOV reset     samples=3 pct=47.4
-FCOV resp      samples=104 pct=67.4
+FCOV resp      samples=104 pct=73.3
 FCOV route     samples=104 pct=68.6
 FCOV strb      samples=674 pct=70.2
 FCOV time      samples=104 pct=87.0
@@ -124,7 +124,7 @@ FCOV attr      samples=162 pct=100.0
 FCOV burst     samples=162 pct=98.1
 FCOV err       samples=162 pct=77.8
 FCOV reset     samples=2 pct=36.8
-FCOV resp      samples=162 pct=81.4
+FCOV resp      samples=162 pct=80.0
 FCOV route     samples=162 pct=71.4
 FCOV strb      samples=1268 pct=85.1
 FCOV time      samples=162 pct=93.5
@@ -134,7 +134,7 @@ FCOV attr      samples=139 pct=100.0
 FCOV burst     samples=139 pct=96.2
 FCOV err       samples=139 pct=69.8
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=139 pct=74.4
+FCOV resp      samples=139 pct=73.3
 FCOV route     samples=139 pct=71.4
 FCOV strb      samples=828 pct=78.7
 FCOV time      samples=139 pct=100.0
@@ -144,7 +144,7 @@ FCOV attr      samples=122 pct=100.0
 FCOV burst     samples=122 pct=100.0
 FCOV err       samples=122 pct=66.7
 FCOV reset     samples=3 pct=52.6
-FCOV resp      samples=122 pct=79.1
+FCOV resp      samples=122 pct=77.8
 FCOV route     samples=122 pct=71.4
 FCOV strb      samples=493 pct=83.0
 FCOV time      samples=122 pct=89.1
@@ -154,7 +154,7 @@ FCOV attr      samples=128 pct=100.0
 FCOV burst     samples=128 pct=100.0
 FCOV err       samples=128 pct=69.8
 FCOV reset     samples=3 pct=57.9
-FCOV resp      samples=128 pct=76.7
+FCOV resp      samples=128 pct=77.8
 FCOV route     samples=128 pct=71.4
 FCOV strb      samples=765 pct=63.8
 FCOV time      samples=128 pct=84.8
@@ -164,7 +164,7 @@ FCOV attr      samples=150 pct=100.0
 FCOV burst     samples=150 pct=96.2
 FCOV err       samples=150 pct=54.0
 FCOV reset     samples=13 pct=100.0
-FCOV resp      samples=150 pct=81.4
+FCOV resp      samples=150 pct=82.2
 FCOV route     samples=150 pct=74.3
 FCOV strb      samples=497 pct=87.2
 FCOV time      samples=150 pct=82.6
@@ -174,7 +174,7 @@ FCOV attr      samples=114 pct=97.0
 FCOV burst     samples=114 pct=50.0
 FCOV err       samples=114 pct=55.6
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=114 pct=72.1
+FCOV resp      samples=114 pct=73.3
 FCOV route     samples=114 pct=100.0
 FCOV strb      samples=102 pct=23.4
 FCOV time      samples=114 pct=76.1
@@ -184,7 +184,7 @@ FCOV attr      samples=36 pct=90.9
 FCOV burst     samples=36 pct=30.8
 FCOV err       samples=36 pct=25.4
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=36 pct=48.8
+FCOV resp      samples=36 pct=46.7
 FCOV route     samples=36 pct=60.0
 FCOV strb      samples=36 pct=23.4
 FCOV time      samples=36 pct=65.2
@@ -194,7 +194,7 @@ FCOV attr      samples=336 pct=100.0
 FCOV burst     samples=336 pct=96.2
 FCOV err       samples=336 pct=41.3
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=336 pct=62.8
+FCOV resp      samples=336 pct=60.0
 FCOV route     samples=336 pct=60.0
 FCOV strb      samples=624 pct=78.7
 FCOV time      samples=336 pct=87.0
@@ -204,7 +204,7 @@ FCOV attr      samples=702 pct=93.9
 FCOV burst     samples=702 pct=63.5
 FCOV err       samples=702 pct=38.1
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=702 pct=51.2
+FCOV resp      samples=702 pct=48.9
 FCOV route     samples=702 pct=54.3
 FCOV strb      samples=2422 pct=97.9
 FCOV time      samples=702 pct=73.9
@@ -214,7 +214,7 @@ FCOV attr      samples=702 pct=93.9
 FCOV burst     samples=702 pct=63.5
 FCOV err       samples=702 pct=38.1
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=702 pct=51.2
+FCOV resp      samples=702 pct=48.9
 FCOV route     samples=702 pct=54.3
 FCOV strb      samples=2437 pct=97.9
 FCOV time      samples=702 pct=73.9
@@ -224,7 +224,7 @@ FCOV attr      samples=702 pct=93.9
 FCOV burst     samples=702 pct=63.5
 FCOV err       samples=702 pct=39.7
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=702 pct=51.2
+FCOV resp      samples=702 pct=48.9
 FCOV route     samples=702 pct=54.3
 FCOV strb      samples=2465 pct=97.9
 FCOV time      samples=702 pct=73.9
@@ -234,7 +234,7 @@ FCOV attr      samples=702 pct=93.9
 FCOV burst     samples=702 pct=63.5
 FCOV err       samples=702 pct=39.7
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=702 pct=51.2
+FCOV resp      samples=702 pct=48.9
 FCOV route     samples=702 pct=54.3
 FCOV strb      samples=2496 pct=97.9
 FCOV time      samples=702 pct=73.9
@@ -244,7 +244,7 @@ FCOV attr      samples=702 pct=93.9
 FCOV burst     samples=702 pct=63.5
 FCOV err       samples=702 pct=39.7
 FCOV reset     samples=1 pct=26.3
-FCOV resp      samples=702 pct=51.2
+FCOV resp      samples=702 pct=48.9
 FCOV route     samples=702 pct=54.3
 FCOV strb      samples=2460 pct=97.9
 FCOV time      samples=702 pct=73.9

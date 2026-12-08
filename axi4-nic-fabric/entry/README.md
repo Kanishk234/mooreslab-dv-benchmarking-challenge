@@ -64,7 +64,7 @@ SEEDS="2 3 4 5 6" bash scripts/regress.sh
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure). `regress.sh` exits non-zero if any test fails. Runs are reproducible for a given TEST + SEED + RTL.
 
-## Results (Verilator 5.049; GitHub Actions run 47978536965, same scripts as locally)
+## Results (Verilator 5.049; GitHub Actions run 47997459804, same scripts as locally)
 
 Regression = the 13 directed tests in `tests/directed.list` at seed 1 plus `nic_random_test`, `nic_width_test` and `nic_id_test` at seeds 2–5 (25 runs). Logs: `results/evidence/regress_fixed.txt`, `regress_baseline.txt`.
 
@@ -89,11 +89,11 @@ On the shipped RTL, every failure maps to one of the nine confirmed bugs. The sm
 
 ### Functional coverage (bin-level union)
 
-`python3 scripts/fcov_union.py build/fixed` sums every covergroup bin over the 25 fixed-RTL runs (`results/evidence/fcov_union.txt`): **376 / 376 goal bins hit (100 %)**. Illegal and ignore bins are not goals; the 7 cross cells Verilator records as ordinary bins are excluded by `cov/fcov_exclusions.txt`, each with its reason. Per-run `FCOV` lines are in `results/evidence/fcov.txt`.
+`python3 scripts/fcov_union.py build/fixed` sums every covergroup bin over the 25 fixed-RTL runs (`results/evidence/fcov_union.txt`): **378 / 378 goal bins hit (100 %)**. Illegal and ignore bins are not goals; the 7 cross cells Verilator records as ordinary bins are excluded by `cov/fcov_exclusions.txt`, each with its reason. Per-run `FCOV` lines are in `results/evidence/fcov.txt`.
 
 ### Checker efficacy (mutation testing)
 
-`bash scripts/mutate.sh` applies one fault at a time to a copy of `dut_bugs/fixed_rtl` and runs the test list against it (`results/evidence/mutation.txt`): **8 / 8 killed**.
+`bash scripts/mutate.sh` applies one fault at a time to a copy of `dut_bugs/fixed_rtl` and runs the test list against it (`results/evidence/mutation.txt`): **13 / 13 killed**. M9–M13 each restore one reported bug (BUG-001, 007, 002, 008, 009) on top of the otherwise fixed RTL, so each of those bugs is shown to be caught on its own.
 
 | Mutant | Fault | Killed by | Checks that fired (count) |
 |---|---|---|---|
@@ -103,10 +103,15 @@ On the shipped RTL, every failure maps to one of the nine confirmed bugs. The sm
 | M4 | decode-error writes answer OKAY instead of DECERR | `nic_route_test` | CHK-RESP (1), illegal coverage bin (1) |
 | M5 | round robin degraded to fixed priority | `nic_arb_test` | A_ARB_RR_BOUND (163), A_ARB_RR_ORDER (39) |
 | M6 | R skid buffer returns the wrong RID after a stall | `nic_route_test` | CHK-RDATA (20), SEQ-TIMEOUT (24), A_RLAST_FRAME (5) |
-| M7 | up-sizer merge path ignores WSTRB | `nic_err_test` | CHK-M-WSTRB (60) |
+| M7 | up-sizer merge path ignores WSTRB | `nic_err_test` | CHK-M-WSTRB (19) |
 | M8 | up-sizer EXPAND branch inverts AWPROT | `nic_smoke_test` | CHK-ATTR (9) |
+| M9 | BUG-001 restored: FIXED write beats step the lane address | `nic_err_test` | CHK-M-WSTRB (32), CHK-WDATA-AMB (17) |
+| M10 | BUG-007 restored: WRAP write beats do not wrap at the window boundary | `nic_burst_test` | CHK-M-WSTRB (97), CHK-RDATA (73), CHK-WDATA (33) |
+| M11 | BUG-002 restored: FIXED read beats step the lane address | `nic_burst_test` | CHK-RDATA (201) |
+| M12 | BUG-008 restored: WRAP read beats do not wrap at the window boundary | `nic_burst_test` | CHK-RDATA (160) |
+| M13 | BUG-009 restored: unmapped request not held behind an older same-ID transaction | `nic_err_test` | CHK-DECERR-ORDER (3), CHK-RESP (1), illegal coverage bin (1) |
 
-Seven of the eight are caught by a transaction-level scoreboard check (CHK-*). M5 is an arbitration-fairness fault, which the plan assigns to the arbiter assertions (arbitration order is not predicted cycle by cycle; see the limitations below).
+Twelve of the thirteen are caught by a transaction-level scoreboard check (CHK-*). M5 is an arbitration-fairness fault, which the plan assigns to the arbiter assertions (arbitration order is not predicted cycle by cycle; see the limitations below).
 
 Build: about 5 minutes and 4.9 GB peak with `BUILD_JOBS=1`. Each test runs in 10–60 s.
 
