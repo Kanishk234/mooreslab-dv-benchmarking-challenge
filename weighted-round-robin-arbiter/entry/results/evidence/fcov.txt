@@ -2,31 +2,31 @@
 ## fixed/logs/ts10_x4state.log
 ## fixed/logs/ts10_x4state_negative.log
 ## fixed/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1471 pct=50.0
-FCOV cg_grant samples=1422 pct=86.4
-FCOV cg_hold samples=203 pct=75.0
+FCOV cg_cycle samples=1610 pct=50.0
+FCOV cg_grant samples=1561 pct=86.4
+FCOV cg_hold samples=209 pct=100.0
 FCOV cg_prio samples=32 pct=72.2
 FCOV cg_refill samples=43 pct=50.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=690 pct=47.1
+FCOV cg_wait samples=696 pct=47.1
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=90.7
 ## fixed/logs/wrr_backpressure_test_s2.log
-FCOV cg_cycle samples=1442 pct=50.0
-FCOV cg_grant samples=1393 pct=86.4
-FCOV cg_hold samples=201 pct=75.0
+FCOV cg_cycle samples=1569 pct=50.0
+FCOV cg_grant samples=1520 pct=86.4
+FCOV cg_hold samples=207 pct=100.0
 FCOV cg_prio samples=32 pct=72.2
-FCOV cg_refill samples=43 pct=75.0
+FCOV cg_refill samples=43 pct=50.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=668 pct=47.1
+FCOV cg_wait samples=674 pct=47.1
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=93.0
 ## fixed/logs/wrr_backpressure_test_s3.log
-FCOV cg_cycle samples=1444 pct=50.0
-FCOV cg_grant samples=1396 pct=86.4
-FCOV cg_hold samples=201 pct=75.0
+FCOV cg_cycle samples=1575 pct=50.0
+FCOV cg_grant samples=1527 pct=86.4
+FCOV cg_hold samples=207 pct=100.0
 FCOV cg_prio samples=32 pct=72.2
 FCOV cg_refill samples=42 pct=50.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=707 pct=47.1
+FCOV cg_wait samples=713 pct=47.1
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=93.0
 ## fixed/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=284 pct=84.0
@@ -191,22 +191,22 @@ FCOV cg_reset samples=16 pct=38.1
 FCOV cg_wait samples=3157 pct=58.8
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=32.6
 ## fixed/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=1783 pct=60.0
-FCOV cg_grant samples=1696 pct=80.3
+FCOV cg_cycle samples=4806 pct=66.0
+FCOV cg_grant samples=4507 pct=81.8
 FCOV cg_hold samples=366 pct=50.0
-FCOV cg_prio samples=64 pct=66.7
-FCOV cg_refill samples=79 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=1150 pct=70.6
+FCOV cg_prio samples=224 pct=66.7
+FCOV cg_refill samples=281 pct=100.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=3961 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n16/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1430 pct=50.0
-FCOV cg_grant samples=1386 pct=82.0
-FCOV cg_hold samples=205 pct=75.0
+FCOV cg_cycle samples=1563 pct=50.0
+FCOV cg_grant samples=1519 pct=82.0
+FCOV cg_hold samples=211 pct=100.0
 FCOV cg_prio samples=16 pct=60.5
-FCOV cg_refill samples=38 pct=75.0
+FCOV cg_refill samples=38 pct=50.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=693 pct=64.7
+FCOV cg_wait samples=699 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=88.9
 ## fixed_n16/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=204 pct=84.0
@@ -281,40 +281,40 @@ FCOV cg_reset samples=16 pct=38.1
 FCOV cg_wait samples=3157 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=51.9
 ## fixed_n16/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=892 pct=60.0
-FCOV cg_grant samples=837 pct=74.0
+FCOV cg_cycle samples=2427 pct=66.0
+FCOV cg_grant samples=2240 pct=76.0
 FCOV cg_hold samples=180 pct=50.0
-FCOV cg_prio samples=32 pct=52.6
-FCOV cg_refill samples=47 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=575 pct=70.6
+FCOV cg_prio samples=112 pct=52.6
+FCOV cg_refill samples=169 pct=75.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=1978 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n4/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1396 pct=72.0
-FCOV cg_grant samples=1207 pct=76.3
-FCOV cg_hold samples=163 pct=75.0
+FCOV cg_cycle samples=1536 pct=72.0
+FCOV cg_grant samples=1346 pct=76.3
+FCOV cg_hold samples=169 pct=100.0
 FCOV cg_prio samples=4 pct=42.3
-FCOV cg_refill samples=183 pct=75.0
+FCOV cg_refill samples=184 pct=100.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=622 pct=64.7
+FCOV cg_wait samples=628 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=80.0
 ## fixed_n4/logs/wrr_backpressure_test_s2.log
-FCOV cg_cycle samples=1418 pct=72.0
-FCOV cg_grant samples=1213 pct=76.3
-FCOV cg_hold samples=170 pct=75.0
+FCOV cg_cycle samples=1529 pct=72.0
+FCOV cg_grant samples=1323 pct=76.3
+FCOV cg_hold samples=176 pct=100.0
 FCOV cg_prio samples=4 pct=34.6
-FCOV cg_refill samples=199 pct=75.0
+FCOV cg_refill samples=200 pct=100.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=619 pct=64.7
+FCOV cg_wait samples=625 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=86.7
 ## fixed_n4/logs/wrr_backpressure_test_s3.log
-FCOV cg_cycle samples=1412 pct=74.0
-FCOV cg_grant samples=1222 pct=76.3
-FCOV cg_hold samples=176 pct=75.0
+FCOV cg_cycle samples=1525 pct=74.0
+FCOV cg_grant samples=1334 pct=76.3
+FCOV cg_hold samples=182 pct=100.0
 FCOV cg_prio samples=4 pct=34.6
-FCOV cg_refill samples=184 pct=75.0
+FCOV cg_refill samples=185 pct=100.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=636 pct=64.7
+FCOV cg_wait samples=642 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=73.3
 ## fixed_n4/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=144 pct=84.0
@@ -479,22 +479,22 @@ FCOV cg_reset samples=16 pct=38.1
 FCOV cg_wait samples=3157 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=93.3
 ## fixed_n4/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=243 pct=58.0
-FCOV cg_grant samples=212 pct=68.4
+FCOV cg_cycle samples=662 pct=62.0
+FCOV cg_grant samples=561 pct=68.4
 FCOV cg_hold samples=44 pct=50.0
-FCOV cg_prio samples=8 pct=30.8
-FCOV cg_refill samples=23 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=142 pct=76.5
+FCOV cg_prio samples=28 pct=30.8
+FCOV cg_refill samples=83 pct=75.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=491 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n64/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1478 pct=50.0
-FCOV cg_grant samples=1402 pct=89.8
-FCOV cg_hold samples=191 pct=75.0
+FCOV cg_cycle samples=1612 pct=50.0
+FCOV cg_grant samples=1536 pct=89.8
+FCOV cg_hold samples=197 pct=100.0
 FCOV cg_prio samples=64 pct=82.6
 FCOV cg_refill samples=70 pct=50.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=717 pct=47.1
+FCOV cg_wait samples=723 pct=47.1
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=96.0
 ## fixed_n64/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=444 pct=84.0
@@ -569,22 +569,22 @@ FCOV cg_reset samples=16 pct=38.1
 FCOV cg_wait samples=3157 pct=47.1
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=18.7
 ## fixed_n64/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=3611 pct=60.0
-FCOV cg_grant samples=3460 pct=86.7
+FCOV cg_cycle samples=9610 pct=66.0
+FCOV cg_grant samples=9083 pct=87.8
 FCOV cg_hold samples=784 pct=50.0
-FCOV cg_prio samples=128 pct=79.1
-FCOV cg_refill samples=143 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=2303 pct=70.6
+FCOV cg_prio samples=448 pct=79.1
+FCOV cg_refill samples=509 pct=100.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=7926 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n64_pw5_cw16/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1478 pct=50.0
-FCOV cg_grant samples=1402 pct=89.8
-FCOV cg_hold samples=191 pct=75.0
+FCOV cg_cycle samples=1612 pct=50.0
+FCOV cg_grant samples=1536 pct=89.8
+FCOV cg_hold samples=197 pct=100.0
 FCOV cg_prio samples=64 pct=69.6
 FCOV cg_refill samples=70 pct=50.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=717 pct=47.1
+FCOV cg_wait samples=723 pct=47.1
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=96.0
 ## fixed_n64_pw5_cw16/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=444 pct=84.0
@@ -659,22 +659,22 @@ FCOV cg_reset samples=32 pct=38.1
 FCOV cg_wait samples=12406 pct=58.8
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=18.7
 ## fixed_n64_pw5_cw16/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=6690 pct=60.0
-FCOV cg_grant samples=6539 pct=86.7
+FCOV cg_cycle samples=17809 pct=66.0
+FCOV cg_grant samples=17286 pct=87.8
 FCOV cg_hold samples=1471 pct=50.0
-FCOV cg_prio samples=128 pct=66.7
-FCOV cg_refill samples=143 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=4350 pct=70.6
+FCOV cg_prio samples=448 pct=66.7
+FCOV cg_refill samples=505 pct=100.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=15097 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n8/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1436 pct=72.0
-FCOV cg_grant samples=1374 pct=78.6
-FCOV cg_hold samples=188 pct=75.0
+FCOV cg_cycle samples=1559 pct=72.0
+FCOV cg_grant samples=1496 pct=78.6
+FCOV cg_hold samples=194 pct=100.0
 FCOV cg_prio samples=8 pct=50.0
-FCOV cg_refill samples=56 pct=50.0
+FCOV cg_refill samples=57 pct=75.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=725 pct=64.7
+FCOV cg_wait samples=731 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=84.2
 ## fixed_n8/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=164 pct=84.0
@@ -749,22 +749,22 @@ FCOV cg_reset samples=16 pct=38.1
 FCOV cg_wait samples=3157 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=73.7
 ## fixed_n8/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=483 pct=58.0
-FCOV cg_grant samples=444 pct=69.0
+FCOV cg_cycle samples=1274 pct=62.0
+FCOV cg_grant samples=1145 pct=71.4
 FCOV cg_hold samples=105 pct=50.0
-FCOV cg_prio samples=16 pct=40.0
-FCOV cg_refill samples=31 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=287 pct=70.6
+FCOV cg_prio samples=56 pct=40.0
+FCOV cg_refill samples=111 pct=75.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=988 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n8_pw2/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1436 pct=72.0
-FCOV cg_grant samples=1374 pct=97.6
-FCOV cg_hold samples=188 pct=75.0
+FCOV cg_cycle samples=1559 pct=72.0
+FCOV cg_grant samples=1496 pct=97.6
+FCOV cg_hold samples=194 pct=100.0
 FCOV cg_prio samples=8 pct=83.3
-FCOV cg_refill samples=56 pct=75.0
+FCOV cg_refill samples=57 pct=75.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=725 pct=64.7
+FCOV cg_wait samples=731 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=84.2
 ## fixed_n8_pw2/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=164 pct=84.0
@@ -839,22 +839,22 @@ FCOV cg_reset samples=4 pct=28.6
 FCOV cg_wait samples=220 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=73.7
 ## fixed_n8_pw2/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=182 pct=58.0
-FCOV cg_grant samples=143 pct=69.0
+FCOV cg_cycle samples=493 pct=64.0
+FCOV cg_grant samples=362 pct=71.4
 FCOV cg_hold samples=34 pct=50.0
-FCOV cg_prio samples=16 pct=66.7
-FCOV cg_refill samples=31 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=95 pct=70.6
+FCOV cg_prio samples=56 pct=66.7
+FCOV cg_refill samples=113 pct=100.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=314 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n8_pw4_cw5/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1436 pct=72.0
-FCOV cg_grant samples=1374 pct=78.6
-FCOV cg_hold samples=188 pct=75.0
+FCOV cg_cycle samples=1559 pct=72.0
+FCOV cg_grant samples=1496 pct=78.6
+FCOV cg_hold samples=194 pct=100.0
 FCOV cg_prio samples=8 pct=50.0
-FCOV cg_refill samples=56 pct=50.0
+FCOV cg_refill samples=57 pct=75.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=725 pct=64.7
+FCOV cg_wait samples=731 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=84.2
 ## fixed_n8_pw4_cw5/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=164 pct=84.0
@@ -929,22 +929,22 @@ FCOV cg_reset samples=16 pct=38.1
 FCOV cg_wait samples=3157 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=73.7
 ## fixed_n8_pw4_cw5/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=483 pct=58.0
-FCOV cg_grant samples=444 pct=69.0
+FCOV cg_cycle samples=1274 pct=62.0
+FCOV cg_grant samples=1145 pct=71.4
 FCOV cg_hold samples=105 pct=50.0
-FCOV cg_prio samples=16 pct=40.0
-FCOV cg_refill samples=31 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=287 pct=70.6
+FCOV cg_prio samples=56 pct=40.0
+FCOV cg_refill samples=111 pct=75.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=988 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0
 ## fixed_n8_pw5/logs/wrr_backpressure_test_s1.log
-FCOV cg_cycle samples=1436 pct=72.0
-FCOV cg_grant samples=1374 pct=78.6
-FCOV cg_hold samples=188 pct=75.0
+FCOV cg_cycle samples=1559 pct=72.0
+FCOV cg_grant samples=1496 pct=78.6
+FCOV cg_hold samples=194 pct=100.0
 FCOV cg_prio samples=8 pct=32.6
-FCOV cg_refill samples=56 pct=50.0
+FCOV cg_refill samples=57 pct=50.0
 FCOV cg_reset samples=1 pct=14.3
-FCOV cg_wait samples=725 pct=64.7
+FCOV cg_wait samples=731 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=84.2
 ## fixed_n8_pw5/logs/wrr_corner_test_s1.log
 FCOV cg_cycle samples=164 pct=84.0
@@ -1019,11 +1019,11 @@ FCOV cg_reset samples=32 pct=38.1
 FCOV cg_wait samples=12406 pct=64.7
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=73.7
 ## fixed_n8_pw5/logs/wrr_worst_wait_test_s1.log
-FCOV cg_cycle samples=864 pct=58.0
-FCOV cg_grant samples=825 pct=69.0
+FCOV cg_cycle samples=2295 pct=62.0
+FCOV cg_grant samples=2166 pct=71.4
 FCOV cg_hold samples=187 pct=50.0
-FCOV cg_prio samples=16 pct=26.1
-FCOV cg_refill samples=31 pct=75.0
-FCOV cg_reset samples=2 pct=23.8
-FCOV cg_wait samples=542 pct=70.6
+FCOV cg_prio samples=56 pct=26.1
+FCOV cg_refill samples=111 pct=75.0
+FCOV cg_reset samples=7 pct=23.8
+FCOV cg_wait samples=1883 pct=100.0
 FCOV-WB tb_top.dut.u_wb_sva cg_wb_state pct=100.0

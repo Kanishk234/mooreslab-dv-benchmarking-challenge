@@ -26,6 +26,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `sva/wrr_if_sva.sv` | Port assertions plus antecedent covers, `bind weighted_round_robin` (black-box, port names only) |
 | `sva/wrr_wb_sva.sv` | Credit/pointer/priority bookkeeping assertions, `bind weighted_round_robin` |
 | `cov/wrr_coverage.sv` | Cycle, grant, priority, reset, hold, wait and refill covergroups; one `FCOV` line per group |
+| `cov/fcov_exclusions.txt` | Coverage-union exclusions (one line: a parameter-dependent `ignore_bins` Verilator does not record), read by `scripts/fcov_union.py` |
 | `tests/wrr_seq_lib.sv`, `tests/wrr_tests.sv` | Sequences and tests (TS-01..TS-09) |
 | `tests/x4state/wrr_x4_tb.sv`, `scripts/run_x4.sh` | TS-10: 4-state X/reset sign-off on Icarus Verilog 12, with a negative control |
 | `tb/wrr_sva_pkg.sv` | UVM-free SVA failure counter and per-cover hit counts (feeds the UVM verdict and the `SVA-COVER` lines) |
@@ -102,6 +103,8 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 | Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **116 / 116 pass** (114 UVM runs + TS-10 + TS-10 negative); TS-11 runs as its own step (`scripts/param_neg.sh`): 3 / 3 illegal parameter sets rejected by CHK-PARAM (non-power-of-two N, CREDIT_W too narrow, ID_BITS = 4 at N = 8) | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. |
 | Shipped RTL (`sample/rtl`), N=32 | **7 / 24 pass** (17 fail): 6 of 22 UVM runs (`wrr_saturate_test` and `wrr_backpressure_test`, seeds 1–3), plus the TS-10 negative control, which does not depend on the DUT under test | Every failure is BUG-001 (asynchronous reset). The first failing check in each UVM log is the live synchronous-reset rule `WB_SYNC_RST`, which fires whenever `rst` changes between clock edges. It is followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. TS-10 (4-state bench) also fails on the shipped RTL. The passing UVM tests, `wrr_saturate_test` and `wrr_backpressure_test`, never toggle `rst` after the first reset. |
 
+Functional coverage, bin-level union over every run of each fixed-RTL configuration (`results/evidence/fcov_union.txt`, from GitHub Actions run 47967180613 with the same scripts): **100 % of the legal bins in all nine configurations** (N=32 213/213, N=4 157/157, N=8 165/165, N=16 181/181, N=64 277/277, N=8 PW=2 164/164, N=8 PW=5 165/165, N=8 CW=5 165/165, N=64 PW=5 CW=16 277/277). Illegal and ignore bins are not goals. The one parameter-dependent exclusion that Verilator does not write to the coverage file (`cp_prio_rel.low_mid` at PRIORITY_W = 2, mirroring `ignore_bins low_mid_pw2`) is listed with its reason in `cov/fcov_exclusions.txt`.
+
 The shipped RTL is run at the default configuration only. BUG-001 does not depend on N or PRIORITY_W, so the other configurations would show the same failures.
 
 TS-09 (`wrr_worst_wait_test`) drives the worst-case construction and reaches the starvation bound (N−1)·CREDIT_MAX + 1 + (N−2) exactly in every configuration (scoreboard `max_wait` = bound; a wait one cycle longer fails CHK-STARVE):
@@ -125,18 +128,18 @@ Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run
 
 | Mutant | Fault | Result | First failing test (check) | Black-box errors in that test (scoreboard `CHK-*`, coverage `illegal_bins`) |
 |---|---|---|---|---|
-| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none in the smoke test (see note) |
-| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (illegal_bins cp_credit.zero: grant with zero credit) | illegal cp_credit.zero (1) |
-| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W (5), illegal cp_credit.zero (1) |
-| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | illegal cp_elig_ungranted.no_grant_while_eligible (1) |
-| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal cp_credit.zero (1) |
-| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (illegal_bins cp_elig_ungranted.no_grant_while_eligible) | illegal cp_elig_ungranted.no_grant_while_eligible (1) |
-| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | illegal cp_elig_ungranted.no_grant_while_eligible (1) |
-| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal cp_credit.zero (1) |
-| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (illegal_bins cp_gnt_id_match.mismatch) | illegal cp_gnt_id_match.mismatch (1) |
-| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W (7), illegal cp_credit.zero (1) |
-| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test ([CHK-GNT-W]) | CHK-GNT-W (9), illegal cp_credit.zero (1) |
-| M12 | refill ignores a same-cycle priority update (the RTL's `+bug` path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-GNT-W (2), illegal cp_elig_ungranted.no_grant_while_eligible (1) |
+| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | illegal:cp_credit.zero(1)  |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(5) illegal:cp_credit.zero(1)  |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal:cp_credit.zero(1)  |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (WB_PTR_HOLD) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal:cp_credit.zero(1)  |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (WB_FIRST_ELIGIBLE) | illegal:cp_gnt_id_match.mismatch(1)  |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(7) illegal:cp_credit.zero(1)  |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(9) illegal:cp_credit.zero(1)  |
+| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-GNT-W(2) illegal:cp_elig_ungranted.no_grant_while_eligible(1)  |
 
 **Score: 12 / 12 killed**, including M01 (BUG-001 restored). `SCOREBOARD-ONLY: 11 / 12`: in 11 mutants the killing test also raised a black-box error. M01 is the exception by construction: the smoke test only resets on a clock edge, where an asynchronous and a synchronous reset agree, so only the white-box timing rule `WB_SYNC_RST` sees it there. The tests that move `rst` between edges (`wrr_reset_test`, `wrr_random_glitch_test`) catch the same fault at the transaction level with `CHK-GNT-W`, exactly as they do on the shipped RTL (table above).
 
@@ -144,7 +147,7 @@ Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped 
 
 ## What is not verified locally / known limitations
 
-- **Cross pruning:** the model avoids `binsof` cross selects (Verilator 5.049 ignores them): pruned crosses are written as single coverpoints whose bins are only the legal cells (for example `cp_prio_rel`).
+- **Cross pruning:** the model avoids `binsof` cross selects (Verilator 5.049 ignores them): pruned crosses are written as single coverpoints whose bins are only the legal cells (for example `cp_prio_rel`). An `ignore_bins` whose value is a parameter expression is also not written to the coverage file, so the union script applies the matching line of `cov/fcov_exclusions.txt` (one line, PRIORITY_W = 2).
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN`, `A_KNOWN_IN`, `A_KNOWN_UPT`, CHK-RST-X and CHK-IN-X cannot fire in the UVM regression. TS-10 (`bash scripts/run_x4.sh`) runs the X/reset rules on Icarus Verilog 12 (4-state) as a directed bench, in three phases: X inputs into the first reset, X on `rst` mid-run, and X on `req`, `ack` and the priority-update payload out of reset (exactly 3 detections required). Fixed RTL passes and the negative control is caught. Icarus lacks `break` and whole-array assignment, so the script runs a temporary copy of the RTL with those two constructs rewritten (semantics-preserving; the source is untouched). Running the full UVM flow 4-state needs a commercial simulator.
 - **Clocking blocks:** Verilator 5.049 builds a clocking block's sampling logic only when code inside the interface's own scope refers to it. Read only from a class in a package (the UVM monitor), `mon_cb` inputs come back as 0; a stand-alone reproduction is a 15-line interface plus a package class. `wrr_if` now contains that reference, the CHK-MON-CB check, which compares every `mon_cb` sample with the pins at the same edge and fails the run on any difference. The monitor samples through `mon_cb` (`#1step` inputs); `+define+WRR_MON_PINS` switches it back to direct pin reads at the edge, which give the same values under TIMING_OK and CHK-MON-RACE.
 - **Configurations:** nine configurations are in the regression: every legal N (4, 8, 16, 32, 64) at PRIORITY_W = 4, PRIORITY_W = 2 and 5 at N = 8, and the CREDIT_W corners N = 8 / CW = 5 and N = 64 / PW = 5 / CW = 16 (`scripts/regress.sh`). Other PRIORITY_W/CREDIT_W pairs compile through the same defines; illegal pairs are rejected by CHK-PARAM (TS-11).

@@ -1,0 +1,9 @@
+# Coverage-union exclusions (read by scripts/fcov_union.py; format in that script's header).
+# Each line mirrors an illegal_bins / ignore_bins declaration in cov/wrr_coverage.sv that
+# Verilator 5.049 does not write to the coverage file.
+#
+# cp_prio_rel ignore_bins low_mid_pw2: at PRIORITY_W = 2 the low class is priority 1 only,
+# i.e. two credits (first and last), so a mid-round grant of a low-priority requestor cannot
+# exist. The declaration's value is a parameter expression, which Verilator records as an
+# ordinary goal bin; this line applies the same exclusion to the PRIORITY_W = 2 build.
+ignore@fixed_n8_pw2  ^wrr_grant_cg\.cp_prio_rel\.low_mid$  cp_prio_rel ignore_bins low_mid_pw2 (PRIORITY_W = 2: low class has no mid-round credit)

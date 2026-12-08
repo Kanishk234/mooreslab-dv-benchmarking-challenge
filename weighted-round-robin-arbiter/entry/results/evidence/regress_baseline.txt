@@ -14,7 +14,7 @@ FAIL  wrr_reset_test seed=1 [baseline] rc=1 sva_errors=427  log=./build/baseline
 FAIL  wrr_reset_test seed=2 [baseline] rc=1 sva_errors=518  log=./build/baseline/logs/wrr_reset_test_s2.log
 FAIL  wrr_reset_test seed=3 [baseline] rc=1 sva_errors=526  log=./build/baseline/logs/wrr_reset_test_s3.log
 FAIL  wrr_corner_test seed=1 [baseline] rc=1 sva_errors=13  log=./build/baseline/logs/wrr_corner_test_s1.log
-FAIL  wrr_worst_wait_test seed=1 [baseline] rc=1 sva_errors=67  log=./build/baseline/logs/wrr_worst_wait_test_s1.log
+FAIL  wrr_worst_wait_test seed=1 [baseline] rc=1 sva_errors=397  log=./build/baseline/logs/wrr_worst_wait_test_s1.log
 FAIL  wrr_random_test seed=1 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_test_s1.log
 FAIL  wrr_random_test seed=2 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_test_s2.log
 FAIL  wrr_random_test seed=3 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_test_s3.log
@@ -49,7 +49,7 @@ baseline/logs/wrr_saturate_test_s2.log: wrr_saturate_test: TEST PASSED (uvm erro
 baseline/logs/wrr_saturate_test_s3.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_smoke_test_s1.log: wrr_smoke_test: TEST FAILED (uvm errors=0, sva failures=28)
 baseline/logs/wrr_weight_sweep_test_s1.log: wrr_weight_sweep_test: TEST FAILED (uvm errors=0, sva failures=138)
-baseline/logs/wrr_worst_wait_test_s1.log: wrr_worst_wait_test: TEST FAILED (uvm errors=0, sva failures=66)
+baseline/logs/wrr_worst_wait_test_s1.log: wrr_worst_wait_test: TEST FAILED (uvm errors=0, sva failures=396)
 
 # First two failing checks per log on the shipped RTL
 ## baseline/logs/ts10_x4state.log
