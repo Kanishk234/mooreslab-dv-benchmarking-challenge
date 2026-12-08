@@ -309,6 +309,12 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     cg_hold = new(); cg_wait = new(); cg_refill = new();
   endfunction
 
+  // +SB_ONLY (scripts/mutate.sh scoreboard-alone pass only): no covergroup is sampled. An
+  // illegal_bins hit calls $stop, which ends the run in the same cycle, before the scoreboard
+  // has compared it; muting coverage lets the scoreboard's own verdict be measured. Never
+  // used for a sign-off run (the test prints a warning, and CHK-COVER then fails).
+  bit sb_only = $test$plusargs("SB_ONLY");
+
   function void write(wrr_pred_item p);
     wrr_cycle_item t = p.obs;
     wrr_event_e    ev;
@@ -323,6 +329,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     bit                  obs_req = 1'b0;
     bit                  upt_hits_obs;
     int unsigned         gshape;
+    if (sb_only) return;
     if (obs_found) begin
       for (int k = 0; k < N; k++) if (t.gnt_w[k]) obs_id = k[ID_BITS-1:0];
       credit_of_obs      = p.credit_snap[obs_id];

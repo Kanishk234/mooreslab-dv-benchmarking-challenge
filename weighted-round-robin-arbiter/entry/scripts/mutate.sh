@@ -68,20 +68,21 @@ while IFS='|' read -r id file sub desc; do
     fi
   done
   # Scoreboard alone, across every test: the killing test above may have been caught first by
-  # a white-box SVA or a white-box illegal bin, and the loop stops there. So for every killed
-  # mutant the remaining tests are run too, and the column counts the tests in which the
-  # transaction-level scoreboard raised a CHK-* error by itself (runs continue after SVA
-  # failures, so the scoreboard always gets to compare; CHK-COVER is a coverage gate and is
-  # not counted).
+  # a white-box SVA, and a white-box illegal_bins hit calls $stop, which ends the run in that
+  # cycle before the scoreboard compares it. So every killed mutant is rerun on all tests with
+  # +SB_ONLY (coverage sampling off; SVA failures do not stop a run, +verilator+error+limit),
+  # into a separate log folder, and the column counts the tests in which the transaction-level
+  # scoreboard raised a CHK-* error by itself (CHK-COVER, a coverage gate, is not counted).
   sbt=0; sball=""
   if [[ -n "$first" ]]; then
+    mv "$MD/sim/logs" "$MD/sim/logs_full"
     for t in $TESTS; do
-      L="$MD/sim/logs/${t}_s1.log"
-      [[ -f "$L" ]] || BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > "$MD/$t.out" 2>&1
-      n=$(grep -a -oE 'UVM_ERROR[^[]*\[CHK-[A-Z-]+\]' "$L" 2>/dev/null | grep -vc 'CHK-COVER')
+      BUILD_ROOT="$MD" bash "$ENTRY/scripts/run.sh" "$t" 1 sim +SB_ONLY > "$MD/$t.sb.out" 2>&1
+      n=$(grep -a -oE 'UVM_ERROR[^[]*\[CHK-[A-Z-]+\]' "$MD/sim/logs/${t}_s1.log" 2>/dev/null | grep -vc 'CHK-COVER')
       [[ $n -gt 0 ]] && sbt=$((sbt+1))
     done
     sball=$(cat "$MD"/sim/logs/*_s1.log 2>/dev/null | grep -a -oE 'UVM_ERROR[^[]*\[CHK-[A-Z-]+\]' | grep -oE 'CHK-[A-Z-]+' | grep -v '^CHK-COVER$' | sort | uniq -c | awk '{printf "%s(%d) ", $2, $1}')
+    mv "$MD/sim/logs" "$MD/sim/logs_sb_only"; mv "$MD/sim/logs_full" "$MD/sim/logs"
     [[ $sbt -gt 0 ]] && sba=$((sba+1))
   fi
   if [[ "${MATRIX:-0}" == 1 ]]; then
@@ -96,7 +97,7 @@ while IFS='|' read -r id file sub desc; do
 done <<< "$TABLE"
 
 echo
-echo "| Mutant | Fault | Result | First failing test (check) | Scoreboard / coverage errors in that test | Scoreboard alone, every test (tests failed by CHK-*: checks) |"
+echo "| Mutant | Fault | Result | First failing test (check) | Scoreboard / coverage errors in that test | Scoreboard alone, every test, `+SB_ONLY` (tests failed by CHK-*: checks) |"
 echo "|---|---|---|---|---|---|"
 printf '%s\n' "${rows[@]}"
 echo

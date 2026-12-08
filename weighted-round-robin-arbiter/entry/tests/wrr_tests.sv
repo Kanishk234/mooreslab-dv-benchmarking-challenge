@@ -29,6 +29,8 @@ package wrr_test_pkg;
       wrr_base_seq seq = make_seq();
       phase.raise_objection(this);
       `uvm_info("TEST", $sformatf("N=%0d PRIORITY_W=%0d running %s", N, PRIORITY_W, seq.get_type_name()), UVM_NONE)
+      if ($test$plusargs("SB_ONLY"))
+        `uvm_warning("SB-ONLY", "+SB_ONLY: COVERAGE SAMPLING IS OFF (scoreboard-alone mutation pass). NOT A SIGN-OFF RUN.")
       seq.start(env.agent.sqr);
       phase.drop_objection(this);
     endtask
