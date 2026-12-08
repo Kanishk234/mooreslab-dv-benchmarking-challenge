@@ -208,6 +208,16 @@ class nic_width_vseq extends nic_base_vseq;
         bit [39:0] a = rgn(m, p) + 32'h0020_0000 + 32'h1000 * k + ((k % 2) ? $urandom_range(1, 63) : 0);
         ws.push_back(mk(p, 1, a, $urandom_range(0, 20), size, B_INCR, k % 4 != 3, k % 3 == 1));
       end
+      // Directed: a burst whose LAST beat carries no strobe, and a single-beat write with no
+      // strobe at all (both legal, AXI A3.4.3: the beat writes nothing). The random partial
+      // beats above reach this only by chance; nic_strb_cg.x_shape_last needs none x last.
+      for (int k = 24; k < 26; k++) begin
+        int m = $urandom_range(0, M_COUNT - 1);
+        nic_txn z = mk(p, 1, rgn(m, p) + 32'h0020_0000 + 32'h1000 * k, (k == 24) ? 3 : 0,
+                       max_size(p), B_INCR, k == 24);
+        z.wstrb[z.len] = '0;
+        ws.push_back(z);
+      end
       foreach (ws[k]) send(ws[k]);
       wait_idle();
       foreach (ws[k]) send(mk(p, 0, ws[k].addr, ws[k].len, ws[k].size, B_INCR, ws[k].cache[1]));
