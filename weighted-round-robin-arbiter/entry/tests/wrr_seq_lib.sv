@@ -145,6 +145,12 @@ class wrr_backpressure_seq extends wrr_base_seq;
       cyc(r & ~held, ACK_IF_GNT, 2);
       cyc(r, ACK_IF_GNT, 2);             // grantee returns with its credit intact (no ack was given)
     end
+    // Long holds (COV-TMP-HOLD very_long): a grant shown for 16-24 cycles before it is accepted
+    repeat (6) begin
+      r = {$urandom, $urandom}; r[$urandom_range(0, N-1)] = 1'b1;
+      cyc(r, ACK_NONE, $urandom_range(16, 24));
+      cyc(r, ACK_IF_GNT, 1);
+    end
     drain();
   endtask
 endclass
@@ -330,7 +336,7 @@ class wrr_random_seq extends wrr_base_seq;
   endtask
 endclass
 
-// TS-09: the tight worst-case wait (testplan §1.2), victim = requestor 0, every weight at
+// TS-09: the tight worst-case wait (testplan §1.2), victim = requestor 0 and N-2, every weight at
 // PRIO_MAX so every credit is CREDIT_MAX:
 //   1. #0 spends all its credits alone                      -> pointer 1, #0 has no credit
 //   2. all but #1 request: #2..#N-1 spend (N-2)*CREDIT_MAX credits while #0 waits
@@ -351,17 +357,37 @@ class wrr_worst_wait_seq extends wrr_base_seq;
       cyc(r, ACK_IF_GNT, 1);
     end
   endtask
+  // The scenario for victim v (requestor v + 1 plays #1's part, indices mod N). k < 0: the
+  // full scenario (wait = STARVE_BOUND). k >= 0: after the refill only v and the k requestors
+  // after v + 1 keep requesting, so v waits (N-1)*CREDIT_MAX + 1 + k cycles + the AMB-02 term:
+  // longer than every other requestor's credits, shorter than the bound (COV-TMP-WAIT worst_case).
+  task scenario(int unsigned v, bit stall, int k = -1);
+    bit [N-1:0] vic = '0, nxt = '0, sub;
+    vic[v] = 1'b1; nxt[(v + 1) % N] = 1'b1;
+    do_reset(1);
+    for (int i = 0; i < N; i++) set_prio(i, PRIO_MAX);     // idle refills: every credit = CREDIT_MAX
+    drain();
+    prog(vic, CREDIT_MAX, stall);                           // step 1: v spends alone
+    prog(~nxt, (N - 2) * CREDIT_MAX, stall);                // step 2: all but v + 1 (v has no credit)
+    if (k < 0) prog('1, CREDIT_MAX + 1 + (N - 2) + 1 + N, stall);   // steps 3-5, v's grant, margin
+    else begin
+      prog('1, CREDIT_MAX + 1, stall);                      // step 3 and the refill
+      sub = vic;
+      for (int j = 0; j < k; j++) sub[(v + 2 + j) % N] = 1'b1;
+      prog(sub, k + 1 + N, stall);                          // k grants, then v
+    end
+    drain();
+  endtask
   task body();
-    bit [N-1:0] all_but_1 = '1;
-    all_but_1[1] = 1'b0;
-    for (int pass = 0; pass < 2; pass++) begin
-      do_reset(1);
-      for (int i = 0; i < N; i++) set_prio(i, PRIO_MAX);   // idle refills: every credit = CREDIT_MAX
-      drain();
-      prog(1, CREDIT_MAX, pass);                            // step 1
-      prog(all_but_1, (N - 2) * CREDIT_MAX, pass);          // step 2
-      prog('1, CREDIT_MAX + 1 + (N - 2) + 1 + N, pass);     // steps 3-5, then #0's grant and a margin
-      drain();
+    // victim 0 (low half) with and without stalls, then a high-half victim at the bound
+    // (COV-WAIT-WHO at_bound x hi), then waits just short of the bound in each half
+    scenario(0, 0);
+    scenario(0, 1);
+    scenario(N - 2, 0);
+    if (N >= 4) foreach (k_set[i]) begin
+      scenario(0, 0, k_set[i]);
+      scenario(N - 2, 0, k_set[i]);
     end
   endtask
+  int k_set[2] = '{0, (N >= 4) ? N - 3 : 0};
 endclass
