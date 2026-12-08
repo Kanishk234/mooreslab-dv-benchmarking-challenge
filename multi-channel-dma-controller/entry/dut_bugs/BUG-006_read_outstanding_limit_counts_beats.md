@@ -1,6 +1,6 @@
 # BUG-006: The read path limits outstanding beats, not outstanding transactions
 
-**Status:** confirmed in simulation on the shipped RTL (Verilator 5.049): TS-18 `dma_outs_test` seed 1 fails CHK-OUTS three times (one per channel tested) and ends TEST FAILED; the same test passes on `dut_bugs/fixed_rtl`. Mutant M24, which restores only this defect on the fixed RTL, is killed by CHK-OUTS (GitHub Actions run 47903067260). Found by RTL inspection against MAS §15; fixed in `dut_bugs/fixed_rtl` (`[FIX BUG-006]`).
+**Status:** confirmed in simulation on the shipped RTL (Verilator 5.049): TS-18 `dma_outs_test` seed 1 fails CHK-OUTS three times (one per channel tested) and ends TEST FAILED; the same test passes on `dut_bugs/fixed_rtl`. Mutant M24, which restores only this defect on the fixed RTL, is killed by CHK-OUTS (GitHub Actions run 47965107295). Found by RTL inspection against MAS §15; fixed in `dut_bugs/fixed_rtl` (`[FIX BUG-006]`).
 **Severity:** medium. The DMA can have five or more read bursts in flight although the configured limit is four. An interconnect or slave sized for MAX_OUTSTANDING_TXNS can stall or drop the excess requests.
 
 ## Specification

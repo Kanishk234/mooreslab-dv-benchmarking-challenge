@@ -71,21 +71,21 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
 Runs are reproducible: the same TEST + SEED + RTL gives the same log.
 
-## Results (Verilator 5.049; GitHub Actions run 47903067260, same scripts as locally)
+## Results (Verilator 5.049; GitHub Actions run 47965107295, same scripts as locally)
 
 | RTL | Command | Result |
 |---|---|---|
 | Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="2 3" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **60 / 60 pass**: 18 tests, built at N_CH = 8 and N_CH = 4; the 10 directed tests once per build, the 8 seeded tests (arb, busy, err, errpos, fifo, multi, random, reset) 5 runs each |
-| Shipped (`../sample/rtl`) | `NCH_CONFIGS="" SEEDS=2 bash scripts/regress.sh ../sample/rtl baseline` | **1 / 26 pass** (only `dma_reg_test`, which moves no data) |
+| Shipped (`../sample/rtl`) | `NCH_CONFIGS="" SEEDS=2 bash scripts/regress.sh ../sample/rtl baseline` | **0 / 26 pass**: every test fails (since v2 `dma_reg_test` also runs transfers for the sticky-status checks, and BUG-001 catches it) |
+| Functional coverage, union of every fixed-RTL run | `python3 scripts/fcov_union.py build/fixed build/fixed_n4` (`results/evidence/fcov_union.txt`) | **N_CH = 8: 487 / 487 goal bins (100 %)**, 49 illegal/ignore cells excluded with the reason in `cov/fcov_exclusions.txt`. N_CH = 4 reruns the 10 directed tests only (a parameter check, not a closure target): 346 / 483 |
 
 First failing check per directed test on the shipped RTL (seed 1):
 
 | Test | First failure | Bug |
 |---|---|---|
-| `dma_smoke_test`, `dma_4k_test`, `dma_multi_test`, `dma_err_test`, `dma_sync_test`, `dma_irq_test`, `dma_reset_test`, `dma_glitch_test`, `dma_fifo_test`, `dma_random_test` | `CHK-AW-ADDR`: a write burst reuses the destination address while an earlier burst awaits B | BUG-001 |
+| `dma_reg_test`, `dma_smoke_test`, `dma_4k_test`, `dma_multi_test`, `dma_err_test`, `dma_sync_test`, `dma_irq_test`, `dma_reset_test`, `dma_glitch_test`, `dma_fifo_test`, `dma_random_test` | `CHK-AW-ADDR`: a write burst reuses the destination address while an earlier burst awaits B | BUG-001 |
 | `dma_len_test` | `CHK-WR-RANGE`: a 1-byte transfer writes 4 bytes | BUG-004 |
 | `dma_zero_test` | `CHK-IRQ`: a second completion (DONE) after the zero-length ERROR | BUG-003 |
-| `dma_reg_test` | passes | |
 
 BUG-001 masks the other bugs in most tests. BUG-002, BUG-005, BUG-006 and BUG-007 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
 - M02: `dma_glitch_test`, `A_W_HOLD`.
@@ -117,17 +117,17 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M14 | external start ignores SYNC_ENABLE | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 | M15 | start accepted with ENABLE = 0 | **killed** | dma_sync_test ([CHK-REG]) |
 | M16 | AXI ID not the channel index | **killed** | dma_smoke_test ([CHK-AXI-UNEXPECTED]) |
-| M17 | read error responses ignored | **killed** | dma_err_test ([SEQ-ERR]) |
+| M17 | read error responses ignored | **killed** | dma_reg_test ([CHK-REG]) |
 | M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test ([CHK-COMPLETE]) |
 | M19 | arbiter pointer never rotates (fixed priority) | **killed** | dma_arb_test (A_ARB_RR_ORDER) |
-| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_err_test ([CHK-REG]) |
+| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_reg_test ([CHK-REG]) |
 | M21 | start request while busy dropped | **killed** | dma_busy_test ([SEQ-TIMEOUT]) |
 | M22 | ERR_CODE reset value not 0 | **killed** | dma_reg_test ([CHK-ERRCODE]) |
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
 | M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
 
-**Score: 25 / 25 killed** (GitHub Actions run 47903067260, job `dma mutate`, one pass over all 25 mutants). The seven bug-restore mutants (M01-M04, M18, M24, M25) are each killed on their own, so every reported bug is shown to be caught in isolation.
+**Score: 25 / 25 killed** (GitHub Actions run 47965107295, job `dma mutate`, one pass over all 25 mutants). The seven bug-restore mutants (M01-M04, M18, M24, M25) are each killed on their own, so every reported bug is shown to be caught in isolation.
 
 ## What is not verified locally / known limitations
 
@@ -136,4 +136,4 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 - **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning and records those cells as ordinary bins, so its per-log `FCOV` percentages include cells marked `ignore_bins`/`illegal_bins`. `cov/fcov_exclusions.txt` mirrors each such declaration (one regular expression per line, naming the declaration and its reason), and `scripts/fcov_union.py` applies it when it merges the per-run coverage files into the bin-level union in `results/evidence/fcov_union.txt`. The script reports any pattern that matches no bin, so the list cannot drift from the model, and it reports any illegal cell a run hit. The coverage source itself is standard IEEE 1800.
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.
-- **Coverage percentages** are printed for information only. The deliverable is the coverage model itself.
+- **Coverage percentages** in each log's `FCOV` lines are per run and include Verilator's unmarked cross cells; the closure number is the bin-level union in `results/evidence/fcov_union.txt`.

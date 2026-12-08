@@ -17,10 +17,10 @@ grep: write error: Broken pipe
 | M14 | external start ignores SYNC_ENABLE | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 | M15 | start accepted with ENABLE = 0 | **killed** | dma_sync_test ([CHK-REG]) |
 | M16 | AXI ID not the channel index | **killed** | dma_smoke_test ([CHK-AXI-UNEXPECTED]) |
-| M17 | read error responses ignored | **killed** | dma_err_test ([SEQ-ERR]) |
+| M17 | read error responses ignored | **killed** | dma_reg_test ([CHK-REG]) |
 | M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test ([CHK-COMPLETE]) |
 | M19 | arbiter pointer never rotates (fixed priority) | **killed** | dma_arb_test (A_ARB_RR_ORDER) |
-| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_err_test ([CHK-REG]) |
+| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_reg_test ([CHK-REG]) |
 | M21 | start request while busy dropped | **killed** | dma_busy_test ([SEQ-TIMEOUT]) |
 | M22 | ERR_CODE reset value not 0 | **killed** | dma_reg_test ([CHK-ERRCODE]) |
 | M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
@@ -45,10 +45,10 @@ grep: write error: Broken pipe
 | M14 | external start ignores SYNC_ENABLE | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 | M15 | start accepted with ENABLE = 0 | **killed** | dma_sync_test ([CHK-REG]) |
 | M16 | AXI ID not the channel index | **killed** | dma_smoke_test ([CHK-AXI-UNEXPECTED]) |
-| M17 | read error responses ignored | **killed** | dma_err_test ([SEQ-ERR]) |
+| M17 | read error responses ignored | **killed** | dma_reg_test ([CHK-REG]) |
 | M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test ([CHK-COMPLETE]) |
 | M19 | arbiter pointer never rotates (fixed priority) | **killed** | dma_arb_test (A_ARB_RR_ORDER) |
-| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_err_test ([CHK-REG]) |
+| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_reg_test ([CHK-REG]) |
 | M21 | start request while busy dropped | **killed** | dma_busy_test ([SEQ-TIMEOUT]) |
 | M22 | ERR_CODE reset value not 0 | **killed** | dma_reg_test ([CHK-ERRCODE]) |
 | M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
