@@ -75,9 +75,11 @@ package nic_test_pkg;
   `NIC_TEST(nic_id_test,     nic_id_vseq,     c.min_wr = 150; c.min_rd = 150; c.m_reorder = 1; c.cov_goal["resp"] = 40;)
   `NIC_TEST(nic_err_test,    nic_err_vseq,    c.min_wr = 40; c.min_rd = 40; c.min_decerr = 30; c.min_slverr = 40; c.min_tdecerr = 20;
                                               c.w_early_pct = 40; c.cov_goal["err"] = 70;)
-  `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 150; c.min_rd = 150; c.bready_pct = 100; c.rready_pct = 100;
+  // Stress / bp floors = the transactions nic_stress_vseq always issues (4 rounds x 8: flows 1, 2, 4
+  // write = 96, flows 5, 6 read = 64); flow 3 and the random tail add to these.
+  `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 96; c.min_rd = 64; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0; c.cov_goal["resp"] = 30;)
-  `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 150; c.min_rd = 150; c.bready_pct = 30; c.rready_pct = 30;
+  `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 96; c.min_rd = 64; c.bready_pct = 30; c.rready_pct = 30;
                                               c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.cov_goal["time"] = 40;)
   `NIC_TEST(nic_arb_test,    nic_arb_vseq,    c.min_wr = 100; c.min_rd = 100; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0;)
