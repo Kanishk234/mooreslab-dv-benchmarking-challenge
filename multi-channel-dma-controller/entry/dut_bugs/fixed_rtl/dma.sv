@@ -24,6 +24,7 @@ module dma #(
   logic  [N_CH-1:0] w_sync_latched;
   logic  [N_CH-1:0] w_irq_enable_mask;
   logic  [N_CH-1:0] w_irq_status_ro;
+  logic  [N_CH-1:0] w_irq_pending;   // [FIX BUG-010] sticky IRQ_STATUS bits
 
   localparam DMA_MAX_CH = 32;
   localparam CH_ID_W = $clog2(DMA_MAX_CH);
@@ -36,7 +37,7 @@ module dma #(
     .ch_src_addr(w_src_addr), .ch_dst_addr(w_dst_addr),
     .ch_busy(w_busy), .ch_done(w_done), .ch_error(w_error), .ch_last_err_code(w_last_err_code),
     .ch_sync_latched(w_sync_latched),
-    .irq_enable_mask(w_irq_enable_mask), .irq_status_ro(w_irq_status_ro)
+    .irq_enable_mask(w_irq_enable_mask), .irq_status_ro(w_irq_status_ro), .irq_pending_o(w_irq_pending)
   );
 
   // Channels
@@ -65,7 +66,9 @@ module dma #(
   end
 
   assign w_irq_status_ro = (w_done | w_error);
-  assign dma_irq = |(w_irq_status_ro & w_irq_enable_mask);
+  // [FIX BUG-010] global interrupt = OR of the pending IRQ_STATUS bits under IRQ_ENABLE_MASK, held
+  // until software reads IRQ_STATUS (the live term covers the cycle before the sticky bit sets)
+  assign dma_irq = |((w_irq_pending | w_irq_status_ro) & w_irq_enable_mask);
 
   dma_rr_arbiter #(.N(N_CH)) u_arb (
     .clk(clk), .rstn(rstn),

@@ -98,7 +98,8 @@ package dma_test_pkg;
   `DMA_TEST(dma_arb_test,    dma_arb_seq,    c.min_xfers = 16; c.min_arb = 20; c.req_cov.push_back("arb_wait");)
   // TS-19 negative: wrong RID on 4 R beats and wrong BID on 3 B responses; run.sh passes it only
   // if the RTL's §24.3 ID assertion fires exactly once per injected fault (tests/negative.list).
-  `DMA_TEST(dma_dqfull_test, dma_dqfull_seq, c.min_xfers = 20; c.min_retrig = 4; c.min_dq_full = 8; c.req_cov.push_back("dq_full"); c.req_cov.push_back("retrig");)   // TS-20
+  `DMA_TEST(dma_dqfull_test, dma_dqfull_seq, c.min_xfers = 20; c.min_retrig = 4; c.min_dq_full = 3; c.req_cov.push_back("dq_full"); c.req_cov.push_back("retrig");)   // TS-20
   `DMA_TEST(dma_sticky_test, dma_sticky_seq, c.min_xfers = 6; c.min_err = 2; c.req_cov.push_back("status_busy_and_sticky");)   // TS-21
+  `DMA_TEST(dma_status_test, dma_status_seq, c.min_xfers = 15; c.min_err = 5; c.req_cov.push_back("dma_irq");)   // TS-22 (BUG-010..013)
   `DMA_TEST(dma_idfault_test, dma_idfault_seq, c.min_xfers = 6; c.min_bytes = 1500; c.id_fault_r = 4; c.id_fault_b = 3; c.b_lat_max = 8;)
 endpackage

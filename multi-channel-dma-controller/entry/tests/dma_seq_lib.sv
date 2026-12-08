@@ -599,9 +599,12 @@ class dma_dqfull_seq extends dma_base_seq;
       // channel 1 re-trigger: the queue is full, the request waits
       fill(src_base(1) + 32'h8_0000, 600);
       wr(ra(1, R_LEN), 200); wr(ra(1, R_SRC), src_base(1) + 32'h8_0000); wr(ra(1, R_DST), dst_base(1) + 32'h8_0000);
-      if (rep == 0) wr(ra(1, R_CTRL), C_EN | C_IRQ | C_BLK | C_START); else wr(ra(1, R_SYNC), 1);
+      // rep 0: software START with the queue full -> LATCHED = 0 (BUG-012: LATCHED is external only)
+      // rep 1: external start (SYNC_ENABLE, ch_sync_i[1] pulse) with the queue full -> LATCHED = 1
+      if (rep == 0) wr(ra(1, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
+      else begin wr(ra(1, R_CTRL), C_EN | C_IRQ | C_BLK | C_SYNC); pulse_sync(2); end
       idle(2 * 16);
-      repeat (3) begin rd_(ra(1, R_SYNC)); idle(8); end                   // LATCHED = 1 (queue full)
+      repeat (3) begin rd_(ra(1, R_SYNC)); idle(8); end                   // rep 0: 0, rep 1: 1 (queue full)
       // second request before acceptance: replaces the pending values (one transfer)
       wr(ra(1, R_LEN), 512); wr(ra(1, R_SRC), src_base(1) + 32'h8_0100); wr(ra(1, R_DST), dst_base(1) + 32'h9_0000);
       wr(ra(1, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
@@ -855,5 +858,85 @@ class dma_idfault_seq extends dma_base_seq;
       xfer(c, src_base(c) + 4 * i, dst_base(c) + 32'h2000 + 8 * i, 160 + 36 * i);
       wait_all(1 << c);
     end
+  endtask
+endclass
+
+// TS-22 status and interrupt holding (BUG-010..013). Each step is a direct probe of one
+// register-model rule; the checks are the scoreboard's spec-derived ones:
+//  (a) REQ-IRQ-04 / BUG-010: a channel completes while its mask bit is 0; IRQ_STATUS keeps the
+//      pending bit, so setting the mask bit afterwards must raise dma_irq and hold it until
+//      IRQ_STATUS is read (CHK-IRQ-LEVEL). Repeated with IRQ_ENABLE = 1 and = 0, and for an error.
+//  (b) REQ-STA-03 / BUG-011: after an error, a clean transfer on the same channel must leave
+//      ERR_CODE non-zero ("last error code captured", CHK-ERRCODE).
+//  (c) REQ-START-05 / BUG-012: a software START (CTRL.START and SYNC_LATCH write) with the engine
+//      busy and the request not yet accepted must leave SYNC_LATCH.LATCHED = 0 (CHK-REG); an
+//      external start reads 1 until accepted.
+//  (d) REQ-REG-03 / BUG-013: LENGTH_BYTES reads back exactly what was written, also above the
+//      1 MiB block cap (CHK-REG); the cap applies to the transfer only.
+class dma_status_seq extends dma_base_seq;
+  `uvm_object_utils(dma_status_seq)
+  function new(string name = "dma_status_seq"); super.new(name); endfunction
+  task body();
+    bit [31:0] lens[$] = '{32'h0010_0001, 32'h0020_0000, 32'h8000_0000, 32'hFFFF_FFFF, 32'h0010_0000, 32'd64};
+    // (a) completion while masked out, mask enabled afterwards
+    for (int k = 0; k < 4; k++) begin
+      int c = k + 1;
+      bit ie = k[0], er = k[1];
+      wr(R_IRQ_MASK, 0);
+      xfer(c, er ? 32'hE000_0000 : src_base(c), dst_base(c), 32 + 16 * k, C_EN | C_BLK | (ie ? C_IRQ : 0));
+      wait_all(1 << c);                       // CHANNEL_STATUS shows DONE/ERROR; IRQ_STATUS still pending
+      idle(20);                               // dma_irq must stay low: mask bit is 0
+      wr(R_IRQ_MASK, 1 << c);                 // pending bit now masked in: dma_irq must rise ...
+      idle(40);                               // ... and hold (CHK-IRQ-LEVEL)
+      rd_(R_IRQ_STATUS);                      // read-to-clear: dma_irq drops
+      idle(20);
+      rd_(R_IRQ_STATUS);
+    end
+    // a pending bit masked in, then the mask bit cleared again: dma_irq follows the mask
+    wr(R_IRQ_MASK, 0);
+    xfer(6, src_base(6), dst_base(6), 48);
+    wait_all(1 << 6);
+    wr(R_IRQ_MASK, 1 << 6); idle(30);
+    wr(R_IRQ_MASK, 0);      idle(30);         // low again, bit still pending
+    wr(R_IRQ_MASK, 8'hFF);  idle(30);         // high again
+    rd_(R_IRQ_STATUS); idle(10);
+    // (b) error then a clean transfer on the same channel: ERR_CODE keeps the last failure cause
+    wr(R_IRQ_MASK, 8'hFF);
+    for (int k = 0; k < 3; k++) begin
+      int c = 2 * k + 1;
+      xfer(c, (k < 2) ? 32'hE000_0000 + 32'h0100_0000 * k : src_base(c), (k == 2) ? 32'hE200_0000 : dst_base(c), 24);   // R SLVERR, R DECERR, B SLVERR
+      wait_all(1 << c);
+      xfer(c, src_base(c), dst_base(c), 40);
+      wait_all(1 << c);
+      rd_(ra(c, R_STATUS)); rd_(ra(c, R_STATUS));                    // ERR_CODE != 0
+    end
+    rd_(R_IRQ_STATUS);
+    // (c) software starts are not "external start latched"
+    for (int k = 0; k < 2; k++) begin
+      xfer(0, src_base(0), dst_base(0), 16384);                        // engine busy for a long time
+      idle(40);
+      fill(src_base(7), 64);
+      prog_ch(7, src_base(7), dst_base(7), 64, C_EN | C_IRQ | C_BLK);
+      if (k == 0) wr(ra(7, R_CTRL), C_EN | C_IRQ | C_BLK | C_START); else wr(ra(7, R_SYNC), 1);
+      rd_(ra(7, R_SYNC)); idle(3); rd_(ra(7, R_SYNC));                 // LATCHED = 0
+      wait_all(8'h81);
+      rd_(ra(7, R_SYNC));                                              // idle: 0
+    end
+    // external start: LATCHED observed (1 until accepted; read right away)
+    prog_ch(7, src_base(7), dst_base(7), 64, C_EN | C_IRQ | C_BLK | C_SYNC);
+    pulse_sync(8'h80);
+    rd_(ra(7, R_SYNC));
+    wait_all(8'h80);
+    wr(ra(7, R_CTRL), C_EN | C_IRQ | C_BLK);
+    rd_(ra(7, R_SYNC));
+    // (d) LENGTH_BYTES read-back above the block cap
+    foreach (lens[i]) begin
+      wr(ra(i % N_CH, R_LEN), lens[i]);
+      rd_(ra(i % N_CH, R_LEN));
+    end
+    // a block transfer programmed above the cap still moves only the capped length: not run here
+    // (1 MiB, TS-15 dma_max_test covers the cap); restore a small length
+    for (int c = 0; c < N_CH; c++) wr(ra(c, R_LEN), 4);
+    rd_(R_IRQ_STATUS);
   endtask
 endclass

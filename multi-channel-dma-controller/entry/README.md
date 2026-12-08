@@ -6,7 +6,7 @@ It contains:
 - a reactive AXI4 memory slave with random back-pressure, several outstanding writes and error regions;
 - a register model and per-transfer predictor written from the MAS and the register XML;
 - a scoreboard that checks every AXI burst and every written byte, completion, status and interrupts;
-- black-box SVA on the AXI4 master port, the interrupts and the APB3 register port, white-box SVA on the arbiter, data buffer and descriptor queue, twelve covergroups and 21 tests;
+- black-box SVA on the AXI4 master port, the interrupts and the APB3 register port, white-box SVA on the arbiter, data buffer and descriptor queue, twelve covergroups and 22 tests;
 - confirmed RTL bugs, and a mutation script that shows the checks catch faults.
 
 Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds the bug reports and a reference-fixed RTL copy.
@@ -27,7 +27,7 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `sva/dma_sva_pkg.sv`, `sva/dma_sva.sv` | `dma_sva_pkg`: UVM-free failure/hit counters shared by every checker. `dma_sva`: AXI4 handshake, WLAST framing (AWLEN FIFO), outstanding-transaction limit (A_OUTS_RD/WR), liveness, burst, ID, X and reset assertions plus covers. `dma_apb_sva`: APB3 sequencing, stability, PREADY/PRDATA rules plus covers. Both instantiated in `tb_top`. Bound into the RTL: `dma_arb_sva` (round-robin order, one-hot grant) in `dma_rr_arbiter`; `dma_occ_sva` (no overflow/underflow, occupancy count) in `dma_fifo` and `dma_desc_queue` |
 | `cov/dma_coverage.sv`, `cov/dma_apb_phase_cov.sv` | Twelve covergroups (transfer, arbitration, error position, burst, W strobe, response, AXI timing, register fields, interrupt routing, interrupt pins, reset; APB phase transitions sampled every clock); one `FCOV` line per group at the end of each run |
 | `cov/fcov_exclusions.txt`, `cov/fcov_expected.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), expected bin counts for the channel coverpoints (FCOV-BINCOUNT check), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) and checks a single run (`--run`, used by `run.sh` to fail on an illegal bin) |
-| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-21) |
+| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-22) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/README.md`, `dut_bugs/BUG-00*.md` | Bug index and hypotheses H-01..H-06 (spec-ambiguous observations, not claimed as bugs); one report per confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (edits marked `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
@@ -86,20 +86,27 @@ First failing check per directed test on the shipped RTL (seed 1):
 | `dma_reg_test`, `dma_smoke_test`, `dma_4k_test`, `dma_multi_test`, `dma_err_test`, `dma_sync_test`, `dma_irq_test`, `dma_reset_test`, `dma_glitch_test`, `dma_fifo_test`, `dma_random_test` | `CHK-AW-ADDR`: a write burst reuses the destination address while an earlier burst awaits B | BUG-001 |
 | `dma_len_test` | `CHK-WR-RANGE`: a 1-byte transfer writes 4 bytes | BUG-004 |
 | `dma_zero_test` | `CHK-IRQ`: a second completion (DONE) after the zero-length ERROR | BUG-003 |
+| `dma_status_test` (TS-22) | `CHK-IRQ-LEVEL`: `dma_irq` low while IRQ_STATUS is pending under the mask; `CHK-ERRCODE`: ERR_CODE 0 after an error; `CHK-REG`: LATCHED 1 after a software start, LENGTH read-back clamped | BUG-010, BUG-011, BUG-012, BUG-013 |
+| `dma_dqfull_test` (TS-20 rep 0) | `CHK-REG`: `read 114 = 00000001, expected 00000000` (software START reads as an external latch) | BUG-012 |
+| `dma_reg_test` | `CHK-REG`: `read 004 = 00100000, expected ffffffff` | BUG-013 |
 
-BUG-001 masks the other bugs in most tests. BUG-002, BUG-005, BUG-006, BUG-007, BUG-008 and BUG-009 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
+BUG-001 masks the other bugs in most tests. BUG-002 and BUG-005..BUG-013 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
 - M02: `dma_glitch_test`, `A_W_HOLD`.
 - M18: `dma_fifo_test`, `CHK-COMPLETE` (DONE with one word never written) and `CHK-COPY`.
 - M24: BUG-006, read outstanding limit counted in beats (`CHK-OUTS`).
 - M25: BUG-007, round-robin pointer advanced by one instead of past the winner (`A_ARB_RR_ORDER`, `dma_sync_test`). On the shipped RTL, `dma_sync_test` seed 1 also fails `A_ARB_RR_ORDER` directly (see the BUG-007 report).
 - M26: BUG-008, CHANNEL_STATUS.BUSY cleared by the first completion while a re-triggered descriptor is still running (`CHK-REG`, `dma_busy_test`). On the shipped RTL `dma_busy_test` reports it directly: `read 010 = 00000002, expected 00000003`.
 - M27: BUG-009, external start level-sensitive: an input held high relaunches the transfer after every completion (`CHK-AXI-UNEXPECTED`, `dma_sync_test` held-input phase; 489 unexpected AXI events on the shipped RTL).
+- M28: BUG-010, `dma_irq` a one-cycle pulse instead of OR(IRQ_STATUS & MASK) (`CHK-IRQ-LEVEL`).
+- M29: BUG-011, ERR_CODE cleared by a new start (`CHK-ERRCODE`).
+- M30: BUG-012, SYNC_LATCH set by software starts (`CHK-REG`).
+- M06: BUG-013, LENGTH_BYTES clamped when written (`CHK-REG`).
 
 BUG-005 was first found by seeded random runs (`dma_random_test` seeds 3 and 5) on the RTL with BUG-001..004 fixed.
 
 ### Mutation testing (`bash scripts/mutate.sh`)
 
-Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04, M18, M24, M25, M26 and M27 restore one reported bug each (BUG-001..009).
+Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" means at least one test failed. M01–M04, M06, M18 and M24–M30 restore one reported bug each (BUG-001..013).
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|

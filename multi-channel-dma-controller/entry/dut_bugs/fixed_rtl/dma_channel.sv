@@ -42,7 +42,9 @@ module dma_channel(
 
   logic sync_event;
   logic ext_sync_q;   // [FIX BUG-009] previous external start level: the start is its rising edge
-  assign sync_event = (sync_en ? (ext_sync & ~ext_sync_q) : 1'b0) | sw_start_pulse;   // [FIX BUG-009]
+  logic ext_event;    // [FIX BUG-012] an external start event (SYNC_ENABLE = 1, rising edge of ext_sync)
+  assign ext_event  = sync_en & ext_sync & ~ext_sync_q;   // [FIX BUG-009]
+  assign sync_event = ext_event | sw_start_pulse;           // [FIX BUG-009]
 
   // [FIX BUG-008] descriptors accepted and not yet completed: BUSY stays 1 while any is in flight
   logic [3:0] n_inflight, n_inflight_nx;
@@ -62,8 +64,9 @@ module dma_channel(
         eff_len_bytes  <= (mode_block ? capped_len : AXI_BYTES);
         eff_src_addr   <= src_addr_cfg;
         eff_dst_addr   <= dst_addr_cfg;
-        sync_latched   <= 1'b1;
-        last_err_code  <= 8'd0;
+        // [FIX BUG-012] LATCHED records an external start only (XML SYNC_LATCH.LATCHED)
+        if (ext_event) sync_latched <= 1'b1;
+        // [FIX BUG-011] ERR_CODE keeps the last failure cause across new starts (was cleared here)
       end
       if (grant && xfer_accept) begin
         pending      <= 1'b0;

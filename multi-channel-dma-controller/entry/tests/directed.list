@@ -19,3 +19,4 @@ dma_random_test
 dma_idfault_test
 dma_dqfull_test
 dma_sticky_test
+dma_status_test

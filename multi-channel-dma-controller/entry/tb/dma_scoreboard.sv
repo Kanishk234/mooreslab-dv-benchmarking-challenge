@@ -49,6 +49,7 @@
 //                      high with every masked-in IRQ_ENABLE completion, otherwise only inside
 //                      the AMB-02 window of a masked-in IRQ_ENABLE = 0 completion
 //   CHK-IRQ-LATE       completion reported within 64 cycles of the last AXI response
+//   CHK-IRQ-LEVEL      every cycle: dma_irq = OR(IRQ_STATUS & IRQ_ENABLE_MASK) as a held level (REQ-IRQ-04)
 //   CHK-OUTS           at most MAX_OUTSTANDING_TXNS read and write transactions in flight (MAS §15, §9.1)
 //   CHK-ARB-WAIT       round-robin bound (MAS §9.3): while a started channel waits for its
 //                      first AXI request, no other channel starts two descriptors
@@ -101,6 +102,9 @@ class dma_scoreboard extends uvm_component;
   int            out_id = -1;          // ID of outstanding AXI transactions
   int unsigned   n_out;                // outstanding bursts (AR not fully returned, AW without B)
   int unsigned   irq_free_until[N_CH]; // AMB-02 window end for a masked-in IRQ_ENABLE = 0 completion
+  int unsigned   irq_lvl_grace;        // CHK-IRQ-LEVEL not applied up to this cycle (IRQ_STATUS read, mask write, reset)
+  bit            ext_seen[N_CH];       // an external start since the channel was last seen idle or accepted (BUG-012)
+  int unsigned   n_irq_lvl;            // cycles on which the dma_irq level was compared
   bit [N_CH-1:0] prev_ch_irq;          // ch_irq at the previous edge (rising-edge detection)
   bit            prev_dma_irq;
   int unsigned   prev_irq_cyc;
@@ -159,6 +163,7 @@ class dma_scoreboard extends uvm_component;
     foreach (a[i]) on_apb(a[i]);
     foreach (x[i]) on_axi(x[i]);
     foreach (q[i]) on_irq(q[i]);
+    check_irq_level(cyc, q);
     // completion watchdog (channels with IRQ_ENABLE = 1; others complete when CHANNEL_STATUS shows it)
     for (int c = 0; c < N_CH; c++) begin
       // A zero-length start has no AXI work of its own, but is only granted when the engine is
@@ -185,8 +190,9 @@ class dma_scoreboard extends uvm_component;
   function void on_reset(int unsigned cyc);
     foreach (active[c]) begin
       active[c] = null; pend[c] = null; closing[c] = null; axi_done_cyc[c] = 0; last_complete[c] = cyc;
-      irq_free_until[c] = 0;
+      irq_free_until[c] = 0; ext_seen[c] = 0;
     end
+    irq_lvl_grace = cyc + 2;
     wq.delete(); bq.delete(); rq.delete(); rq_beats.delete(); out_id = -1; n_out = 0;
     prev_ch_irq = '0; prev_dma_irq = 0; dma_irq_run = 0;
     model.reset();
@@ -205,6 +211,7 @@ class dma_scoreboard extends uvm_component;
   endfunction
 
   function void start_xfer(int c, dma_start_src_e how, int unsigned cyc);
+    if (how == S_EXT) ext_seen[c] = 1;
     if (active[c] != null) begin
       if (active[c].trigger_cycle == cyc) return;      // START write and external pulse at the same edge: one start
       if (!active[c].first_ar_seen && active[c].len != 0) begin
@@ -330,13 +337,21 @@ class dma_scoreboard extends uvm_component;
   // Expected SYNC_LATCH.LATCHED (AMB-11): 0 when idle or once the channel's newest transfer has
   // issued its first AR (accepted before that) with no later request; 1 while the queue is
   // provably full (dq_full_proved); otherwise not determined (2).
+  // REQ-START-05 / BUG-012: LATCHED records an EXTERNAL start only (XML SYNC_LATCH.LATCHED "Read 1
+  // when an external start event was latched"; MAS §11.2). With no external start since the channel
+  // was idle or had its newest request accepted, it reads 0 whatever software starts are pending.
   function int latched_exp(int c, bit idle);
     dma_xfer t;
-    if (idle) return 0;
+    if (idle) begin ext_seen[c] = 0; return 0; end
     if (pend[c] == null && active[c] != null) begin
-      if (active[c].first_ar_seen) return 0;
+      if (active[c].first_ar_seen) begin ext_seen[c] = 0; return 0; end
     end
-    if (dq_full_proved(c, t)) begin t.dq_stalled = 1; n_dq_full++; return 1; end
+    if (!ext_seen[c]) return 0;
+    if (dq_full_proved(c, t)) begin
+      t.dq_stalled = 1;                             // the request provably waits on a full queue
+      if (t.start_src != S_EXT) return 2;           // software request after an external one: LATCHED not determined
+      n_dq_full++; return 1;
+    end
     return 2;
   endfunction
 
@@ -344,6 +359,8 @@ class dma_scoreboard extends uvm_component;
   function void on_apb(dma_apb_evt e);
     int c = e.addr[11:8];
     reg_ap.write(e);
+    // IRQ_STATUS read-to-clear or an IRQ_ENABLE_MASK write changes dma_irq after this edge.
+    if ((!e.write && e.addr == 12'hF00) || (e.write && e.addr == 12'hF04)) irq_lvl_grace = e.cycle + 2;
     if (e.write) begin
       int ch; dma_start_src_e how;
       if (model.write(e.addr, e.data, ch, how)) start_xfer(ch, how, e.cycle);
@@ -609,12 +626,48 @@ class dma_scoreboard extends uvm_component;
     // AMB-05: the pulse width is open, so a high level continuing from an accepted pulse is
     // allowed for up to STATUS_WIN cycles.
     if (contiguous && prev_dma_irq && dma_irq_run < STATUS_WIN) free = 1;
+    // REQ-IRQ-04 / BUG-010: dma_irq is the level |(IRQ_STATUS & MASK), so it stays high while a
+    // masked-in bit is pending (checked exactly by CHK-IRQ-LEVEL below).
+    for (int c = 0; c < N_CH; c++) begin
+      if (model.mask[c] && model.irq_pend[c]) free = 1;
+      // a masked-in completion the model has not booked yet (IRQ_ENABLE = 0: booked at the status read)
+      if (model.mask[c] && reporting(c) != null && reporting_done_cyc(c) != 0 && e.cycle >= reporting_done_cyc(c)) free = 1;
+    end
+    if (e.cycle <= irq_lvl_grace) free = 1;
     if (exp_global != 0 && !e.dma_irq)
       err("CHK-IRQ", $sformatf("dma_irq low at %0d although channels %b completed with IRQ_ENABLE and IRQ_ENABLE_MASK=%b", e.cycle, exp_global, model.mask));
     if (exp_global == 0 && e.dma_irq && !free)
       err("CHK-IRQ", $sformatf("dma_irq high at %0d without a masked-in completion (ch_irq=%b rising=%b irq_en0=%0b mask=%b)", e.cycle, e.ch_irq, rising, model.irq_en[0], model.mask));
     dma_irq_run  = (e.dma_irq && contiguous && prev_dma_irq) ? dma_irq_run + 1 : (e.dma_irq ? 1 : 0);
     prev_ch_irq  = e.ch_irq; prev_dma_irq = e.dma_irq; prev_irq_cyc = e.cycle;
+  endfunction
+
+  // CHK-IRQ-LEVEL (REQ-IRQ-04, BUG-010). XML: IRQ_STATUS = "Sticky pending interrupt bits",
+  // IRQ_ENABLE_MASK = "Mask bits controlling each channel's contribution to the global IRQ"; MAS §8.1
+  // "Global interrupt ... OR of per-channel events masked by software-controlled enables". So
+  // dma_irq = |(IRQ_STATUS & IRQ_ENABLE_MASK), a level held until software clears IRQ_STATUS.
+  // The host monitor reports every edge on which dma_irq is high, so no event = low.
+  //   low  while a masked-in pending bit is settled (past its unsure window)  -> error
+  //   high while no masked-in bit is pending, none can be (a masked channel whose AXI work has
+  //        finished but whose completion the model has not booked yet), and no grace applies -> error
+  function void check_irq_level(int unsigned cyc, ref dma_irq_evt q[$]);
+    bit lvl, can;
+    bit [N_CH-1:0] p_sure, p_any;
+    lvl = 0; can = 0; p_sure = '0; p_any = '0;
+    foreach (q[i]) if (q[i].dma_irq) lvl = 1;
+    for (int c = 0; c < N_CH; c++) begin
+      p_any[c]  = model.irq_pend[c] && model.mask[c];
+      p_sure[c] = p_any[c] && (cyc > model.irq_unsure[c]);
+      if (model.mask[c] && reporting(c) != null && reporting_done_cyc(c) != 0 && cyc >= reporting_done_cyc(c)) can = 1;
+      if (model.mask[c] && cyc <= irq_free_until[c]) can = 1;
+    end
+    if (cyc <= irq_lvl_grace) return;
+    n_irq_lvl++;
+    if (p_sure != 0 && !lvl)
+      err("CHK-IRQ-LEVEL", $sformatf("dma_irq low at %0d while IRQ_STATUS bits %b are pending under IRQ_ENABLE_MASK=%b (global IRQ must hold until IRQ_STATUS is read)",
+          cyc, p_sure, model.mask));
+    if (lvl && p_any == 0 && !can)
+      err("CHK-IRQ-LEVEL", $sformatf("dma_irq high at %0d with no pending IRQ_STATUS bit under IRQ_ENABLE_MASK=%b", cyc, model.mask));
   endfunction
 
   function void check_phase(uvm_phase phase);

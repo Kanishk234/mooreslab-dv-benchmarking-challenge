@@ -26,7 +26,7 @@ class dma_predictor extends uvm_object;
 
   bit            done_st[N_CH], err_st[N_CH];
   int unsigned   st_unsure[N_CH];         // DONE/ERROR may still be settling until this cycle
-  bit            code_nz[N_CH];           // ERR_CODE must be non-zero (error since last start)
+  bit            code_nz[N_CH];           // ERR_CODE must be non-zero (an error since reset: the last failure cause is kept, BUG-011)
   bit            err_ever[N_CH];          // an error completion since reset (ERR_CODE may leave its reset value 0)
   bit            irq_pend[N_CH];
   int unsigned   irq_unsure[N_CH];
@@ -62,7 +62,7 @@ class dma_predictor extends uvm_object;
         en[ch] = d[0]; irq_en[ch] = d[1]; mode_blk[ch] = d[2]; sync_en[ch] = d[3];
         if (d[4] && en[ch]) begin how = S_CTRL; return 1; end
       end
-      8'h04: len[ch] = (d > MAX_BLOCK) ? MAX_BLOCK : d;
+      8'h04: len[ch] = d;   // REQ-REG-03 / BUG-013: LEN is a 32-bit read-write field; the 1 MiB cap applies to the transfer (eff_len)
       8'h08: src[ch] = d;
       8'h0C: dst[ch] = d;
       8'h14: if (d[0] && en[ch]) begin how = S_SYNC_LATCH; return 1; end
@@ -71,7 +71,9 @@ class dma_predictor extends uvm_object;
     return 0;
   endfunction
 
-  function void on_start(int c);   code_nz[c] = 0; endfunction
+  // REQ-STA-03 / BUG-011: a new start does not clear ERR_CODE (XML: "Last error code captured by
+  // the channel"; MAS §8.1 "error code for last failure cause"), so code_nz is not reset here.
+  function void on_start(int c); endfunction
 
   // Completion event (done or error) for channel c, settling until cycle 'unsure'.
   function void on_complete(int c, bit is_err, int unsigned unsure);

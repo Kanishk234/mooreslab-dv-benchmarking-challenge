@@ -18,7 +18,8 @@ module dma_apb_regs #(
   input  logic  [N_CH-1:0] ch_sync_latched,
   // IRQ mask/status
   output logic  [N_CH-1:0] irq_enable_mask,
-  input  logic  [N_CH-1:0] irq_status_ro
+  input  logic  [N_CH-1:0] irq_status_ro,
+  output logic  [N_CH-1:0] irq_pending_o   // [FIX BUG-010] sticky IRQ_STATUS, drives the global interrupt
 );
   localparam MAX_BLOCK_BYTES = 32'd1048576;
 
@@ -132,7 +133,7 @@ module dma_apb_regs #(
               r_sync_en    [ch] <= apb.Pwdata[3];
               if (apb.Pwdata[4]) w1p_sw_start[ch] <= 1'b1;
             end
-            8'h04: r_len_bytes[ch] <= (apb.Pwdata > MAX_BLOCK_BYTES) ? MAX_BLOCK_BYTES : apb.Pwdata;
+            8'h04: r_len_bytes[ch] <= apb.Pwdata;   // [FIX BUG-013] store LEN as written; the block cap applies to the transfer (dma_channel)
             8'h08: r_src_addr [ch] <= apb.Pwdata;
             8'h0C: r_dst_addr [ch] <= apb.Pwdata;
             8'h14: if (apb.Pwdata[0]) w1p_sw_start[ch] <= 1'b1;
@@ -155,4 +156,5 @@ module dma_apb_regs #(
     assign ch_dst_addr [g] = r_dst_addr[g];
   end
   assign irq_enable_mask = r_irq_enable_mask;
+  assign irq_pending_o   = r_irq_pending_sticky;   // [FIX BUG-010]
 endmodule
