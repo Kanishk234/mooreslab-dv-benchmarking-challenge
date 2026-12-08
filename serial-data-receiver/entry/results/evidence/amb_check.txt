@@ -3,6 +3,7 @@ A fixed RTL, MAS diagram reading      : 9 pass, 0 fail
 B fixed RTL, +AMB04_IDLE              : 4 pass, 5 fail serial_err_recovery_test serial_line_noise_test serial_parity_err_test serial_random_test serial_smoke_test
 C fixed RTL + BUG-002, diagram reading: 4 pass, 5 fail serial_err_recovery_test serial_line_noise_test serial_parity_err_test serial_random_test serial_smoke_test
 D fixed RTL + BUG-002, +AMB04_IDLE    : 8 pass, 1 fail; checker failures: none; required-cover gate only: serial_parity_err_test(WC_WAIT_EXIT) 
-E fixed RTL, +AMB05_HOLD (hold reading): 0 pass, 9 fail; A_OUT_STABLE lines: 5538; other checks firing: none
+E fixed RTL + BUG-003, hold reading    : 0 pass, 9 fail; A_OUT_STABLE/CHK-SB-HOLD lines: 10735; other checks firing: none
+F fixed RTL + BUG-003, +AMB05_DONTCARE : 9 pass, 0 fail 
 AMB-04 CHECK: as expected (BUG-002 is exactly the AMB-04 arc; the tests distinguish the readings)
-AMB-05 CHECK: as expected (the RTL differs from the hold reading only in A_OUT_STABLE; see dut_bugs/OBS-001)
+AMB-05 CHECK: as expected (BUG-003 is exactly the hold property: only A_OUT_STABLE / CHK-SB-HOLD fire, and it passes under +AMB05_DONTCARE)

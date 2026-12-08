@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 E=results/evidence
 mkdir -p "$E"
 # absolute paths (local checkout or CI runner) become paths relative to entry/
-trim() { sed -e "s#[^ =]*/serial-data-receiver/entry/#./#g" -e "s#${HOME}#~#g" | cut -c1-300; }
+trim() { sed -e "s#[^ =]*/serial-data-receiver/entry/#./#g" -e "s#${HOME}#~#g" | cut -c1-1000; }
 
 for tag in fixed baseline; do
   out="$E/regress_${tag}.txt"

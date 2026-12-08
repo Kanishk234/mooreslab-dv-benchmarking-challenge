@@ -81,7 +81,7 @@ Runs are reproducible: the same TEST + SEED + RTL gives the same log (`+verilato
 
 | DUT | Result | Notes |
 |---|---|---|
-| Shipped RTL (`sample/rtl`) | **0 / 32 pass** (expected) | Every test fails on BUG-001. First checks to fire: `WB_FRAME_TIMING`, then the port-level `A_VALID_FRAME_DONE` (`valid frame: expected done with 4b, got done=0 out_byte=a5`), `A_DONE_ONLY_VALID` and `A_DONE_START`, then `CHK-SB-MISSING`/`CHK-SB-UNEXPECTED`. BUG-002 is shown in isolation by mutant M11 (BUG-001 fixed, BUG-002 restored) and by `scripts/amb_check.sh`; on the shipped RTL it is entangled with BUG-001's one-bit window shift (see the bug report). See `dut_bugs/`. |
+| Shipped RTL (`sample/rtl`) | **0 / 32 pass** (expected) | Every test fails on BUG-001 and BUG-003. The first check to fire is `A_OUT_STABLE` (BUG-003: `out_byte changed 00 -> 80 without done` on the first data bit of the first frame, with CHK-SB-HOLD at the same cycle); for BUG-001: `WB_FRAME_TIMING`, then the port-level `A_VALID_FRAME_DONE` (`valid frame: expected done with 4b, got done=0 out_byte=a5`), `A_DONE_ONLY_VALID` and `A_DONE_START`, then `CHK-SB-MISSING`/`CHK-SB-UNEXPECTED`. BUG-002 is shown in isolation by mutant M11 (BUG-001 fixed, BUG-002 restored) and by `scripts/amb_check.sh`; on the shipped RTL it is entangled with BUG-001's one-bit window shift (see the bug report). See `dut_bugs/`. |
 | Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **32 / 32 pass** | Zero UVM errors, zero SVA failures, every test above its floor (TS-02 256/256 bytes, TS-08 ≥ 55 per seed (observed 107–139), TS-06 exactly the 13 hand-derived bytes (CHK-SB-GOLDEN), TS-09 ≥ 500 per seed), all 27 SVA cover labels hit across the regression (`SVA-COVER` lines); TS-10 passes on Icarus. Full numbers: `results/regression_summary.md`. |
 
 Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 baseline` after `bash scripts/build.sh ../sample/rtl baseline`.
@@ -104,7 +104,7 @@ No group is ever unsampled. Because the model has no cross-bin exclusions (see t
 
 ### Checker efficacy (mutation testing)
 
-`bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs all 9 tests against it. A mutant is killed if any test fails. M10 and M11 restore one reported bug each (M10 starts from the shipped datapath with only the BUG-002 fix applied), so each bug is shown to be caught on its own.
+`bash scripts/mutate.sh` injects one fault at a time into a copy of `dut_bugs/fixed_rtl` and runs all 9 tests against it. A mutant is killed if any test fails. M10, M11 and M12 restore the reported bugs: M11 (BUG-002) and M12 (BUG-003) each alone on the fixed RTL, and M10 starts from the shipped datapath with only the BUG-002 fix applied (BUG-001, and the shipped `out_byte` shift register of BUG-003). Each bug is shown to be caught on its own.
 
 After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every SVA (`SER_SVA_FAIL`) and the coverage illegal bins, so only the black-box scoreboard can fail the run. The last column shows the result: how many of the 9 tests still fail, and which `CHK-SB-*` checks fired (error counts summed over those tests). Without this rerun, an SVA or an illegal bin that stops the run first would hide whether the scoreboard sees the fault too.
 
@@ -119,12 +119,14 @@ After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every
 | M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_FRAME_TIMING(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1613) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(350) |
 | M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_PARITY_MODEL(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(986) CHK-SB-NONVACUOUS(9) CHK-SB-SPACING(384) CHK-SB-UNEXPECTED(382) |
 | M9 | reset does not clear done | **killed** | reset random line_noise | A_RST_DONE(3) CHK-SB-GOLDEN(1) | 3/9: CHK-SB-SPACING(28) CHK-SB-UNEXPECTED(210) |
-| M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_FRAME_TIMING(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1613) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(695) |
+| M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed; BUG-003 present too) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(6) WB_FRAME_TIMING(3) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(19147) CHK-SB-MISSING(1613) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(695) |
 | M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random line_noise | `cg_fsm` illegal STOP arc (`u_fsm_cov`) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(39) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(43) CHK-SB-UNEXPECTED(111) |
+| M12 | BUG-003 back: out_byte shows the shift register (not latched on done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(9) | 9/9: CHK-SB-HOLD(17524) |
 
-**Score: 11 / 11 killed. Scoreboard alone: 11 / 11** (`SCOREBOARD-ONLY: 11 of 11` in `results/evidence/mutation.txt`). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
+**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 47978975379). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
 - **M3:** the held `done` level appears as extra output events, which CHK-SB-UNEXPECTED and CHK-SB-SPACING flag.
 - **M11:** the frame after a parity error is resynchronised differently. The 13-byte TS-06 golden sequence (CHK-SB-GOLDEN) and the per-frame predictor both see it.
+- **M12:** `out_byte` changes on every data bit of every frame. The output monitor's CHK-SB-HOLD fires in all 9 tests on its own, and A_OUT_STABLE is the first assertion to fire. `amb_check.sh` case E shows these two are the only checks that fire, and case F shows the mutant passes under the §17-only reading (`+AMB05_DONTCARE`).
 
 ### Simulator notes found while building this entry
 - Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights (gap class, item kind, reset rate) with `randcase` and pin them through inline constraints. The error-class mix of a frame (parity/stop flips) still comes from the class-level `dist` in `serial_items.sv`; the measured mix (the `FCOV-MIX` line of `serial_random_test`, copied into `results/evidence/fcov.txt` and `results/regression_summary.md`) shows it is applied.

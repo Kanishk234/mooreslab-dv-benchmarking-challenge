@@ -32,7 +32,7 @@ Stimulus (TS-01, MAS §17 waveform): idle, frame 0x4B, 4 idle cycles, frame 0x62
 
 ## Expected vs actual
 - **Expected:** after the `done` for 0x4B, `out_byte` stays 0x4B through the idle cycles and the whole 0x62 frame, and changes to 0x62 on the edge that raises the second `done`. TS-01's last frame (0x62 with a bad parity bit) produces no `done`, so `out_byte` must keep the 0x4B received just before it.
-- **Actual:** `out_byte` drops to 0x00 in the START cycle of the next frame and then shifts in one bit per clock. CHK-SB-HOLD reports `out_byte changed <held> -> <new> without done (MAS §7.1)` on the first such cycle of every frame, and A_OUT_STABLE reports the same change at the port. After an invalid frame the partial byte stays on `out_byte`.
+- **Actual:** `out_byte` drops to 0x00 in the START cycle of the next frame and then shifts in one bit per clock. On the shipped RTL (`results/evidence/regress_baseline.txt`) the first failure in every test is `A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)` at the first data bit of the first frame, and CHK-SB-HOLD reports the same change from the output monitor. Both fire again on every data bit of every frame. After an invalid frame the partial byte stays on `out_byte`.
 
 Under the §17-only reading (`+AMB05_DONTCARE`) the same RTL passes every test (amb_check case F), so this bug is exactly the hold property and nothing else.
 
