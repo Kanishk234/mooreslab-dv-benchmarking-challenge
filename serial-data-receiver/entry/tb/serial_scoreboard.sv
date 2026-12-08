@@ -52,7 +52,8 @@ class serial_scoreboard extends uvm_component;
   // reset at R cancels any frame still in flight (REQ-RST-02). A done predicted for R itself
   // was registered before the reset took effect, so it stays and must be seen.
   function void write_tick(serial_line_item t);
-    if (t.reset) begin
+    // X/Z reset counts as reset, as in the predictor and both monitors (t.reset !== 1'b0).
+    if (t.reset !== 1'b0) begin
       if (!in_rst) n_resets++;
       in_rst = 1;
       for (int i = exp_q.size() - 1; i >= 0; i--)

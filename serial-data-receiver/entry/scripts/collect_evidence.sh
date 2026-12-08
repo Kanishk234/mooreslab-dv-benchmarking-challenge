@@ -55,6 +55,14 @@ done
   done
 } | trim > "$E/fcov.txt"
 
+# Bin-level functional coverage union over every fixed-RTL run (each run writes its covergroup
+# bins to build/fixed/logs/*.fcov; scripts/fcov_union.py sums them bin by bin, crosses included).
+{
+  echo "# Functional coverage, union over all fixed-RTL runs (bin level, every coverpoint and cross)"
+  echo "# scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins"
+  python3 scripts/fcov_union.py build/fixed
+} | trim > "$E/fcov_union.txt"
+
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 [[ -f build/amb/summary.txt ]] && { echo "# scripts/amb_check.sh output (build/amb/summary.txt)"; cat build/amb/summary.txt; } | trim > "$E/amb_check.txt"
 

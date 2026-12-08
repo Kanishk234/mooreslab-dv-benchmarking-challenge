@@ -6,12 +6,12 @@ class serial_base_seq extends uvm_sequence #(serial_item);
 
   // --- directed helpers (fields set explicitly, no solver involvement)
   task send_frame(bit [7:0] d, int unsigned gap = 2, bit perr = 0, bit serr = 0,
-                  int unsigned brk = 0, int rst_at = -1, int unsigned rst_len = 1);
+                  int unsigned brk = 0, int rst_at = -1, int unsigned rst_len = 1, int glitch_at = -1);
     serial_item it = serial_item::type_id::create("frame");
     start_item(it);
     it.kind = SER_FRAME; it.data = d; it.idle_before = gap;
     it.parity_err = perr; it.stop_err = serr; it.break_cycles = brk;
-    it.reset_at_bit = rst_at; it.reset_cycles = rst_len;
+    it.reset_at_bit = rst_at; it.reset_cycles = rst_len; it.glitch_at_bit = glitch_at;
     finish_item(it);
   endtask
 
@@ -180,6 +180,12 @@ class serial_reset_seq extends serial_base_seq;
     send_reset(1);
     send_frame(8'h00, 0);
     send_frame(8'hFF, 0);
+    // REQ-RST-01 synchronous reset: a reset pulse that starts and ends between two rising edges,
+    // in every frame bit (start .. stop) of a valid frame. No edge samples it, so a synchronous
+    // receiver must decode every one of these frames normally (an asynchronous reset would
+    // drop each of them, CHK-SB-MISSING). Frames back-to-back after the first, so a glitch on
+    // the stop bit also lands right before the next start bit.
+    for (int b = 0; b <= 10; b++) send_frame(8'hA0 + b, (b == 0) ? 2 : 0, 0, 0, 0, -1, 1, b);
     drain();
   endtask
 endclass

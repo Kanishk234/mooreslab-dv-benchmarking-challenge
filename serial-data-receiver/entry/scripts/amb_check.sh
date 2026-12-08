@@ -28,7 +28,7 @@
 # don't-care outside done) is run here on the BUG-003 mutant (out_byte = shift register):
 #   E  fixed RTL + BUG-003, default        Expected: every test fails, and A_OUT_STABLE /
 #                                          CHK-SB-HOLD are the ONLY checks that fire.
-#   F  fixed RTL + BUG-003, +AMB05_DONTCARE  Expected: every test passes, i.e. BUG-003 is
+#   F  fixed RTL + BUG-003, +AMB05_DONTCARE +AMB05_ACK  Expected: every test passes, i.e. BUG-003 is
 #                                          exactly the AMB-05 hold property and nothing else.
 #
 #   scripts/amb_check.sh            exit 0 when all six outcomes are as expected
@@ -63,7 +63,7 @@ read -r pb fb lb <<< "$(run_set B fix "+AMB04_IDLE +AMB04_ACK")"
 read -r pc fc lc <<< "$(run_set C m11 "")"
 read -r pd fd ld <<< "$(run_set D m11 "+AMB04_IDLE +AMB04_ACK")"
 read -r pe fe le <<< "$(run_set E m12 "")"
-read -r pf ff lf <<< "$(run_set F m12 "+AMB05_DONTCARE")"
+read -r pf ff lf <<< "$(run_set F m12 "+AMB05_DONTCARE +AMB05_ACK")"
 # Split D's failures into checker failures and required-cover-gate-only failures.
 chk_fail=""; cov_only=""
 for t in $ld; do

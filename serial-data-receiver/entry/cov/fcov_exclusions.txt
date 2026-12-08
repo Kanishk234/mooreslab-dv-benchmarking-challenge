@@ -1,0 +1,8 @@
+# Coverage-union exclusions (read by scripts/fcov_union.py; format in that script's header).
+#
+# None are needed for this model. Verilator 5.049 does not carry cross-level illegal_bins /
+# ignore_bins selected with binsof() into the coverage file, so the model has no such
+# declarations: every cross is written so that all of its cells are reachable (see the comment
+# above each cross in cov/serial_coverage.sv), and every unreachable combination is an
+# illegal_bins on a point-level coverpoint, which Verilator does record. The union therefore
+# counts every cross cell as a goal.

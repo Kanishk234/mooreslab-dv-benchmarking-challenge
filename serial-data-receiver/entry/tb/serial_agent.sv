@@ -14,6 +14,7 @@ class serial_driver extends uvm_driver #(serial_item);
   // Reported in report_phase, so a sequence that breaks the zero-time contract below (and
   // so turns an intended gap-0 pair into gap 1) is visible in the log, not silent.
   int unsigned n_null_idle, n_items;
+  int unsigned n_glitch;  // sub-cycle reset pulses driven (TS-07 requires them, CHK-GLITCH-STIM)
   bit          in_seq;   // an item has been driven and the sequence has not gone idle yet
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
@@ -29,6 +30,19 @@ class serial_driver extends uvm_driver #(serial_item);
     @(vif.drv_cb);
     vif.drv_cb.reset <= rst;
     vif.drv_cb.in    <= b;
+  endtask
+
+  // REQ-RST-01: one cycle in which reset rises 3 ns after the edge and falls 4 ns later, so no
+  // rising edge ever samples it high (period 10 ns, drv_cb output skew 1 ns). A synchronous reset
+  // (MAS §5.2 "synchronous reset", §10.2) must ignore it: the frame in flight completes, and
+  // the predictor (which models reset only as sampled at an edge) expects exactly that.
+  task drive_cycle_glitch(bit b);
+    @(vif.drv_cb);
+    vif.drv_cb.reset <= 1'b0;
+    vif.drv_cb.in    <= b;
+    #3ns vif.reset = 1'b1;
+    #4ns vif.reset = 1'b0;
+    n_glitch++;
   endtask
 
   task run_phase(uvm_phase phase);
@@ -69,8 +83,8 @@ class serial_driver extends uvm_driver #(serial_item);
   endtask
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included)",
-                               n_items, n_null_idle), UVM_NONE)
+    `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included), sub-cycle reset glitches=%0d",
+                               n_items, n_null_idle, n_glitch), UVM_NONE)
   endfunction
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop
@@ -81,7 +95,8 @@ class serial_driver extends uvm_driver #(serial_item);
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));
         return;  // frame abandoned by reset; the next item, or the idle cycle above, releases it
       end
-      drive_cycle(1'b0, t.frame_bit(i));
+      if (i == t.glitch_at_bit) drive_cycle_glitch(t.frame_bit(i));
+      else                      drive_cycle(1'b0, t.frame_bit(i));
     end
     repeat (t.break_cycles) drive_cycle(1'b0, 1'b0);
   endtask
@@ -235,6 +250,10 @@ class serial_out_monitor extends uvm_monitor;
   bit [7:0]    held;            // CHK-SB-HOLD: out_byte value that must hold until the next done
   bit          hold_valid;
   bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
+  // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
+  // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
+  // A_OUT_STABLE switched off can never pass (same guard as +AMB04_IDLE / +AMB04_ACK).
+  bit          amb05_ack      = $test$plusargs("AMB05_ACK");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -243,6 +262,10 @@ class serial_out_monitor extends uvm_monitor;
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
+    if (amb05_dontcare && !amb05_ack)
+      `uvm_error("AMB05-ALT", "+AMB05_DONTCARE active without +AMB05_ACK: CHK-SB-HOLD and A_OUT_STABLE are off (MAS §17-only reading of out_byte). This run cannot pass; the spec-default verdict needs a run without +AMB05_DONTCARE.")
+    else if (amb05_dontcare)
+      `uvm_warning("AMB05-ALT", "+AMB05_DONTCARE +AMB05_ACK: ambiguity study with the out_byte hold rule (REQ-OUT-04) off. NOT a sign-off run.")
     if (!uvm_config_db#(virtual serial_if)::get(this, "", "vif", vif))
       `uvm_fatal("NOVIF", "serial_out_monitor: no virtual interface")
   endfunction

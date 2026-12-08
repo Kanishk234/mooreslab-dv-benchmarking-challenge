@@ -20,7 +20,16 @@ module serial_fsm_cov (
   // Non-vacuity evidence: cg_fsm samples on every clock; n_samples counts the edges on
   // which its coverpoints were enabled (reset low), and final prints one FCOV line.
   int unsigned n_samples = 0, n_trans = 0, n_stop_dec = 0;
+  // wait_run: edges spent in WAIT_STOP so far (cp_wait_dwell reads it on the WAIT_STOP -> IDLE
+  // arc, where it equals the dwell of the visit that is ending).
+  int unsigned wait_run = 0;
+  int unsigned n_dwell[3] = '{0, 0, 0};
+  int unsigned n_rst_in[6] = '{0, 0, 0, 0, 0, 0};
   always @(posedge clk) begin
+    wait_run   <= (reset || state != 3'd5) ? 0 : wait_run + 1;
+    if (!reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
+      n_dwell[(wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0]++;
+    if (reset && reset_q === 1'b0 && state <= 3'd5) n_rst_in[state]++;
     prev_state <= state;
     reset_q    <= reset;
     stop_dec_q <= {in, odd_parity};
@@ -83,11 +92,34 @@ module serial_fsm_cov (
       illegal_bins valid_to_wait  = {5'b11_101};
       illegal_bins error_to_idle  = {5'b10_000, 5'b01_000, 5'b00_000};
     }
+    // COV-FSM-WAITDWELL: how long WAIT_STOP lasted on its way back to IDLE (MAS §6, §8.3): one
+    // edge (parity error with a good stop bit, or a line that is high again at once), a short
+    // break of 2-3 edges, or a long break of 4 or more. Sampled on the wait -> idle arc only.
+    cp_wait_dwell: coverpoint wait_run iff (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0) {
+      bins one   = {1};
+      bins short_break = {[2:3]};
+      bins long_break  = {[4:$]};
+    }
+    // COV-FSM-RSTENTRY: the FSM state a reset arrives in (REQ-RST-02, MAS §10.2), read on the
+    // first edge at which reset is sampled high, before the synchronous reset takes effect.
+    // Every state of the diagram must be reset-able; reset in each one is checked by
+    // WB_RST_IDLE / A_RST_DONE.
+    cp_rst_entry: coverpoint state iff (!sb_only && reset && !reset_q) {
+      bins idle = {0}; bins start = {1}; bins data = {2};
+      bins parity = {3}; bins stop = {4}; bins wait_stop = {5};
+    }
   endgroup
   cg_fsm cg = new();
 
-  final $display("FCOV %m.cg_fsm samples=%0d trans_samples=%0d stop_decisions=%0d pct=%0.1f",
-                 n_samples, n_trans, n_stop_dec, cg.get_inst_coverage());
+  final begin
+    $display("FCOV %m.cg_fsm samples=%0d trans_samples=%0d stop_decisions=%0d pct=%0.1f",
+             n_samples, n_trans, n_stop_dec, cg.get_inst_coverage());
+    // Hit counts behind cp_wait_dwell and cp_rst_entry (Verilator 5.049 has no per-coverpoint
+    // get_inst_coverage), so each bin's evidence is in the log: dwell one/short/long and the
+    // reset-entry state IDLE..WAIT_STOP.
+    $display("FCOV %m.cg_fsm wait_dwell one=%0d short=%0d long=%0d rst_entry idle=%0d start=%0d data=%0d parity=%0d stop=%0d wait_stop=%0d",
+             n_dwell[0], n_dwell[1], n_dwell[2], n_rst_in[0], n_rst_in[1], n_rst_in[2], n_rst_in[3], n_rst_in[4], n_rst_in[5]);
+  end
 endmodule
 
 bind serial_dp serial_fsm_cov u_fsm_cov (

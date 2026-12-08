@@ -46,6 +46,8 @@ package serial_test_pkg;
 
     task run_phase(uvm_phase phase);
       serial_base_seq seq = make_seq();
+      if (seq == null)
+        `uvm_fatal("NOSEQ", $sformatf("%s has no stimulus: serial_base_test is abstract, run one of the TS-xx tests (make_seq() returned null)", get_type_name()))
       phase.raise_objection(this);
       `uvm_info("TEST", $sformatf("running %s with min_matches=%0d", seq.get_type_name(), cfg.min_matches), UVM_NONE)
       seq.start(env.agent.sqr);
@@ -152,8 +154,15 @@ package serial_test_pkg;
     `uvm_component_utils(serial_reset_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "C_RST_IN_WAIT", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST"}; endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 15; endfunction
+    function void configure(serial_env_cfg c); c.min_matches = 15 + 11; endfunction   // + the 11 glitched frames (REQ-RST-01)
     function serial_base_seq make_seq(); return serial_reset_seq::type_id::create("seq"); endfunction
+    // CHK-GLITCH-STIM: the sub-cycle reset pulses were really driven (one per frame bit), so
+    // REQ-RST-01 (synchronous) is not passed vacuously; that each glitched frame was decoded is CHK-SB-*'s job.
+    function void check_phase(uvm_phase phase);
+      super.check_phase(phase);
+      if (env.agent.drv.n_glitch != 11)
+        `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 11 sub-cycle reset glitches, driver drove %0d", env.agent.drv.n_glitch))
+    endfunction
   endclass
 
   // TS-08

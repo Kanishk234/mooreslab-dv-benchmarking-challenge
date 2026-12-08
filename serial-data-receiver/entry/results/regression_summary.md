@@ -8,7 +8,7 @@ Each figure below was produced by the command beside it. Full logs are under `bu
 | Command | DUT | Runs | Result |
 |---|---|---|---|
 | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | reference-fixed RTL | 7 directed × seeds 1–3, 2 random × seeds 1–5, TS-10 | **32 passed, 0 failed** |
-| `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 32 | **0 passed, 32 failed** (BUG-001 in every run; BUG-002 where a parity error is followed by a frame) |
+| `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 32 | **0 passed, 32 failed** (BUG-001 and BUG-003 in every run; BUG-002 where a parity error is followed by a frame) |
 | `bash scripts/mutate.sh` | 12 single-fault mutants of fixed_rtl | 9 tests per mutant | **12 killed, 0 survived**; 12 of 12 also caught by the scoreboard alone with SVA and coverage muted (`+SB_ONLY`, `CHK-SB-*`, README table) |
 | `bash scripts/run_x4.sh` | reference-fixed RTL, Icarus 4-state | TS-10 | **PASS**: pre-reset X seen, 8/8 bytes, zero X4_* failures |
 | `bash scripts/run_x4.sh ../sample/rtl` | shipped RTL | TS-10 | **FAIL** on X4_DATA (BUG-001), as expected |

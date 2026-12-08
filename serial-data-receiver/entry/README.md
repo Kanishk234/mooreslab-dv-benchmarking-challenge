@@ -1,7 +1,7 @@
 # Serial Data Receiver (`serial_dp`): UVM verification entry
 
 A self-checking SystemVerilog/UVM environment for the Moores Lab "serial-data-receiver" sample (MAS-SERIAL-RX-001).
-It includes a cycle-accurate spec predictor with an exact-cycle scoreboard, black-box and bound white-box SVA, functional coverage, 9 tests, 2 confirmed RTL bugs, and a mutation-testing script that shows the checks catch faults.
+It includes a cycle-accurate spec predictor with an exact-cycle scoreboard, black-box and bound white-box SVA, functional coverage, 9 tests, 3 confirmed RTL bugs (BUG-001 first data bit dropped, BUG-002 parity error skips WAIT_STOP, BUG-003 `out_byte` not latched on `done`), and a mutation-testing script that shows the checks catch faults.
 
 Document map: `testplan.md` holds the requirement → test → check → coverage traceability and the spec ambiguities; `dut_bugs/` holds the bug reports.
 

@@ -41,8 +41,9 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
   // counts errored frames; this point counts only frames the input monitor classifies as
   // valid, which the spec FSM must accept (MAS §2.1 LSB first, §3.2). It is a stimulus-side
   // (predicted) verdict: it says the corner was offered as an acceptable frame, not that the
-  // DUT emitted it. cg_out.cp_out_data (COV-OUT-DATA) records the same corners on the output
-  // side; correctness of every emitted byte is checked by CHK-SB-DATA, not by coverage. The input framer follows the spec line discipline
+  // DUT emitted it. There is deliberately no result-value coverpoint on out_byte: whether
+  // each emitted byte is right is checked by CHK-SB-DATA (every done, exact value and cycle),
+  // not by coverage. The input framer follows the spec line discipline
   // (WAIT_STOP after every invalid frame), so a frame the spec FSM swallows is never framed.
   cp_data_valid: coverpoint data iff (outcome == OUT_VALID) {
     bins zero      = {8'h00};
@@ -186,24 +187,9 @@ endgroup
 // the forbidden combinations are illegal_bins on a coverpoint: Verilator 5.049 ignores
 // binsof() selections inside cross-level illegal_bins, which would leave them inert.
 covergroup serial_out_cg with function sample(serial_outcome_e after, int unsigned spacing,
-                                              bit [7:0] data, int unsigned after_spacing,
+                                              int unsigned after_spacing,
                                               bit amb04_alt);
   option.per_instance = 1;
-  // COV-OUT-DATA (occurrence only): the bit-order corners seen on out_byte with done = 1
-  // (MAS §2.1 LSB first, §3.2). A bin is hit when the DUT emitted that value; whether the
-  // value was the right one is CHK-SB-DATA's job. cg_frame.cp_data counts the corners as
-  // offered on the line (any verdict) and cp_data_valid as offered in valid frames, so the
-  // three points answer three different questions: offered, offered-acceptable, emitted.
-  cp_out_data: coverpoint data {
-    bins zero      = {8'h00};
-    bins all_ones  = {8'hFF};
-    bins alt_55    = {8'h55};
-    bins alt_AA    = {8'hAA};
-    bins lsb_only  = {8'h01};
-    bins msb_only  = {8'h80};
-    bins walk1[]   = {8'h02, 8'h04, 8'h08, 8'h10, 8'h20, 8'h40};
-    bins walk0[]   = {8'hFE, 8'hFD, 8'hFB, 8'hF7, 8'hEF, 8'hDF, 8'hBF, 8'h7F};
-  }
   // COV-OUT-AFTER: done for a frame that followed a reset, a valid byte or each error class
   cp_done_after: coverpoint after {
     bins after_reset      = {OUT_NONE};
@@ -319,7 +305,7 @@ class serial_coverage extends uvm_component;
     // The frame that produced this done was published by the input monitor at its stop
     // bit, one cycle before done, so last_prev is the outcome of the frame before it.
     n_outs++;
-    cg_out.sample(last_prev, t.spacing, t.data, out_code(last_prev, t.spacing), amb04_alt);
+    cg_out.sample(last_prev, t.spacing, out_code(last_prev, t.spacing), amb04_alt);
   endfunction
 
   // One line per covergroup: sample count (non-vacuity) and instance coverage.

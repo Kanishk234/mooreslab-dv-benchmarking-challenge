@@ -29,6 +29,8 @@ class serial_item extends uvm_sequence_item;
   rand int unsigned idle_before;   // idle-high cycles before the start bit (0 = back-to-back)
   rand int          reset_at_bit;  // -1 none; 0..10: assert reset in place of frame bit N
   rand int unsigned reset_cycles;  // reset width for SER_RESET and mid-frame resets
+  rand int          glitch_at_bit; // -1 none; 0..10: pulse reset high between two clock edges during frame bit N
+                                   // (never sampled at an edge: a synchronous reset must ignore it, MAS §5.2, §10.2)
 
   // ---- SER_IDLE / SER_RESET
   rand bit          line_level;    // SER_IDLE: level held (1 idle, 0 stuck-low); SER_RESET: `in` during reset
@@ -44,6 +46,7 @@ class serial_item extends uvm_sequence_item;
   constraint c_err    { parity_err dist {0 := 85, 1 := 15};
                         stop_err   dist {0 := 88, 1 := 12}; }
   constraint c_break  { if (!stop_err) break_cycles == 0; else break_cycles inside {[0:16]}; }
+  constraint c_glitch { soft glitch_at_bit == -1; glitch_at_bit inside {[-1:10]}; }
   constraint c_rst    { soft reset_at_bit == -1; reset_at_bit inside {[-1:10]};
                         reset_cycles inside {[1:4]}; }
   constraint c_len    { cycles inside {[1:64]}; raw_len inside {[1:64]}; }
@@ -57,6 +60,7 @@ class serial_item extends uvm_sequence_item;
     `uvm_field_int(idle_before,   UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(reset_at_bit,  UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(reset_cycles,  UVM_ALL_ON | UVM_DEC)
+    `uvm_field_int(glitch_at_bit, UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(line_level,    UVM_ALL_ON)
     `uvm_field_int(cycles,        UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(raw_bits,      UVM_ALL_ON | UVM_HEX)
@@ -66,6 +70,7 @@ class serial_item extends uvm_sequence_item;
   function new(string name = "serial_item");
     super.new(name);
     reset_at_bit = -1;
+    glitch_at_bit = -1;
     reset_cycles = 1;
     line_level   = 1;
   endfunction

@@ -154,7 +154,7 @@ module serial_if_sva (
 
   // A_KNOWN_DONE / A_KNOWN_DATA
   //   Intent: the output contract is never X/Z once reset has been applied.
-  //   Spec: MAS §5.2, §18.1, REQ-OUT-03; out_byte is only defined while done = 1 (§7.1, AMB-05),
+  //   Spec: MAS §5.2 (port table: done / out_byte are outputs of the receiver), REQ-OUT-03; out_byte is only defined while done = 1 (§7.1, AMB-05),
   //   so it is checked only then: an out_byte that is X between done pulses is legal here.
   //   How: after the first reset, !$isunknown(done) at every edge, and done |-> !$isunknown(out_byte).
   //   Fail: uninitialised done flop, or X data delivered with done. Meaningful on 4-state
@@ -172,8 +172,10 @@ module serial_if_sva (
   //   after successful reception"; §17 hatches out_byte outside done, which a held value meets.
   //   How: $changed(out_byte) |-> done, after the first reset; the first cycle after a reset is
   //   excluded (the reset value itself is not specified, AMB-05). +AMB05_DONTCARE switches the
-  //   rule off (the §17-only reading, run by scripts/amb_check.sh case E).
+  //   rule off (the §17-only reading, scripts/amb_check.sh case F); without +AMB05_ACK that run
+  //   fails (AMB05-ALT error in the out monitor), so it can never pass as sign-off.
   //   Fail: out_byte shows a partial frame or changes after an invalid frame (BUG-003).
+  //   Cover: C_OUT_CHANGED (antecedent), C_OUT_HELD_INVALID (hold across an invalid frame)
   bit amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
   A_OUT_STABLE: assert property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
                                  !$past(reset) && $changed(out_byte) |-> done)
