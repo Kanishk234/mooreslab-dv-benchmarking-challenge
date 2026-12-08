@@ -394,8 +394,11 @@ class br_coverage extends uvm_subscriber #(br_txn);
       csr_cg.sample(t.addr[11:0] & 12'hFFC, t.is_write, t.enabled,
                     !t.is_write ? 3 : (t.strb[3:0] == 4'hF) ? 0 : (t.strb[3:0] == 4'h0) ? 1 : 2);
       n_csr++;
-      if (t.kind == K_CSR_RD && t.rdata_known && (t.addr[11:0] & 12'hFFC) inside {12'h00C, 12'h014}) begin
-        bit info = (t.addr[11:0] & 12'hFFC) == 12'h014;
+      // The register actually read is the one at the DW-aligned address (MAS §5): at DW = 64,
+      // 0x00C and 0x014 address the upper half of the 0x008 / 0x010 words, which return
+      // TIMEOUT / ERR_ADDR, so STATUS and ERR_INFO are sampled at DW = 32 only.
+      if (t.kind == K_CSR_RD && t.rdata_known && (br_predictor::align(t.addr) & 32'hFFF) inside {32'h00C, 32'h014}) begin
+        bit info = (br_predictor::align(t.addr) & 32'hFFF) == 32'h014;
         errrec_cg.sample(info, t.exp_rdata[3:0]);   // the checked value (CHK-RDATA compares it with RDATA)
         n_errrec++;
         if (info && t.exp_rdata[3:0] != 0) hit("errinfo_readback");

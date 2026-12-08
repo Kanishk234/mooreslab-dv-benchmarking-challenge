@@ -34,3 +34,5 @@ ignore  ^br_rst_cg\.x_phase_kind\.half_write_x_(apb_rd|wr_full|wr_part|csr|decer
 ignore  ^br_rst_cg\.x_phase_kind\.(captured|response)_x_unplanned$             planned: a planned transaction is never 'unplanned'
 ignore  ^br_rst_cg\.x_phase_kind\.(apb|rmw_writeback)_x_(csr|decerr|unplanned)$  no_apb: register and DECERR kinds have no APB phase
 ignore  ^br_rst_cg\.x_phase_kind\.rmw_writeback_x_(apb_rd|wr_full)$            wb_only: only a partial write has a write-back leg
+# COV-ERRREC at DW = 64: STATUS (0x00C) and ERR_INFO (0x014) are not word-aligned, so a read returns TIMEOUT / ERR_ADDR (MAS §5)
+ignore@dw64 ^br_errrec_cg\.   STATUS / ERR_INFO not addressable at DW = 64 (low address bits ignored, MAS §5)
