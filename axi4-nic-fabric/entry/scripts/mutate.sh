@@ -11,10 +11,11 @@ set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 REF="$ENTRY/dut_bugs/fixed_rtl"
 WORK="${MUT_WORK:-$ENTRY/build/mut_src}"
-TESTS="${MUT_TESTS:-nic_smoke_test nic_arb_test nic_route_test nic_err_test nic_width_test nic_stress_test nic_ilv_test nic_reset_test}"
+TESTS="${MUT_TESTS:-nic_smoke_test nic_arb_test nic_route_test nic_err_test nic_width_test nic_burst_test nic_stress_test nic_ilv_test nic_reset_test}"
 OUT="$ENTRY/results/mutation_results.md"
 
 # id | file | perl search (literal) | replacement (literal) | intent | [occurrence, default 1]
+# ('|' separates the fields, so a search or replacement text must not contain it)
 # Every mutant targets code this configuration executes: ports 2/3/4 are narrower than the
 # managers, so their adapters run the EXPAND (widening) branch with CONVERT_NARROW_BURST = 0.
 # A first-occurrence edit in the same-width branch or the narrow-burst merge branch would be
@@ -30,6 +31,14 @@ MUTANTS=(
 "M6|axi_register_rd.v|s_axi_rid_reg   <= temp_s_axi_rid_reg;|s_axi_rid_reg   <= m_axi_rid;|R skid buffer returns the wrong RID after a stall"
 "M7|axi_adapter_wr.v|strb_next[addr_reg[M_ADDR_BIT_OFFSET-1:S_ADDR_BIT_OFFSET]*SEGMENT_STRB_WIDTH +: SEGMENT_STRB_WIDTH] = s_axi_wstrb;|strb_next[addr_reg[M_ADDR_BIT_OFFSET-1:S_ADDR_BIT_OFFSET]*SEGMENT_STRB_WIDTH +: SEGMENT_STRB_WIDTH] = {SEGMENT_STRB_WIDTH{1'b1}};|up-sizer merge path ignores WSTRB (writes every byte lane)"
 "M8|axi_adapter_wr.v|m_axi_awprot_next = s_axi_awprot;|m_axi_awprot_next = ~s_axi_awprot;|up-sizer (EXPAND branch) inverts AWPROT|2"
+# M9-M12 are bug-isolation mutants: each restores exactly one shipped-RTL defect class on top of
+# fixed_rtl, so every bug report has its own reproduction (BUG-001 FIXED write, BUG-007 WRAP write,
+# BUG-002 FIXED read, BUG-008 WRAP read, BUG-009 DECERR same-ID order).
+"M9|axi_adapter_wr.v|if (m_axi_awburst_reg == 2'b00) addr_next = addr_reg;|if (m_axi_awburst_reg == 2'b00) addr_next = addr_reg + (1 << burst_size_reg);|BUG-001 isolated: FIXED write beats step the lane address"
+"M10|axi_adapter_wr.v|((addr_reg + (1 << burst_size_reg)) & wrap_mask);|(addr_reg + (1 << burst_size_reg));|BUG-007 isolated: WRAP write beats do not wrap the lane address at the window boundary"
+"M11|axi_adapter_rd.v|if (m_axi_arburst_reg == 2'b00) addr_next = addr_reg;|if (m_axi_arburst_reg == 2'b00) addr_next = addr_reg + (1 << burst_size_reg);|BUG-002 isolated: FIXED read beats step the lane address"
+"M12|axi_adapter_rd.v|((addr_reg + (1 << burst_size_reg)) & wrap_mask);|(addr_reg + (1 << burst_size_reg));|BUG-008 isolated: WRAP read beats do not wrap the lane address at the window boundary"
+"M13|axi_crossbar_addr.v|end else if (thread_match) begin|end else if (1'b0) begin|BUG-009 isolated: unmapped request not held behind an older same-ID transaction"
 )
 
 sel=("$@")
@@ -57,7 +66,8 @@ for m in "${MUTANTS[@]}"; do
       chk=$(grep -a -h -oE '\[(CHK|SEQ)[A-Z0-9_-]*\]|\[A_[A-Z0-9_]+\]|Assertion failed in [^ :]+' "$log" 2>/dev/null | grep -v -e 'CHK-COV-GOAL' -e 'final_phase' |
             sed -E 's/Assertion failed in .*\.//' | sort | uniq -c | sort -rn | head -3 | awk '{print $2"("$1")"}' | tr '
 ' ' ')
-      if [[ -n "$chk" ]]; then res="KILLED"; by="$t"; first="$chk"; break; fi
+      if [[ -n "$chk" ]]; then res="KILLED"; by="$t"; first="$chk"
+        mkdir -p "$ENTRY/build/mut_logs"; cp "$log" "$ENTRY/build/mut_logs/${id}_${t}_s1.log" 2>/dev/null; break; fi
       res="COVERAGE-ONLY"; by="$t"; first="only CHK-COV-GOAL failed"   # not a kill; keep trying the other tests
     fi
   done

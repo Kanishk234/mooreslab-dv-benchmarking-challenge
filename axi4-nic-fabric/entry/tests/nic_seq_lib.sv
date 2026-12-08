@@ -282,6 +282,18 @@ class nic_err_vseq extends nic_base_vseq;
       send(mk(p, 0, 40'hFF_0000_0000, 2, max_size(p), B_INCR)); wait_idle();
       send(mk(p, 0, rgn(m, p) + 32'h0010_0000, 1, max_size(p), B_INCR)); send(mk(p, 1, rgn(m, p) + 32'h0010_0040, 0, max_size(p), B_INCR)); wait_idle();
     end
+    // REQ-RT-05 / BUG-009: on every port, a long mapped burst immediately followed by an unmapped
+    // access with the SAME ID, both directions. AXI A5.3 / A6.2 keep same-ID responses in issue
+    // order, so the fabric's DECERR must wait for the target's response (CHK-DECERR-ORDER).
+    for (int p = 0; p < S_COUNT; p++) begin
+      int m = (p + 1) % M_COUNT;
+      int id = $urandom_range(0, 15);
+      send(mk(p, 0, rgn(m, p) + 32'h0020_0000, 15, max_size(p), B_INCR, 1, 0, id));
+      send(mk(p, 0, 40'hC4_0000_0000, 0, max_size(p), B_INCR, 1, 0, id));
+      send(mk(p, 1, rgn(m, p) + 32'h0020_1000, 15, max_size(p), B_INCR, 1, 0, id));
+      send(mk(p, 1, 40'hC8_0000_0000, 0, max_size(p), B_INCR, 1, 0, id));
+      wait_idle();
+    end
     repeat (6) begin
       for (int p = 0; p < S_COUNT; p++) begin
         int m = $urandom_range(0, 2);

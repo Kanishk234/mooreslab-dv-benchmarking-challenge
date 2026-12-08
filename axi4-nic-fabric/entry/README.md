@@ -6,7 +6,7 @@ A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4-nic-fabri
 - a scoreboard written from the address map, the ID rules and AXI A3.4. It checks routing, ID extension, attribute forwarding, byte-exact write and read data on every port (including the up-sized ports 2/3/4), responses, ordering and drain;
 - per-port SVA (handshake, X, reset, per-ID response eligibility, RLAST/WLAST framing, burst legality, window, liveness, covers on every channel), Tier-2 checkers bound into the crossbar (round-robin arbiter bound, accept-counter underflow/overflow), nine covergroups and 12 tests.
 
-Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds six confirmed RTL bug reports (BUG-001..006) and `dut_bugs/fixed_rtl/`, a copy of the shipped RTL with only those six fixes applied (each marked `[FIX BUG-00n]`). The fixed copy serves as the reference that shows the environment passes on correct RTL.
+Document map: `testplan.md` holds requirements, ambiguities, checks, tests, traceability and coverage. `dut_bugs/` holds nine confirmed RTL bug reports (BUG-001..009), one per defect, and `dut_bugs/fixed_rtl/`, a copy of the shipped RTL with only those nine fixes applied (each marked `[FIX BUG-00n]`). The fixed copy serves as the reference that shows the environment passes on correct RTL.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `scripts/build.sh`, `run.sh`, `regress.sh` | Build, single test, regression |
 | `dut_bugs/BUG-00*.md` | Bug reports: spec reference, RTL location, reproduction command, expected vs actual |
-| `dut_bugs/fixed_rtl/` | Shipped RTL plus the six fixes (BUG-001..006); `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` |
+| `dut_bugs/fixed_rtl/` | Shipped RTL plus the nine fixes (BUG-001..009); `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` |
 
 ## Simulator and setup
 
@@ -70,19 +70,22 @@ Regression = the 13 directed tests in `tests/directed.list` at seed 1 plus `nic_
 
 | RTL | Command | Result |
 |---|---|---|
-| `dut_bugs/fixed_rtl` (shipped + BUG-001..006 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **25 / 25 pass** |
+| `dut_bugs/fixed_rtl` (shipped + BUG-001..009 fixes) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **25 / 25 pass** |
 | `../sample/rtl` (shipped) | `bash scripts/regress.sh ../sample/rtl baseline` | **12 / 25 pass, 13 fail** (route, burst, err, stress, bp, reset, excl, ilv, random ×5) |
 
-On the shipped RTL, every failure maps to one of the six confirmed bugs. The smoke, width, ID and arbitration tests pass on both. `A_R_AFTER_AR` never fires on either RTL.
+On the shipped RTL, every failure maps to one of the nine confirmed bugs. The smoke, width, ID and arbitration tests pass on both. `A_R_AFTER_AR` never fires on either RTL.
 
 | Bug | Summary | First failing tests (seed 1) | First check to fire |
 |---|---|---|---|
-| [BUG-001](dut_bugs/BUG-001_write_adapter_wrap_fixed_lane_steering.md) | Write up-sizer steps the lane address as INCR for WRAP/FIXED bursts | `nic_burst_test`, `nic_reset_test`, `nic_random_test` | CHK-M-WSTRB |
-| [BUG-002](dut_bugs/BUG-002_read_adapter_wrap_fixed_lane_selection.md) | Read up-sizer selects lanes as INCR for FIXED/WRAP bursts | `nic_stress_test`, `nic_bp_test` | CHK-RDATA |
+| [BUG-001](dut_bugs/BUG-001_write_adapter_fixed_lane_steering.md) | Write up-sizer walks the lane address of a FIXED burst (isolated: mutant M9) | `nic_burst_test`, `nic_reset_test`, `nic_random_test` | CHK-M-WSTRB |
+| [BUG-002](dut_bugs/BUG-002_read_adapter_fixed_lane_selection.md) | Read up-sizer walks the lane address of a FIXED burst (isolated: mutant M11) | `nic_stress_test`, `nic_burst_test`, `nic_bp_test` | CHK-RDATA |
 | [BUG-003](dut_bugs/BUG-003_decerr_unbalances_accept_counter.md) | DECERR underflows the port accept counter; later mapped requests hang | `nic_err_test` (directed REQ-RT-04 prologue), `nic_route_test`, `nic_excl_test`, `nic_reset_test`, `nic_random_test` | A_XB_CNT_UNDERFLOW (white-box), then SEQ-TIMEOUT / CHK-DRAIN (SB-OUTSTANDING dump) |
 | [BUG-004](dut_bugs/BUG-004_decerr_bresp_before_aw_and_wlast.md) | DECERR write response issued before AWREADY and WLAST | `nic_route_test`, `nic_random_test` (all seeds); `nic_err_test` before BUG-003 is fixed | A_B_AFTER_WLAST, CHK-B |
 | [BUG-005](dut_bugs/BUG-005_r_mux_uses_unsteered_rvalid.md) | R mux of a subordinate port takes interleaved beats meant for another port | `nic_ilv_test`, `nic_random_test` (seeds with `m_r_ilv`) | CHK-RDATA, A_RLAST_FRAME |
 | [BUG-006](dut_bugs/BUG-006_wdrop_not_reset.md) | Decode-error W-drop flag not reset; next write's data swallowed after reset | `nic_reset_test` | A_B_LIVE, SEQ-TIMEOUT |
+| [BUG-007](dut_bugs/BUG-007_write_adapter_wrap_not_wrapped.md) | Write up-sizer does not wrap a WRAP burst's lane address at the window boundary (isolated: mutant M10) | `nic_burst_test`, `nic_reset_test`, `nic_random_test` | CHK-M-WSTRB |
+| [BUG-008](dut_bugs/BUG-008_read_adapter_wrap_not_wrapped.md) | Read up-sizer does not wrap a WRAP burst's lane address at the window boundary (isolated: mutant M12) | `nic_burst_test` | CHK-RDATA |
+| [BUG-009](dut_bugs/BUG-009_decerr_overtakes_same_id_transaction.md) | Fabric DECERR response overtakes an older same-ID transaction still owed by a target | `nic_err_test` | CHK-DECERR-ORDER |
 
 ### Functional coverage (bin-level union)
 

@@ -187,7 +187,7 @@ reg [ADDR_WIDTH-1:0] m_axi_araddr_reg = {ADDR_WIDTH{1'b0}}, m_axi_araddr_next;
 reg [7:0] m_axi_arlen_reg = 8'd0, m_axi_arlen_next;
 reg [2:0] m_axi_arsize_reg = 3'd0, m_axi_arsize_next;
 reg [1:0] m_axi_arburst_reg = 2'd0, m_axi_arburst_next;
-// [FIX BUG-002] wrap window of the pass-through (non-split) burst: (ARLEN+1) << ARSIZE bytes
+// [FIX BUG-008] wrap window of the pass-through (non-split) burst: (ARLEN+1) << ARSIZE bytes
 wire [ADDR_WIDTH-1:0] wrap_mask = ((({{ADDR_WIDTH-8{1'b0}}, m_axi_arlen_reg}) + 1) << burst_size_reg) - 1;
 reg m_axi_arlock_reg = 1'b0, m_axi_arlock_next;
 reg [3:0] m_axi_arcache_reg = 4'd0, m_axi_arcache_next;
@@ -374,10 +374,9 @@ always @* begin
                     s_axi_rlast_int = m_axi_rlast;
                     s_axi_ruser_int = m_axi_ruser;
                     s_axi_rvalid_int = 1'b1;
-                    // [FIX BUG-002] step the lane address as AXI A3.4.1 defines for the burst type:
-                    // FIXED keeps it, WRAP wraps inside the wrap window, INCR increments.
-                    if (m_axi_arburst_reg == 2'b00) addr_next = addr_reg;
-                    else if (m_axi_arburst_reg == 2'b10) addr_next = (addr_reg & ~wrap_mask) | ((addr_reg + (1 << burst_size_reg)) & wrap_mask);
+                    // step the lane address as AXI A3.4.1 defines for the burst type (INCR increments)
+                    if (m_axi_arburst_reg == 2'b00) addr_next = addr_reg;    // [FIX BUG-002] FIXED keeps the start address
+                    else if (m_axi_arburst_reg == 2'b10) addr_next = (addr_reg & ~wrap_mask) | ((addr_reg + (1 << burst_size_reg)) & wrap_mask);   // [FIX BUG-008] WRAP wraps inside the window
                     else addr_next = addr_reg + (1 << burst_size_reg);
                     if (m_axi_rlast) begin
                         m_axi_rready_next = 1'b0;

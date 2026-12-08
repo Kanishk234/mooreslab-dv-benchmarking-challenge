@@ -108,6 +108,10 @@ covergroup nic_resp_cg with function sample(int port, bit is_write, bit [1:0] re
   x_port_resp : cross cp_port, cp_resp;
   x_dir_resp  : cross cp_dir, cp_resp;
   x_same_diff : cross cp_same, cp_diff;
+  // REQ-RT-05 / BUG-009: a DECERR (fabric or target) answered for a request that was issued while an
+  // older same-ID transaction from the port was outstanding. behind_older is the ordering case that
+  // CHK-DECERR-ORDER guards (TS-06 same-ID mapped + unmapped pairs).
+  cp_decerr_same : coverpoint same_id_out iff (resp == 2'b11) { bins alone = {0}; bins behind_older = {[1:$]}; }
 endgroup
 
 // COV-ERR: response classes as observed at the subordinate port (MAS §6, §8.4, §12.3; AXI A3.4.4,

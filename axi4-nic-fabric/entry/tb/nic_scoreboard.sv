@@ -25,6 +25,8 @@
 //   CHK-NOWRITE      an erroring write (SLVERR / DECERR) or a refused exclusive write changed target memory
 //   CHK-RDATA        read data differs from the reference memory (bytes with an overlapping
 //                    write in flight are not compared)
+//   CHK-DECERR-ORDER a fabric DECERR B / first R beat overtakes an older same-ID transaction still owed
+//                    by a target (AXI A5.3, A6.2; BUG-009)
 //   CHK-ORDER        same-ID, same-manager responses returned out of order (§8.3); detected as
 //                    a response for a transaction whose target has not responded yet
 //   CHK-DRAIN        transactions still outstanding at the end of the test
@@ -260,6 +262,12 @@ class nic_scoreboard extends uvm_component;
           err("CHK-ORDER", $sformatf("%s: answers %s ahead of the older same-ID write %s to the same manager", e.convert2string(),
               wr_out[p][idx].convert2string(), wr_out[p][any].convert2string()));
         t = wr_out[p][idx];
+        // BUG-009: the fabric's own DECERR response must not overtake an older same-ID write that a
+        // target still owes (AXI A5.3 / A6.2: same-ID responses return in issue order; the DECERR
+        // responder is not a manager, so the AMB-04 cross-manager freedom does not apply to it).
+        if (t.mgr < 0) for (int i = 0; i < idx; i++) if (wr_out[p][i].id == t.id && wr_out[p][i].mgr >= 0)
+          err("CHK-DECERR-ORDER", $sformatf("%s: fabric DECERR for %s overtakes the older same-ID write %s still outstanding at M%0d",
+              e.convert2string(), t.convert2string(), wr_out[p][i].convert2string(), wr_out[p][i].mgr));
         foreach (w_pend[p][i]) if (w_pend[p][i] == t)
           err("CHK-B-EARLY", $sformatf("%s: B accepted before the last W beat of %s (AXI A3.3.1)", e.convert2string(), t.convert2string()));
         t.ooo = (idx != 0);
@@ -303,6 +311,11 @@ class nic_scoreboard extends uvm_component;
           idx = any;
         end
         t = rd_out[p][idx];
+        // BUG-009: as for B above, a fabric DECERR read must not start while an older same-ID read is
+        // still owed by a target (AXI A5.3: same-ID read data returns in issue order).
+        if (t.mgr < 0 && t.beats_done == 0) for (int i = 0; i < idx; i++) if (rd_out[p][i].id == t.id && rd_out[p][i].mgr >= 0)
+          err("CHK-DECERR-ORDER", $sformatf("%s: fabric DECERR for %s overtakes the older same-ID read %s still outstanding at M%0d",
+              e.convert2string(), t.convert2string(), rd_out[p][i].convert2string(), rd_out[p][i].mgr));
         // R interleaving (AXI A5.3): this beat follows a beat of a different, unfinished read.
         // (nested ifs: Verilator 5.049 does not short-circuit a null handle test inside &&)
         if (last_r[p] != null) if (last_r[p] != t) if (last_r[p].beats_done > 0 && last_r[p].beats_done <= last_r[p].len) begin

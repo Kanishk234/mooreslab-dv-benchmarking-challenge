@@ -359,6 +359,11 @@ always @* begin
                         // transaction limit reached; block in idle
                         state_next = STATE_IDLE;
                     end
+                end else if (thread_match) begin
+                    // [FIX BUG-009] an older transaction with the same ID is still outstanding: hold the
+                    // unmapped request in idle until it completes, so the internal DECERR response cannot
+                    // overtake it (AXI A5.3 / A6.2 same-ID ordering)
+                    state_next = STATE_IDLE;
                 end else begin
                     // decode error
                     m_axi_avalid_next = 1'b0;
