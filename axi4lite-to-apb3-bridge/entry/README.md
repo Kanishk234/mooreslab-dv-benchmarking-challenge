@@ -95,7 +95,7 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 - **Register model:** `tb/br_reg_model.sv` is a `uvm_reg` model (`br_reg_block`) of the six control-block registers (§9.2-§9.6): field positions, RO/RW access policies and reset values from the MAS table. The predictor keeps its register state in that model: every observed AXI control-block write is applied with `predict(UVM_PREDICT_WRITE)` after merging the WSTRB bytes into the mirror (so the access policy decides which bits change), every read is predicted from the mirror and compared on every bit (STATUS.BUSY included, AMB-04), and each error response updates STATUS/ERR_ADDR/ERR_INFO with `UVM_PREDICT_DIRECT` because the bridge, not the bus, writes those RO fields. The model is a passive mirror with no bus adapter: the MAS defines only the AXI front door, which the AXI agent already drives.
 - **Checker reuse:** `sva/br_sva.sv` is standalone by default (no package dependency; failures through `$error` and the `n_fail` count), so it can be dropped into a formal or non-UVM bench as is. `sva/br_sva_bind.sv` attaches it to every `axi2apb_bridge` instance with `bind` (ports connected to the DUT's own interface ports; no edit to the RTL or to `tb_top`). This bench builds with `+define+BR_SVA_UVM` (`scripts/build.sh`), which also reports every failure as a UVM_ERROR, so an assertion failure fails the UVM verdict.
 
-## Results (Verilator 5.049; GitHub Actions runs 47971923218 and 47982412132, same scripts as locally)
+## Results (Verilator 5.049; GitHub Actions run 48010155775, same scripts as locally)
 
 | RTL | Command | Result |
 |---|---|---|
@@ -104,7 +104,7 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 | Reference-fixed, 64-bit data (`+define+BR_DW=64`) | `DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list bash scripts/regress.sh dut_bugs/fixed_rtl dw64` | **14 / 14 pass** (APB-window tests TS-03/04/07/09/10 + seeded random) |
 | Shipped, 64-bit data | same with `../sample/rtl` | **0 / 14 pass**: every run fails on at least one reported bug |
 
-Functional coverage, bin-level union over every fixed-RTL run of each width (`python3 scripts/fcov_union.py build/fixed build/dw64`, `results/evidence/fcov_union.txt`): **32-bit 417 / 417 goal bins (100 %), 64-bit 252 / 252 (100 %)**. Illegal and ignore bins are not goals; the cells Verilator records as ordinary bins (cross `binsof` selects, and register-driven bins that cannot occur at DW = 64, AMB-11) are excluded by `cov/fcov_exclusions.txt`, each with its reason. Scoreboard comparisons per check over the same runs are in `results/evidence/sb_checks.txt`.
+Functional coverage, bin-level union over every fixed-RTL run of each width (`python3 scripts/fcov_union.py build/fixed build/dw64`, `results/evidence/fcov_union.txt`): **32-bit 499 / 499 goal bins (100 %), 64-bit 310 / 310 (100 %)**. Illegal and ignore bins are not goals; the cells Verilator records as ordinary bins (cross `binsof` selects, and register-driven bins that cannot occur at DW = 64, AMB-11) are excluded by `cov/fcov_exclusions.txt`, each with its reason. Scoreboard comparisons per check over the same runs are in `results/evidence/sb_checks.txt`.
 
 What the shipped RTL triggers, per directed test (seed 1; assertion or scoreboard check, with error count):
 
@@ -148,7 +148,7 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M20 | timeout never fires (missing abort) | **killed** | br_timeout_test (A_ABORT_DEADLINE) |
 | M21 | PADDR not 0 while idle or in reset | **killed** | br_smoke_test (A_RST_OUTPUTS) |
 
-**Score: 21 / 21 killed** (`bash scripts/mutate.sh`, Verilator 5.049, reproduced on GitHub Actions run 47971923218, `results/evidence/mutation.txt`; first failing check per mutant as printed by the script). M17-M21 were added with the READY pre-assertion, partial-acceptance, transfer-count, abort-deadline and APB reset-value assertions; each is killed first by the assertion written for it, which shows the new checks are not vacuous. M15 survived an earlier run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
+**Score: 21 / 21 killed** (`bash scripts/mutate.sh`, Verilator 5.049, reproduced on GitHub Actions run 48010155775, `results/evidence/mutation.txt`; first failing check per mutant as printed by the script). M17-M21 were added with the READY pre-assertion, partial-acceptance, transfer-count, abort-deadline and APB reset-value assertions; each is killed first by the assertion written for it, which shows the new checks are not vacuous. M15 survived an earlier run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
 
 
 ## What is not verified locally / known limitations
