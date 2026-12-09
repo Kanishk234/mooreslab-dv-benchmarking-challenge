@@ -7,3 +7,4 @@
 # exist. The declaration's value is a parameter expression, which Verilator records as an
 # ordinary goal bin; this line applies the same exclusion to the PRIORITY_W = 2 build.
 ignore@fixed_n8_pw2  ^wrr_grant_cg\.cp_prio_rel\.low_mid$  cp_prio_rel ignore_bins low_mid_pw2 (PRIORITY_W = 2: low class has no mid-round credit)
+ignore@fixed_n32_pw2_cw8  ^wrr_grant_cg\.cp_prio_rel\.low_mid$  cp_prio_rel ignore_bins low_mid_pw2 (PRIORITY_W = 2 at N = 32: low class has no mid-round credit)

@@ -45,6 +45,12 @@ class wrr_driver extends uvm_driver #(wrr_item);
   // must not repeat) and ack = 0 (no acceptance without a responder decision). req and rst
   // keep their last level: a requestor holds its request until it is granted (MAS §6.2).
   // Same timing as drive_cycle: drives 1 ns after the edge, ack at +ACK_DLY_NS.
+  // ack (and the glitch rst pulse in drive_cycle) are blocking writes outside drv_cb on
+  // purpose: ack must react to the grant shown after this edge, and a glitch must fall
+  // strictly between edges. Both are safe only while 1 < ACK_DLY_NS and
+  // ACK_DLY_NS + GLITCH_NS < TCLK_NS: TIMING_OK (wrr_pkg, a time-0 fatal in tb_top) and
+  // CHK-MON-RACE (wrr_if) enforce that, so any change to TCLK_NS / ACK_DLY_NS / GLITCH_NS
+  // must keep those guards true (they fail the run if not).
   task drive_idle();
     @(vif.drv_cb);
     vif.drv_cb.prio_upt <= 1'b0;
@@ -149,6 +155,10 @@ class wrr_agent extends uvm_agent;
   wrr_driver                drv;
   wrr_monitor               mon;
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  // Passive reuse (UVM_PASSIVE, e.g. at SoC level): only the monitor is built. The driver is
+  // also this bench's ack responder, so in passive mode nothing here drives ack; the real
+  // consumer of the grant must drive it, and the monitor, scoreboard and SVA then check that
+  // consumer's ack exactly as they check this bench's.
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
     mon = wrr_monitor::type_id::create("mon", this);

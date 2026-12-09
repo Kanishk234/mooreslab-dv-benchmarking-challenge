@@ -25,6 +25,11 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
   bit [CREDIT_W-1:0]   credit_m      [N];   // CREDIT_W from the package (WRR_CREDIT_W define)
   bit [PRIORITY_W-1:0] refill_prio_m [N];   // weight each credit was last refilled from (coverage)
   bit [ID_BITS-1:0]    ptr_m;
+  // model_valid: the model state is defined only after the first edge that samples rst = 1
+  // (MAS §10.2: the state is set by a synchronous reset; before it the DUT registers are X on a
+  // 4-state simulator). Items published before then carry model_valid = 0 and the scoreboard
+  // does not compare them (CHK-GNT-W / CHK-GNT-ID skipped, counted as n_prereset).
+  bit                  model_valid = 1'b0;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -44,6 +49,8 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
     int unsigned  idx;
     p.obs        = t;
     p.ptr_before = ptr_m;
+    if (t.rst === 1'b1) model_valid = 1'b1;
+    p.model_valid = model_valid;
     p.exp_found  = 0;
     // 0. Input legality (MAS §5). The model cannot predict from an unknown reset or an
     // unknown handshake, so the cycle is flagged here rather than read as 0. An unknown rst

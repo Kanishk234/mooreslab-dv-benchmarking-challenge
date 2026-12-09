@@ -5,6 +5,9 @@
 //                  2-state Verilator it is structural (see testplan.md §1.4 X-injection plan).
 //   CHK-GNT-W      gnt_w equals the spec model's one-hot grant (or 0) in every cycle
 //   CHK-GNT-ID     gnt_id equals the model's winner whenever a grant is shown
+//                  (both compares start at the first edge that samples rst = 1: before it the
+//                  model has no defined state, p.model_valid = 0; those cycles are counted as
+//                  prereset and reported, not compared)
 //   CHK-FAIR       independent of the model: between two refill cycles, a requestor
 //                  that requested and was acked continuously receives exactly
 //                  prio+1 grants (MAS §14.2 "number of grants proportional to its
@@ -25,7 +28,7 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   `uvm_component_utils(wrr_scoreboard)
   wrr_env_cfg cfg;
 
-  int unsigned n_cycles, n_grants_acked, n_refills, n_mismatch, n_fair_checks, n_x;
+  int unsigned n_cycles, n_grants_acked, n_refills, n_mismatch, n_fair_checks, n_x, n_prereset;
 
   // fairness bookkeeping (per round = interval between refills)
   int unsigned        round_grants [N];
@@ -58,6 +61,7 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
     wrr_cycle_item t = p.obs;
     n_cycles++;
     last_gnt_w = t.gnt_w; last_rst = t.rst;
+    if (!p.model_valid) begin n_prereset++; return; end   // power-up, before the first reset
 
     // ---------------- CHK-GNT-X (outputs known out of reset; compares below assume 0/1)
     // gnt_id is checked only while a grant is shown (AMB-04, same rule as A_KNOWN_ID)
@@ -135,7 +139,7 @@ class wrr_scoreboard extends uvm_subscriber #(wrr_pred_item);
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("cycles=%0d acked_grants=%0d refills=%0d mismatches=%0d x_errors=%0d fairness_checks=%0d max_wait=%0d(id %0d, bound %0d)",
-                              n_cycles, n_grants_acked, n_refills, n_mismatch, n_x, n_fair_checks, max_wait, max_wait_id, STARVE_BOUND), UVM_NONE)
+    `uvm_info("SB", $sformatf("cycles=%0d prereset=%0d acked_grants=%0d refills=%0d mismatches=%0d x_errors=%0d fairness_checks=%0d max_wait=%0d(id %0d, bound %0d)",
+                              n_cycles, n_prereset, n_grants_acked, n_refills, n_mismatch, n_x, n_fair_checks, max_wait, max_wait_id, STARVE_BOUND), UVM_NONE)
   endfunction
 endclass

@@ -1,8 +1,11 @@
 // wrr_coverage.sv - functional coverage model (transaction level)
 //
-// Sampled once per clock from the predictor's wrr_pred_item, which carries the pins and
-// the model context (pointer before the edge, model credit of the requestor the DUT
-// actually granted, and so on). COV-* IDs are listed per group in testplan.md §6 (column "COV IDs").
+// Sampled once per clock. It reads only the observed pins (p.obs, the monitor's item that the
+// predictor forwards); nothing from the predictor's model is used. The round-position context
+// that some bins need (each requestor's credit, the weight it was refilled from, the pointer)
+// comes from the coverage component's own tracker, rebuilt from the pins: it applies the
+// OBSERVED grant, ack, refill (no-grant) cycles and priority writes, so a predictor error can
+// neither hide nor create a coverage hit. COV-* IDs are listed per group in testplan.md §6.
 //
 // Design rules for this model:
 //  * Every bin edge derives from N, PRIORITY_W or the package bounds (CREDIT_MAX,
@@ -14,11 +17,14 @@
 //    whose illegal_bins are the impossible ones (cp_load_event, cp_credit_rel). The model
 //    then means the same on every tool. The remaining plain crosses have no impossible cells.
 //  * Every bin is classified from the OBSERVED grant (gnt_w from the pins), looked up in the
-//    predictor's model snapshot: the cycle event, the update-hits-winner and ack-without-grant
-//    bins, the refill flag of cg_prio, the grant, hold, wait and refill-spacing groups. The
-//    predictor's expected winner (exp_found / exp_gnt_w) is never sampled, so an illegal bin
-//    fires on what the DUT did. The observed values live in locals of write(); the broadcast
-//    wrr_pred_item is never modified (the scoreboard reads the same object).
+//    pin-derived tracker described above. Illegal bins are kept only for rules that the pins
+//    alone decide (multi-hot gnt_w, gnt_id not matching gnt_w, a grant to a non-requestor,
+//    a wait beyond STARVE_BOUND). Rules that need credit state (a grant with no credit, no
+//    grant while someone is eligible, credit above its refill value) are correctness checks
+//    owned by the scoreboard (CHK-GNT-W, exact compare with the predictor) and the white-box
+//    SVA (WB_ELIGIBLE, WB_FIRST_ELIGIBLE, WB_NO_GRANT_IDLE, WB_CREDIT_MAX), not coverage bins.
+//  * Nothing is sampled before the first reset sampled high: the tracker, like the DUT, has
+//    no defined state until then (power-up cycles of a 4-state run).
 //  * Transition bins are written as explicit chains: Verilator 5.049 does not accept the
 //    [*n] repetition form in cover transitions.
 //  * Each covergroup counts its samples. report_phase prints one line per group:
@@ -37,7 +43,7 @@ typedef enum {CR_FULL, CR_PARTIAL, CR_LAST, CR_SINGLE, CR_ZERO, CR_OVER} wrr_cre
 // ---------------------------------------------------------------------------------------
 covergroup wrr_cycle_cg with function sample(wrr_event_e ev, int unsigned evi, int unsigned nreq, int unsigned load_ev,
                                              wrr_upt_ev_e upt_ev, bit upt_hits_winner, bit ack_without_gnt,
-                                             int unsigned gnt_shape, bit gnt_id_match, bit elig_ungranted);
+                                             int unsigned gnt_shape, bit gnt_id_match);
   option.per_instance = 1;
   option.name = "cg_cycle";
   // COV-CYC-EVENT: per-cycle outcome (MAS §6.3 ARBITRATION / REPLENISH)
@@ -110,13 +116,6 @@ covergroup wrr_cycle_cg with function sample(wrr_event_e ev, int unsigned evi, i
     bins match = {1};
     illegal_bins mismatch = {0};
   }
-  // COV-CYC-RR02: a cycle out of reset with no grant while some requestor has req = 1 and
-  // credit > 0 in the model state (credit_snap). MAS §6.3 grants the first such requestor,
-  // so the cycle is illegal (REQ-RR-02; also CHK-GNT-W and WB_FIRST_ELIGIBLE).
-  cp_elig_ungranted: coverpoint elig_ungranted {
-    bins granted_or_none_eligible = {0};
-    illegal_bins no_grant_while_eligible = {1};
-  }
 endgroup
 
 // ---------------------------------------------------------------------------------------
@@ -135,13 +134,13 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
     bins last   = {N-1};
   }
   cp_wrap: coverpoint wrapped;                                         // COV-GNT-WRAP: scan wrapped past N-1
-  cp_credit: coverpoint credit {                                       // COV-GNT-CREDIT: model credit of the granted requestor
+  cp_credit: coverpoint credit {                                       // COV-GNT-CREDIT: tracked credit of the granted requestor
     bins last_credit = {1};
     bins two         = {2};
     bins mid         = {[3:CREDIT_MAX-1]};
     bins max         = {CREDIT_MAX};
-    illegal_bins zero      = {0};                                      // DUT granted a requestor with no credit
-    illegal_bins over_max  = {[CREDIT_MAX+1:$]};                       // credit above any refill value
+    // 0 and > CREDIT_MAX are not bins: a grant with no credit is a correctness error, caught
+    // by CHK-GNT-W, WB_ELIGIBLE and WB_CREDIT_MAX (header note).
   }
   cp_prio: coverpoint prio {                                           // COV-GNT-PRIO: weight the credit came from
     bins zero = {0};
@@ -156,8 +155,7 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
     bins mid_round      = {CR_PARTIAL};  // 1 < credit < prio+1
     bins last_of_round  = {CR_LAST};     // credit == 1, prio > 0
     bins single_credit  = {CR_SINGLE};   // prio == 0: one grant per round
-    illegal_bins zero_credit = {CR_ZERO};
-    illegal_bins over_refill = {CR_OVER};
+    // CR_ZERO / CR_OVER are not bins (correctness, owned by CHK-GNT-W / WB_ELIGIBLE / WB_CREDIT_MAX)
   }
   // COV-GNT-ACK: the grant accepted (credit spent, pointer moves) or held (MAS §6.2).
   // Non-vacuity: sampled on every observed grant; both values needed for x_gid_acked.
@@ -232,15 +230,19 @@ endgroup
 // ---------------------------------------------------------------------------------------
 // COV-TMP: temporal behaviour (durations measured in cycles)
 // ---------------------------------------------------------------------------------------
-covergroup wrr_hold_cg with function sample(int unsigned hold_len);
+covergroup wrr_hold_cg with function sample(int unsigned hold_len, int unsigned load_cls);
   option.per_instance = 1;
   option.name = "cg_hold";
   // COV-TMP-HOLD: how long a grant was held before acceptance (MAS §6.2). Sampled when a
   // held grant is finally accepted, so a value is a completed hold, never a partial one.
   cp_hold: coverpoint hold_len { bins one = {1}; bins short = {[2:3]}; bins long = {[4:15]}; bins very_long = {[16:$]}; }
+  // COV-TMP-HOLDxLOAD: number of requestors when the held grant was accepted (a grant needs at
+  // least one: 1 one, 2 few, 3 all_but_one, 4 all, same classes as cp_nreq)
+  cp_load: coverpoint load_cls { bins one = {1}; bins few = {2}; bins all_but_one = {3}; bins all = {4}; }
+  x_hold_load: cross cp_hold, cp_load;   // every hold length under light and full load
 endgroup
 
-covergroup wrr_wait_cg with function sample(int unsigned id, int unsigned wait_len);
+covergroup wrr_wait_cg with function sample(int unsigned id, int unsigned wait_len, int unsigned wcls);
   option.per_instance = 1;
   option.name = "cg_wait";
   // COV-TMP-WAIT: progressing cycles a requestor waited before its acked grant, against
@@ -260,6 +262,22 @@ covergroup wrr_wait_cg with function sample(int unsigned id, int unsigned wait_l
   // low-numbered and by a high-numbered requestor. TS-09 drives the worst case for a
   // requestor in each half (testplan §6). The starved bin stays illegal in every cell.
   x_wait_who: cross cp_wait, cp_waiter;
+  // COV-WAITxWEIGHT: the waiter's own weight class when its acked grant arrives (0 zero,
+  // 1 low, 2 high, 3 max, same classes as cp_prio). The bound does not depend on the waiter's
+  // weight, so the cross shows the bound holds whatever weight the waiting requestor has.
+  // Folded (code = wait_class*4 + weight class): the classes below STARVE_BOUND - immediate,
+  // within one pass, within one round - are crossed with every weight class; the two tail
+  // classes (worst_case, at_bound) are merged into one "beyond_round" row, since TS-09 builds
+  // the tight case with a fixed weight pattern (testplan §6).
+  cp_wclass: coverpoint wcls { bins zero = {0}; bins low = {1}; bins high = {2}; bins max = {3}; }
+  cp_wait_weight: coverpoint ((wait_len == 0) ? 0 : (wait_len <= N-1) ? 1 : (wait_len <= (N-1)*CREDIT_MAX) ? 2 :
+                              (wait_len <= STARVE_BOUND) ? 3 : 4) * 4 + wcls {
+    bins immediate[]    = {[0:3]};
+    bins within_pass[]  = {[4:7]};
+    bins within_round[] = {[8:11]};
+    bins beyond_round   = {[12:15]};   // one row: worst_case + at_bound, any weight
+    ignore_bins starved = {[16:19]};   // already illegal in cp_wait
+  }
 endgroup
 
 covergroup wrr_refill_cg with function sample(int unsigned spacing);
@@ -293,6 +311,13 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
   bit           prev_hold;
   function void hit(string name); if (hits.exists(name)) hits[name]++; else hits[name] = 1; endfunction
 
+  // Pin-derived round-position tracker (header note). Same state-update rules as MAS §6.2/§6.3,
+  // §10.2, applied to what the DUT DID (observed grant and ack), not to a prediction.
+  bit [PRIORITY_W-1:0] tk_prio [N];     // last weight written per requestor (prio_upt)
+  bit [PRIORITY_W-1:0] tk_refw [N];     // weight each credit was last refilled from
+  int unsigned         tk_credit [N];   // credits left this round (saturates at 0)
+  bit [ID_BITS-1:0]    tk_ptr;          // pointer: one past the last accepted grant
+  bit                  tk_valid;        // a reset has been sampled high
   // temporal trackers
   int unsigned  hold_run;          // consecutive hold cycles on the current grant
   bit [ID_BITS-1:0] hold_id;       // requestor the current hold run belongs to
@@ -307,6 +332,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     super.new(name, parent);
     cg_cycle = new(); cg_grant = new(); cg_prio = new(); cg_reset = new();
     cg_hold = new(); cg_wait = new(); cg_refill = new();
+    foreach (tk_prio[i]) begin tk_prio[i] = '0; tk_refw[i] = '0; tk_credit[i] = 1; end
   endfunction
 
   // +SB_ONLY (scripts/mutate.sh scoreboard-alone pass only): no covergroup is sampled. An
@@ -320,6 +346,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     wrr_event_e    ev;
     wrr_upt_ev_e   ue;
     bit            moved_now;
+    int unsigned   load_cls_now;
     // The grant the DUT actually showed, looked up in the predictor's model snapshot. These
     // are locals: the broadcast item p is read, never written.
     bit                  obs_found = !$isunknown(t.gnt_w) && $onehot(t.gnt_w);
@@ -330,10 +357,12 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     bit                  upt_hits_obs;
     int unsigned         gshape;
     if (sb_only) return;
+    if (t.rst === 1'b1) tk_valid = 1'b1;
+    if (!tk_valid) return;   // power-up cycles before the first reset: no defined state to bin
     if (obs_found) begin
       for (int k = 0; k < N; k++) if (t.gnt_w[k]) obs_id = k[ID_BITS-1:0];
-      credit_of_obs      = p.credit_snap[obs_id];
-      refill_prio_of_obs = p.refill_prio_snap[obs_id];
+      credit_of_obs      = CREDIT_W'(tk_credit[obs_id]);
+      refill_prio_of_obs = tk_refw[obs_id];
       obs_req            = t.req[obs_id];
     end
     gshape       = $isunknown(t.gnt_w) ? 2 : (t.gnt_w == '0) ? 0 : $onehot(t.gnt_w) ? 1 : 2;
@@ -356,12 +385,10 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       int unsigned nc = (nr == 0) ? 0 : (nr == 1) ? 1 : (nr == N) ? 4 : (nr == N-1) ? 3 : 2;
       // Shape and id-match are sampled out of reset only; id-match only with a one-hot grant
       // (the bins of a reset cycle would describe the reset values, which A_RST_OUT checks).
-      bit elig = 1'b0;
-      for (int k = 0; k < N; k++) if (t.req[k] && p.credit_snap[k] != 0) elig = 1'b1;
       cg_cycle.sample(ev, int'(ev), nr, int'(ev) * 5 + nc, ue, upt_hits_obs && !t.rst,
                       t.ack && !obs_found && !t.rst,
-                      t.rst ? 0 : gshape, t.rst || !obs_found || (t.gnt_id == obs_id),
-                      !t.rst && gshape == 0 && elig);
+                      t.rst ? 0 : gshape, t.rst || !obs_found || (t.gnt_id == obs_id));
+      load_cls_now = nc;
     end
     n_cycle++;
     case (ev)
@@ -419,7 +446,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
 
     // ---- COV-GNT: the grant the DUT shows, looked up in model state
     if (!t.rst && obs_found) begin
-      int unsigned     d   = (int'(obs_id) + N - int'(p.ptr_before)) % N;
+      int unsigned     d   = (int'(obs_id) + N - int'(tk_ptr)) % N;
       int unsigned     c   = credit_of_obs;
       int unsigned     w   = refill_prio_of_obs;
       wrr_credit_rel_e rel;
@@ -431,9 +458,9 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       else if (c == 1)          rel = CR_LAST;
       else                      rel = CR_PARTIAL;
       pc = (w == 0) ? 0 : (w <= PRIO_MAX/2) ? 1 : (w < PRIO_MAX) ? 2 : 3;
-      cg_grant.sample(obs_id, d, obs_id < p.ptr_before, c, w, rel, pc * 8 + int'(rel), t.ack,
+      cg_grant.sample(obs_id, d, obs_id < tk_ptr, c, w, rel, pc * 8 + int'(rel), t.ack,
                       obs_req, moved_now);
-      if (obs_id < p.ptr_before) hit("wrap");
+      if (obs_id < tk_ptr) hit("wrap");
       if (w == 0)        hit("prio_zero_grant");
       if (w == PRIO_MAX) hit("prio_max_grant");
       if (t.req == '1 && t.ack) hit("all_req_grant");
@@ -456,14 +483,18 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       if (obs_found && !t.ack && hold_run != 0 && obs_id != hold_id) begin hold_run = 0; hit("hold_moved"); end
       if (obs_found && !t.ack) begin hold_run++; hold_id = obs_id; if (hold_run == 4) hit("long_hold"); end
       else begin
-        if (obs_found && t.ack && hold_run != 0 && obs_id == hold_id) begin cg_hold.sample(hold_run); n_hold++; end
+        if (obs_found && t.ack && hold_run != 0 && obs_id == hold_id) begin cg_hold.sample(hold_run, load_cls_now); n_hold++; end
         hold_run = 0;
       end
       // wait latency, sampled on each acked grant
       for (int i = 0; i < N; i++) begin
         if (obs_found && t.ack && obs_id == i) begin
           if (t.req[i]) begin
-            cg_wait.sample(i, wait_prog[i]); n_wait++;
+            begin
+              int unsigned wv = tk_prio[i];
+              cg_wait.sample(i, wait_prog[i], (wv == 0) ? 0 : (wv <= PRIO_MAX/2) ? 1 : (wv < PRIO_MAX) ? 2 : 3);
+            end
+            n_wait++;
             if (wait_prog[i] > (N - 1) * CREDIT_MAX) hit("worst_wait");
           end
           wait_prog[i] = 0;
@@ -476,6 +507,25 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
         if (refill_seen) begin cg_refill.sample(since_refill); n_refill++; end
         refill_seen = 1; since_refill = 0;
       end
+    end
+    // ---- tracker update at this edge (after every group has sampled the state of this cycle)
+    if (t.rst !== 1'b0) begin
+      foreach (tk_prio[i]) begin tk_prio[i] = '0; tk_refw[i] = '0; tk_credit[i] = 1; end
+      tk_ptr = '0;
+    end else begin
+      if (obs_found && t.ack) begin
+        if (tk_credit[obs_id] != 0) tk_credit[obs_id]--;
+        tk_ptr = ID_BITS'((int'(obs_id) + 1) % N);
+      end else if (obs_found && wrr_sva_pkg::AMB09_PTR_ON_UNACKED) begin
+        tk_ptr = ID_BITS'((int'(obs_id) + 1) % N);
+      end else if (!obs_found) begin   // observed refill cycle
+        foreach (tk_refw[j]) begin
+          tk_refw[j]   = (wrr_sva_pkg::UPT_REFILL_USES_NEW && t.prio_upt && t.prio_id == j) ? t.prio : tk_prio[j];
+          tk_credit[j] = int'(tk_refw[j]) + 1;
+        end
+        if (wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL) tk_ptr = ID_BITS'((int'(tk_ptr) + 1) % N);
+      end
+      if (t.prio_upt) tk_prio[t.prio_id] = t.prio;
     end
     // context for the next reset classification
     case (ev)

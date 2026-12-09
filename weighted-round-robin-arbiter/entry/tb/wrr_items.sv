@@ -78,6 +78,7 @@ class wrr_pred_item extends uvm_object;
   bit [ID_BITS-1:0]      exp_gnt_id;
   bit                    exp_found;    // an eligible requestor existed
   bit                    refill;       // credits replenished at this edge
+  bit                    model_valid;  // a reset has been sampled (model state defined)
   bit [ID_BITS-1:0]      ptr_before;   // round-robin pointer during this cycle
   bit [CREDIT_W-1:0]     credit_of_winner;   // model credit of the predicted winner
   bit [PRIORITY_W-1:0]   prio_of_winner;

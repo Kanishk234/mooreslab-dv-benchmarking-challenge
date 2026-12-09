@@ -40,27 +40,44 @@ endclass
 // inputs sampled at the edge, grant shown after it; see testplan AMB-01).
 class wrr_smoke_seq extends wrr_base_seq;
   `uvm_object_utils(wrr_smoke_seq)
+  // Scenario selection (failure locality, as in wrr_corner_seq). The five MAS §17 scenarios
+  // are TS-01a..TS-01e (testplan §4); each starts with its own reset and a SCENARIO-BEGIN
+  // marker in the log, so a failing check is attributed to the scenario that was running.
+  // +SCENARIO=<A..E> runs one scenario (triage); default "all" (regression).
+  string scenario = "all";
   function new(string name = "wrr_smoke_seq"); super.new(name); endfunction
+  function bit sel(string nm, string ts);
+    if (scenario != "all" && scenario != nm) return 0;
+    `uvm_info("SCENARIO", $sformatf("SCENARIO-BEGIN %s (%s)", nm, ts), UVM_LOW)
+    return 1;
+  endfunction
   task body();
+    void'($value$plusargs("SCENARIO=%s", scenario));
     // Scenario A: prio #0..#2 = 4, credits 1 after reset, req = 0110. The writes happen while
     // a grant to #3 is held, so no refill runs and every credit is still 1. #3 is never
     // accepted, so the pointer stays 0.
-    do_reset(1);
-    set_prio_held(0, 4); set_prio_held(1, 4); set_prio_held(2, 4);
-    cyc(4'b0110, ACK_NONE);       // #1 shown, not accepted -> held
-    cyc(4'b0110, ACK_IF_GNT, 2);  // #1 accepted, then #2 accepted
-    cyc(4'b0110, ACK_NONE);       // #1 and #2 spent their single credit: no eligible requestor -> refill (credits 5)
-    cyc(4'b0110, ACK_IF_GNT, 10); // cycle restarts with #1, weighted 5:5
+    if (sel("A", "TS-01a")) begin
+      do_reset(1);
+      set_prio_held(0, 4); set_prio_held(1, 4); set_prio_held(2, 4);
+      cyc(4'b0110, ACK_NONE);       // #1 shown, not accepted -> held
+      cyc(4'b0110, ACK_IF_GNT, 2);  // #1 accepted, then #2 accepted
+      cyc(4'b0110, ACK_NONE);       // #1 and #2 spent their single credit: no eligible requestor -> refill (credits 5)
+      cyc(4'b0110, ACK_IF_GNT, 10); // cycle restarts with #1, weighted 5:5
+    end
     // Scenario B: prio 2,2,2 ; req 0101 ; mid-stream update of #2 to 8.
-    do_reset(1);
-    set_prio_held(0, 2); set_prio_held(1, 2); set_prio_held(2, 2);   // credits stay 1
-    cyc(4'b0101, ACK_NONE);
-    cyc(4'b0101, ACK_NONE, 1, 1, 2, 8);
-    cyc(4'b0101, ACK_IF_GNT, 12);
+    if (sel("B", "TS-01b")) begin
+      do_reset(1);
+      set_prio_held(0, 2); set_prio_held(1, 2); set_prio_held(2, 2);   // credits stay 1
+      cyc(4'b0101, ACK_NONE);
+      cyc(4'b0101, ACK_NONE, 1, 1, 2, 8);
+      cyc(4'b0101, ACK_IF_GNT, 12);
+    end
     // Scenario C: priority update during ack.
-    do_reset(1);
-    cyc(4'b0011, ACK_IF_GNT, 1, 1, 1, 6);
-    cyc(4'b0011, ACK_IF_GNT, 12);
+    if (sel("C", "TS-01c")) begin
+      do_reset(1);
+      cyc(4'b0011, ACK_IF_GNT, 1, 1, 1, 6);
+      cyc(4'b0011, ACK_IF_GNT, 12);
+    end
     // Scenario D: weighted round robin, prio #0=2, #1=8, #2=1, req=111. The table's cycle 0
     // shows #1 winning first, which needs an established pointer of 1 (AMB-01). It is set up
     // here by one accepted grant to #0, which moves the pointer to 1. The table's later rows
@@ -69,18 +86,22 @@ class wrr_smoke_seq extends wrr_base_seq;
     // the scenario describes: 3 : 9 : 2 grants per round. The expected first grants are
     // #1 (pointer 1), then #2, then #0 (MAS §6.3 scan order). The scoreboard checks them
     // cycle by cycle.
-    do_reset(1);
-    set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
-    cyc(4'b0001, ACK_IF_GNT);          // establish pointer = 1 (#0 spends one of its 3 credits)
-    cyc(4'b0111, ACK_NONE);            // cycle 0 of the table: #1 wins, not yet accepted
-    cyc(4'b0111, ACK_IF_GNT, 2 * 15);  // two weighted rounds: 2 + 9 + 2 grants, refill, then 3 + 9 + 2
+    if (sel("D", "TS-01d")) begin
+      do_reset(1);
+      set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
+      cyc(4'b0001, ACK_IF_GNT);          // establish pointer = 1 (#0 spends one of its 3 credits)
+      cyc(4'b0111, ACK_NONE);            // cycle 0 of the table: #1 wins, not yet accepted
+      cyc(4'b0111, ACK_IF_GNT, 2 * 15);  // two weighted rounds: 2 + 9 + 2 grants, refill, then 3 + 9 + 2
+    end
     // Scenario E: dynamic weight update under load.
-    do_reset(1);
-    set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
-    cyc(4'b0111, ACK_NONE);
-    cyc(4'b0111, ACK_IF_GNT, 1, 1, 0, 8);
-    cyc(4'b0111, ACK_NONE,   1, 1, 1, 1);
-    cyc(4'b0111, ACK_IF_GNT, 40);
+    if (sel("E", "TS-01e")) begin
+      do_reset(1);
+      set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
+      cyc(4'b0111, ACK_NONE);
+      cyc(4'b0111, ACK_IF_GNT, 1, 1, 0, 8);
+      cyc(4'b0111, ACK_NONE,   1, 1, 1, 1);
+      cyc(4'b0111, ACK_IF_GNT, 40);
+    end
     drain();
   endtask
 endclass
@@ -326,10 +347,10 @@ class wrr_random_seq extends wrr_base_seq;
             k_load == 0 -> req == '0;
             k_load == 1 -> $countones(req) == 1;
             k_load == 2 -> $countones(req) inside {[2:4]};
+            // k_load == 3: req is left to the solver unconstrained (dense, any pattern)
             cycles inside {[1:6]};
           })
         `uvm_fatal("RAND", "randomize failed")
-      if (k_load == 3) it.req = {$urandom, $urandom};
       finish_item(it);
     end
     drain();
