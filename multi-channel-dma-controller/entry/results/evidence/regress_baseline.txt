@@ -1,115 +1,148 @@
 # scripts/regress.sh, tag 'baseline': per-run verdicts (copied from the regression output)
-FAIL  dma_smoke_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_smoke_test_s1.log
-FAIL  dma_reg_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_reg_test_s1.log
-FAIL  dma_len_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_len_test_s1.log
-FAIL  dma_4k_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_4k_test_s1.log
-FAIL  dma_multi_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_multi_test_s1.log
-FAIL  dma_err_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_err_test_s1.log
-FAIL  dma_zero_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_zero_test_s1.log
-FAIL  dma_sync_test seed=1 rc=1 sva_errors=12  log=./build/baseline/logs/dma_sync_test_s1.log
-FAIL  dma_irq_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_irq_test_s1.log
-FAIL  dma_reset_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_reset_test_s1.log
-FAIL  dma_glitch_test seed=1 rc=1 sva_errors=1001  log=./build/baseline/logs/dma_glitch_test_s1.log
-FAIL  dma_fifo_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_fifo_test_s1.log
-FAIL  dma_max_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_max_test_s1.log
-FAIL  dma_busy_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_busy_test_s1.log
-FAIL  dma_errpos_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_errpos_test_s1.log
-FAIL  dma_arb_test seed=1 rc=1 sva_errors=2  log=./build/baseline/logs/dma_arb_test_s1.log
-FAIL  dma_outs_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_outs_test_s1.log
-FAIL  dma_random_test seed=1 rc=1 sva_errors=1  log=./build/baseline/logs/dma_random_test_s1.log
-FAIL  dma_random_test seed=2 rc=1 sva_errors=4  log=./build/baseline/logs/dma_random_test_s2.log
-FAIL  dma_multi_test seed=2 rc=1 sva_errors=1  log=./build/baseline/logs/dma_multi_test_s2.log
-FAIL  dma_reset_test seed=2 rc=1 sva_errors=1  log=./build/baseline/logs/dma_reset_test_s2.log
-FAIL  dma_err_test seed=2 rc=1 sva_errors=1  log=./build/baseline/logs/dma_err_test_s2.log
-FAIL  dma_fifo_test seed=2 rc=1 sva_errors=1  log=./build/baseline/logs/dma_fifo_test_s2.log
-FAIL  dma_busy_test seed=2 rc=1 sva_errors=1  log=./build/baseline/logs/dma_busy_test_s2.log
-FAIL  dma_errpos_test seed=2 rc=1 sva_errors=1  log=./build/baseline/logs/dma_errpos_test_s2.log
-FAIL  dma_arb_test seed=2 rc=1 sva_errors=2  log=./build/baseline/logs/dma_arb_test_s2.log
-REGRESSION [baseline] RTL=../sample/rtl N_CH=8 : 0 passed, 26 failed
+FAIL  dma_smoke_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_smoke_test_s1.log
+FAIL  dma_reg_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_reg_test_s1.log
+FAIL  dma_len_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_len_test_s1.log
+FAIL  dma_4k_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_4k_test_s1.log
+FAIL  dma_multi_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_multi_test_s1.log
+FAIL  dma_err_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_err_test_s1.log
+FAIL  dma_zero_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_zero_test_s1.log
+FAIL  dma_sync_test seed=1 rc=1 sva_errors=12 illegal_bins=0  log=./build/baseline/logs/dma_sync_test_s1.log
+FAIL  dma_irq_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_irq_test_s1.log
+FAIL  dma_reset_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_reset_test_s1.log
+FAIL  dma_glitch_test seed=1 rc=1 sva_errors=1001 illegal_bins=0  log=./build/baseline/logs/dma_glitch_test_s1.log
+FAIL  dma_fifo_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_fifo_test_s1.log
+FAIL  dma_max_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_max_test_s1.log
+FAIL  dma_busy_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_busy_test_s1.log
+FAIL  dma_errpos_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_errpos_test_s1.log
+FAIL  dma_arb_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_arb_test_s1.log
+FAIL  dma_outs_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_outs_test_s1.log
+FAIL  dma_random_test seed=1 rc=1 sva_errors=4 illegal_bins=0  log=./build/baseline/logs/dma_random_test_s1.log
+FAIL  dma_idfault_test seed=1 rc=1 sva_errors=10 illegal_bins=0  log=./build/baseline/logs/dma_idfault_test_s1.log
+FAIL  dma_dqfull_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_dqfull_test_s1.log
+FAIL  dma_sticky_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_sticky_test_s1.log
+FAIL  dma_status_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_status_test_s1.log
+FAIL  dma_random_test seed=2 rc=1 sva_errors=4 illegal_bins=0  log=./build/baseline/logs/dma_random_test_s2.log
+FAIL  dma_multi_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_multi_test_s2.log
+FAIL  dma_reset_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_reset_test_s2.log
+FAIL  dma_err_test seed=2 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_err_test_s2.log
+FAIL  dma_fifo_test seed=2 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_fifo_test_s2.log
+FAIL  dma_busy_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_busy_test_s2.log
+FAIL  dma_errpos_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_errpos_test_s2.log
+FAIL  dma_arb_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_arb_test_s2.log
+REGRESSION [baseline] RTL=../sample/rtl N_CH=8 : 0 passed, 30 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
-dma_4k_test_s1: dma_4k_test: TEST FAILED (uvm errors=625, sva failures=0)
-dma_arb_test_s1: dma_arb_test: TEST FAILED (uvm errors=4969, sva failures=1)
-dma_arb_test_s2: dma_arb_test: TEST FAILED (uvm errors=4941, sva failures=1)
-dma_busy_test_s1: dma_busy_test: TEST FAILED (uvm errors=1258, sva failures=0)
-dma_busy_test_s2: dma_busy_test: TEST FAILED (uvm errors=1380, sva failures=0)
-dma_err_test_s1: dma_err_test: TEST FAILED (uvm errors=627, sva failures=0)
-dma_err_test_s2: dma_err_test: TEST FAILED (uvm errors=720, sva failures=0)
-dma_errpos_test_s1: dma_errpos_test: TEST FAILED (uvm errors=1293, sva failures=0)
-dma_errpos_test_s2: dma_errpos_test: TEST FAILED (uvm errors=1338, sva failures=0)
-dma_fifo_test_s1: dma_fifo_test: TEST FAILED (uvm errors=441, sva failures=0)
-dma_fifo_test_s2: dma_fifo_test: TEST FAILED (uvm errors=488, sva failures=0)
+dma_4k_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_arb_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_arb_test_s2: no TEST line (the run stopped on a failing check; see below)
+dma_busy_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_busy_test_s2: no TEST line (the run stopped on a failing check; see below)
+dma_dqfull_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_err_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_err_test_s2: dma_err_test: TEST FAILED (uvm errors=6136, sva failures=0)
+dma_errpos_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_errpos_test_s2: no TEST line (the run stopped on a failing check; see below)
+dma_fifo_test_s1: dma_fifo_test: TEST FAILED (uvm errors=133210, sva failures=0)
+dma_fifo_test_s2: dma_fifo_test: TEST FAILED (uvm errors=128060, sva failures=0)
 dma_glitch_test_s1: no TEST line (the run stopped on a failing check; see below)
-dma_irq_test_s1: dma_irq_test: TEST FAILED (uvm errors=162, sva failures=0)
-dma_len_test_s1: dma_len_test: TEST FAILED (uvm errors=1298, sva failures=0)
-dma_max_test_s1: dma_max_test: TEST FAILED (uvm errors=115, sva failures=0)
-dma_multi_test_s1: dma_multi_test: TEST FAILED (uvm errors=929, sva failures=0)
-dma_multi_test_s2: dma_multi_test: TEST FAILED (uvm errors=839, sva failures=0)
-dma_outs_test_s1: dma_outs_test: TEST FAILED (uvm errors=254, sva failures=0)
-dma_random_test_s1: dma_random_test: TEST FAILED (uvm errors=2013, sva failures=0)
-dma_random_test_s2: dma_random_test: TEST FAILED (uvm errors=2779, sva failures=3)
-dma_reg_test_s1: dma_reg_test: TEST FAILED (uvm errors=1000, sva failures=0)
-dma_reset_test_s1: dma_reset_test: TEST FAILED (uvm errors=1190, sva failures=0)
-dma_reset_test_s2: dma_reset_test: TEST FAILED (uvm errors=1168, sva failures=0)
-dma_smoke_test_s1: dma_smoke_test: TEST FAILED (uvm errors=31, sva failures=0)
-dma_sync_test_s1: dma_sync_test: TEST FAILED (uvm errors=864, sva failures=11)
-dma_zero_test_s1: dma_zero_test: TEST FAILED (uvm errors=67, sva failures=0)
+dma_idfault_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_irq_test_s1: dma_irq_test: TEST FAILED (uvm errors=1473, sva failures=0)
+dma_len_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_max_test_s1: dma_max_test: TEST FAILED (uvm errors=75108, sva failures=0)
+dma_multi_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_multi_test_s2: no TEST line (the run stopped on a failing check; see below)
+dma_outs_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_random_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_random_test_s2: no TEST line (the run stopped on a failing check; see below)
+dma_reg_test_s1: dma_reg_test: TEST FAILED (uvm errors=22, sva failures=0)
+dma_reset_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_reset_test_s2: no TEST line (the run stopped on a failing check; see below)
+dma_smoke_test_s1: dma_smoke_test: TEST FAILED (uvm errors=40, sva failures=0)
+dma_status_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_sticky_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_sync_test_s1: no TEST line (the run stopped on a failing check; see below)
+dma_zero_test_s1: dma_zero_test: TEST FAILED (uvm errors=1018, sva failures=0)
 
 # First two failing checks per log on the shipped RTL
 ## dma_4k_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[6655000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[6658000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_arb_test_s1
-[97115000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=11111110 last served ch0 -> grant=00000100, expected 00000010
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[1725000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[1728000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_arb_test_s2
-[96345000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=11111110 last served ch0 -> grant=00000100, expected 00000010
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[2005000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[2008000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_busy_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[2305000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[2308000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_busy_test_s2
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[7105000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[7108000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
+## dma_dqfull_test_s1
+[2305000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[2308000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_err_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[12605000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[12608000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_err_test_s2
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop
 ## dma_errpos_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[3925000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[3928000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_errpos_test_s2
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[3535000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[3538000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_fifo_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop
 ## dma_fifo_test_s2
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop
 ## dma_glitch_test_s1
-[12095000] %Error: dma_sva.sv:140: Assertion failed in tb_top.u_sva.A_W_LIVE: tb_top.u_sva.A_W_LIVE A_W_LIVE: 1 W burst(s) owed but WVALID low for 1024 cycles (limit 1024)
-[12105000] %Error: dma_sva.sv:140: Assertion failed in tb_top.u_sva.A_W_LIVE: tb_top.u_sva.A_W_LIVE A_W_LIVE: 1 W burst(s) owed but WVALID low for 1025 cycles (limit 1024)
+[1855000] %Error: dma_sva.sv:147: Assertion failed in tb_top.u_sva.A_W_HOLD: tb_top.u_sva.A_W_HOLD A_W_HOLD: W changed before WREADY (now WVALID=0 WDATA=16019007 WSTRB=1111 WLAST=0, was WDATA=a993d938 WSTRB=1111)
+[12095000] %Error: dma_sva.sv:171: Assertion failed in tb_top.u_sva.A_W_LIVE: tb_top.u_sva.A_W_LIVE A_W_LIVE: 1 W burst(s) owed but WVALID low for 1024 cycles (limit 1024)
+## dma_idfault_test_s1
+[255000] %Error: dma_axi_mm_engine.sv:481: Assertion failed in tb_top.dut.u_eng: AXI RID mismatch: got 1 exp 0
+[295000] %Error: dma_axi_mm_engine.sv:481: Assertion failed in tb_top.dut.u_eng: AXI RID mismatch: got 8 exp 0
 ## dma_irq_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop
 ## dma_len_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[15095000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[15098000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_max_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop
 ## dma_multi_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[2855000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[2858000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_multi_test_s2
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[1085000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[1088000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_outs_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[3495000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[3498000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_random_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[2865000] %Error: dma_sva.sv:407: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=11010011 last served ch3 -> grant=00000001, expected 00010000
+[5315000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
 ## dma_random_test_s2
-[3345000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=10000100 last served ch5 -> grant=00000100, expected 10000000
-[22115000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=01000101 last served ch5 -> grant=00000100, expected 01000000
+[965000] %Error: dma_sva.sv:407: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=00101010 last served ch0 -> grant=00001000, expected 00000010
+[4245000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
 ## dma_reg_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop
 ## dma_reset_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[3205000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[3208000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_reset_test_s2
-%Error: tests/dma_tests.sv:65: Verilog $stop
+[11205000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[11208000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_smoke_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop
+## dma_status_test_s1
+[19345000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[19348000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
+## dma_sticky_test_s1
+[26965000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
+[26968000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'
 ## dma_sync_test_s1
-[3655000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=01011010 last served ch7 -> grant=00010000, expected 00000010
-[6825000] %Error: dma_sva.sv:369: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=00111100 last served ch3 -> grant=00000100, expected 00010000
+[3785000] %Error: dma_sva.sv:407: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=01011010 last served ch7 -> grant=00010000, expected 00000010
+[7065000] %Error: dma_sva.sv:407: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=00111100 last served ch3 -> grant=00000100, expected 00010000
 ## dma_zero_test_s1
-%Error: tests/dma_tests.sv:65: Verilog $stop
+%Error: tests/dma_tests.sv:66: Verilog $stop

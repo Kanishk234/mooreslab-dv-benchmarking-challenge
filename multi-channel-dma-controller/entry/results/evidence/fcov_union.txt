@@ -1,165 +1,23 @@
 # Functional coverage, union over all runs of each fixed-RTL configuration (bin level)
 # scripts/fcov_union.py build/fixed build/fixed_n4 ; goal bins = all bins except illegal_bins / ignore_bins (incl. cov/fcov_exclusions.txt)
-# 11 exclusion patterns from cov/fcov_exclusions.txt
-## configuration build/fixed: 34 runs merged
+# 15 exclusion patterns from cov/fcov_exclusions.txt
+## configuration build/fixed: 38 runs merged
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
 FCOV-UNION fixed dma_arb_cg       bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 1)
-FCOV-UNION fixed dma_burst_cg     bins_hit=64/64 pct=100.0 (excluded illegal/ignore: 4)
+FCOV-UNION fixed dma_burst_cg     bins_hit=65/65 pct=100.0 (excluded illegal/ignore: 6)
 FCOV-UNION fixed dma_err_cg       bins_hit=22/22 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed dma_irq_cg       bins_hit=17/17 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed dma_irqpin_cg    bins_hit=8/8 pct=100.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_irq_cg       bins_hit=38/38 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=29/29 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed dma_reg_cg       bins_hit=92/92 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed dma_resp_cg      bins_hit=43/43 pct=100.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_resp_cg      bins_hit=75/75 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed dma_rst_cg       bins_hit=43/43 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=14/14 pct=100.0 (excluded illegal/ignore: 2)
 FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
-FCOV-UNION fixed dma_xfer_cg      bins_hit=142/142 pct=100.0 (excluded illegal/ignore: 35)
-FCOV-UNION fixed ALL              bins_hit=487/487 pct=100.0 (excluded illegal/ignore: 49)
-## configuration build/fixed_n4: 5 runs merged
-FCOV-UNION fixed_n4 dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
-   unhit: dma_arb_cg.cp_served.passed_once
-   unhit: dma_arb_cg.cp_wait.long
-   unhit: dma_arb_cg.cp_wait.very_long
-   unhit: dma_arb_cg.cp_waiters.four_plus
-   unhit: dma_arb_cg.cp_waiters.one
-   unhit: dma_arb_cg.cp_waiters.two_three
-   unhit: dma_arb_cg.x_waiters_wait.four_plus_x_immediate
-   unhit: dma_arb_cg.x_waiters_wait.four_plus_x_long
-   unhit: dma_arb_cg.x_waiters_wait.four_plus_x_short
-   unhit: dma_arb_cg.x_waiters_wait.four_plus_x_very_long
-   unhit: dma_arb_cg.x_waiters_wait.none_x_long
-   unhit: dma_arb_cg.x_waiters_wait.none_x_very_long
-   unhit: dma_arb_cg.x_waiters_wait.one_x_immediate
-   unhit: dma_arb_cg.x_waiters_wait.one_x_long
-   unhit: dma_arb_cg.x_waiters_wait.one_x_short
-   unhit: dma_arb_cg.x_waiters_wait.one_x_very_long
-   unhit: dma_arb_cg.x_waiters_wait.two_three_x_immediate
-   unhit: dma_arb_cg.x_waiters_wait.two_three_x_long
-   unhit: dma_arb_cg.x_waiters_wait.two_three_x_short
-   unhit: dma_arb_cg.x_waiters_wait.two_three_x_very_long
-FCOV-UNION fixed_n4 dma_burst_cg     bins_hit=59/64 pct=92.2 (excluded illegal/ignore: 4)
-   unhit: dma_burst_cg.cp_stall.long
-   unhit: dma_burst_cg.cp_wr_out.three_plus
-   unhit: dma_burst_cg.x_dir_beats.wr_x_sixteen
-   unhit: dma_burst_cg.x_dir_stall.rd_x_long
-   unhit: dma_burst_cg.x_dir_stall.wr_x_long
-FCOV-UNION fixed_n4 dma_err_cg       bins_hit=1/22 pct=4.5 (excluded illegal/ignore: 0)
-   unhit: dma_err_cg.cp_rd_prog.after_many
-   unhit: dma_err_cg.cp_rd_prog.after_some
-   unhit: dma_err_cg.cp_wr_burst.early
-   unhit: dma_err_cg.cp_wr_burst.first
-   unhit: dma_err_cg.cp_wr_burst.late
-   unhit: dma_err_cg.cp_wr_burst.second
-   unhit: dma_err_cg.cp_wr_out.one
-   unhit: dma_err_cg.cp_wr_out.three_plus
-   unhit: dma_err_cg.cp_wr_out.two
-   unhit: dma_err_cg.x_wr_burst_out.early_x_one
-   unhit: dma_err_cg.x_wr_burst_out.early_x_three_plus
-   unhit: dma_err_cg.x_wr_burst_out.early_x_two
-   unhit: dma_err_cg.x_wr_burst_out.first_x_one
-   unhit: dma_err_cg.x_wr_burst_out.first_x_three_plus
-   unhit: dma_err_cg.x_wr_burst_out.first_x_two
-   unhit: dma_err_cg.x_wr_burst_out.late_x_one
-   unhit: dma_err_cg.x_wr_burst_out.late_x_three_plus
-   unhit: dma_err_cg.x_wr_burst_out.late_x_two
-   unhit: dma_err_cg.x_wr_burst_out.second_x_one
-   unhit: dma_err_cg.x_wr_burst_out.second_x_three_plus
-   unhit: dma_err_cg.x_wr_burst_out.second_x_two
-FCOV-UNION fixed_n4 dma_irq_cg       bins_hit=13/17 pct=76.5 (excluded illegal/ignore: 0)
-   unhit: dma_irq_cg.x_all.auto_0_x_auto_0_x_auto_1
-   unhit: dma_irq_cg.x_all.auto_0_x_auto_1_x_auto_0
-   unhit: dma_irq_cg.x_all.auto_0_x_auto_1_x_auto_1
-   unhit: dma_irq_cg.x_all.auto_1_x_auto_1_x_auto_1
-FCOV-UNION fixed_n4 dma_irqpin_cg    bins_hit=8/8 pct=100.0 (excluded illegal/ignore: 1)
-FCOV-UNION fixed_n4 dma_reg_cg       bins_hit=83/88 pct=94.3 (excluded illegal/ignore: 0)
-   unhit: dma_reg_cg.cp_irqst_rd.several
-   unhit: dma_reg_cg.cp_len_wr.zero
-   unhit: dma_reg_cg.cp_status_rd.error
-   unhit: dma_reg_cg.cp_sync_wr.request
-   unhit: dma_reg_cg.x_gap_dir.one_idle_x_auto_1
-FCOV-UNION fixed_n4 dma_resp_cg      bins_hit=34/43 pct=79.1 (excluded illegal/ignore: 3)
-   unhit: dma_resp_cg.cp_blat.long
-   unhit: dma_resp_cg.cp_region.wr_decerr_rgn
-   unhit: dma_resp_cg.cp_region.wr_slverr_rgn
-   unhit: dma_resp_cg.cp_resp_src.wr_decerr_rgn
-   unhit: dma_resp_cg.cp_resp_src.wr_slverr_rgn
-   unhit: dma_resp_cg.x_dir_resp.b_x_decerr
-   unhit: dma_resp_cg.x_dir_resp.b_x_slverr
-   unhit: dma_resp_cg.x_rd_err_pos.decerr_x_single
-   unhit: dma_resp_cg.x_rd_err_pos.slverr_x_single
-FCOV-UNION fixed_n4 dma_rst_cg       bins_hit=42/43 pct=97.7 (excluded illegal/ignore: 0)
-   unhit: dma_rst_cg.x_phase_dur.writing_x_three_four
-FCOV-UNION fixed_n4 dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
-FCOV-UNION fixed_n4 dma_xfer_cg      bins_hit=70/142 pct=49.3 (excluded illegal/ignore: 35)
-   unhit: dma_xfer_cg.cp_conc.many
-   unhit: dma_xfer_cg.cp_conc.some
-   unhit: dma_xfer_cg.cp_lat.very_long
-   unhit: dma_xfer_cg.cp_len.huge
-   unhit: dma_xfer_cg.cp_len.max_1MiB
-   unhit: dma_xfer_cg.cp_len.zero
-   unhit: dma_xfer_cg.cp_mode.packet
-   unhit: dma_xfer_cg.cp_out.wr_decerr
-   unhit: dma_xfer_cg.cp_out.wr_slverr
-   unhit: dma_xfer_cg.cp_out.zero_len
-   unhit: dma_xfer_cg.cp_retrig.latched_while_busy
-   unhit: dma_xfer_cg.cp_src_off.mid
-   unhit: dma_xfer_cg.cp_start.ext
-   unhit: dma_xfer_cg.cp_start.sync_latch
-   unhit: dma_xfer_cg.cp_zero_rule.zero_error
-   unhit: dma_xfer_cg.x_ch_out.ch_x_wr_decerr
-   unhit: dma_xfer_cg.x_ch_out.ch_x_wr_slverr
-   unhit: dma_xfer_cg.x_ch_out.ch_x_zero_len
-   unhit: dma_xfer_cg.x_len_mode.huge_x_block
-   unhit: dma_xfer_cg.x_len_mode.max_1MiB_x_block
-   unhit: dma_xfer_cg.x_len_mode.one_word_x_packet
-   unhit: dma_xfer_cg.x_len_mode.zero_x_block
-   unhit: dma_xfer_cg.x_len_out.big_x_rd_decerr
-   unhit: dma_xfer_cg.x_len_out.big_x_rd_slverr
-   unhit: dma_xfer_cg.x_len_out.big_x_wr_decerr
-   unhit: dma_xfer_cg.x_len_out.big_x_wr_slverr
-   unhit: dma_xfer_cg.x_len_out.burst16_x_rd_decerr
-   unhit: dma_xfer_cg.x_len_out.burst16_x_rd_slverr
-   unhit: dma_xfer_cg.x_len_out.burst16_x_wr_decerr
-   unhit: dma_xfer_cg.x_len_out.burst16_x_wr_slverr
-   unhit: dma_xfer_cg.x_len_out.few_words_x_wr_decerr
-   unhit: dma_xfer_cg.x_len_out.few_words_x_wr_slverr
-   unhit: dma_xfer_cg.x_len_out.huge_x_done
-   unhit: dma_xfer_cg.x_len_out.huge_x_rd_decerr
-   unhit: dma_xfer_cg.x_len_out.huge_x_rd_slverr
-   unhit: dma_xfer_cg.x_len_out.huge_x_wr_decerr
-   unhit: dma_xfer_cg.x_len_out.huge_x_wr_slverr
-   unhit: dma_xfer_cg.x_len_out.max_1MiB_x_done
-   unhit: dma_xfer_cg.x_len_out.max_1MiB_x_rd_decerr
-   unhit: dma_xfer_cg.x_len_out.max_1MiB_x_rd_slverr
-   unhit: dma_xfer_cg.x_len_out.max_1MiB_x_wr_decerr
-   unhit: dma_xfer_cg.x_len_out.max_1MiB_x_wr_slverr
-   unhit: dma_xfer_cg.x_len_out.one_word_x_rd_decerr
-   unhit: dma_xfer_cg.x_len_out.one_word_x_rd_slverr
-   unhit: dma_xfer_cg.x_len_out.one_word_x_wr_decerr
-   unhit: dma_xfer_cg.x_len_out.one_word_x_wr_slverr
-   unhit: dma_xfer_cg.x_len_out.sub_word_x_rd_decerr
-   unhit: dma_xfer_cg.x_len_out.sub_word_x_rd_slverr
-   unhit: dma_xfer_cg.x_len_out.sub_word_x_wr_decerr
-   unhit: dma_xfer_cg.x_len_out.sub_word_x_wr_slverr
-   unhit: dma_xfer_cg.x_len_out.zero_x_zero_len
-   unhit: dma_xfer_cg.x_len_split.huge_x_auto_1
-   unhit: dma_xfer_cg.x_len_split.max_1MiB_x_auto_1
-   unhit: dma_xfer_cg.x_len_split.one_word_x_auto_1
-   unhit: dma_xfer_cg.x_len_split.sub_word_x_auto_1
-   unhit: dma_xfer_cg.x_len_split.zero_x_auto_0
-   unhit: dma_xfer_cg.x_len_tail.big_x_t1
-   unhit: dma_xfer_cg.x_len_tail.big_x_t2
-   unhit: dma_xfer_cg.x_len_tail.big_x_t3
-   unhit: dma_xfer_cg.x_len_tail.huge_x_t0
-   unhit: dma_xfer_cg.x_len_tail.huge_x_t1
-   unhit: dma_xfer_cg.x_len_tail.huge_x_t2
-   unhit: dma_xfer_cg.x_len_tail.huge_x_t3
-   unhit: dma_xfer_cg.x_len_tail.max_1MiB_x_t0
-   unhit: dma_xfer_cg.x_off_ch.mid_x_ch
-   unhit: dma_xfer_cg.x_start_ch.ext_x_ch
-   unhit: dma_xfer_cg.x_start_ch.sync_latch_x_ch
-   unhit: dma_xfer_cg.x_start_mode.ctrl_x_packet
-   unhit: dma_xfer_cg.x_start_mode.ext_x_block
-   unhit: dma_xfer_cg.x_start_mode.ext_x_packet
-   unhit: dma_xfer_cg.x_start_mode.sync_latch_x_block
-   unhit: dma_xfer_cg.x_start_mode.sync_latch_x_packet
-FCOV-UNION fixed_n4 ALL              bins_hit=346/483 pct=71.6 (excluded illegal/ignore: 49)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=242/242 pct=100.0 (excluded illegal/ignore: 35)
+FCOV-UNION fixed ALL              bins_hit=682/682 pct=100.0 (excluded illegal/ignore: 60)
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
    EXCLUSION MATCHED NO BIN: ignore ^dma_irqpin_cg\.x_n_dma\.several_x_auto_[01]$
+   EXCLUSION MATCHED NO BIN: ignore ^dma_\w+\.(cp_ch|x_\w+)\.(\w+_x_)?(ch[4-7]|ch_hi)(_x_\w+)?$
+   EXCLUSION MATCHED NO BIN: ignore ^dma_arb_cg\.(cp_waiters\.four_plus|x_waiters_wait\.four_plus_x_\w+)$
+   EXCLUSION MATCHED NO BIN: ignore ^dma_xfer_cg\.cp_conc\.many$
+   EXCLUSION MATCHED NO BIN: ignore ^dma_xfer_cg\.cp_dq_full\.waited_queue_full$

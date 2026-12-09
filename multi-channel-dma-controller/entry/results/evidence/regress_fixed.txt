@@ -17,6 +17,10 @@ PASS  dma_errpos_test seed=1
 PASS  dma_arb_test seed=1
 PASS  dma_outs_test seed=1
 PASS  dma_random_test seed=1
+PASS  dma_idfault_test seed=1
+PASS  dma_dqfull_test seed=1
+PASS  dma_sticky_test seed=1
+PASS  dma_status_test seed=1
 PASS  dma_random_test seed=2
 PASS  dma_random_test seed=3
 PASS  dma_multi_test seed=2
@@ -51,6 +55,9 @@ PASS  dma_errpos_test seed=1
 PASS  dma_arb_test seed=1
 PASS  dma_outs_test seed=1
 PASS  dma_random_test seed=1
+PASS  dma_idfault_test seed=1
+PASS  dma_sticky_test seed=1
+PASS  dma_status_test seed=1
 PASS  dma_random_test seed=2
 PASS  dma_multi_test seed=2
 PASS  dma_reset_test seed=2
@@ -59,7 +66,7 @@ PASS  dma_fifo_test seed=2
 PASS  dma_busy_test seed=2
 PASS  dma_errpos_test seed=2
 PASS  dma_arb_test seed=2
-REGRESSION [fixed] RTL=dut_bugs/fixed_rtl N_CH=8 + variants {4} : 60 passed, 0 failed
+REGRESSION [fixed] RTL=dut_bugs/fixed_rtl N_CH=8 + variants {4} : 67 passed, 0 failed
 
 # Final TEST line of every UVM log (build/fixed/logs/*.log)
 dma_4k_test_s1: dma_4k_test: TEST PASSED (uvm errors=0, sva failures=0)
@@ -69,6 +76,7 @@ dma_arb_test_s3: dma_arb_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_busy_test_s1: dma_busy_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_busy_test_s2: dma_busy_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_busy_test_s3: dma_busy_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_dqfull_test_s1: dma_dqfull_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_err_test_s1: dma_err_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_err_test_s2: dma_err_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_err_test_s3: dma_err_test: TEST PASSED (uvm errors=0, sva failures=0)
@@ -79,6 +87,7 @@ dma_fifo_test_s1: dma_fifo_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_fifo_test_s2: dma_fifo_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_fifo_test_s3: dma_fifo_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_glitch_test_s1: dma_glitch_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_idfault_test_s1: dma_idfault_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_irq_test_s1: dma_irq_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_len_test_s1: dma_len_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_max_test_s1: dma_max_test: TEST PASSED (uvm errors=0, sva failures=0)
@@ -94,5 +103,7 @@ dma_reset_test_s1: dma_reset_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_reset_test_s2: dma_reset_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_reset_test_s3: dma_reset_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_smoke_test_s1: dma_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_status_test_s1: dma_status_test: TEST PASSED (uvm errors=0, sva failures=0)
+dma_sticky_test_s1: dma_sticky_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_sync_test_s1: dma_sync_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_zero_test_s1: dma_zero_test: TEST PASSED (uvm errors=0, sva failures=0)

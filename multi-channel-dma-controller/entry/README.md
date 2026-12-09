@@ -71,13 +71,13 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
 Runs are reproducible: the same TEST + SEED + RTL gives the same log.
 
-## Results (Verilator 5.049; GitHub Actions run 47999848345, same scripts as locally)
+## Results (Verilator 5.049; GitHub Actions runs 48196140599 and 48178427210, same scripts as locally)
 
 | RTL | Command | Result |
 |---|---|---|
-| Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="2 3" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **60 / 60 pass**: 18 tests, built at N_CH = 8 and N_CH = 4; the 10 directed tests once per build, the 8 seeded tests (arb, busy, err, errpos, fifo, multi, random, reset) 5 runs each |
-| Shipped (`../sample/rtl`) | `NCH_CONFIGS="" SEEDS=2 bash scripts/regress.sh ../sample/rtl baseline` | **0 / 26 pass**: every test fails (since v2 `dma_reg_test` also runs transfers for the sticky-status checks, and BUG-001 catches it) |
-| Functional coverage, union of every fixed-RTL run | `python3 scripts/fcov_union.py build/fixed build/fixed_n4` (`results/evidence/fcov_union.txt`) | **N_CH = 8: 487 / 487 goal bins (100 %)**, 49 illegal/ignore cells excluded with the reason in `cov/fcov_exclusions.txt`. N_CH = 4 reruns the 10 directed tests only (a parameter check, not a closure target): 346 / 483 |
+| Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="2 3" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **67 / 67 pass** (run 48196140599): 22 tests; 38 runs built at N_CH = 8 and 29 at N_CH = 4 (`dma_dqfull_test` needs 8 channels and is skipped at N_CH = 4); directed tests once per build, seeded tests on several seeds (`results/evidence/regress_fixed.txt`) |
+| Shipped (`../sample/rtl`) | `NCH_CONFIGS="" SEEDS=2 bash scripts/regress.sh ../sample/rtl baseline` | **0 / 30 pass** (run 48196140599): every run of all 22 tests fails (since v2 `dma_reg_test` also runs transfers for the sticky-status checks, and BUG-001 catches it; `results/evidence/regress_baseline.txt`) |
+| Functional coverage, union of the N_CH = 8 fixed-RTL runs | `python3 scripts/fcov_union.py build/fixed build/fixed_n4` (`results/evidence/fcov_union.txt`) | **N_CH = 8: 682 / 682 goal bins (100 %)** over the 38 N_CH = 8 runs (run 48196140599), 60 illegal/ignore cells excluded with the reason in `cov/fcov_exclusions.txt`; bin-count check 11 points/crosses, 0 mismatches. The N_CH = 4 build is a parameter check (pass/fail above), not a closure target |
 
 First failing check per directed test on the shipped RTL (seed 1):
 
@@ -92,7 +92,7 @@ First failing check per directed test on the shipped RTL (seed 1):
 
 BUG-001 masks the other bugs in most tests. BUG-002 and BUG-005..BUG-013 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
 - M02: `dma_glitch_test`, `A_W_HOLD`.
-- M18: `dma_fifo_test`, `CHK-COMPLETE` (DONE with one word never written) and `CHK-COPY`.
+- M18: `dma_fifo_test`, first failure `A_BUF_NO_OVERFLOW` (the buffer is written past its depth); before that assertion existed the scoreboard caught it as `CHK-COMPLETE` (DONE with one word never written) and `CHK-COPY`.
 - M24: BUG-006, read outstanding limit counted in beats (`CHK-OUTS`).
 - M25: BUG-007, round-robin pointer advanced by one instead of past the winner (`A_ARB_RR_ORDER`, `dma_sync_test`). On the shipped RTL, `dma_sync_test` seed 1 also fails `A_ARB_RR_ORDER` directly (see the BUG-007 report).
 - M26: BUG-008, CHANNEL_STATUS.BUSY cleared by the first completion while a re-triggered descriptor is still running (`CHK-REG`, `dma_busy_test`). On the shipped RTL `dma_busy_test` reports it directly: `read 010 = 00000002, expected 00000003`.
@@ -111,11 +111,11 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
 | M01 | BUG-001 back: write address advances only on B | **killed** | dma_smoke_test ([CHK-AW-ADDR]) |
-| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test ([CHK-REG]) |
+| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_W_HOLD) |
 | M03 | BUG-003 back: zero-length descriptor also queued | **killed** | dma_zero_test ([CHK-IRQ]) |
 | M04 | BUG-004 back: full strobes on the last partial word | **killed** | dma_len_test ([CHK-WR-RANGE]) |
 | M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-REG]) |
-| M06 | LENGTH_BYTES not saturated | **killed** | dma_reg_test ([CHK-REG]) |
+| M06 | BUG-013 back: LENGTH_BYTES clamped to 1 MiB when written (read-back differs from the written value) | **killed** | dma_reg_test ([CHK-REG]) |
 | M07 | read bursts may cross 4 KB | **killed** | dma_len_test (A_AR_4KB) |
 | M08 | WLAST one beat early | **killed** | dma_smoke_test (A_WLAST) |
 | M09 | data bit corrupted in the FIFO path | **killed** | dma_smoke_test ([CHK-WDATA]) |
@@ -126,19 +126,22 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M14 | external start ignores SYNC_ENABLE | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 | M15 | start accepted with ENABLE = 0 | **killed** | dma_sync_test ([CHK-REG]) |
 | M16 | AXI ID not the channel index | **killed** | dma_smoke_test ([CHK-AXI-UNEXPECTED]) |
-| M17 | read error responses ignored | **killed** | dma_reg_test ([CHK-REG]) |
-| M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test ([CHK-COMPLETE]) |
+| M17 | read error responses ignored | **killed** | dma_err_test ([SEQ-ERR]) |
+| M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test (A_BUF_NO_OVERFLOW) |
 | M19 | arbiter pointer never rotates (fixed priority) | **killed** | dma_arb_test (A_ARB_RR_ORDER) |
-| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_reg_test ([CHK-REG]) |
+| M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_err_test ([CHK-REG]) |
 | M21 | start request while busy dropped | **killed** | dma_busy_test ([SEQ-TIMEOUT]) |
-| M22 | ERR_CODE reset value not 0 | **killed** | dma_reg_test ([CHK-ERRCODE]) |
+| M22 | ERR_CODE reset value not 0 | **killed** | dma_smoke_test ([CHK-ERRCODE]) |
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
-| M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test ([CHK-OUTS]) |
+| M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test (A_OUTS_RD) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
 | M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |
 | M27 | BUG-009 back: external start is level-sensitive (a held input relaunches the transfer) | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
+| M28 | BUG-010 back: dma_irq is a one-cycle pulse, not held from the sticky IRQ_STATUS | **killed** | dma_smoke_test ([CHK-IRQ-LEVEL]) |
+| M29 | BUG-011 back: ERR_CODE cleared when a new start is accepted | **killed** | dma_err_test ([CHK-ERRCODE]) |
+| M30 | BUG-012 back: SYNC_LATCH set by software starts too | **killed** | dma_busy_test ([CHK-REG]) |
 
-**Score: 27 / 27 killed** (GitHub Actions run 47999848345, job `dma mutate`, one pass over all 27 mutants). The nine bug-restore mutants (M01-M04, M18, M24, M25, M26, M27) are each killed on their own, so every reported bug is shown to be caught in isolation.
+**Score: 30 / 30 killed** (GitHub Actions run 48178427210, job `dma mutate`, one pass over all 30 mutants; `results/evidence/mutation.txt`). The thirteen bug-restore mutants (M01-M04, M06, M18, M24-M30) are each killed on their own, so every reported bug is shown to be caught in isolation.
 
 ## What is not verified locally / known limitations
 

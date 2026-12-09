@@ -1,42 +1,46 @@
 # SVA cover hits: union over build/fixed/logs/*.log (max hits per label)
-C_APB_ACCESS                 max_hits=16483
-C_APB_B2B                    max_hits=11697
+C_APB_ACCESS                 max_hits=16616
+C_APB_B2B                    max_hits=11803
 C_APB_B2B_WR_RD              max_hits=77
-C_APB_DONE                   max_hits=16483
-C_APB_RD                     max_hits=16352
-C_APB_RST_HELD               max_hits=116
+C_APB_DONE                   max_hits=16616
+C_APB_RD                     max_hits=16485
+C_APB_RST_HELD               max_hits=115
 C_APB_RST_IN_ACCESS          max_hits=3
-C_APB_SETUP                  max_hits=16483
-C_APB_STATUS_RD              max_hits=16352
+C_APB_SETUP                  max_hits=16616
+C_APB_STATUS_RD              max_hits=16485
 C_APB_WR                     max_hits=687
-C_ARB_CONTEND                max_hits=20
-C_ARB_PASS                   max_hits=7
-C_ARB_WRAP                   max_hits=3
+C_ARB_CONTEND                max_hits=29
+C_ARB_PASS                   max_hits=14
+C_ARB_WRAP                   max_hits=8
 C_AR_16                      max_hits=20530
 C_AR_4K_END                  max_hits=324
 C_AR_HS                      max_hits=20539
-C_AR_STALL                   max_hits=606
+C_AR_STALL                   max_hits=614
 C_AW_16                      max_hits=20510
 C_AW_4K_END                  max_hits=324
 C_AW_HS                      max_hits=20559
-C_AW_STALL                   max_hits=2178
-C_AW_WHILE_B                 max_hits=10202
-C_B_ERR                      max_hits=280
-C_B_ERR_OUT2                 max_hits=193
+C_AW_STALL                   max_hits=2242
+C_AW_WHILE_B                 max_hits=10247
+C_B_ERR                      max_hits=294
+C_B_ERR_OUT2                 max_hits=204
 C_B_HS                       max_hits=20559
-C_DMA_IRQ                    max_hits=56
+C_DMA_IRQ                    max_hits=147132
+C_OUTS_RD_3                  max_hits=1276
+C_OUTS_RD_AT_LIMIT           max_hits=22856
+C_OUTS_WR_3                  max_hits=96
+C_OUTS_WR_AT_LIMIT           max_hits=394
 C_RST_EXIT                   max_hits=59
-C_RST_HELD                   max_hits=116
-C_R_ERR                      max_hits=468
-C_R_ERR_MID                  max_hits=436
+C_RST_HELD                   max_hits=115
+C_R_ERR                      max_hits=446
+C_R_ERR_MID                  max_hits=414
 C_R_HS                       max_hits=328521
 C_SAME_ID                    max_hits=20505
 C_WLAST_HS                   max_hits=20559
-C_WR_OUT_3                   max_hits=1618
+C_WR_OUT_3                   max_hits=1595
 C_W_HS                       max_hits=328521
 C_W_MULTI                    max_hits=20549
-C_W_STALL                    max_hits=121721
+C_W_STALL                    max_hits=122735
 
 # Cover properties declared in sva/*.sv
-C_APB_ACCESS C_APB_B2B C_APB_B2B_WR_RD C_APB_DONE C_APB_RD C_APB_RST_HELD C_APB_RST_IN_ACCESS C_APB_SETUP C_APB_STATUS_RD C_APB_WR C_ARB_CONTEND C_ARB_PASS C_ARB_WRAP C_AR_16 C_AR_4K_END C_AR_HS C_AR_STALL C_AW_16 C_AW_4K_END C_AW_HS C_AW_STALL C_AW_WHILE_B C_B_ERR C_B_ERR_OUT2 
-C_B_HS C_B_STALL C_DMA_IRQ C_MULTI_IRQ C_RREADY_LOW C_RST_EXIT C_RST_HELD C_R_ERR C_R_ERR_MID C_R_HS C_SAME_ID C_WLAST_HS C_WR_OUT_3 C_W_HS C_W_MULTI C_W_OWED C_W_STALL
+C_APB_ACCESS C_APB_B2B C_APB_B2B_WR_RD C_APB_DONE C_APB_RD C_APB_RST_HELD C_APB_RST_IN_ACCESS C_APB_SETUP C_APB_STATUS_RD C_APB_WAIT C_APB_WR C_ARB_CONTEND C_ARB_PASS C_ARB_WRAP C_AR_16 C_AR_4K_END C_AR_HS C_AR_STALL C_AW_16 C_AW_4K_END C_AW_HS C_AW_STALL C_AW_WHILE_B C_BUF_FULL 
+C_BUF_PUSH_POP C_B_ERR C_B_ERR_OUT2 C_B_HS C_B_STALL C_DMA_IRQ C_MULTI_IRQ C_OUTS_RD_3 C_OUTS_RD_AT_LIMIT C_OUTS_WR_3 C_OUTS_WR_AT_LIMIT C_RREADY_LOW C_RST_EXIT C_RST_HELD C_R_ERR C_R_ERR_MID C_R_HS C_SAME_ID C_WLAST_HS C_WR_OUT_3 C_W_HS C_W_MULTI C_W_OWED C_W_STALL

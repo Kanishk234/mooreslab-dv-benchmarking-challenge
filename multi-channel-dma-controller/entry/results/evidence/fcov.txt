@@ -1,409 +1,1027 @@
 # FCOV lines (sample counts and local percentages) per fixed-RTL log
 ## dma_4k_test_s1
 FCOV dma_arb_cg     samples=8 pct=15.4
-FCOV dma_burst_cg   samples=766 pct=87.5
+FCOV dma_burst_cg   samples=756 pct=86.2
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=8 pct=50.0
-FCOV dma_irqpin_cg  samples=8 pct=73.3
-FCOV dma_reg_cg     samples=602 pct=55.4
-FCOV dma_resp_cg    samples=3008 pct=44.2
+FCOV dma_irq_cg     samples=8 pct=47.4
+FCOV dma_irqpin_cg  samples=8 pct=58.6
+FCOV dma_reg_cg     samples=570 pct=55.4
+FCOV dma_resp_cg    samples=2922 pct=44.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=2399 pct=69.7
-FCOV dma_xfer_cg    samples=8 pct=20.9
-FCOV]    10
+FCOV dma_timing_cg  samples=4638 pct=85.7
+FCOV dma_wbeat_cg   samples=2319 pct=69.7
+FCOV dma_xfer_cg    samples=8 pct=20.7
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=283/682 pct=41.5 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=56/65 pct=86.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=18/38 pct=47.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=17/29 pct=58.6 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=51/92 pct=55.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=33/75 pct=44.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=23/30 pct=76.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=57/242 pct=23.6 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_arb_test_s1
 FCOV dma_arb_cg     samples=25 pct=76.9
-FCOV dma_burst_cg   samples=6328 pct=92.2
+FCOV dma_burst_cg   samples=6326 pct=92.3
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=25 pct=54.2
-FCOV dma_irqpin_cg  samples=25 pct=80.0
-FCOV dma_reg_cg     samples=13515 pct=57.6
-FCOV dma_resp_cg    samples=26024 pct=46.5
+FCOV dma_irq_cg     samples=25 pct=52.6
+FCOV dma_irqpin_cg  samples=25 pct=65.5
+FCOV dma_reg_cg     samples=13646 pct=57.6
+FCOV dma_resp_cg    samples=26078 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=21016 pct=69.7
-FCOV dma_xfer_cg    samples=25 pct=24.2
-FCOV]    10
+FCOV dma_timing_cg  samples=42152 pct=85.7
+FCOV dma_wbeat_cg   samples=21076 pct=69.7
+FCOV dma_xfer_cg    samples=25 pct=24.0
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=321/682 pct=47.1 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=20/26 pct=76.9 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=60/65 pct=92.3 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=53/92 pct=57.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=23/30 pct=76.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=66/242 pct=27.3 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_arb_test_s2
 FCOV dma_arb_cg     samples=25 pct=76.9
-FCOV dma_burst_cg   samples=6352 pct=90.6
+FCOV dma_burst_cg   samples=6439 pct=87.7
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=25 pct=54.2
-FCOV dma_irqpin_cg  samples=25 pct=80.0
-FCOV dma_reg_cg     samples=13581 pct=57.6
-FCOV dma_resp_cg    samples=26032 pct=46.5
+FCOV dma_irq_cg     samples=25 pct=52.6
+FCOV dma_irqpin_cg  samples=25 pct=65.5
+FCOV dma_reg_cg     samples=13715 pct=57.6
+FCOV dma_resp_cg    samples=26304 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=20999 pct=72.7
-FCOV dma_xfer_cg    samples=25 pct=24.2
-FCOV]    10
+FCOV dma_timing_cg  samples=42392 pct=92.9
+FCOV dma_wbeat_cg   samples=21196 pct=69.7
+FCOV dma_xfer_cg    samples=25 pct=24.0
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=319/682 pct=46.8 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=20/26 pct=76.9 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=57/65 pct=87.7 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=53/92 pct=57.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=13/14 pct=92.9 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=23/30 pct=76.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=66/242 pct=27.3 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_arb_test_s3
 FCOV dma_arb_cg     samples=25 pct=76.9
-FCOV dma_burst_cg   samples=6331 pct=87.5
+FCOV dma_burst_cg   samples=6396 pct=87.7
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=25 pct=54.2
-FCOV dma_irqpin_cg  samples=25 pct=80.0
-FCOV dma_reg_cg     samples=13536 pct=57.6
-FCOV dma_resp_cg    samples=25994 pct=46.5
+FCOV dma_irq_cg     samples=25 pct=52.6
+FCOV dma_irqpin_cg  samples=25 pct=65.5
+FCOV dma_reg_cg     samples=13583 pct=57.6
+FCOV dma_resp_cg    samples=26110 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=20979 pct=72.7
-FCOV dma_xfer_cg    samples=25 pct=24.2
-FCOV]    10
+FCOV dma_timing_cg  samples=42068 pct=92.9
+FCOV dma_wbeat_cg   samples=21034 pct=72.7
+FCOV dma_xfer_cg    samples=25 pct=24.0
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=320/682 pct=46.9 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=20/26 pct=76.9 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=57/65 pct=87.7 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=53/92 pct=57.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=13/14 pct=92.9 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=24/30 pct=80.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=66/242 pct=27.3 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_busy_test_s1
 FCOV dma_arb_cg     samples=12 pct=23.1
-FCOV dma_burst_cg   samples=1393 pct=82.8
+FCOV dma_burst_cg   samples=1469 pct=83.1
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=12 pct=45.8
-FCOV dma_irqpin_cg  samples=12 pct=66.7
-FCOV dma_reg_cg     samples=1116 pct=60.9
-FCOV dma_resp_cg    samples=5672 pct=46.5
+FCOV dma_irq_cg     samples=12 pct=42.1
+FCOV dma_irqpin_cg  samples=12 pct=51.7
+FCOV dma_reg_cg     samples=1150 pct=60.9
+FCOV dma_resp_cg    samples=5866 pct=42.7
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=4569 pct=90.9
-FCOV dma_xfer_cg    samples=12 pct=24.2
-FCOV]    10
+FCOV dma_timing_cg  samples=9390 pct=85.7
+FCOV dma_wbeat_cg   samples=4695 pct=81.8
+FCOV dma_xfer_cg    samples=12 pct=21.8
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=290/682 pct=42.5 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=54/65 pct=83.1 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=56/92 pct=60.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=32/75 pct=42.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=27/30 pct=90.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=60/242 pct=24.8 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_busy_test_s2
 FCOV dma_arb_cg     samples=12 pct=23.1
-FCOV dma_burst_cg   samples=1509 pct=87.5
+FCOV dma_burst_cg   samples=1396 pct=87.7
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=12 pct=45.8
-FCOV dma_irqpin_cg  samples=12 pct=66.7
-FCOV dma_reg_cg     samples=1147 pct=60.9
-FCOV dma_resp_cg    samples=5897 pct=46.5
+FCOV dma_irq_cg     samples=12 pct=42.1
+FCOV dma_irqpin_cg  samples=12 pct=51.7
+FCOV dma_reg_cg     samples=1127 pct=60.9
+FCOV dma_resp_cg    samples=5686 pct=42.7
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=4687 pct=87.9
-FCOV dma_xfer_cg    samples=12 pct=23.6
-FCOV]    10
+FCOV dma_timing_cg  samples=9164 pct=85.7
+FCOV dma_wbeat_cg   samples=4582 pct=87.9
+FCOV dma_xfer_cg    samples=12 pct=22.5
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=297/682 pct=43.5 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=57/65 pct=87.7 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=56/92 pct=60.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=32/75 pct=42.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=62/242 pct=25.6 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_busy_test_s3
 FCOV dma_arb_cg     samples=12 pct=23.1
-FCOV dma_burst_cg   samples=1427 pct=87.5
+FCOV dma_burst_cg   samples=1552 pct=87.7
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=12 pct=45.8
-FCOV dma_irqpin_cg  samples=12 pct=66.7
-FCOV dma_reg_cg     samples=1122 pct=60.9
-FCOV dma_resp_cg    samples=5691 pct=46.5
+FCOV dma_irq_cg     samples=12 pct=42.1
+FCOV dma_irqpin_cg  samples=12 pct=51.7
+FCOV dma_reg_cg     samples=1219 pct=60.9
+FCOV dma_resp_cg    samples=6176 pct=42.7
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=4554 pct=81.8
+FCOV dma_timing_cg  samples=9878 pct=92.9
+FCOV dma_wbeat_cg   samples=4939 pct=87.9
 FCOV dma_xfer_cg    samples=12 pct=22.5
-FCOV]    10
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=298/682 pct=43.7 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=57/65 pct=87.7 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=56/92 pct=60.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=32/75 pct=42.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=13/14 pct=92.9 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=62/242 pct=25.6 (excluded illegal/ignore: 35)
+FCOV]    11
+## dma_dqfull_test_s1
+FCOV dma_arb_cg     samples=20 pct=50.0
+FCOV dma_burst_cg   samples=4330 pct=89.2
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=20 pct=52.6
+FCOV dma_irqpin_cg  samples=20 pct=65.5
+FCOV dma_reg_cg     samples=9640 pct=60.9
+FCOV dma_resp_cg    samples=17590 pct=48.0
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=28304 pct=85.7
+FCOV dma_wbeat_cg   samples=14152 pct=72.7
+FCOV dma_xfer_cg    samples=20 pct=22.5
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=312/682 pct=45.7 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=13/26 pct=50.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=58/65 pct=89.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=56/92 pct=60.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=24/30 pct=80.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=62/242 pct=25.6 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_err_test_s1
-FCOV dma_arb_cg     samples=48 pct=57.7
-FCOV dma_burst_cg   samples=642 pct=85.9
-FCOV dma_err_cg     samples=29 pct=36.4
-FCOV dma_irq_cg     samples=48 pct=62.5
-FCOV dma_irqpin_cg  samples=48 pct=80.0
-FCOV dma_reg_cg     samples=852 pct=59.8
-FCOV dma_resp_cg    samples=2077 pct=97.7
+FCOV dma_arb_cg     samples=52 pct=61.5
+FCOV dma_burst_cg   samples=658 pct=86.2
+FCOV dma_err_cg     samples=33 pct=36.4
+FCOV dma_irq_cg     samples=52 pct=57.9
+FCOV dma_irqpin_cg  samples=52 pct=65.5
+FCOV dma_reg_cg     samples=865 pct=59.8
+FCOV dma_resp_cg    samples=2150 pct=96.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=1549 pct=90.9
-FCOV dma_xfer_cg    samples=48 pct=57.7
-FCOV]    10
+FCOV dma_timing_cg  samples=3228 pct=85.7
+FCOV dma_wbeat_cg   samples=1614 pct=90.9
+FCOV dma_xfer_cg    samples=52 pct=53.8
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=448/682 pct=65.7 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=16/26 pct=61.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=56/65 pct=86.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=8/22 pct=36.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=22/38 pct=57.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=55/92 pct=59.8 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=72/75 pct=96.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=146/242 pct=60.3 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_err_test_s2
-FCOV dma_arb_cg     samples=48 pct=57.7
-FCOV dma_burst_cg   samples=676 pct=85.9
-FCOV dma_err_cg     samples=29 pct=36.4
-FCOV dma_irq_cg     samples=48 pct=62.5
-FCOV dma_irqpin_cg  samples=48 pct=80.0
-FCOV dma_reg_cg     samples=913 pct=59.8
-FCOV dma_resp_cg    samples=2223 pct=97.7
+FCOV dma_arb_cg     samples=52 pct=57.7
+FCOV dma_burst_cg   samples=666 pct=84.6
+FCOV dma_err_cg     samples=33 pct=36.4
+FCOV dma_irq_cg     samples=52 pct=57.9
+FCOV dma_irqpin_cg  samples=52 pct=65.5
+FCOV dma_reg_cg     samples=879 pct=59.8
+FCOV dma_resp_cg    samples=2150 pct=97.3
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=1668 pct=87.9
-FCOV dma_xfer_cg    samples=48 pct=56.0
-FCOV]    10
+FCOV dma_timing_cg  samples=3208 pct=85.7
+FCOV dma_wbeat_cg   samples=1604 pct=87.9
+FCOV dma_xfer_cg    samples=52 pct=54.2
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=447/682 pct=65.5 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=15/26 pct=57.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=55/65 pct=84.6 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=8/22 pct=36.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=22/38 pct=57.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=55/92 pct=59.8 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=73/75 pct=97.3 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=147/242 pct=60.7 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_err_test_s3
-FCOV dma_arb_cg     samples=48 pct=57.7
-FCOV dma_burst_cg   samples=702 pct=84.4
-FCOV dma_err_cg     samples=29 pct=27.3
-FCOV dma_irq_cg     samples=48 pct=62.5
-FCOV dma_irqpin_cg  samples=48 pct=80.0
-FCOV dma_reg_cg     samples=925 pct=59.8
-FCOV dma_resp_cg    samples=2296 pct=97.7
+FCOV dma_arb_cg     samples=52 pct=53.8
+FCOV dma_burst_cg   samples=642 pct=84.6
+FCOV dma_err_cg     samples=33 pct=27.3
+FCOV dma_irq_cg     samples=52 pct=57.9
+FCOV dma_irqpin_cg  samples=52 pct=65.5
+FCOV dma_reg_cg     samples=880 pct=59.8
+FCOV dma_resp_cg    samples=2074 pct=96.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=1720 pct=87.9
-FCOV dma_xfer_cg    samples=48 pct=55.5
-FCOV]    10
+FCOV dma_timing_cg  samples=3096 pct=85.7
+FCOV dma_wbeat_cg   samples=1548 pct=90.9
+FCOV dma_xfer_cg    samples=52 pct=54.5
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=445/682 pct=65.2 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=14/26 pct=53.8 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=55/65 pct=84.6 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=6/22 pct=27.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=22/38 pct=57.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=55/92 pct=59.8 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=72/75 pct=96.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=148/242 pct=61.2 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_errpos_test_s1
 FCOV dma_arb_cg     samples=56 pct=15.4
-FCOV dma_burst_cg   samples=1093 pct=95.3
+FCOV dma_burst_cg   samples=1113 pct=95.4
 FCOV dma_err_cg     samples=28 pct=86.4
-FCOV dma_irq_cg     samples=56 pct=75.0
-FCOV dma_irqpin_cg  samples=34 pct=80.0
-FCOV dma_reg_cg     samples=1240 pct=58.7
-FCOV dma_resp_cg    samples=3891 pct=86.0
+FCOV dma_irq_cg     samples=56 pct=84.2
+FCOV dma_irqpin_cg  samples=34 pct=65.5
+FCOV dma_reg_cg     samples=1250 pct=58.7
+FCOV dma_resp_cg    samples=3954 pct=84.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=3011 pct=72.7
-FCOV dma_xfer_cg    samples=56 pct=31.3
-FCOV]    10
+FCOV dma_timing_cg  samples=6106 pct=85.7
+FCOV dma_wbeat_cg   samples=3053 pct=69.7
+FCOV dma_xfer_cg    samples=56 pct=32.0
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=388/682 pct=56.9 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=62/65 pct=95.4 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=19/22 pct=86.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=32/38 pct=84.2 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=54/92 pct=58.7 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=63/75 pct=84.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=23/30 pct=76.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=88/242 pct=36.4 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_errpos_test_s2
 FCOV dma_arb_cg     samples=56 pct=15.4
-FCOV dma_burst_cg   samples=1159 pct=93.8
-FCOV dma_err_cg     samples=28 pct=86.4
-FCOV dma_irq_cg     samples=56 pct=75.0
-FCOV dma_irqpin_cg  samples=34 pct=80.0
-FCOV dma_reg_cg     samples=1290 pct=58.7
-FCOV dma_resp_cg    samples=4174 pct=86.0
+FCOV dma_burst_cg   samples=1156 pct=93.8
+FCOV dma_err_cg     samples=28 pct=90.9
+FCOV dma_irq_cg     samples=56 pct=84.2
+FCOV dma_irqpin_cg  samples=34 pct=65.5
+FCOV dma_reg_cg     samples=1285 pct=58.7
+FCOV dma_resp_cg    samples=4151 pct=84.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=3237 pct=72.7
-FCOV dma_xfer_cg    samples=56 pct=28.6
-FCOV]    10
+FCOV dma_timing_cg  samples=6434 pct=85.7
+FCOV dma_wbeat_cg   samples=3217 pct=72.7
+FCOV dma_xfer_cg    samples=56 pct=32.4
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=390/682 pct=57.2 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=61/65 pct=93.8 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=20/22 pct=90.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=32/38 pct=84.2 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=54/92 pct=58.7 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=63/75 pct=84.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=24/30 pct=80.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=89/242 pct=36.8 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_errpos_test_s3
 FCOV dma_arb_cg     samples=56 pct=15.4
-FCOV dma_burst_cg   samples=1148 pct=93.8
-FCOV dma_err_cg     samples=28 pct=86.4
-FCOV dma_irq_cg     samples=56 pct=75.0
-FCOV dma_irqpin_cg  samples=34 pct=80.0
-FCOV dma_reg_cg     samples=1293 pct=58.7
-FCOV dma_resp_cg    samples=4116 pct=86.0
+FCOV dma_burst_cg   samples=1033 pct=95.4
+FCOV dma_err_cg     samples=28 pct=81.8
+FCOV dma_irq_cg     samples=56 pct=84.2
+FCOV dma_irqpin_cg  samples=34 pct=65.5
+FCOV dma_reg_cg     samples=1237 pct=58.7
+FCOV dma_resp_cg    samples=3806 pct=84.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=3190 pct=72.7
-FCOV dma_xfer_cg    samples=56 pct=28.6
-FCOV]    10
+FCOV dma_timing_cg  samples=5964 pct=85.7
+FCOV dma_wbeat_cg   samples=2982 pct=69.7
+FCOV dma_xfer_cg    samples=56 pct=31.6
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=386/682 pct=56.6 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=62/65 pct=95.4 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=18/22 pct=81.8 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=32/38 pct=84.2 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=54/92 pct=58.7 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=63/75 pct=84.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=23/30 pct=76.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=87/242 pct=36.0 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_fifo_test_s1
 FCOV dma_arb_cg     samples=26 pct=23.1
-FCOV dma_burst_cg   samples=2528 pct=92.2
+FCOV dma_burst_cg   samples=2534 pct=89.2
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=26 pct=54.2
-FCOV dma_irqpin_cg  samples=26 pct=80.0
-FCOV dma_reg_cg     samples=15003 pct=56.5
-FCOV dma_resp_cg    samples=20893 pct=46.5
+FCOV dma_irq_cg     samples=26 pct=52.6
+FCOV dma_irqpin_cg  samples=26 pct=65.5
+FCOV dma_reg_cg     samples=15066 pct=56.5
+FCOV dma_resp_cg    samples=20898 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=39222 pct=78.6
 FCOV dma_wbeat_cg   samples=19611 pct=90.9
-FCOV dma_xfer_cg    samples=26 pct=27.5
-FCOV]    10
+FCOV dma_xfer_cg    samples=26 pct=25.5
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=314/682 pct=46.0 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=58/65 pct=89.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=11/14 pct=78.6 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=70/242 pct=28.9 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_fifo_test_s2
 FCOV dma_arb_cg     samples=26 pct=23.1
-FCOV dma_burst_cg   samples=2434 pct=90.6
+FCOV dma_burst_cg   samples=2435 pct=92.3
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=26 pct=54.2
-FCOV dma_irqpin_cg  samples=26 pct=80.0
-FCOV dma_reg_cg     samples=14460 pct=56.5
-FCOV dma_resp_cg    samples=20113 pct=46.5
+FCOV dma_irq_cg     samples=26 pct=52.6
+FCOV dma_irqpin_cg  samples=26 pct=65.5
+FCOV dma_reg_cg     samples=14456 pct=56.5
+FCOV dma_resp_cg    samples=20110 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=37750 pct=78.6
 FCOV dma_wbeat_cg   samples=18875 pct=90.9
-FCOV dma_xfer_cg    samples=26 pct=25.3
-FCOV]    10
+FCOV dma_xfer_cg    samples=26 pct=25.1
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=315/682 pct=46.2 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=60/65 pct=92.3 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=11/14 pct=78.6 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=69/242 pct=28.5 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_fifo_test_s3
 FCOV dma_arb_cg     samples=26 pct=23.1
-FCOV dma_burst_cg   samples=2802 pct=89.1
+FCOV dma_burst_cg   samples=2795 pct=86.2
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=26 pct=54.2
-FCOV dma_irqpin_cg  samples=26 pct=80.0
-FCOV dma_reg_cg     samples=16483 pct=56.5
-FCOV dma_resp_cg    samples=23195 pct=46.5
+FCOV dma_irq_cg     samples=26 pct=52.6
+FCOV dma_irqpin_cg  samples=26 pct=65.5
+FCOV dma_reg_cg     samples=16616 pct=56.5
+FCOV dma_resp_cg    samples=23189 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=43546 pct=71.4
 FCOV dma_wbeat_cg   samples=21773 pct=90.9
-FCOV dma_xfer_cg    samples=26 pct=26.9
-FCOV]    10
+FCOV dma_xfer_cg    samples=26 pct=26.5
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=314/682 pct=46.0 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=56/65 pct=86.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=10/14 pct=71.4 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=73/242 pct=30.2 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_glitch_test_s1
 FCOV dma_arb_cg     samples=24 pct=57.7
-FCOV dma_burst_cg   samples=841 pct=85.9
+FCOV dma_burst_cg   samples=901 pct=86.2
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=24 pct=54.2
-FCOV dma_irqpin_cg  samples=24 pct=80.0
-FCOV dma_reg_cg     samples=1323 pct=59.8
-FCOV dma_resp_cg    samples=3124 pct=46.5
+FCOV dma_irq_cg     samples=24 pct=52.6
+FCOV dma_irqpin_cg  samples=24 pct=65.5
+FCOV dma_reg_cg     samples=1424 pct=59.8
+FCOV dma_resp_cg    samples=3372 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=2447 pct=90.9
-FCOV dma_xfer_cg    samples=24 pct=20.9
-FCOV]    10
+FCOV dma_timing_cg  samples=5298 pct=85.7
+FCOV dma_wbeat_cg   samples=2649 pct=87.9
+FCOV dma_xfer_cg    samples=24 pct=21.8
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=314/682 pct=46.0 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=15/26 pct=57.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=56/65 pct=86.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=55/92 pct=59.8 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=60/242 pct=24.8 (excluded illegal/ignore: 35)
+FCOV]    11
+## dma_idfault_test_s1
+FCOV dma_arb_cg     samples=6 pct=15.4
+FCOV dma_burst_cg   samples=137 pct=86.2
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=6 pct=42.1
+FCOV dma_irqpin_cg  samples=6 pct=51.7
+FCOV dma_reg_cg     samples=146 pct=53.3
+FCOV dma_resp_cg    samples=485 pct=42.7
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=750 pct=85.7
+FCOV dma_wbeat_cg   samples=375 pct=66.7
+FCOV dma_xfer_cg    samples=6 pct=15.3
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=260/682 pct=38.1 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=56/65 pct=86.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=49/92 pct=53.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=32/75 pct=42.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=22/30 pct=73.3 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=42/242 pct=17.4 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_irq_test_s1
-FCOV dma_arb_cg     samples=16 pct=46.2
-FCOV dma_burst_cg   samples=105 pct=68.8
+FCOV dma_arb_cg     samples=24 pct=46.2
+FCOV dma_burst_cg   samples=135 pct=67.7
 FCOV dma_err_cg     samples=4 pct=4.5
-FCOV dma_irq_cg     samples=16 pct=100.0
-FCOV dma_irqpin_cg  samples=12 pct=100.0
-FCOV dma_reg_cg     samples=123 pct=63.0
-FCOV dma_resp_cg    samples=263 pct=62.8
+FCOV dma_irq_cg     samples=24 pct=89.5
+FCOV dma_irqpin_cg  samples=20 pct=100.0
+FCOV dma_reg_cg     samples=217 pct=65.2
+FCOV dma_resp_cg    samples=301 pct=61.3
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=181 pct=66.7
-FCOV dma_xfer_cg    samples=16 pct=22.5
-FCOV]    10
+FCOV dma_timing_cg  samples=394 pct=92.9
+FCOV dma_wbeat_cg   samples=197 pct=63.6
+FCOV dma_xfer_cg    samples=24 pct=23.6
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=337/682 pct=49.4 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=12/26 pct=46.2 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=44/65 pct=67.7 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=1/22 pct=4.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=34/38 pct=89.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=29/29 pct=100.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=60/92 pct=65.2 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=46/75 pct=61.3 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=13/14 pct=92.9 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=21/30 pct=70.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=65/242 pct=26.9 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_len_test_s1
 FCOV dma_arb_cg     samples=26 pct=15.4
-FCOV dma_burst_cg   samples=1467 pct=90.6
+FCOV dma_burst_cg   samples=1476 pct=90.8
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=26 pct=54.2
-FCOV dma_irqpin_cg  samples=26 pct=80.0
-FCOV dma_reg_cg     samples=1270 pct=56.5
-FCOV dma_resp_cg    samples=5770 pct=46.5
+FCOV dma_irq_cg     samples=26 pct=52.6
+FCOV dma_irqpin_cg  samples=26 pct=65.5
+FCOV dma_reg_cg     samples=1267 pct=56.5
+FCOV dma_resp_cg    samples=5779 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=9214 pct=85.7
 FCOV dma_wbeat_cg   samples=4607 pct=87.9
-FCOV dma_xfer_cg    samples=26 pct=34.6
-FCOV]    10
+FCOV dma_xfer_cg    samples=26 pct=32.4
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=332/682 pct=48.7 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=59/65 pct=90.8 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=89/242 pct=36.8 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_max_test_s1
 FCOV dma_arb_cg     samples=10 pct=15.4
-FCOV dma_burst_cg   samples=41098 pct=71.9
+FCOV dma_burst_cg   samples=41098 pct=72.3
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=10 pct=41.7
-FCOV dma_irqpin_cg  samples=10 pct=66.7
+FCOV dma_irq_cg     samples=10 pct=31.6
+FCOV dma_irqpin_cg  samples=10 pct=31.0
 FCOV dma_reg_cg     samples=8360 pct=58.7
-FCOV dma_resp_cg    samples=349080 pct=44.2
+FCOV dma_resp_cg    samples=349080 pct=33.3
 FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=657042 pct=64.3
 FCOV dma_wbeat_cg   samples=328521 pct=60.6
-FCOV dma_xfer_cg    samples=10 pct=27.5
-FCOV]    10
+FCOV dma_xfer_cg    samples=10 pct=20.4
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=248/682 pct=36.4 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=47/65 pct=72.3 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=12/38 pct=31.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=9/29 pct=31.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=54/92 pct=58.7 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=25/75 pct=33.3 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=9/14 pct=64.3 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=20/30 pct=66.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=56/242 pct=23.1 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_multi_test_s1
-FCOV dma_arb_cg     samples=32 pct=57.7
-FCOV dma_burst_cg   samples=968 pct=90.6
+FCOV dma_arb_cg     samples=32 pct=61.5
+FCOV dma_burst_cg   samples=890 pct=90.8
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=32 pct=66.7
-FCOV dma_irqpin_cg  samples=20 pct=73.3
-FCOV dma_reg_cg     samples=1654 pct=56.5
-FCOV dma_resp_cg    samples=3507 pct=46.5
+FCOV dma_irq_cg     samples=32 pct=73.7
+FCOV dma_irqpin_cg  samples=19 pct=58.6
+FCOV dma_reg_cg     samples=1562 pct=56.5
+FCOV dma_resp_cg    samples=3242 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=2722 pct=87.9
-FCOV dma_xfer_cg    samples=32 pct=26.9
-FCOV]    10
+FCOV dma_timing_cg  samples=5054 pct=85.7
+FCOV dma_wbeat_cg   samples=2527 pct=87.9
+FCOV dma_xfer_cg    samples=32 pct=29.1
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=341/682 pct=50.0 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=16/26 pct=61.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=59/65 pct=90.8 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=28/38 pct=73.7 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=17/29 pct=58.6 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=80/242 pct=33.1 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_multi_test_s2
 FCOV dma_arb_cg     samples=32 pct=57.7
-FCOV dma_burst_cg   samples=823 pct=92.2
+FCOV dma_burst_cg   samples=803 pct=89.2
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=32 pct=66.7
-FCOV dma_irqpin_cg  samples=20 pct=80.0
-FCOV dma_reg_cg     samples=1402 pct=56.5
-FCOV dma_resp_cg    samples=2940 pct=46.5
+FCOV dma_irq_cg     samples=32 pct=76.3
+FCOV dma_irqpin_cg  samples=10 pct=58.6
+FCOV dma_reg_cg     samples=1457 pct=56.5
+FCOV dma_resp_cg    samples=2801 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=2279 pct=90.9
-FCOV dma_xfer_cg    samples=32 pct=27.5
-FCOV]    10
+FCOV dma_timing_cg  samples=4296 pct=85.7
+FCOV dma_wbeat_cg   samples=2148 pct=90.9
+FCOV dma_xfer_cg    samples=32 pct=26.2
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=333/682 pct=48.8 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=15/26 pct=57.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=58/65 pct=89.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=29/38 pct=76.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=17/29 pct=58.6 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=72/242 pct=29.8 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_multi_test_s3
 FCOV dma_arb_cg     samples=32 pct=57.7
-FCOV dma_burst_cg   samples=799 pct=92.2
+FCOV dma_burst_cg   samples=867 pct=84.6
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=32 pct=66.7
-FCOV dma_irqpin_cg  samples=22 pct=80.0
-FCOV dma_reg_cg     samples=1483 pct=56.5
-FCOV dma_resp_cg    samples=2989 pct=46.5
+FCOV dma_irq_cg     samples=32 pct=76.3
+FCOV dma_irqpin_cg  samples=17 pct=65.5
+FCOV dma_reg_cg     samples=1628 pct=56.5
+FCOV dma_resp_cg    samples=3168 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=2355 pct=87.9
-FCOV dma_xfer_cg    samples=32 pct=30.8
-FCOV]    10
+FCOV dma_timing_cg  samples=4940 pct=85.7
+FCOV dma_wbeat_cg   samples=2470 pct=87.9
+FCOV dma_xfer_cg    samples=32 pct=26.9
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=333/682 pct=48.8 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=15/26 pct=57.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=55/65 pct=84.6 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=29/38 pct=76.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=74/242 pct=30.6 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_outs_test_s1
 FCOV dma_arb_cg     samples=6 pct=15.4
-FCOV dma_burst_cg   samples=400 pct=71.9
+FCOV dma_burst_cg   samples=396 pct=72.3
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=6 pct=45.8
-FCOV dma_irqpin_cg  samples=6 pct=66.7
-FCOV dma_reg_cg     samples=272 pct=53.3
-FCOV dma_resp_cg    samples=750 pct=44.2
+FCOV dma_irq_cg     samples=6 pct=42.1
+FCOV dma_irqpin_cg  samples=6 pct=51.7
+FCOV dma_reg_cg     samples=268 pct=53.3
+FCOV dma_resp_cg    samples=746 pct=41.3
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=380 pct=36.4
-FCOV dma_xfer_cg    samples=6 pct=13.7
-FCOV]    10
+FCOV dma_timing_cg  samples=760 pct=85.7
+FCOV dma_wbeat_cg   samples=380 pct=42.4
+FCOV dma_xfer_cg    samples=6 pct=14.9
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=241/682 pct=35.3 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=47/65 pct=72.3 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=49/92 pct=53.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=31/75 pct=41.3 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=14/30 pct=46.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=41/242 pct=16.9 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_random_test_s1
-FCOV dma_arb_cg     samples=40 pct=69.2
-FCOV dma_burst_cg   samples=6266 pct=87.5
-FCOV dma_err_cg     samples=9 pct=36.4
-FCOV dma_irq_cg     samples=44 pct=100.0
-FCOV dma_irqpin_cg  samples=28 pct=100.0
-FCOV dma_reg_cg     samples=4095 pct=65.2
-FCOV dma_resp_cg    samples=17556 pct=90.7
-FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=12071 pct=81.8
-FCOV dma_xfer_cg    samples=44 pct=55.5
-FCOV]    10
-## dma_random_test_s2
-FCOV dma_arb_cg     samples=42 pct=73.1
-FCOV dma_burst_cg   samples=2473 pct=89.1
-FCOV dma_err_cg     samples=12 pct=27.3
-FCOV dma_irq_cg     samples=45 pct=100.0
-FCOV dma_irqpin_cg  samples=26 pct=100.0
-FCOV dma_reg_cg     samples=3019 pct=68.5
-FCOV dma_resp_cg    samples=6758 pct=95.3
-FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=4601 pct=90.9
-FCOV dma_xfer_cg    samples=45 pct=55.5
-FCOV]    10
-## dma_random_test_s3
-FCOV dma_arb_cg     samples=48 pct=76.9
-FCOV dma_burst_cg   samples=868 pct=92.2
-FCOV dma_err_cg     samples=19 pct=27.3
+FCOV dma_arb_cg     samples=30 pct=65.4
+FCOV dma_burst_cg   samples=5510 pct=86.2
+FCOV dma_err_cg     samples=6 pct=36.4
 FCOV dma_irq_cg     samples=55 pct=100.0
-FCOV dma_irqpin_cg  samples=28 pct=100.0
-FCOV dma_reg_cg     samples=2349 pct=68.5
-FCOV dma_resp_cg    samples=6253 pct=97.7
-FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=5777 pct=84.8
-FCOV dma_xfer_cg    samples=55 pct=61.0
-FCOV]    10
+FCOV dma_irqpin_cg  samples=33 pct=79.3
+FCOV dma_reg_cg     samples=3572 pct=69.6
+FCOV dma_resp_cg    samples=15443 pct=78.7
+FCOV dma_rst_cg     samples=4 pct=32.6
+FCOV dma_timing_cg  samples=21234 pct=85.7
+FCOV dma_wbeat_cg   samples=10617 pct=81.8
+FCOV dma_xfer_cg    samples=55 pct=54.9
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=474/682 pct=69.5 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=17/26 pct=65.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=56/65 pct=86.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=8/22 pct=36.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=38/38 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=23/29 pct=79.3 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=64/92 pct=69.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=59/75 pct=78.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=14/43 pct=32.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=27/30 pct=90.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=150/242 pct=62.0 (excluded illegal/ignore: 35)
+FCOV]    11
+## dma_random_test_s2
+FCOV dma_arb_cg     samples=30 pct=69.2
+FCOV dma_burst_cg   samples=5404 pct=89.2
+FCOV dma_err_cg     samples=7 pct=27.3
+FCOV dma_irq_cg     samples=58 pct=100.0
+FCOV dma_irqpin_cg  samples=32 pct=75.9
+FCOV dma_reg_cg     samples=3888 pct=69.6
+FCOV dma_resp_cg    samples=15016 pct=85.3
+FCOV dma_rst_cg     samples=2 pct=23.3
+FCOV dma_timing_cg  samples=20550 pct=85.7
+FCOV dma_wbeat_cg   samples=10272 pct=90.9
+FCOV dma_xfer_cg    samples=58 pct=55.6
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=480/682 pct=70.4 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=18/26 pct=69.2 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=58/65 pct=89.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=6/22 pct=27.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=38/38 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=22/29 pct=75.9 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=64/92 pct=69.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=64/75 pct=85.3 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=10/43 pct=23.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=152/242 pct=62.8 (excluded illegal/ignore: 35)
+FCOV]    11
+## dma_random_test_s3
+FCOV dma_arb_cg     samples=38 pct=80.8
+FCOV dma_burst_cg   samples=2336 pct=89.2
+FCOV dma_err_cg     samples=12 pct=27.3
+FCOV dma_irq_cg     samples=59 pct=100.0
+FCOV dma_irqpin_cg  samples=35 pct=75.9
+FCOV dma_reg_cg     samples=5328 pct=69.6
+FCOV dma_resp_cg    samples=18869 pct=88.0
+FCOV dma_rst_cg     samples=4 pct=32.6
+FCOV dma_timing_cg  samples=35279 pct=71.4
+FCOV dma_wbeat_cg   samples=17615 pct=87.9
+FCOV dma_xfer_cg    samples=59 pct=59.3
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=496/682 pct=72.7 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=21/26 pct=80.8 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=58/65 pct=89.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=6/22 pct=27.3 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=38/38 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=22/29 pct=75.9 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=64/92 pct=69.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=66/75 pct=88.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=14/43 pct=32.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=10/14 pct=71.4 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=29/30 pct=96.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=162/242 pct=66.9 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_reg_test_s1
-FCOV dma_arb_cg     samples=6 pct=15.4
-FCOV dma_burst_cg   samples=1261 pct=81.2
-FCOV dma_err_cg     samples=2 pct=4.5
-FCOV dma_irq_cg     samples=6 pct=41.7
-FCOV dma_irqpin_cg  samples=6 pct=46.7
-FCOV dma_reg_cg     samples=1494 pct=90.2
-FCOV dma_resp_cg    samples=5191 pct=79.1
-FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=4192 pct=69.7
-FCOV dma_xfer_cg    samples=6 pct=22.5
-FCOV]    10
-## dma_reset_test_s1
-FCOV dma_arb_cg     samples=44 pct=57.7
-FCOV dma_burst_cg   samples=747 pct=84.4
+FCOV dma_arb_cg     samples=0 pct=0.0
+FCOV dma_burst_cg   samples=0 pct=0.0
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=44 pct=45.8
-FCOV dma_irqpin_cg  samples=44 pct=66.7
-FCOV dma_reg_cg     samples=1184 pct=68.5
-FCOV dma_resp_cg    samples=2192 pct=46.5
+FCOV dma_irq_cg     samples=0 pct=0.0
+FCOV dma_irqpin_cg  samples=0 pct=0.0
+FCOV dma_reg_cg     samples=551 pct=80.4
+FCOV dma_resp_cg    samples=0 pct=0.0
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=0 pct=0.0
+FCOV dma_wbeat_cg   samples=0 pct=0.0
+FCOV dma_xfer_cg    samples=0 pct=0.0
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=86/682 pct=12.6 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=0/26 pct=0.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=0/65 pct=0.0 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=0/38 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=0/29 pct=0.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=74/92 pct=80.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=0/75 pct=0.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=0/14 pct=0.0 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=0/30 pct=0.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=0/242 pct=0.0 (excluded illegal/ignore: 35)
+FCOV]    11
+## dma_reset_test_s1
+FCOV dma_arb_cg     samples=44 pct=53.8
+FCOV dma_burst_cg   samples=716 pct=86.2
+FCOV dma_err_cg     samples=0 pct=0.0
+FCOV dma_irq_cg     samples=44 pct=42.1
+FCOV dma_irqpin_cg  samples=44 pct=51.7
+FCOV dma_reg_cg     samples=1169 pct=68.5
+FCOV dma_resp_cg    samples=2091 pct=42.7
 FCOV dma_rst_cg     samples=59 pct=100.0
-FCOV dma_wbeat_cg   samples=1482 pct=84.8
-FCOV dma_xfer_cg    samples=44 pct=23.1
-FCOV]    10
+FCOV dma_timing_cg  samples=3011 pct=85.7
+FCOV dma_wbeat_cg   samples=1433 pct=84.8
+FCOV dma_xfer_cg    samples=44 pct=21.1
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=343/682 pct=50.3 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=14/26 pct=53.8 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=56/65 pct=86.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=63/92 pct=68.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=32/75 pct=42.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=43/43 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=28/30 pct=93.3 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=58/242 pct=24.0 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_reset_test_s2
 FCOV dma_arb_cg     samples=44 pct=50.0
-FCOV dma_burst_cg   samples=702 pct=87.5
+FCOV dma_burst_cg   samples=707 pct=87.7
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=44 pct=45.8
-FCOV dma_irqpin_cg  samples=44 pct=66.7
-FCOV dma_reg_cg     samples=1128 pct=68.5
-FCOV dma_resp_cg    samples=1987 pct=46.5
+FCOV dma_irq_cg     samples=44 pct=42.1
+FCOV dma_irqpin_cg  samples=44 pct=51.7
+FCOV dma_reg_cg     samples=1172 pct=68.5
+FCOV dma_resp_cg    samples=2117 pct=42.7
 FCOV dma_rst_cg     samples=59 pct=100.0
-FCOV dma_wbeat_cg   samples=1334 pct=90.9
-FCOV dma_xfer_cg    samples=44 pct=26.4
-FCOV]    10
+FCOV dma_timing_cg  samples=3064 pct=85.7
+FCOV dma_wbeat_cg   samples=1450 pct=90.9
+FCOV dma_xfer_cg    samples=44 pct=21.1
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=345/682 pct=50.6 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=13/26 pct=50.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=57/65 pct=87.7 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=63/92 pct=68.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=32/75 pct=42.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=43/43 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=58/242 pct=24.0 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_reset_test_s3
-FCOV dma_arb_cg     samples=44 pct=53.8
-FCOV dma_burst_cg   samples=773 pct=85.9
+FCOV dma_arb_cg     samples=45 pct=53.8
+FCOV dma_burst_cg   samples=808 pct=84.6
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=44 pct=45.8
-FCOV dma_irqpin_cg  samples=44 pct=66.7
-FCOV dma_reg_cg     samples=1178 pct=68.5
-FCOV dma_resp_cg    samples=2322 pct=46.5
-FCOV dma_rst_cg     samples=59 pct=97.7
-FCOV dma_wbeat_cg   samples=1598 pct=90.9
-FCOV dma_xfer_cg    samples=44 pct=23.1
-FCOV]    10
+FCOV dma_irq_cg     samples=45 pct=42.1
+FCOV dma_irqpin_cg  samples=45 pct=51.7
+FCOV dma_reg_cg     samples=1172 pct=68.5
+FCOV dma_resp_cg    samples=2459 pct=42.7
+FCOV dma_rst_cg     samples=59 pct=100.0
+FCOV dma_timing_cg  samples=3587 pct=85.7
+FCOV dma_wbeat_cg   samples=1714 pct=90.9
+FCOV dma_xfer_cg    samples=45 pct=21.1
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=344/682 pct=50.4 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=14/26 pct=53.8 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=55/65 pct=84.6 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=16/38 pct=42.1 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=15/29 pct=51.7 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=63/92 pct=68.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=32/75 pct=42.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=43/43 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=58/242 pct=24.0 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_smoke_test_s1
 FCOV dma_arb_cg     samples=2 pct=15.4
-FCOV dma_burst_cg   samples=13 pct=54.7
+FCOV dma_burst_cg   samples=15 pct=53.8
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=2 pct=45.8
-FCOV dma_irqpin_cg  samples=1 pct=33.3
+FCOV dma_irq_cg     samples=2 pct=28.9
+FCOV dma_irqpin_cg  samples=1 pct=17.2
 FCOV dma_reg_cg     samples=25 pct=55.4
-FCOV dma_resp_cg    samples=32 pct=46.5
+FCOV dma_resp_cg    samples=34 pct=32.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=21 pct=60.6
-FCOV dma_xfer_cg    samples=2 pct=12.6
-FCOV]    10
+FCOV dma_timing_cg  samples=42 pct=71.4
+FCOV dma_wbeat_cg   samples=21 pct=57.6
+FCOV dma_xfer_cg    samples=2 pct=9.5
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=197/682 pct=28.9 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=35/65 pct=53.8 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=11/38 pct=28.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=5/29 pct=17.2 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=51/92 pct=55.4 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=24/75 pct=32.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=10/14 pct=71.4 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=19/30 pct=63.3 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=26/242 pct=10.7 (excluded illegal/ignore: 35)
+FCOV]    11
+## dma_status_test_s1
+FCOV dma_arb_cg     samples=16 pct=23.1
+FCOV dma_burst_cg   samples=2516 pct=84.6
+FCOV dma_err_cg     samples=5 pct=18.2
+FCOV dma_irq_cg     samples=16 pct=78.9
+FCOV dma_irqpin_cg  samples=14 pct=72.4
+FCOV dma_reg_cg     samples=3195 pct=81.5
+FCOV dma_resp_cg    samples=10345 pct=78.7
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=16712 pct=85.7
+FCOV dma_wbeat_cg   samples=8356 pct=72.7
+FCOV dma_xfer_cg    samples=16 pct=29.1
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=378/682 pct=55.4 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=6/26 pct=23.1 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=55/65 pct=84.6 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=4/22 pct=18.2 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=30/38 pct=78.9 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=21/29 pct=72.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=75/92 pct=81.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=59/75 pct=78.7 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=24/30 pct=80.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=80/242 pct=33.1 (excluded illegal/ignore: 35)
+FCOV]    11
+## dma_sticky_test_s1
+FCOV dma_arb_cg     samples=6 pct=15.4
+FCOV dma_burst_cg   samples=1262 pct=81.5
+FCOV dma_err_cg     samples=2 pct=4.5
+FCOV dma_irq_cg     samples=6 pct=31.6
+FCOV dma_irqpin_cg  samples=6 pct=31.0
+FCOV dma_reg_cg     samples=939 pct=56.5
+FCOV dma_resp_cg    samples=5192 pct=56.0
+FCOV dma_rst_cg     samples=1 pct=14.0
+FCOV dma_timing_cg  samples=8384 pct=92.9
+FCOV dma_wbeat_cg   samples=4192 pct=69.7
+FCOV dma_xfer_cg    samples=6 pct=17.5
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=269/682 pct=39.4 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=53/65 pct=81.5 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=1/22 pct=4.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=12/38 pct=31.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=9/29 pct=31.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=52/92 pct=56.5 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=42/75 pct=56.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=13/14 pct=92.9 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=23/30 pct=76.7 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=48/242 pct=19.8 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_sync_test_s1
 FCOV dma_arb_cg     samples=21 pct=46.2
-FCOV dma_burst_cg   samples=136 pct=73.4
+FCOV dma_burst_cg   samples=140 pct=75.4
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=21 pct=54.2
-FCOV dma_irqpin_cg  samples=21 pct=80.0
-FCOV dma_reg_cg     samples=291 pct=70.7
-FCOV dma_resp_cg    samples=385 pct=46.5
+FCOV dma_irq_cg     samples=21 pct=52.6
+FCOV dma_irqpin_cg  samples=21 pct=65.5
+FCOV dma_reg_cg     samples=293 pct=70.7
+FCOV dma_resp_cg    samples=387 pct=48.0
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=278 pct=63.6
-FCOV dma_xfer_cg    samples=21 pct=26.9
-FCOV]    10
+FCOV dma_timing_cg  samples=552 pct=85.7
+FCOV dma_wbeat_cg   samples=276 pct=72.7
+FCOV dma_xfer_cg    samples=21 pct=28.4
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=327/682 pct=47.9 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=12/26 pct=46.2 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=49/65 pct=75.4 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=20/38 pct=52.6 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=19/29 pct=65.5 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=65/92 pct=70.7 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=36/75 pct=48.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=12/14 pct=85.7 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=24/30 pct=80.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=78/242 pct=32.2 (excluded illegal/ignore: 35)
+FCOV]    11
 ## dma_zero_test_s1
 FCOV dma_arb_cg     samples=4 pct=15.4
-FCOV dma_burst_cg   samples=19 pct=48.4
+FCOV dma_burst_cg   samples=22 pct=49.2
 FCOV dma_err_cg     samples=0 pct=0.0
-FCOV dma_irq_cg     samples=8 pct=45.8
-FCOV dma_irqpin_cg  samples=8 pct=53.3
-FCOV dma_reg_cg     samples=81 pct=59.8
-FCOV dma_resp_cg    samples=47 pct=46.5
+FCOV dma_irq_cg     samples=8 pct=36.8
+FCOV dma_irqpin_cg  samples=8 pct=37.9
+FCOV dma_reg_cg     samples=79 pct=59.8
+FCOV dma_resp_cg    samples=50 pct=37.3
 FCOV dma_rst_cg     samples=1 pct=14.0
-FCOV dma_wbeat_cg   samples=32 pct=57.6
-FCOV dma_xfer_cg    samples=8 pct=17.0
-FCOV]    10
+FCOV dma_timing_cg  samples=64 pct=71.4
+FCOV dma_wbeat_cg   samples=32 pct=54.5
+FCOV dma_xfer_cg    samples=8 pct=16.0
+FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
+FCOV-UNION fixed ALL              bins_hit=227/682 pct=33.3 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_arb_cg       bins_hit=4/26 pct=15.4 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_burst_cg     bins_hit=32/65 pct=49.2 (excluded illegal/ignore: 6)
+FCOV-UNION fixed dma_err_cg       bins_hit=0/22 pct=0.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irq_cg       bins_hit=14/38 pct=36.8 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_irqpin_cg    bins_hit=11/29 pct=37.9 (excluded illegal/ignore: 1)
+FCOV-UNION fixed dma_reg_cg       bins_hit=55/92 pct=59.8 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_resp_cg      bins_hit=28/75 pct=37.3 (excluded illegal/ignore: 3)
+FCOV-UNION fixed dma_rst_cg       bins_hit=6/43 pct=14.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed dma_timing_cg    bins_hit=10/14 pct=71.4 (excluded illegal/ignore: 2)
+FCOV-UNION fixed dma_wbeat_cg     bins_hit=18/30 pct=60.0 (excluded illegal/ignore: 5)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=43/242 pct=17.8 (excluded illegal/ignore: 35)
+FCOV]    11
