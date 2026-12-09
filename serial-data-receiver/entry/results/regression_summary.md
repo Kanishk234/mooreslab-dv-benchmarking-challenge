@@ -1,6 +1,6 @@
 # Local regression summary (serial_dp)
 
-Run on 2026-12-08 (GitHub Actions run 48234845893, same scripts as locally) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 12.0 for TS-10.
+Run on 2026-12-09 (GitHub Actions run 48251888664, same scripts as locally) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
 Each figure below was produced by the command beside it. Full logs are under `build/` (not shipped); the lines each figure rests on are copied into `results/evidence/` by `scripts/collect_evidence.sh` (per-run verdicts, first failing checks on the shipped RTL, SVA cover hit counts, FCOV lines, mutation and AMB-04 output).
 
 ## Pass/fail
@@ -10,25 +10,25 @@ Each figure below was produced by the command beside it. Full logs are under `bu
 | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | reference-fixed RTL | 7 directed × seeds 1–3, 2 random × seeds 1–5, TS-10 | **32 passed, 0 failed** |
 | `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 32 | **0 passed, 32 failed** (BUG-001 and BUG-003 in every run; BUG-002 where a parity error is followed by a frame) |
 | `bash scripts/mutate.sh` | 12 single-fault mutants of fixed_rtl | 9 tests per mutant | **12 killed, 0 survived**; 12 of 12 also caught by the scoreboard alone with SVA and coverage muted (`+SB_ONLY`, `CHK-SB-*`, README table) |
-| `bash scripts/run_x4.sh` | reference-fixed RTL, Icarus 4-state | TS-10 | **PASS**: pre-reset X seen, 8/8 bytes, zero X4_* failures |
+| `bash scripts/run_x4.sh` | reference-fixed RTL, Icarus 4-state | TS-10 | **PASS**: pre-reset X seen, 8/8 bytes, zero X4_* failures; `serial_x_sva` zero A_KNOWN_DONE/DATA failures, A_KNOWN_IN / A_KNOWN_RST each fire in the deliberate X window |
 | `bash scripts/run_x4.sh ../sample/rtl` | shipped RTL | TS-10 | **FAIL** on X4_DATA (BUG-001), as expected |
-| `bash scripts/run_x4.sh --negative` | fixed RTL with M9 (reset does not clear `done`) | TS-10 | **caught** by X4_KNOWN and X4_RST_DONE |
+| `bash scripts/run_x4.sh --negative` | fixed RTL with M9 (reset does not clear `done`) | TS-10 | **caught** by A_KNOWN_DONE (the authored assertion), X4_KNOWN and X4_RST_DONE |
 | `bash scripts/amb_check.sh` | fixed RTL and fixed RTL + BUG-002 under both AMB-04 readings; fixed RTL + BUG-003 under both AMB-05 readings | 9 tests × 6 | **as expected**: A 9/9 pass; B 5 fail; C the same 5 fail; D zero checker failures (one required-cover gate, WC_WAIT_EXIT, unreachable under that reading); E 9 fail, only A_OUT_STABLE / CHK-SB-HOLD fire; F 9/9 pass with `+AMB05_DONTCARE`. See testplan §1.2. |
 
 A run passes only with exit status 0, `TEST PASSED`, and no `%Error`. `TEST PASSED` requires zero UVM errors, zero SVA failures (counted through `serial_sva_pkg`), the per-test non-vacuity floor, no pending predictions at end of test, and every required SVA cover of that test hit (CHK-COVER-REQ).
 
 ## Assertion antecedent coverage
 
-Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: **29 of 29** cover labels in `sva/` hit at least once (`results/evidence/sva_covers.txt`).
+Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: **32 of 32** cover labels in `sva/` hit at least once (`results/evidence/sva_covers.txt`).
 
 ## Functional coverage (`serial_random_test`, seed 1)
 
 | Group | Samples | Local % |
 |---|---|---|
-| cg_frame | 1267 | 99.4 |
-| cg_reset | 128 | 97.6 |
+| cg_frame | 1267 | 99.0 |
+| cg_reset | 128 | 97.4 |
 | cg_out | 876 | 100.0 |
 | cg_fsm (bound in `serial_dp`) | 23696 clocks, 23568 transitions, 1267 STOP decisions | 100.0 |
 
 Outcome mix in that run: 876 valid, 194 parity error, 141 stop error, 56 both, 128 resets.
-The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed; cg_frame reaches 100% in seeds 3 and 4 and cg_reset in seeds 2 and 3 (README, functional coverage section), and the bin-level union over all fixed-RTL runs is 247/247. Per-test sample counts are in the README and in `fcov.txt`.
+The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed. cg_frame and cg_reset close only in the union, since each now has one bin per ones-count and per data-bit reset position: the bin-level union over all fixed-RTL runs is 324/324, with every point at its declared goal-bin count (FCOV-BINCOUNT, 0 mismatches). Per-test sample counts are in the README and in `fcov.txt`.

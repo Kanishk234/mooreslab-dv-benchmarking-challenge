@@ -30,7 +30,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
-| `scripts/fcov_union.py`, `cov/fcov_exclusions.txt`, `cov/fcov_expected.txt` | Bin-level coverage union over all runs (every coverpoint and cross), read from the per-run Verilator coverage files; result in `results/evidence/fcov_union.txt` (247 / 247 bins) Also prints one FCOV-POINT line per coverpoint and cross, and checks each point's goal-bin count against the declared count in `cov/fcov_expected.txt` (FCOV-BINCOUNT; non-zero exit on a mismatch) |
+| `scripts/fcov_union.py`, `cov/fcov_exclusions.txt`, `cov/fcov_expected.txt` | Bin-level coverage union over all runs (every coverpoint and cross), read from the per-run Verilator coverage files; result in `results/evidence/fcov_union.txt` (324 / 324 bins). Also prints one FCOV-POINT line per coverpoint and cross, and checks each point's goal-bin count against the declared count in `cov/fcov_expected.txt` (FCOV-BINCOUNT; non-zero exit on a mismatch) |
 | `scripts/check_docs.sh` | Traceability lint: every check, assertion, cover and coverpoint named in the documents exists in the source; every COV-* tag in `cov/` is defined in testplan.md §6; testplan_tests.csv has the header's column count and well-formed TS / Seeds / Owner / Status / Related_Feature cells; the feature-model JSON is current |
 | `scripts/gen_feature_model.py`, `reports/extract-verification-features-report/moore-report.json` | Machine-readable feature model (features → requirements → tests, checks, coverage) generated from testplan.md and the CSV |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL. It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
@@ -41,7 +41,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 - **Verilator 5.049** (oss-cad-suite build `v5.048-343`), `--binary --timing --assert --coverage-user`. UVM needs Verilator ≥ 5.036 or so.
 - **UVM:** Accellera `uvm-core` 2020.3.1 (IEEE 1800.2-2020), compiled with `+define+UVM_NO_DPI`.
 - **z3** on `PATH` for Verilator constrained randomization (oss-cad-suite ships it).
-- **Icarus Verilog 12.0** (`iverilog -g2012`, 4-state) for TS-10 only (`scripts/run_x4.sh`). `scripts/regress.sh` reports TS-10 as NOT-RUN and fails if `iverilog` is not on PATH.
+- **Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29)** (`iverilog -g2012`, 4-state) for TS-10 only (`scripts/run_x4.sh`). `scripts/regress.sh` reports TS-10 as NOT-RUN and fails if `iverilog` is not on PATH.
 - bash, sed, grep.
 
 ```bash
@@ -68,7 +68,7 @@ bash scripts/regress.sh [RTL_DIR] [TAG]           # directed tests x DIRECTED_SE
 SEEDS="1 2 3 4 5 6 7 8" bash scripts/regress.sh   # more seeds
 bash scripts/run.sh serial_random_test 42 baseline +N_ITEMS=5000   # longer random run
 bash scripts/mutate.sh                            # fault injection on a copy of fixed_rtl
-bash scripts/run_x4.sh [RTL_DIR]                  # TS-10 4-state X/reset sign-off (Icarus Verilog 12)
+bash scripts/run_x4.sh [RTL_DIR]                  # TS-10 4-state X/reset sign-off (Icarus Verilog)
 bash scripts/run_x4.sh --negative                 # TS-10 negative control: mutant M9 must be caught
 bash scripts/amb_check.sh | tee build/amb/summary.txt   # AMB-04 (both readings, with and without BUG-002) and AMB-05 (BUG-003 with and without +AMB05_DONTCARE, cases E/F)
 bash scripts/check_docs.sh                              # every check/cover/coverpoint named in the docs exists in the source
@@ -95,18 +95,18 @@ Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 base
 | Run | cg_frame | cg_reset | cg_out | cg_fsm (clocks) |
 |---|---|---|---|---|
 | TS-01 smoke | 4 | 1 | 3 | 79 |
-| TS-02 all_data | 256 | 1 | 256 | 3217 |
-| TS-03 parity_err | 512 | 1 | 256 | 6690 |
-| TS-04 stop_err | 87 | 1 | 43 | 1391 |
+| TS-02 all_data | 256 | 1 | 256 | 3193–3217 |
+| TS-03 parity_err | 512 | 1 | 256 | 6668–6696 |
+| TS-04 stop_err | 87 | 1 | 43 | 1391–1392 |
 | TS-05 b2b | 64 | 1 | 64 | 722 |
 | TS-06 err_recovery | 24 | 1 | 13 | 436 |
-| TS-07 reset | 31 | 18 | 29 | 473 |
+| TS-07 reset | 31 | 18 | 29 | 468–473 |
 | TS-08 line_noise, seeds 1–5 | 337–387 | 23–34 | 105–117 | 5037–5686 |
 | TS-09 random, seeds 1–5 | 1267–1300 | 113–141 | 856–892 | 23250–23696 |
 
-No group is ever unsampled. Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 99.4 / 97.0 / 100.0 / 100.0 / 98.8, cg_out 100.0 in all five, cg_reset 97.6 / 100.0 / 100.0 / 95.2 / 92.9, cg_fsm 100.0 in all five; every group reaches 100% in at least one seed. Per-log figures are in `results/evidence/fcov.txt`.
+No group is ever unsampled. Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 99.0 / 95.9 / 97.9 / 99.0 / 98.5, cg_out 100.0 in all five, cg_reset 97.4 / 96.1 / 97.4 / 94.8 / 90.9, cg_fsm 100.0 in all five. cg_frame and cg_reset now carry one bin per ones-count and per data-bit reset position (see `cov/fcov_expected.txt`), so no single seed closes them; the union below does. Per-log figures are in `results/evidence/fcov.txt`.
 
-**Bin-level union: 247 / 247 goal bins (100%)** over the 31 fixed-RTL runs (`results/evidence/fcov_union.txt`, run 48234845893): cg_fsm 33/33 (including the new `cp_wait_dwell` and `cp_rst_entry` bins), serial_frame_cg 160/160, serial_out_cg 19/19, serial_reset_cg 35/35. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
+**Bin-level union: 324 / 324 goal bins (100%)** over the 31 fixed-RTL runs (`results/evidence/fcov_union.txt`, run 48251888664): cg_fsm 33/33, serial_frame_cg 195/195, serial_out_cg 19/19, serial_reset_cg 77/77. Every coverpoint and cross has exactly the goal-bin count its declaration gives (`FCOV-BINCOUNT ... 30 points/crosses checked, sum of declared goal bins 324, 0 mismatches`). That check found that Verilator 5.049 had merged two array bins (`cp_ones`, the data-bit positions of `cp_where`) into single bins; those bins are now written out one by one. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
 
 ### Checker efficacy (mutation testing)
 
@@ -117,7 +117,7 @@ After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every
 | Mutant | Fault | Result | Tests that failed | First check to fire | Scoreboard alone (`+SB_ONLY`) |
 |---|---|---|---|---|---|
 | M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(7) A_DONE_ONLY_VALID(2) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1657) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(535) |
-| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(9) | 9/9: CHK-SB-DATA(1590) CHK-SB-GOLDEN(1) CHK-SB-NONVACUOUS(9) |
+| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(9) | 9/9: CHK-SB-DATA(1590) CHK-SB-GOLDEN(1) CHK-SB-HOLD(1557) CHK-SB-NONVACUOUS(9) |
 | M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_DONE_ONLY_VALID(8) A_DONE_STOP(1) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(1489) CHK-SB-UNEXPECTED(7498) |
 | M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random line_noise | A_DONE_STOP(5) | 5/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(152) CHK-SB-UNEXPECTED(269) |
 | M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random line_noise | WB_WAIT_HOLD(5) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(158) CHK-SB-NONVACUOUS(2) CHK-SB-SPACING(91) CHK-SB-UNEXPECTED(151) |
@@ -129,7 +129,7 @@ After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every
 | M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random line_noise | `cg_fsm` illegal STOP arc (`u_fsm_cov`, 5) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(37) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(38) CHK-SB-UNEXPECTED(103) |
 | M12 | BUG-003 back: out_byte shows the shift register (not latched on done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(9) | 9/9: CHK-SB-HOLD(17905) |
 
-**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 48234845893). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
+**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 48251888664). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
 - **M3:** the held `done` level appears as extra output events, which CHK-SB-UNEXPECTED and CHK-SB-SPACING flag.
 - **M11:** the frame after a parity error is resynchronised differently. The 13-byte TS-06 golden sequence (CHK-SB-GOLDEN) and the per-frame predictor both see it.
 - **M12:** `out_byte` changes on every data bit of every frame. The scoreboard's CHK-SB-HOLD fires in all 9 tests on its own, and A_OUT_STABLE is the first assertion to fire. `amb_check.sh` case E shows these two are the only checks that fire, and case F shows the mutant passes under the §17-only reading (`+AMB05_DONTCARE`).
@@ -141,7 +141,7 @@ After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every
 ## What is not verified locally / known limitations
 
 - **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ...`) with a COVERIGN warning. The model therefore puts no exclusion on any cross: each combination with unreachable or illegal cells is a point-level code (`cp_prev_gap`, `cp_break_gap`, `cp_after_spacing`), whose `ignore_bins`/`illegal_bins` Verilator honors, so local percentages count only reachable cells and the illegal combinations fire locally. The coverage source is standard IEEE 1800.
-- **X/Z checks (REQ-OUT-03):** Verilator is 2-state, so `A_KNOWN_DONE/DATA` cannot fire in the UVM regression. REQ-OUT-03 is closed by TS-10 (`bash scripts/run_x4.sh`) on Icarus Verilog 12 (4-state): fixed RTL passes, and the M9 negative control (`--negative`) is caught. Icarus has no UVM, so TS-10 is a directed bench that restates A_KNOWN_DONE/DATA/A_RST_DONE as immediate checks; running the full UVM suite with `DEFINES="+define+SER_LATE_RST"` needs a 4-state simulator with UVM support. Its X checks (CHK-SB-XIN, which is reset-aware, plus CHK-SB-XDONE/XDATA and the X-reset rule in the framer and output monitor) are compiled into every run; see testplan §4.1.
+- **X/Z checks (REQ-OUT-03):** Verilator is 2-state, so `A_KNOWN_DONE/DATA` cannot fire in the UVM regression. REQ-OUT-03 is closed by TS-10 (`bash scripts/run_x4.sh`) on Icarus Verilog (4-state): fixed RTL passes, and the M9 negative control (`--negative`) is caught. Icarus has no UVM, so TS-10 is a directed bench. The authored X assertions run in it unchanged (`sva/serial_x_sva.sv`: A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_IN, A_KNOWN_RST, emitted as clocked immediate assertions on Icarus, which does not support concurrent SVA), next to the bench's own X4_* checks; running the full UVM suite with `DEFINES="+define+SER_LATE_RST"` needs a 4-state simulator with UVM support. Its X checks (CHK-SB-XIN, which is reset-aware, plus CHK-SB-XDONE/XDATA and the X-reset rule in the framer and output monitor) are compiled into every run; see testplan §4.1.
 - **CHK-SB-RESET:** the reset flush is defensive. The predictor never queues a prediction past a reset sample, so `flushed_by_reset` stays 0 on a spec-correct run; the CHK-SB-ACCOUNT balance check covers the bookkeeping.
 - **`out_byte` reset value:** not specified by the MAS, so it is not checked; the first value after reset is the reference for the hold rule (REQ-OUT-04, AMB-05). Between `done` pulses `out_byte` is checked in every cycle (CHK-SB-HOLD, A_OUT_STABLE); `amb_check.sh` case F shows the §17-only reading (`+AMB05_DONTCARE`) differs only in that rule.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. The UVM command-line processor and HDL backdoor are unused. `tb_top` reads `+UVM_TESTNAME` itself.
