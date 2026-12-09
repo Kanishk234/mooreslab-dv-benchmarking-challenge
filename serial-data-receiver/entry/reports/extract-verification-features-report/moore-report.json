@@ -723,7 +723,7 @@
     },
     {
       "id": "TS-10",
-      "name": "`scripts/run_x4.sh` (Icarus Verilog 12, 4-state)",
+      "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
       "type": "Sign-off (directed)",
       "seeds": "n/a (deterministic)",
       "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (X4_DATA, BUG-001)",
