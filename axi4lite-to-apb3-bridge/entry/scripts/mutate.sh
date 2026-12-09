@@ -5,12 +5,17 @@
 #
 #   scripts/mutate.sh            # all mutants
 #   MUTANTS="M06 M08" scripts/mutate.sh
+#   SB_ONLY=1 scripts/mutate.sh  # scoreboard-only: every mutant rebuilt with +define+BR_SVA_MUTE
+#                                # (assertions compiled silent); a mutant counts as killed only
+#                                # by a scoreboard [CHK-*] error (CHK-COV excluded)
 #
 # M01-M05 undo one bug fix each, so they also show that every reported RTL bug is caught
 # on its own, with the other four fixed.
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
-WORK="${BUILD_ROOT:-$ENTRY/build}/mutants"
+SB_ONLY="${SB_ONLY:-0}"
+WORK="${BUILD_ROOT:-$ENTRY/build}/mutants$([[ $SB_ONLY == 1 ]] && echo _sb)"
+MDEF="${DEFINES:-}"; [[ $SB_ONLY == 1 ]] && MDEF="$MDEF +define+BR_SVA_MUTE"
 TESTS="${TESTS:-br_smoke_test br_csr_test br_strobe_test br_error_test br_timeout_test br_ordering_test br_reset_test br_unaligned_test}"
 B=axi2apb_bridge.sv; C=bridge_ctrl_blk.sv
 
@@ -51,7 +56,7 @@ while IFS='|' read -r id file sub desc; do
   if cmp -s "$ENTRY/dut_bugs/fixed_rtl/$file" "$D/$file"; then
     rows+=("| $id | $desc | NOT APPLIED (substitution matched nothing) | |"); continue
   fi
-  if ! BUILD_ROOT="$WORK/$id" bash "$ENTRY/scripts/build.sh" "$D" sim > "$WORK/$id/build.out" 2>&1; then
+  if ! DEFINES="$MDEF" BUILD_ROOT="$WORK/$id" bash "$ENTRY/scripts/build.sh" "$D" sim > "$WORK/$id/build.out" 2>&1; then
     rows+=("| $id | $desc | build failed | |"); echo "${rows[-1]}"; rm -rf "$WORK/$id/sim/obj"; continue
   fi
   first=""
@@ -60,6 +65,10 @@ while IFS='|' read -r id file sub desc; do
       # first failing check: an assertion (reported as <scope>.<A_|M_name> through fail()) or a
       # scoreboard [CHK-*] error, whichever appears first in the log
       chk=$(grep -a -m1 -oE '\.[AM]_[A-Z0-9_]+[ :]|\[CHK-[A-Z-]+\]' "$WORK/$id/sim/logs/${t}_s1.log" | tr -d ': .')
+      if [[ $SB_ONLY == 1 ]]; then
+        chk=$(grep -a -oE '\[CHK-[A-Z-]+\]' "$WORK/$id/sim/logs/${t}_s1.log" | grep -v 'CHK-COV' | head -1)
+        [[ -z "$chk" ]] && continue          # failed only on coverage targets: not a scoreboard kill
+      fi
       first="$t ($chk)"; break
     fi
   done
@@ -74,5 +83,5 @@ echo "| Mutant | Fault | Result | First failing test (check) |"
 echo "|---|---|---|---|"
 printf '%s\n' "${rows[@]}"
 echo
-echo "MUTATION SCORE: $killed / $total killed"
-[[ $killed -eq $total ]]
+echo "MUTATION SCORE$([[ $SB_ONLY == 1 ]] && echo ' (scoreboard only, SVA compiled silent)'): $killed / $total killed"
+[[ $SB_ONLY == 1 || $killed -eq $total ]]   # SB_ONLY is a report (assertion-only faults survive by design)

@@ -303,6 +303,7 @@ class br_scoreboard extends uvm_component;
       resp_cycle_exp = x.end_cycle + 1; resp_cycle_known = 1;
     end else begin                            // RMW read leg completed: write leg next cycle
       rmw_rdata = x.rdata;
+      cur.rd_leg_waits = x.waits;
       step_idx++;
       next_setup_exp = x.end_cycle + 1;
     end
@@ -317,7 +318,11 @@ class br_scoreboard extends uvm_component;
     end
     if (is_b != cur.is_write) begin
       err("CHK-RESP", $sformatf("%s on the wrong channel for %s", e.convert2string(), cur.convert2string()));
-      cur = null;    // retire it: one wrong-channel response is one error, not a cascade
+      // Retire it (one wrong-channel response is one error, not a cascade), but keep the
+      // register model in step: an expected error response still updates the error record
+      // (MAS §9.5/§9.6), so later STATUS / ERR_* reads are not flagged as follow-on noise.
+      if (cur.exp_resp != 2'b00) model.record_error(cur);
+      cur = null;
       return;
     end
     cmp("CHK-RESP"); cmp("CHK-RESP-EARLY");

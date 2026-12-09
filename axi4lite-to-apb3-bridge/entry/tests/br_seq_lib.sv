@@ -121,6 +121,40 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
     foreach (r[i]) begin wr(r[i], rnd_data()); rd(r[i]); end
   endtask
 
+  // COV-DATA (REQ-WR-01, REQ-RD-01): data-value corners through every byte lane, written
+  // with a full strobe and read back: all zeros, all ones, alternating 0x55 / 0xAA, and a
+  // walking one inside each byte (the same byte replicated on every lane). With full_walk = 1
+  // also a single 1 walked across the whole data word (DW writes and reads), so every bit line
+  // of the bus is driven alone with all others 0. Dedicated words, so the read-back value is
+  // the pattern just written.
+  task data_corners(bit full_walk = 0);
+    bit [7:0]  pat[4] = '{8'h00, 8'hFF, 8'h55, 8'hAA};
+    bit [31:0] base   = 32'h4000_8000;
+    foreach (pat[i]) begin
+      wr(base + 32'(i * SW), {SW{pat[i]}}); rd(base + 32'(i * SW));
+    end
+    for (int b = 0; b < 8; b++) begin
+      wr(base + 32'((4 + b) * SW), {SW{8'(1 << b)}}); rd(base + 32'((4 + b) * SW));
+    end
+    if (full_walk)
+      for (int b = 0; b < DW; b++) begin
+        bit [DW-1:0] w = '0;
+        w[b] = 1'b1;
+        wr(base + 32'(16 * SW), w); rd(base + 32'(16 * SW));
+      end
+  endtask
+  // COV-APB x_region_err: PSLVERR returned from every PADDR region, reads and writes.
+  task region_sweep_err();
+    int unsigned ep = cfg.err_pct;
+    cfg.err_pct = 100;
+    region_sweep();
+    cfg.err_pct = ep;
+  endtask
+  // Scenario-family gate for the split TS-06 / TS-07 tests.
+  function bit fam(string f);
+    return cfg.ts_case == "all" || cfg.ts_case == f;
+  endfunction
+
   function bit [DW-1:0] rnd_data();
     return {DW/32{$urandom}};
   endfunction
@@ -206,6 +240,17 @@ class br_csr_seq extends br_base_seq;
     // cycles after BVALID is first seen, so rdl = 0 makes BVALID wait exactly 1 cycle
     // (x_kind_bp csr_wr x one) and rdl = 1..3 longer (x more).
     for (int d = 0; d <= 3; d++) reg_wr(32'h008, DW'(32'h0000_1000), '1, 0, 0, d);
+    // Every single byte lane, and a two-lane strobe, into each writable register (COV-CSR
+    // cp_wr_lanes): TIMEOUT lane 1 alone writes TO_CYCLES[15:8] only, lanes 2-3 are reserved
+    // (read 0); CTRL lanes 1-3 hold only reserved bits. CTRL data keeps ENABLE = 1, TO_EN = 0.
+    for (int l = 0; l < 4; l++) begin
+      reg_wr(32'h008, 32'hA5C3_96E1, 4'(1 << l)); rd(32'h008);
+      reg_wr(32'h004, 32'hFFFF_FF01, 4'(1 << l)); rd(32'h004);
+    end
+    reg_wr(32'h008, 32'h0000_3C00, 4'b0110); rd(32'h008);
+    reg_wr(32'h004, 32'h0000_0001, 4'b1001); rd(32'h004);
+    reg_wr(32'h008, 32'h0000_1000);
+    reg_wr(32'h004, 32'h0000_0001);
     decode_boundaries();
   endtask
 endclass
@@ -238,6 +283,7 @@ class br_apb_rw_seq extends br_base_seq;
       end
       cfg.max_wait = mw; cfg.zero_wait_pct = zp; cfg.err_pct = ep;
     end
+    data_corners();                                // COV-DATA corner bytes on every lane
   endtask
 endclass
 
@@ -255,6 +301,7 @@ class br_strobe_seq extends br_base_seq;
       wr(32'hE000_0000 | 32'(s * SW), rnd_data(), SW'(s));      // read-leg / full-write error
       wr(32'hE100_0000 | 32'(s * SW), rnd_data(), SW'(s));      // write-leg error
     end
+    data_corners(1);                                 // COV-DATA corners + walking one across the word
   endtask
 endclass
 
@@ -312,6 +359,8 @@ class br_error_seq extends br_base_seq;
     read_err_regs();
     cfg.max_wait = 3; cfg.zero_wait_pct = 50;
     cfg.err_pct = 0;
+    region_sweep_err();                              // PSLVERR in every PADDR region (COV-APB x_region_err)
+    read_err_regs();                                 // ERR_ADDR = last region (last window word)
   endtask
 endclass
 
@@ -323,6 +372,8 @@ class br_timeout_seq extends br_base_seq;
   function new(string name = "br_timeout_seq"); super.new(name); endfunction
   task body();
     int unsigned thr[] = '{0, 1, 3, 8, 16};
+    int unsigned leg_thr[] = '{1, 3, 8};
+    if (fam("limits"))                          // TS-06a: limit exactly / one beyond, every leg
     foreach (thr[i]) begin
       int unsigned t = thr[i];
       set_timeout(t, 1);
@@ -337,14 +388,35 @@ class br_timeout_seq extends br_base_seq;
       rd(32'hF000_0004);
       read_err_regs();
     end
-    set_timeout(16'h0100, 1);                   // large threshold, transfers well below it
-    rd(wait_addr(5)); wr(wait_addr(9, 1), rnd_data());   // (COV-TO x_thr_out big_thr x below)
-    set_timeout(16'h0040, 0);                   // TO_EN = 0: long waits complete
-    rd(wait_addr(200)); wr(wait_addr(150, 3), rnd_data()); wr(wait_addr(90, 4), rnd_data(), 4'b1000);
-    set_timeout(16'h0000, 0);                   // TO_EN = 0 with TO_CYCLES = 0: still no timeout
-    rd(wait_addr(0)); rd(wait_addr(7)); wr(wait_addr(5, 1), rnd_data()); wr(wait_addr(3, 2), rnd_data(), 4'b0100);
-    rd(wait_addr(20));                          // a long wait (>= 16) with TO_CYCLES = 0 and TO_EN = 0
-    set_timeout(16'h1000, 1);                   // reset-value threshold
+    if (fam("limits")) begin
+      set_timeout(16'h0100, 1);                 // large threshold, transfers well below it
+      rd(wait_addr(5)); wr(wait_addr(9, 1), rnd_data());   // (COV-TO x_thr_out big_thr x below)
+    end
+    // TS-06b (AMB-14): the timeout count restarts for each APB leg of a partial write. The
+    // read leg waits exactly TO_CYCLES (completes at the limit) and the write leg then waits
+    // for ever (0xF2 region): the write leg is abandoned after its own TO_CYCLES + 1 not-ready
+    // cycles, not after the total of both legs. A partial write whose two legs each wait
+    // exactly TO_CYCLES completes OKAY although the sum exceeds TO_CYCLES.
+    if (fam("rmw_legs")) begin
+      foreach (leg_thr[i]) begin
+        int unsigned t = leg_thr[i];
+        set_timeout(t, 1);
+        wr(32'hF200_0000 | (32'(t) << 8), rnd_data(), 4'b0001);   // read leg t waits, write leg times out
+        read_err_regs();                                           // TIMEOUT on the write leg (ERR_INFO)
+        wr(wait_addr(t, 5), rnd_data(), 4'b0100);                   // both legs t waits: completes OKAY
+        rd(wait_addr(t, 5));
+      end
+      set_timeout(16'h1000, 0);
+    end
+    if (fam("off")) begin                       // TS-06c: TO_EN = 0
+      set_timeout(16'h0040, 0);                 // TO_EN = 0: long waits complete
+      rd(wait_addr(200)); wr(wait_addr(150, 3), rnd_data()); wr(wait_addr(90, 4), rnd_data(), 4'b1000);
+      set_timeout(16'h0000, 0);                 // TO_EN = 0 with TO_CYCLES = 0: still no timeout
+      rd(wait_addr(0)); rd(wait_addr(7)); wr(wait_addr(5, 1), rnd_data()); wr(wait_addr(3, 2), rnd_data(), 4'b0100);
+      rd(wait_addr(20));                        // a long wait (>= 16) with TO_CYCLES = 0 and TO_EN = 0
+    end
+    if (!fam("wide")) begin set_timeout(16'h1000, 0); return; end
+    set_timeout(16'h1000, 1);                   // TS-06d: reset-value threshold
     rd(wait_addr(255));                         // well below 0x1000: completes
     rd(wait_addr_long(16'h1000));               // exactly 0x1000 waits: completes at the limit
     rd(32'hF000_0008);                          // never ready: aborts after exactly 0x1001 not-ready cycles
@@ -363,21 +435,25 @@ class br_ordering_seq extends br_base_seq;
   `uvm_object_utils(br_ordering_seq)
   function new(string name = "br_ordering_seq"); super.new(name); endfunction
   task body();
+    if (fam("order"))                             // TS-07a: AW/W arrival order
     for (int d = 1; d <= 4; d++) begin
       wr(pool_addr(), rnd_data(), '1, 0, d);      // AW first
       wr(pool_addr(), rnd_data(), '1, d, 0);      // W first
       wr(pool_addr(), rnd_data(), 4'b0110, d, 0);
     end
+    if (fam("race"))                              // TS-07b: same-cycle write + read
     repeat (25) begin                             // same-cycle write + read
       bit [31:0] a = pool_addr();
       race(a, rnd_data(), ($urandom_range(0, 1) ? '1 : SW'($urandom)), $urandom_range(0, 1) ? a : pool_addr(),
            $urandom_range(0, 3) - 1);
     end
+    if (fam("bp"))                                // TS-07c: response back-pressure, back-to-back
     for (int r = -1; r <= 4; r++) begin           // response back-pressure
       wr(pool_addr(), rnd_data(), '1, 0, 0, r);
       rd(pool_addr(), 0, r);
       rd(32'h000, 0, r);
     end
+    if (fam("bp"))
     repeat (60) begin                             // back-to-back, no idle cycles
       bit [31:0] a = pool_addr(4);
       if ($urandom_range(0, 1)) wr(a, rnd_data(), $urandom_range(0, 3) ? '1 : SW'($urandom));
@@ -385,6 +461,7 @@ class br_ordering_seq extends br_base_seq;
     end
     // REQ-ORD-02 skew sweep: AW, W and AR launched 0-2 cycles apart in every combination,
     // so the read meets the write on AW alone, W alone, both, or neither.
+    if (fam("race"))
     for (int awd = 0; awd <= 2; awd++)
       for (int wd = 0; wd <= 2; wd++)
         for (int ard = 0; ard <= 2; ard++)
@@ -392,12 +469,14 @@ class br_ordering_seq extends br_base_seq;
                     awd, wd, ard, $urandom_range(0, 2) - 1);
     // A write presented while a read is in service (read into 4-6 wait states, write 1-4
     // cycles later), and a read presented while a write (full or RMW) is in service.
+    if (fam("busy"))                              // TS-07d: request presented while busy
     for (int k = 1; k <= 4; k++) begin
       race_skew(pool_addr(), rnd_data(), '1, wait_addr(3 + k % 3, k), k, k, 0);
       race_skew(wait_addr(3 + k % 3, k), rnd_data(), k[0] ? '1 : SW'(4'b0011), pool_addr(), 0, 0, k);
     end
     // Pipelined requests: up to 2-3 in flight from the master; the single-outstanding
     // bridge must hold each new request off until the previous response is taken (§2).
+    if (fam("pipe"))                              // TS-07e: pipelined master, 2-3 in flight
     for (int depth = 2; depth <= 3; depth++) begin
       cfg.outstanding = depth;
       repeat (30) begin
@@ -449,6 +528,18 @@ class br_reset_seq extends br_base_seq;
       send(BR_READ,  32'h5000_0000, '0, '1, 0, 0, 3, 0, at, at[0], 1);
       send(BR_WRITE, 32'h5000_0010, rnd_data(), '1, 0, 0, 3, 0, at, at[0], 1);
       reg_wr(32'h004, DW'(1));                                                    // reset re-enables; harmless if it did not land
+    end
+    // Reset while a transfer waits with the timeout armed (TO_EN = 1, TO_CYCLES = 12): the
+    // reset lands 4-9 cycles into the wait, before the abort deadline, on a read and on an
+    // RMW write. The reset discards the transaction, returns CTRL/TIMEOUT to their reset values
+    // (TO_EN = 0, 0x1000) and leaves no stale timeout: the following long-wait read completes.
+    for (int at = 6; at <= 11; at += 5) begin
+      set_timeout(12, 1);
+      send(BR_READ,  32'hF000_0100, '0, '1, 0, 0, -1, 0, at, at[0], 2);               // never ready, reset mid-wait
+      rd(32'h004); rd(32'h008);                                                        // reset values again
+      set_timeout(12, 1);
+      send(BR_WRITE, wait_addr(40, 7), rnd_data(), 4'b0011, 0, 0, -1, 0, at, at[0], 2); // RMW read leg waiting
+      rd(wait_addr(20, 7));                                                            // TO_EN back to 0: completes
     end
     repeat (40) begin
       bit [31:0] a = ($urandom_range(0, 1)) ? wait_addr($urandom_range(0, 6), $urandom_range(0, 15)) : pool_addr();
@@ -539,6 +630,7 @@ class br_random_seq extends br_base_seq;
     reg_wr(32'h004, 32'h1);
     blocking();
     region_sweep();
+    region_sweep_err();
     gap_sweep();
   endtask
 endclass

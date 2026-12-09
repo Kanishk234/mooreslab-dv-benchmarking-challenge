@@ -34,6 +34,7 @@ class br_apb_responder extends uvm_component;
       8'hD1: return a[23:8];          // 16-bit wait count: reaches TO_CYCLES = 0x1000 and 0xFFFF
       8'hF0: return 32'hFFFF_FFFF;
       8'hF1: return wr ? 32'hFFFF_FFFF : 0;
+      8'hF2: return wr ? 32'hFFFF_FFFF : a[15:8];   // RMW: read leg waits addr[15:8], write leg never ready
       default: begin
         if ($urandom_range(1, 100) <= cfg.zero_wait_pct) return 0;
         return $urandom_range(0, cfg.max_wait);
@@ -45,7 +46,7 @@ class br_apb_responder extends uvm_component;
     case (a[31:24])
       8'hE0: return 1;
       8'hE1: return wr;
-      8'hD0, 8'hD1, 8'hF0, 8'hF1: return 0;
+      8'hD0, 8'hD1, 8'hF0, 8'hF1, 8'hF2: return 0;
       default: return ($urandom_range(1, 100) <= cfg.err_pct);
     endcase
   endfunction

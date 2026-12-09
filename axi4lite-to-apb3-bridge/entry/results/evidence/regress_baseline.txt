@@ -1,176 +1,221 @@
 # scripts/regress.sh, tag 'baseline': per-run verdicts (copied from build/reg_base.out)
-FAIL  br_smoke_test seed=1 rc=1 sva_errors=10 illegal_bins=0  log=./build/baseline/logs/br_smoke_test_s1.log
-FAIL  br_csr_test seed=1 rc=1 sva_errors=74 illegal_bins=0  log=./build/baseline/logs/br_csr_test_s1.log
-FAIL  br_apb_rw_test seed=1 rc=1 sva_errors=218 illegal_bins=0  log=./build/baseline/logs/br_apb_rw_test_s1.log
-FAIL  br_strobe_test seed=1 rc=1 sva_errors=69 illegal_bins=0  log=./build/baseline/logs/br_strobe_test_s1.log
-FAIL  br_error_test seed=1 rc=1 sva_errors=102 illegal_bins=0  log=./build/baseline/logs/br_error_test_s1.log
-FAIL  br_timeout_test seed=1 rc=1 sva_errors=58 illegal_bins=0  log=./build/baseline/logs/br_timeout_test_s1.log
-FAIL  br_ordering_test seed=1 rc=1 sva_errors=521 illegal_bins=0  log=./build/baseline/logs/br_ordering_test_s1.log
-FAIL  br_reset_test seed=1 rc=1 sva_errors=328 illegal_bins=0  log=./build/baseline/logs/br_reset_test_s1.log
-FAIL  br_unaligned_test seed=1 rc=1 sva_errors=148 illegal_bins=0  log=./build/baseline/logs/br_unaligned_test_s1.log
-FAIL  br_random_test seed=1 rc=1 sva_errors=939 illegal_bins=0  log=./build/baseline/logs/br_random_test_s1.log
-FAIL  br_random_test seed=2 rc=1 sva_errors=853 illegal_bins=0  log=./build/baseline/logs/br_random_test_s2.log
-FAIL  br_random_test seed=3 rc=1 sva_errors=897 illegal_bins=0  log=./build/baseline/logs/br_random_test_s3.log
-FAIL  br_random_test seed=4 rc=1 sva_errors=963 illegal_bins=0  log=./build/baseline/logs/br_random_test_s4.log
-FAIL  br_random_test seed=5 rc=1 sva_errors=802 illegal_bins=0  log=./build/baseline/logs/br_random_test_s5.log
-FAIL  br_reset_test seed=2 rc=1 sva_errors=328 illegal_bins=0  log=./build/baseline/logs/br_reset_test_s2.log
-FAIL  br_reset_test seed=3 rc=1 sva_errors=340 illegal_bins=0  log=./build/baseline/logs/br_reset_test_s3.log
-FAIL  br_reset_test seed=4 rc=1 sva_errors=323 illegal_bins=0  log=./build/baseline/logs/br_reset_test_s4.log
-FAIL  br_reset_test seed=5 rc=1 sva_errors=340 illegal_bins=0  log=./build/baseline/logs/br_reset_test_s5.log
-FAIL  br_ordering_test seed=2 rc=1 sva_errors=516 illegal_bins=0  log=./build/baseline/logs/br_ordering_test_s2.log
-FAIL  br_ordering_test seed=3 rc=1 sva_errors=505 illegal_bins=0  log=./build/baseline/logs/br_ordering_test_s3.log
-FAIL  br_ordering_test seed=4 rc=1 sva_errors=513 illegal_bins=0  log=./build/baseline/logs/br_ordering_test_s4.log
-FAIL  br_ordering_test seed=5 rc=1 sva_errors=527 illegal_bins=0  log=./build/baseline/logs/br_ordering_test_s5.log
-FAIL  br_apb_rw_test seed=2 rc=1 sva_errors=202 illegal_bins=0  log=./build/baseline/logs/br_apb_rw_test_s2.log
-FAIL  br_apb_rw_test seed=3 rc=1 sva_errors=183 illegal_bins=0  log=./build/baseline/logs/br_apb_rw_test_s3.log
-FAIL  br_apb_rw_test seed=4 rc=1 sva_errors=211 illegal_bins=0  log=./build/baseline/logs/br_apb_rw_test_s4.log
-FAIL  br_apb_rw_test seed=5 rc=1 sva_errors=209 illegal_bins=0  log=./build/baseline/logs/br_apb_rw_test_s5.log
-FAIL  br_csr_test seed=2 rc=1 sva_errors=75 illegal_bins=0  log=./build/baseline/logs/br_csr_test_s2.log
-FAIL  br_csr_test seed=3 rc=1 sva_errors=77 illegal_bins=0  log=./build/baseline/logs/br_csr_test_s3.log
-FAIL  br_csr_test seed=4 rc=1 sva_errors=81 illegal_bins=0  log=./build/baseline/logs/br_csr_test_s4.log
-FAIL  br_csr_test seed=5 rc=1 sva_errors=78 illegal_bins=0  log=./build/baseline/logs/br_csr_test_s5.log
-FAIL  br_error_test seed=2 rc=1 sva_errors=96 illegal_bins=0  log=./build/baseline/logs/br_error_test_s2.log
-FAIL  br_error_test seed=3 rc=1 sva_errors=111 illegal_bins=0  log=./build/baseline/logs/br_error_test_s3.log
-FAIL  br_error_test seed=4 rc=1 sva_errors=102 illegal_bins=0  log=./build/baseline/logs/br_error_test_s4.log
-FAIL  br_error_test seed=5 rc=1 sva_errors=112 illegal_bins=0  log=./build/baseline/logs/br_error_test_s5.log
-REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 34 failed (per-test status: ./build/baseline/status.jsonl)
+FAIL  br_smoke_test seed=1 rc=1 sva_errors=10 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_smoke_test_s1.log
+FAIL  br_csr_test seed=1 rc=1 sva_errors=86 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_csr_test_s1.log
+FAIL  br_apb_rw_test seed=1 rc=1 sva_errors=230 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_apb_rw_test_s1.log
+FAIL  br_strobe_test seed=1 rc=1 sva_errors=113 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_strobe_test_s1.log
+FAIL  br_error_test seed=1 rc=1 sva_errors=107 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_error_test_s1.log
+FAIL  br_timeout_test seed=1 rc=1 sva_errors=72 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_timeout_test_s1.log
+FAIL  br_timeout_limits_test seed=1 rc=1 sva_errors=45 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_timeout_limits_test_s1.log
+FAIL  br_timeout_rmw_legs_test seed=1 rc=1 sva_errors=21 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_timeout_rmw_legs_test_s1.log
+FAIL  br_timeout_off_test seed=1 rc=1 sva_errors=15 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_timeout_off_test_s1.log
+FAIL  br_timeout_wide_test seed=1 rc=1 sva_errors=12 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_timeout_wide_test_s1.log
+FAIL  br_ordering_test seed=1 rc=1 sva_errors=682 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_test_s1.log
+FAIL  br_ordering_order_test seed=1 rc=1 sva_errors=17 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_order_test_s1.log
+FAIL  br_ordering_race_test seed=1 rc=1 sva_errors=510 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_race_test_s1.log
+FAIL  br_ordering_bp_test seed=1 rc=1 sva_errors=37 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_bp_test_s1.log
+FAIL  br_ordering_busy_test seed=1 rc=1 sva_errors=28 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_busy_test_s1.log
+FAIL  br_ordering_pipe_test seed=1 rc=1 sva_errors=112 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_pipe_test_s1.log
+FAIL  br_reset_test seed=1 rc=1 sva_errors=350 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_reset_test_s1.log
+FAIL  br_unaligned_test seed=1 rc=1 sva_errors=148 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_unaligned_test_s1.log
+FAIL  br_random_test seed=1 rc=1 sva_errors=1001 illegal_bins=0 fcov_missing=1  log=./build/baseline/logs/br_random_test_s1.log
+FAIL  br_random_test seed=2 rc=1 sva_errors=908 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_random_test_s2.log
+FAIL  br_random_test seed=3 rc=1 sva_errors=989 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_random_test_s3.log
+FAIL  br_random_test seed=4 rc=1 sva_errors=1001 illegal_bins=0 fcov_missing=1  log=./build/baseline/logs/br_random_test_s4.log
+FAIL  br_random_test seed=5 rc=1 sva_errors=843 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_random_test_s5.log
+FAIL  br_reset_test seed=2 rc=1 sva_errors=345 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_reset_test_s2.log
+FAIL  br_reset_test seed=3 rc=1 sva_errors=359 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_reset_test_s3.log
+FAIL  br_reset_test seed=4 rc=1 sva_errors=357 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_reset_test_s4.log
+FAIL  br_reset_test seed=5 rc=1 sva_errors=363 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_reset_test_s5.log
+FAIL  br_ordering_test seed=2 rc=1 sva_errors=666 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_test_s2.log
+FAIL  br_ordering_test seed=3 rc=1 sva_errors=660 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_test_s3.log
+FAIL  br_ordering_test seed=4 rc=1 sva_errors=682 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_test_s4.log
+FAIL  br_ordering_test seed=5 rc=1 sva_errors=682 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_ordering_test_s5.log
+FAIL  br_apb_rw_test seed=2 rc=1 sva_errors=214 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_apb_rw_test_s2.log
+FAIL  br_apb_rw_test seed=3 rc=1 sva_errors=195 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_apb_rw_test_s3.log
+FAIL  br_apb_rw_test seed=4 rc=1 sva_errors=223 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_apb_rw_test_s4.log
+FAIL  br_apb_rw_test seed=5 rc=1 sva_errors=221 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_apb_rw_test_s5.log
+FAIL  br_csr_test seed=2 rc=1 sva_errors=87 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_csr_test_s2.log
+FAIL  br_csr_test seed=3 rc=1 sva_errors=89 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_csr_test_s3.log
+FAIL  br_csr_test seed=4 rc=1 sva_errors=93 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_csr_test_s4.log
+FAIL  br_csr_test seed=5 rc=1 sva_errors=90 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_csr_test_s5.log
+FAIL  br_error_test seed=2 rc=1 sva_errors=101 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_error_test_s2.log
+FAIL  br_error_test seed=3 rc=1 sva_errors=116 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_error_test_s3.log
+FAIL  br_error_test seed=4 rc=1 sva_errors=107 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_error_test_s4.log
+FAIL  br_error_test seed=5 rc=1 sva_errors=117 illegal_bins=0 fcov_missing=14  log=./build/baseline/logs/br_error_test_s5.log
+REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 43 failed (per-test status: ./build/baseline/status.jsonl)
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
-br_apb_rw_test_s1: br_apb_rw_test: TEST FAILED (uvm errors=217)
-br_apb_rw_test_s2: br_apb_rw_test: TEST FAILED (uvm errors=201)
-br_apb_rw_test_s3: br_apb_rw_test: TEST FAILED (uvm errors=182)
-br_apb_rw_test_s4: br_apb_rw_test: TEST FAILED (uvm errors=210)
-br_apb_rw_test_s5: br_apb_rw_test: TEST FAILED (uvm errors=208)
-br_csr_test_s1: br_csr_test: TEST FAILED (uvm errors=73)
-br_csr_test_s2: br_csr_test: TEST FAILED (uvm errors=74)
-br_csr_test_s3: br_csr_test: TEST FAILED (uvm errors=76)
-br_csr_test_s4: br_csr_test: TEST FAILED (uvm errors=80)
-br_csr_test_s5: br_csr_test: TEST FAILED (uvm errors=77)
-br_error_test_s1: br_error_test: TEST FAILED (uvm errors=104)
-br_error_test_s2: br_error_test: TEST FAILED (uvm errors=98)
-br_error_test_s3: br_error_test: TEST FAILED (uvm errors=113)
-br_error_test_s4: br_error_test: TEST FAILED (uvm errors=104)
-br_error_test_s5: br_error_test: TEST FAILED (uvm errors=114)
-br_ordering_test_s1: br_ordering_test: TEST FAILED (uvm errors=608)
-br_ordering_test_s2: br_ordering_test: TEST FAILED (uvm errors=604)
-br_ordering_test_s3: br_ordering_test: TEST FAILED (uvm errors=593)
-br_ordering_test_s4: br_ordering_test: TEST FAILED (uvm errors=596)
-br_ordering_test_s5: br_ordering_test: TEST FAILED (uvm errors=621)
-br_random_test_s1: br_random_test: TEST FAILED (uvm errors=1043)
-br_random_test_s2: br_random_test: TEST FAILED (uvm errors=945)
-br_random_test_s3: br_random_test: TEST FAILED (uvm errors=1000)
-br_random_test_s4: br_random_test: TEST FAILED (uvm errors=1074)
-br_random_test_s5: br_random_test: TEST FAILED (uvm errors=901)
-br_reset_test_s1: br_reset_test: TEST FAILED (uvm errors=327)
-br_reset_test_s2: br_reset_test: TEST FAILED (uvm errors=327)
-br_reset_test_s3: br_reset_test: TEST FAILED (uvm errors=339)
-br_reset_test_s4: br_reset_test: TEST FAILED (uvm errors=322)
-br_reset_test_s5: br_reset_test: TEST FAILED (uvm errors=339)
+br_apb_rw_test_s1: br_apb_rw_test: TEST FAILED (uvm errors=229)
+br_apb_rw_test_s2: br_apb_rw_test: TEST FAILED (uvm errors=213)
+br_apb_rw_test_s3: br_apb_rw_test: TEST FAILED (uvm errors=194)
+br_apb_rw_test_s4: br_apb_rw_test: TEST FAILED (uvm errors=222)
+br_apb_rw_test_s5: br_apb_rw_test: TEST FAILED (uvm errors=220)
+br_csr_test_s1: br_csr_test: TEST FAILED (uvm errors=85)
+br_csr_test_s2: br_csr_test: TEST FAILED (uvm errors=86)
+br_csr_test_s3: br_csr_test: TEST FAILED (uvm errors=88)
+br_csr_test_s4: br_csr_test: TEST FAILED (uvm errors=92)
+br_csr_test_s5: br_csr_test: TEST FAILED (uvm errors=89)
+br_error_test_s1: br_error_test: TEST FAILED (uvm errors=109)
+br_error_test_s2: br_error_test: TEST FAILED (uvm errors=103)
+br_error_test_s3: br_error_test: TEST FAILED (uvm errors=118)
+br_error_test_s4: br_error_test: TEST FAILED (uvm errors=109)
+br_error_test_s5: br_error_test: TEST FAILED (uvm errors=119)
+br_ordering_bp_test_s1: br_ordering_bp_test: TEST FAILED (uvm errors=36)
+br_ordering_busy_test_s1: br_ordering_busy_test: TEST FAILED (uvm errors=28)
+br_ordering_order_test_s1: br_ordering_order_test: TEST FAILED (uvm errors=16)
+br_ordering_pipe_test_s1: br_ordering_pipe_test: TEST FAILED (uvm errors=125)
+br_ordering_race_test_s1: br_ordering_race_test: TEST FAILED (uvm errors=583)
+br_ordering_test_s1: br_ordering_test: TEST FAILED (uvm errors=769)
+br_ordering_test_s2: br_ordering_test: TEST FAILED (uvm errors=754)
+br_ordering_test_s3: br_ordering_test: TEST FAILED (uvm errors=748)
+br_ordering_test_s4: br_ordering_test: TEST FAILED (uvm errors=765)
+br_ordering_test_s5: br_ordering_test: TEST FAILED (uvm errors=776)
+br_random_test_s1: no TEST line (the run stopped on a failing check; see below)
+br_random_test_s2: br_random_test: TEST FAILED (uvm errors=1000)
+br_random_test_s3: br_random_test: TEST FAILED (uvm errors=1092)
+br_random_test_s4: no TEST line (the run stopped on a failing check; see below)
+br_random_test_s5: br_random_test: TEST FAILED (uvm errors=942)
+br_reset_test_s1: br_reset_test: TEST FAILED (uvm errors=349)
+br_reset_test_s2: br_reset_test: TEST FAILED (uvm errors=344)
+br_reset_test_s3: br_reset_test: TEST FAILED (uvm errors=358)
+br_reset_test_s4: br_reset_test: TEST FAILED (uvm errors=356)
+br_reset_test_s5: br_reset_test: TEST FAILED (uvm errors=362)
 br_smoke_test_s1: br_smoke_test: TEST FAILED (uvm errors=9)
-br_strobe_test_s1: br_strobe_test: TEST FAILED (uvm errors=68)
-br_timeout_test_s1: br_timeout_test: TEST FAILED (uvm errors=57)
+br_strobe_test_s1: br_strobe_test: TEST FAILED (uvm errors=112)
+br_timeout_limits_test_s1: br_timeout_limits_test: TEST FAILED (uvm errors=44)
+br_timeout_off_test_s1: br_timeout_off_test: TEST FAILED (uvm errors=14)
+br_timeout_rmw_legs_test_s1: br_timeout_rmw_legs_test: TEST FAILED (uvm errors=20)
+br_timeout_test_s1: br_timeout_test: TEST FAILED (uvm errors=71)
+br_timeout_wide_test_s1: br_timeout_wide_test: TEST FAILED (uvm errors=11)
 br_unaligned_test_s1: br_unaligned_test: TEST FAILED (uvm errors=183)
 
 # First two failing checks per log on the shipped RTL
 ## br_apb_rw_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_apb_rw_test_s2
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_apb_rw_test_s3
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_apb_rw_test_s4
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_apb_rw_test_s5
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_csr_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_csr_test_s2
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_csr_test_s3
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_csr_test_s4
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_csr_test_s5
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_error_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_error_test_s2
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_error_test_s3
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_error_test_s4
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_error_test_s5
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_ordering_bp_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_ordering_busy_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_ordering_order_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_ordering_pipe_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_ordering_race_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_ordering_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_ordering_test_s2
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_ordering_test_s3
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_ordering_test_s4
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_ordering_test_s5
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_random_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_random_test_s2
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_random_test_s3
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_random_test_s4
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_random_test_s5
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_reset_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_reset_test_s2
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_reset_test_s3
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_reset_test_s4
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_reset_test_s5
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_smoke_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_strobe_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_timeout_limits_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_timeout_off_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_timeout_rmw_legs_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_timeout_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+## br_timeout_wide_test_s1
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 ## br_unaligned_test_s1
-[5000] %Error: br_sva.sv:55: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
+[5000] %Error: br_sva.sv:59: Assertion failed in tb_top.dut.u_br_sva.fail: tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)
 UVM_ERROR @ 5000: reporter [SVA] tb_top.dut.u_br_sva.A_RST_OUTPUTS A_RST_OUTPUTS: outputs not at reset values while ARESETn=0 (awready=1 wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0 pwrite=0 paddr=00000000 pwdata=00000000)

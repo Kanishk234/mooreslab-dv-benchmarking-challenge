@@ -4,6 +4,10 @@
   `define BR_DW 32
 `endif
 package br_pkg;
+  // Explicit time unit: the BFMs drive pins at fixed ns offsets (#1 after an edge), so the
+  // package does not depend on a `timescale inherited from the compile order.
+  timeunit 1ns;
+  timeprecision 1ps;
   import uvm_pkg::*;
   `include "uvm_macros.svh"
 

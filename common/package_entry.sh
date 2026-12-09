@@ -16,7 +16,7 @@ ZIP="$OUT_DIR/$SLUG-entry-$VER.zip"
 rm -f "$ZIP"
 ( cd "$ENTRY" && zip -q -r -X "$ZIP" . \
     -x 'build/*' -x '*/build/*' -x 'obj_dir/*' -x '*.log' -x '*.vcd' -x '*.fst' -x '*.dat' \
-    -x '*.zip' -x '*~' -x '.*.swp' -x '__pycache__/*' )
+    -x '*.zip' -x '*~' -x '.*.swp' -x '__pycache__/*' -x '*/__pycache__/*' -x '*.pyc' )
 unzip -tq "$ZIP"
 echo "--- listing"
 unzip -l "$ZIP"

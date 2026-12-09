@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # collect_evidence.sh - extract the run evidence behind results/regression_summary.md from
 # the simulator logs under build/ into small text files in results/evidence/ (shipped).
-# Run after:  scripts/regress.sh (fixed + baseline), scripts/mutate.sh,
+# Run after:  scripts/regress.sh (fixed + baseline), SB_ONLY=1 scripts/mutate.sh > build/mutate_sb.out,
 #             scripts/mutate.sh > build/mutate.out
 # Every line is copied from a log; nothing is computed or edited beyond trimming and
 # replacing the home directory with "~". The one exception is fcov_union.txt: the bin-level
@@ -14,7 +14,7 @@ mkdir -p "$E"
 # absolute paths (local checkout or CI runner) become paths relative to entry/
 trim() { sed -e "s#[^ =]*/axi4lite-to-apb3-bridge/entry/#./#g" -e "s#${HOME}#~#g" | cut -c1-300; }
 
-for tag in fixed dw64 baseline; do
+for tag in fixed dw64 baseline baseline_dw64; do
   out="$E/regress_${tag}.txt"
   {
     echo "# scripts/regress.sh, tag '$tag': per-run verdicts (copied from build/reg_${tag/baseline/base}.out)"
@@ -26,7 +26,7 @@ for tag in fixed dw64 baseline; do
       v=$(grep -a -h -E 'TEST (PASSED|FAILED)|TS10 (PASSED|FAILED)' "$f" | tail -1 | sed 's/.*\[TEST\] //')
       echo "$(basename "$f" .log): ${v:-no TEST line (the run stopped on a failing check; see below)}"
     done
-    if [[ $tag == baseline ]]; then
+    if [[ $tag == baseline* ]]; then
       echo
       echo "# First two failing checks per log on the shipped RTL"
       for f in build/$tag/logs/*.log; do
@@ -73,10 +73,11 @@ done
 } | trim > "$E/sb_checks.txt"
 
 # machine-readable per-test status of every regression (scripts/regress.sh writes build/TAG/status.jsonl)
-for tag in fixed dw64 baseline; do
+for tag in fixed dw64 baseline baseline_dw64; do
   [[ -f build/$tag/status.jsonl ]] && trim < "build/$tag/status.jsonl" > "$E/status_${tag}.jsonl"
 done
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
+[[ -f build/mutate_sb.out ]] && { echo "# SB_ONLY=1 scripts/mutate.sh output (build/mutate_sb.out): assertions compiled silent (+define+BR_SVA_MUTE), kills counted from scoreboard [CHK-*] errors only"; cat build/mutate_sb.out; } | trim > "$E/mutation_sb_only.txt"
 
 ls -l "$E"

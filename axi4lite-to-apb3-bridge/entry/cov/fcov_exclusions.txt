@@ -20,6 +20,15 @@ ignore  ^br_txn_cg\.x_kind_order\.(csr_rd|apb_rd|dec_rd)_x_(same|aw_first|w_firs
 ignore  ^br_txn_cg\.x_kind_order\.(csr_wr|apb_wr_full|apb_wr_part|dec_wr)_x_read$        wr: the read order class does not apply to writes
 # COV-STRB cp_shape
 ignore@fixed ^br_strb_cg\.cp_shape\.chunk_wise$                               chunk_wise_needs_dw64: a chunk-wise strobe needs more than one 4-lane chunk (DW = 64)
+# COV-TXN cp_low and its crosses (x_kind_low, x_region_low): address offsets 4-7 exist only at DW = 64
+ignore@fixed ^br_txn_cg\.cp_low\.(off[4-7]|hi_offsets_need_dw64)$                       hi_offsets_need_dw64: offsets 4-7 need DW = 64
+ignore@fixed ^br_txn_cg\.x_(kind|region)_low\..*_x_(off[4-7]|hi_offsets_need_dw64)$     hi_offsets_need_dw64: offsets 4-7 need DW = 64
+# COV-STRB cp_chunk and x_chunk_strb: chunk 1 (lanes 7..4) exists only at DW = 64
+ignore@fixed ^br_strb_cg\.cp_chunk\.(c1|hi_chunk_needs_dw64)$                           hi_chunk_needs_dw64: chunk 1 needs DW = 64
+ignore@fixed ^br_strb_cg\.x_chunk_strb\.(c1|hi_chunk_needs_dw64)_x_                     hi_chunk_needs_dw64: chunk 1 needs DW = 64
+# COV-DATA cp_lane and its crosses: byte lanes 4-7 exist only at DW = 64
+ignore@fixed ^br_data_cg\.cp_lane\.(lane[4-7]|hi_lanes_need_dw64)$                      hi_lanes_need_dw64: lanes 4-7 need DW = 64
+ignore@fixed ^br_data_cg\.x_lane_(class_dir|walk)\.(lane[4-7]|hi_lanes_need_dw64)_x_                          hi_lanes_need_dw64: lanes 4-7 need DW = 64
 # COV-APB x_dir_gap
 illegal ^br_apb_xfer_cg\.x_dir_gap\.read_x_b2b$                                read_b2b: gap 0 exists only for the RMW write-back leg (MAS §7.4)
 # COV-ERR x_src_leg

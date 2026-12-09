@@ -49,12 +49,17 @@ module br_sva #(
   // +define+BR_SVA_UVM (scripts/build.sh), which also reports each failure as a UVM_ERROR
   // with ID "SVA", so it fails the UVM verdict in br_base_test::report_phase.
   // Messages start with the assertion scope (%m).
+  // +define+BR_SVA_MUTE (compile time only, used by `SB_ONLY=1 scripts/mutate.sh` to show
+  // which faults the scoreboard catches on its own) counts failures in n_fail but reports
+  // nothing. There is no run-time switch: a normal build cannot silence an assertion.
   int unsigned n_fail;
   function automatic void fail(string msg);
     n_fail++;
+`ifndef BR_SVA_MUTE
     $error("%s", msg);
 `ifdef BR_SVA_UVM
     uvm_report_error("SVA", msg, UVM_NONE);
+`endif
 `endif
   endfunction
 
@@ -526,6 +531,63 @@ module br_sva #(
                 $sampled(n_setup) + 1, $sampled(paddr), $sampled(pwrite), $sampled(cur_csr) ? "register access" : $sampled(cur_wr) ? "write" : "read",
                 $sampled(cur_addr), $sampled(s_cap), $sampled(leg_err)));
 
+  // Intent: no APB transfer without an accepted AXI request - every SETUP and ACCESS cycle
+  // belongs to the single accepted, unanswered transaction (control-block accesses, DECERR
+  // accesses and idle cycles produce no APB activity) (REQ-AXI-03, REQ-ADDR-01) | Spec: §2
+  // (single outstanding), §7.3 (APB phases entered only from CAPTURE_AXI), §9.1 | Failure:
+  // spurious APB transfer while idle, an extra transfer after the response, a transfer
+  // during a register access | Cover: C_SETUP, C_APB_NEEDS_REQ
+  // How: PSEL sampled high implies exactly one pin-observed accepted, unanswered request
+  // (ord_n == 1; the acceptance-order tracker above, rebuilt from the AXI handshakes).
+  A_APB_NEEDS_REQ: assert property (disable iff (!aresetn) psel |-> ord_n == 1)
+    else fail($sformatf("%m A_APB_NEEDS_REQ: PSEL=1 (paddr=%h pwrite=%0b penable=%0b) with %0d accepted unanswered request(s)",
+                $sampled(paddr), $sampled(pwrite), $sampled(penable), $sampled(ord_n)));
+
+  // Latency anchors (REQ-PERF-01/02, MAS §10, §7.4): the acceptance edge of a request (the
+  // later of AW/W for a write, AR for a read) with its decoded address, and the completing
+  // ACCESS of the last APB leg of the current transaction (a read or full write has one leg;
+  // a partial write ends after its write leg, or after its read leg if that leg failed).
+  wire        acc_now    = wr_acc_now || ar_hs;
+  wire [31:0] acc_addr   = wr_acc_now ? (aw_hs ? awaddr : aw_cap) : araddr;
+  wire        acc_win    = acc_addr[31:12] != '0;
+  wire        final_done = apb_done && ord_n == 1 && (pslverr || !(cur_wr && !(&s_cap)) || n_setup >= 2);
+
+  // Intent: exact start-of-service latency - an APB-window request accepted while the bridge
+  // is enabled reaches APB SETUP two edges after acceptance (CAPTURE_AXI, then APB_SETUP) |
+  // Spec: §10 ("4 cycles: CAPTURE_AXI, APB_SETUP, APB_ACCESS, RETURN_RESP"), §7.4 | Failure:
+  // extra cycle before APB (throughput loss), SETUP too early (payload not yet captured) |
+  // Cover: C_SETUP_LATENCY
+  // How: on the acceptance edge of a window address with the ENABLE shadow 1 and nothing
+  // else outstanding, PSEL = 1 and PENABLE = 0 are sampled exactly two edges later.
+  A_SETUP_LATENCY: assert property (disable iff (!aresetn)
+      acc_now && acc_win && en_sh && ord_n == 0 |-> ##2 (psel && !penable))
+    else fail($sformatf("%m A_SETUP_LATENCY: request at %h accepted while enabled; expected APB SETUP 2 edges later, got psel=%0b penable=%0b",
+                $past(acc_addr, 2), $sampled(psel), $sampled(penable)));
+
+  // Intent: exact DECERR latency - a window request accepted while disabled is answered in
+  // the cycle after CAPTURE_AXI, with no APB phase (REQ-PERF-02) | Spec: §7.4 (CAPTURE_AXI ->
+  // RETURN_RESP on decode error), §8.1, §9.3 | Failure: late or missing DECERR response |
+  // Cover: C_DECERR_LATENCY
+  // How: on the acceptance edge of a window address with the ENABLE shadow 0, BVALID or
+  // RVALID is sampled high exactly two edges later (A_RESP_MAP checks the code is DECERR).
+  A_DECERR_LATENCY: assert property (disable iff (!aresetn)
+      acc_now && acc_win && !en_sh && ord_n == 0 |-> ##2 (bvalid || rvalid))
+    else fail($sformatf("%m A_DECERR_LATENCY: disabled-window request at %h; expected the response 2 edges after acceptance, got bvalid=%0b rvalid=%0b",
+                $past(acc_addr, 2), $sampled(bvalid), $sampled(rvalid)));
+
+  // Intent: exact end-of-service latency - the response VALID follows the last APB leg on the
+  // next edge (RETURN_RESP), whether the leg completed with PREADY or was abandoned by the
+  // timeout; B/R back-pressure delays only the handshake, never VALID (REQ-PERF-01, REQ-TO-01) |
+  // Spec: §10, §7.4 (APB_ACCESS / APB_WR_ACCESS -> RETURN_RESP) | Failure: response a cycle
+  // late or early, a response before the RMW write leg | Cover: C_FINAL_LEG, C_TIMEOUT_ABORT
+  // How: after the completing ACCESS of the transaction's last leg, BVALID or RVALID is
+  // sampled high on the next edge; on the edge that observes a timeout abort (was_wait and
+  // ACCESS gone) the response VALID is already high.
+  A_RESP_LATENCY: assert property (disable iff (!aresetn)
+      (final_done |=> (bvalid || rvalid)) and (abort_now && ord_n == 1 |-> (bvalid || rvalid)))
+    else fail($sformatf("%m A_RESP_LATENCY: no response VALID on the edge after the last APB leg of the %s at %h (bvalid=%0b rvalid=%0b, legs=%0d, abort=%0b)",
+                $sampled(cur_wr) ? "write" : "read", $sampled(cur_addr), $sampled(bvalid), $sampled(rvalid), $sampled(n_setup), $sampled(abort_now)));
+
   // Intent: no X/Z on control outputs or on VALID-qualified payload (4-state simulators) |
   // Spec: §11 | Cover: C_B_HS, C_R_HS, C_SETUP
   // How: no X/Z on the control outputs, every edge out of reset.
@@ -562,6 +624,18 @@ module br_sva #(
   M_ARVALID_HOLD: assert property (disable iff (!aresetn) arvalid && !arready |=> arvalid && $stable(araddr))
     else fail($sformatf("%m M_ARVALID_HOLD: driver dropped ARVALID or changed ARADDR (arvalid=%0b araddr %h->%h)",
                 $sampled(arvalid), $past(araddr), $sampled(araddr)));
+  // Intent: the AXI master driver presents known payload with every VALID, and known VALID /
+  // READY controls (4-state simulators; under 2-state Verilator X cannot occur) | Spec: AXI
+  // A3.1 (payload valid while VALID is high) | Failure: testbench driver bug that would make a
+  // DUT check depend on X | Cover: C_AW_HS, C_W_HS, C_AR_HS
+  // How: AWADDR (WDATA/WSTRB, ARADDR) not X/Z while AWVALID (WVALID, ARVALID) is high; the
+  // VALIDs, BREADY and RREADY not X/Z, every edge out of reset.
+  M_AXI_KNOWN: assert property (disable iff (!aresetn)
+      !$isunknown({awvalid, wvalid, arvalid, bready, rready}) &&
+      (!awvalid || !$isunknown(awaddr)) && (!wvalid || !$isunknown({wdata, wstrb})) && (!arvalid || !$isunknown(araddr)))
+    else fail($sformatf("%m M_AXI_KNOWN: X/Z from the AXI master (awvalid=%b awaddr=%h wvalid=%b wdata=%h wstrb=%b arvalid=%b araddr=%h bready=%b rready=%b)",
+                $sampled(awvalid), $sampled(awaddr), $sampled(wvalid), $sampled(wdata), $sampled(wstrb), $sampled(arvalid), $sampled(araddr),
+                $sampled(bready), $sampled(rready)));
   // Intent: the driver drives no VALID while reset is asserted | Spec: AXI A3.1.2 |
   // Failure: testbench driver bug | Cover: C_RST_HELD
   // How: every edge with ARESETn low samples AWVALID, WVALID and ARVALID low.
@@ -648,6 +722,11 @@ module br_sva #(
   C_W_ONLY_HELD:        cover property (disable iff (!aresetn) w_have && !aw_have && ord_n == 0) hit("C_W_ONLY_HELD");
   // A_APB_XFER_COUNT: a partial write whose read leg failed is answered without a write leg
   C_RMW_RD_ERR:         cover property (disable iff (!aresetn) ord_n == 1 && cur_wr && !(&s_cap) && leg_err && bvalid) hit("C_RMW_RD_ERR");
+  // A_APB_NEEDS_REQ, A_SETUP_LATENCY, A_DECERR_LATENCY, A_RESP_LATENCY antecedents
+  C_APB_NEEDS_REQ:      cover property (disable iff (!aresetn) psel && !penable && ord_n == 1) hit("C_APB_NEEDS_REQ");
+  C_SETUP_LATENCY:      cover property (disable iff (!aresetn) acc_now && acc_win && en_sh && ord_n == 0) hit("C_SETUP_LATENCY");
+  C_DECERR_LATENCY:     cover property (disable iff (!aresetn) acc_now && acc_win && !en_sh && ord_n == 0) hit("C_DECERR_LATENCY");
+  C_FINAL_LEG:          cover property (disable iff (!aresetn) final_done) hit("C_FINAL_LEG");
   // reset
   C_RST_HELD:     cover property (!aresetn ##1 !aresetn) hit("C_RST_HELD");
   C_RESET_IN_APB: cover property (psel ##1 !aresetn) hit("C_RESET_IN_APB");
@@ -700,6 +779,10 @@ module br_sva #(
     cov_hits["C_AW_ONLY_HELD"] = 0;
     cov_hits["C_W_ONLY_HELD"] = 0;
     cov_hits["C_RMW_RD_ERR"] = 0;
+    cov_hits["C_APB_NEEDS_REQ"] = 0;
+    cov_hits["C_SETUP_LATENCY"] = 0;
+    cov_hits["C_DECERR_LATENCY"] = 0;
+    cov_hits["C_FINAL_LEG"] = 0;
     cov_hits["C_RST_HELD"] = 0;
     cov_hits["C_RESET_IN_APB"] = 0;
     cov_hits["C_RESET_IN_RESP"] = 0;

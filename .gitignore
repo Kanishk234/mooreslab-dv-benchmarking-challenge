@@ -10,3 +10,5 @@ dist/
 obj_dir/
 *.dat
 .claude/
+__pycache__/
+*.pyc

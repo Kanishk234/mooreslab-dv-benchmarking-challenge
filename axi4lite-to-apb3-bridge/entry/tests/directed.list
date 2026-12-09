@@ -1,11 +1,20 @@
 # Every test, seed 1. TS-xx IDs refer to testplan.md.
-br_smoke_test        # TS-01
-br_csr_test          # TS-02
-br_apb_rw_test       # TS-03
-br_strobe_test       # TS-04
-br_error_test        # TS-05
-br_timeout_test      # TS-06
-br_ordering_test     # TS-07
-br_reset_test        # TS-08
-br_unaligned_test    # TS-09
-br_random_test       # TS-10
+br_smoke_test              # TS-01
+br_csr_test                # TS-02
+br_apb_rw_test             # TS-03
+br_strobe_test             # TS-04
+br_error_test              # TS-05
+br_timeout_test            # TS-06 (all families)
+br_timeout_limits_test     # TS-06a
+br_timeout_rmw_legs_test   # TS-06b
+br_timeout_off_test        # TS-06c
+br_timeout_wide_test       # TS-06d
+br_ordering_test           # TS-07 (all families)
+br_ordering_order_test     # TS-07a
+br_ordering_race_test      # TS-07b
+br_ordering_bp_test        # TS-07c
+br_ordering_busy_test      # TS-07d
+br_ordering_pipe_test      # TS-07e
+br_reset_test              # TS-08
+br_unaligned_test          # TS-09
+br_random_test             # TS-10

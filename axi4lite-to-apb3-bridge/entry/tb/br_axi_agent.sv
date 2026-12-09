@@ -53,6 +53,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     if (!uvm_config_db#(br_axi_vif_t)::get(this, "", "axi_vif", vif)) `uvm_fatal("NOVIF", "axi_vif")
     if (!uvm_config_db#(br_ctl_vif_t)::get(this, "", "ctl_vif", ctl)) `uvm_fatal("NOVIF", "ctl_vif")
     if (!uvm_config_db#(br_env_cfg)::get(this, "", "cfg", cfg))       `uvm_fatal("NOCFG", "cfg")
+    void'($value$plusargs("READY_TIMEOUT=%d", cfg.ready_timeout));
   endfunction
 
   task run_phase(uvm_phase phase);
@@ -174,19 +175,31 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     if (!abort) r_dly_q.push_back(rdl);
   endtask
 
+  // Bounded handshake wait: counts the cycles a VALID has waited for its READY and reports
+  // once when cfg.ready_timeout is reached (a hung DUT then fails with a named error instead
+  // of the global UVM timeout). Returns 0, so the waits themselves are unchanged.
+  function bit ready_overdue(string ch, ref int unsigned n);
+    n++;
+    if (n == cfg.ready_timeout)
+      `uvm_error("DRV-READY-TIMEOUT", $sformatf("%s: VALID held %0d cycles without READY (cfg.ready_timeout)", ch, n))
+    return 0;
+  endfunction
+
   task drive_aw(bit [31:0] a, int unsigned dly);
+    int unsigned n = 0;
     repeat (dly) begin if (abort) return; tick(); end
     if (abort) return;
     vif.AWADDR = a; vif.AWVALID = 1;
-    do @(posedge ctl.clk); while (!vif.AWREADY && !abort);
+    do @(posedge ctl.clk); while (!vif.AWREADY && !abort && !ready_overdue("AWVALID", n));
     #1 if (!abort) begin vif.AWVALID = 0; vif.AWADDR = $urandom; end
   endtask
 
   task drive_w(bit [DW-1:0] d, bit [SW-1:0] s, int unsigned dly);
+    int unsigned n = 0;
     repeat (dly) begin if (abort) return; tick(); end
     if (abort) return;
     vif.WDATA = d; vif.WSTRB = s; vif.WVALID = 1;
-    do @(posedge ctl.clk); while (!vif.WREADY && !abort);
+    do @(posedge ctl.clk); while (!vif.WREADY && !abort && !ready_overdue("WVALID", n));
     #1 if (!abort) begin vif.WVALID = 0; vif.WDATA = {$urandom, $urandom}; vif.WSTRB = $urandom; end
   endtask
 
@@ -201,8 +214,9 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
       if (j.g == gen) begin
         repeat (j.wd) if (j.g == gen) tick();
         if (j.g == gen) begin
+          int unsigned n = 0;
           vif.WDATA = j.d; vif.WSTRB = j.s; vif.WVALID = 1;
-          do @(posedge ctl.clk); while (!vif.WREADY && j.g == gen);
+          do @(posedge ctl.clk); while (!vif.WREADY && j.g == gen && !ready_overdue("WVALID (pipelined)", n));
           #1 if (j.g == gen) begin
             vif.WVALID = 0; vif.WDATA = {$urandom, $urandom}; vif.WSTRB = $urandom;
             j.w_done = 1;
@@ -215,10 +229,11 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   endtask
 
   task drive_ar(bit [31:0] a, int unsigned dly);
+    int unsigned n = 0;
     repeat (dly) begin if (abort) return; tick(); end
     if (abort) return;
     vif.ARADDR = a; vif.ARVALID = 1;
-    do @(posedge ctl.clk); while (!vif.ARREADY && !abort);
+    do @(posedge ctl.clk); while (!vif.ARREADY && !abort && !ready_overdue("ARVALID", n));
     #1 if (!abort) begin vif.ARVALID = 0; vif.ARADDR = $urandom; end
   endtask
 

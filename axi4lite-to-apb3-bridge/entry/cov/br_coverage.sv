@@ -48,10 +48,14 @@ covergroup br_txn_cg with function sample(br_txn_kind_e kind, bit [1:0] resp, in
   cp_bp : coverpoint resp_wait { bins none = {0}; bins one = {1}; bins more = {[2:$]}; }
   // Intent: every byte offset inside a data word, at either width (MAS §5: the low
   // log2(DW/8) bits are ignored). The sample is addr[log2(DW/8)-1:0]; at DW = 32 the
-  // offsets 4..7 cannot occur and are not bins.
+  // offsets 4..7 cannot occur: hi_offsets_need_dw64 removes them at DW = 32. One named bin
+  // per offset: Verilator 5.049 folds an array bin over a parameter range (off[] = {[1:SW-1]})
+  // into one bin, so the offsets are listed explicitly.
   cp_low : coverpoint lowbits {
     bins aligned = {0};
-    bins off[]   = {[1:SW-1]};
+    bins off1 = {1}; bins off2 = {2}; bins off3 = {3};
+    bins off4 = {4}; bins off5 = {5}; bins off6 = {6}; bins off7 = {7};
+    ignore_bins hi_offsets_need_dw64 = {(SW == 4) ? 4 : 99, (SW == 4) ? 5 : 99, (SW == 4) ? 6 : 99, (SW == 4) ? 7 : 99};
   }
   // Intent: a request the master presented while the previous transaction was still in
   // service (VALID before that response's handshake), so the bridge had to hold it off
@@ -170,8 +174,13 @@ endgroup
 typedef enum int { SH_FULL = 0, SH_NONE = 1, SH_CHUNK_WISE = 2, SH_PARTIAL = 3 } br_strb_shape_e;
 covergroup br_strb_cg with function sample(bit [3:0] strb, int unsigned chunk, int unsigned shape, bit [1:0] resp);
   option.per_instance = 1;
-  // Intent: which 4-lane chunk the sample describes; one bin per chunk of the configured width.
-  cp_chunk : coverpoint chunk { bins c[] = {[0:SW/4-1]}; }
+  // Intent: which 4-lane chunk the sample describes; one bin per chunk of the configured width
+  // (chunk 1 = lanes 7..4 exists only at DW = 64: hi_chunk_needs_dw64 removes it at DW = 32).
+  // Named bins, not c[] = {[0:SW/4-1]}, which Verilator 5.049 folds into one bin.
+  cp_chunk : coverpoint chunk {
+    bins c0 = {0}; bins c1 = {1};
+    ignore_bins hi_chunk_needs_dw64 = {(SW == 4) ? 1 : 99};
+  }
   // Intent: whole-strobe shape. chunk_wise (every chunk all-ones or all-zeros, not full or
   // empty overall) needs two chunks, so it only exists at DW = 64.
   cp_shape : coverpoint shape {
@@ -190,7 +199,7 @@ covergroup br_strb_cg with function sample(bit [3:0] strb, int unsigned chunk, i
   }
   cp_resp : coverpoint resp { bins okay = {2'b00}; bins slverr = {2'b10}; }
   x_strb_resp  : cross cp_strb, cp_resp;
-  x_chunk_strb : cross cp_chunk, cp_strb;   // every pattern in every chunk (upper lanes at DW = 64)
+  x_chunk_strb : cross cp_chunk, cp_strb;   // every pattern group in every chunk (upper lanes at DW = 64); single patterns are cp_strb's array bins
 endgroup
 
 // COV-APB: the APB phase sequence and each transfer, fed by br_apb_monitor (MAS §6, §7.3,
@@ -252,6 +261,10 @@ covergroup br_apb_xfer_cg with function sample(bit write, int unsigned waits, bi
     ignore_bins no_predecessor  = {GAP_NONE};
   }
   x_dir_waits_err : cross cp_dir, cp_waits, cp_err;
+  // Intent: PSLVERR returned from every PADDR region (first window word, low 64 KB, lower and
+  // upper half incl. PADDR[31] = 1, last window word): the error path must not depend on the
+  // address decode (§8.1 PSLVERR -> SLVERR for any forwarded address; REQ-ERR-01, REQ-ADDR-01).
+  x_region_err    : cross cp_region, cp_err;
   // A read leg is never back-to-back: gap 0 exists only for the RMW write leg, so a
   // back-to-back read leg is a DUT error (illegal).
   x_dir_gap       : cross cp_dir, cp_gap {
@@ -314,7 +327,7 @@ endgroup
 // COV-CSR: each register (and the reserved space) read and written, enabled and disabled,
 // and every register written with full, empty and partial byte strobes (§9.3, §9.4).
 // wclass: 0 full WSTRB, 1 WSTRB = 0, 2 partial, 3 read.
-covergroup br_csr_cg with function sample(bit [11:0] off, bit is_write, bit enabled, int unsigned wclass);
+covergroup br_csr_cg with function sample(bit [11:0] off, bit is_write, bit enabled, int unsigned wclass, bit [3:0] s4);
   option.per_instance = 1;
   cp_reg : coverpoint off {
     bins id = {12'h000}; bins ctrl = {12'h004}; bins timeout = {12'h008};
@@ -329,6 +342,51 @@ covergroup br_csr_cg with function sample(bit [11:0] off, bit is_write, bit enab
   x_reg_en  : cross cp_reg, cp_en;
   cp_wstrb : coverpoint wclass { bins full = {0}; bins none = {1}; bins partial = {2}; ignore_bins read = {3}; }
   x_reg_wstrb : cross cp_reg, cp_wstrb;
+  // Intent: which byte lanes a partial write strobes into each writable register (§9.3 CTRL,
+  // §9.4 TIMEOUT: RW with byte strobes; REQ-CSR-02). One bin per single lane and one for a
+  // multi-lane partial strobe, per register: a TIMEOUT write to lane 1 only (TO_CYCLES[15:8])
+  // or to the reserved lanes 2-3 only, and a CTRL write that strobes only reserved lanes, are
+  // distinct behaviours the lane-agnostic cp_wstrb 'partial' bin cannot tell apart. Sampled
+  // as {offset[3:2], WSTRB nibble}: 01 = CTRL (0x004), 10 = TIMEOUT (0x008); point-level bins,
+  // so no cross-level exclusion is needed.
+  cp_wr_lanes : coverpoint {off[3:2], s4} iff (is_write && (off == 12'h004 || off == 12'h008) && s4 != 4'h0 && s4 != 4'hF) {
+    bins ctrl_lane0    = {6'h11}; bins ctrl_lane1    = {6'h12}; bins ctrl_lane2    = {6'h14}; bins ctrl_lane3    = {6'h18};
+    bins ctrl_multi    = {6'h13, 6'h15, 6'h16, 6'h17, 6'h19, 6'h1A, 6'h1B, 6'h1C, 6'h1D, 6'h1E};
+    bins timeout_lane0 = {6'h21}; bins timeout_lane1 = {6'h22}; bins timeout_lane2 = {6'h24}; bins timeout_lane3 = {6'h28};
+    bins timeout_multi = {6'h23, 6'h25, 6'h26, 6'h27, 6'h29, 6'h2A, 6'h2B, 6'h2C, 6'h2D, 6'h2E};
+  }
+endgroup
+
+// COV-DATA: data-value corner patterns on every byte lane, in both directions. Sampled on
+// the stimulus side of each checked APB-window transaction: the WDATA bytes a write strobes
+// (AXI master stimulus) and the PRDATA bytes of an OKAY read (APB responder data, as the
+// scoreboard predicted it from the transfer); correctness of the moved data is CHK-APB-WDATA /
+// CHK-RDATA's job, this group only shows the corners were driven through every lane.
+covergroup br_data_cg with function sample(int unsigned lane, bit [7:0] b, bit write);
+  option.per_instance = 1;
+  // Intent: every byte lane of the data bus (SW lanes: 4 at DW = 32, 8 at DW = 64). One
+  // named bin per lane: Verilator 5.049 folds an array bin over a parameter range
+  // (bins lane[] = {[0:SW-1]}) into a single bin, which would lose the lane dimension.
+  // Lanes 4-7 exist only at DW = 64: hi_lanes_need_dw64 removes them at DW = 32 (mirrored
+  // by cov/fcov_exclusions.txt, since Verilator records a parameter-valued ignore_bins as an
+  // ordinary bin).
+  cp_lane  : coverpoint lane {
+    bins lane0 = {0}; bins lane1 = {1}; bins lane2 = {2}; bins lane3 = {3};
+    bins lane4 = {4}; bins lane5 = {5}; bins lane6 = {6}; bins lane7 = {7};
+    ignore_bins hi_lanes_need_dw64 = {(SW == 4) ? 4 : 99, (SW == 4) ? 5 : 99, (SW == 4) ? 6 : 99, (SW == 4) ? 7 : 99};
+  }
+  // Intent: corner classes of one byte: all zeros, all ones, alternating 01 (0x55) and 10
+  // (0xAA) - adjacent-bit shorts and inversions - and a single bit set (walking one).
+  cp_class : coverpoint b {
+    bins zero = {8'h00}; bins ones = {8'hFF}; bins alt_55 = {8'h55}; bins alt_aa = {8'hAA};
+    bins walk1 = {8'h01, 8'h02, 8'h04, 8'h08, 8'h10, 8'h20, 8'h40, 8'h80};
+  }
+  // Intent: the walking-one position inside the byte (each bit line driven alone).
+  cp_walk  : coverpoint b { bins bit0 = {8'h01}; bins bit1 = {8'h02}; bins bit2 = {8'h04}; bins bit3 = {8'h08};
+                            bins bit4 = {8'h10}; bins bit5 = {8'h20}; bins bit6 = {8'h40}; bins bit7 = {8'h80}; }
+  cp_dir   : coverpoint write { bins read = {0}; bins write = {1}; }
+  x_lane_class_dir : cross cp_lane, cp_class, cp_dir;   // every corner class through every lane, written and read back
+  x_lane_walk      : cross cp_lane, cp_walk;            // walking one on every bit of every lane
 endgroup
 
 // COV-RST: reset hitting each phase of a transaction, asserted on and between edges, per
@@ -432,7 +490,8 @@ class br_coverage extends uvm_subscriber #(br_txn);
   br_errrec_cg    errrec_cg;
   br_lat_cg       lat_cg;
   br_ctrl_cg      ctrl_cg;
-  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req, n_apb_arc, n_apb_xfer, n_errrec, n_lat, n_ctrl;   // samples per covergroup
+  br_data_cg      data_cg;
+  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req, n_apb_arc, n_apb_xfer, n_errrec, n_lat, n_ctrl, n_data;   // samples per covergroup
   bit [2:0]    status_prev = 3'b000;  // last STATUS LAST_ERR fields read back (kept across reset: COV-ERRREC reset_clears)
   bit [1:0]    ctrl_prev   = 2'b01;   // CTRL {TO_EN, ENABLE}, reset value (§9.2)
   int unsigned last_apb_end;  bit have_apb_end;
@@ -450,7 +509,7 @@ class br_coverage extends uvm_subscriber #(br_txn);
     arc_imp = new("arc_imp", this);
     txn_cg = new(); strb_cg = new(); err_cg = new(); to_off_cg = new(); rst_cg = new();
     req_cg = new(); apb_phase_cg = new(); apb_xfer_cg = new(); lat_cg = new();
-    csr_cg = new(); to_cg = new(); errrec_cg = new(); ctrl_cg = new();
+    csr_cg = new(); to_cg = new(); errrec_cg = new(); ctrl_cg = new(); data_cg = new();
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -503,6 +562,15 @@ class br_coverage extends uvm_subscriber #(br_txn);
       if (sh == SH_CHUNK_WISE) hit("strb_chunk_wise");
     end
     if (t.err_src != E_NONE) begin err_cg.sample(t.err_src, t.err_leg); n_err++; end
+    // AMB-14: a partial write whose read leg waited and whose write leg then timed out (the
+    // timeout count restarts for each leg).
+    if (t.kind == K_APB_WR_PART && t.err_src == E_TIMEOUT && t.err_leg == L_WRITE && t.rd_leg_waits > 0)
+      hit("timeout_rmw_write_after_wait");
+    // COV-DATA: strobed WDATA bytes of APB-window writes; PRDATA bytes of OKAY APB reads.
+    if (t.kind == K_APB_WR_FULL || t.kind == K_APB_WR_PART)
+      for (int l = 0; l < SW; l++) if (t.strb[l]) sample_data(l, t.data[8*l +: 8], 1'b1);
+    if (t.kind == K_APB_RD && t.obs_resp == 2'b00 && t.rdata_known)
+      for (int l = 0; l < SW; l++) sample_data(l, t.exp_rdata[8*l +: 8], 1'b0);
     if (t.to_en && apb) begin
       to_cg.sample(t.to_cycles, t.err_src == E_TIMEOUT ? 2 : t.to_boundary ? 1 : 0); n_to++;
     end
@@ -518,7 +586,13 @@ class br_coverage extends uvm_subscriber #(br_txn);
         bit [31:0] r32 = t.obs_rdata[32*k +: 32];
         if (t.is_write && s4 == 4'h0)                hit("csr_wstrb_none");
         if (t.is_write && s4 != 4'h0 && s4 != 4'hF)  hit("csr_wstrb_partial");
-        csr_cg.sample(off, t.is_write, t.enabled, !t.is_write ? 3 : (s4 == 4'hF) ? 0 : (s4 == 4'h0) ? 1 : 2);
+        csr_cg.sample(off, t.is_write, t.enabled, !t.is_write ? 3 : (s4 == 4'hF) ? 0 : (s4 == 4'h0) ? 1 : 2, s4);
+        if (t.is_write && (off == 12'h004 || off == 12'h008) && s4 != 4'h0 && s4 != 4'hF && $onehot(s4)) begin
+          string rn;
+          rn = "timeout";
+          if (off == 12'h004) rn = "ctrl";
+          hit($sformatf("csr_lane%0d_%s", $clog2(s4), rn));
+        end
         n_csr++;
         // COV-CTRL: an OKAY CTRL write with the ENABLE/TO_EN byte strobed.
         if (t.is_write && t.obs_resp == 2'b00 && off == 12'h004 && s4[0]) begin
@@ -541,6 +615,18 @@ class br_coverage extends uvm_subscriber #(br_txn);
       end
   endfunction
 
+  function void sample_data(int unsigned l, bit [7:0] b, bit wr);
+    data_cg.sample(l, b, wr);
+    n_data++;
+    case (b)
+      8'h00: hit(wr ? "data_zero_wr" : "data_zero_rd");
+      8'hFF: hit(wr ? "data_ones_wr" : "data_ones_rd");
+      8'h55: hit(wr ? "data_alt55_wr" : "data_alt55_rd");
+      8'hAA: hit(wr ? "data_altaa_wr" : "data_altaa_rd");
+      default: if ($onehot(b)) hit(wr ? "data_walk1_wr" : "data_walk1_rd");
+    endcase
+  endfunction
+
   // Whole-strobe shape at the configured width (see br_strb_cg).
   static function br_strb_shape_e strb_shape(bit [SW-1:0] st);
     bit chunk_wise = 1;
@@ -559,12 +645,18 @@ class br_coverage extends uvm_subscriber #(br_txn);
   function void write_apbx(br_apb_xfer x);
     int unsigned gap = !have_apb_end ? GAP_NONE : (x.setup_cycle > last_apb_end) ? x.setup_cycle - last_apb_end - 1 : 0;
     apb_xfer_cg.sample(x.write, x.waits, x.slverr, x.aborted, gap, x.addr);
+    if (x.slverr && !x.aborted) begin
+      if (x.addr < 32'h0000_1000 + SW)              hit("pslverr_win_first");
+      if (x.addr > 32'hFFFF_FFFF - SW)              hit("pslverr_win_last");
+      if (x.addr >= 32'h8000_0000 && x.addr <= 32'hFFFF_FFFF - SW) hit("pslverr_upper");
+    end
     n_apb_xfer++;
     last_apb_end = x.end_cycle; have_apb_end = 1;
   endfunction
 
   function void write_rst(br_axi_evt e);
     int unsigned ph = e.rst_phase;          // stamped by the scoreboard before it clears its state
+    if (ph == 3 && ctrl_prev[1]) hit("rst_in_armed_wait");   // reset during an APB phase with TO_EN = 1
     rst_cg.sample(ph, e.rst_mid, e.rst_kind);
     n_rst++;
     ctrl_prev = 2'b01;      // CTRL back to its reset value (§9.2); status_prev is kept (reset_clears)
@@ -596,10 +688,13 @@ class br_coverage extends uvm_subscriber #(br_txn);
         `uvm_error("CHK-COV", $sformatf("target behaviour '%s' was never exercised by this test", need[k]))
   endfunction
 
-  // One line per covergroup, machine-readable: FCOV <name> samples=<n>. Sample counts only:
-  // the per-run goal-only percentage (illegal and ignore cells removed) is computed from this
-  // run's coverage file by scripts/fcov_union.py and printed by scripts/run.sh as FCOV-GOAL lines;
-  // the simulator's own get_inst_coverage() counts illegal/ignore cross cells and is not reported.
+  // One line per covergroup, machine-readable: FCOV <name> samples=<n>. The hit rate is not
+  // taken from get_inst_coverage(): Verilator 5.049 counts binsof()-selected illegal/ignore
+  // cross cells as goals there, so its percentage would be wrong. Instead scripts/run.sh
+  // computes the goal-only percentage of this run from its coverage file (fcov_union.py,
+  // illegal/ignore cells and cov/fcov_exclusions.txt removed), appends one combined
+  // "FCOV <name> samples=<n> pct=<p>" line per covergroup to the log, and FAILS the run if any
+  // covergroup reported here has no percentage (a missing or unreadable coverage file).
   function void report_phase(uvm_phase phase);
     fcov("br_txn_cg",    n_txn);
     fcov("br_strb_cg",   n_strb);
@@ -614,6 +709,7 @@ class br_coverage extends uvm_subscriber #(br_txn);
     fcov("br_errrec_cg",    n_errrec);
     fcov("br_lat_cg",       n_lat);
     fcov("br_ctrl_cg",      n_ctrl);
+    fcov("br_data_cg",      n_data);
     begin
       string l = "";
       foreach (hits[k]) l = {l, $sformatf(" %s=%0d", k, hits[k])};

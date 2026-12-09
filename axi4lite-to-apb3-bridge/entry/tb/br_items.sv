@@ -129,6 +129,7 @@ class br_txn extends uvm_object;
   br_err_src_e      err_src;
   br_err_leg_e      err_leg;
   int unsigned      max_waits;
+  int unsigned      rd_leg_waits;  // partial write: wait states of its completed RMW read leg
   int unsigned      resp_wait;     // cycles B/RVALID was high before the handshake
   bit               to_en;
   int unsigned      to_cycles;

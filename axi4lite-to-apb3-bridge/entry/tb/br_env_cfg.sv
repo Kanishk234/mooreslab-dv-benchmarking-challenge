@@ -7,6 +7,7 @@
 //   0xE1xx_xxxx  PSLVERR on writes only                              - RMW write-leg error
 //   0xF0xx_xxxx  never ready (PREADY stays low)                      - timeout / hang
 //   0xF1xx_xxxx  never ready on writes, normal on reads              - RMW write-leg timeout
+//   0xF2xx_xxxx  reads wait addr[15:8], writes never ready           - per-leg timeout count (AMB-14)
 //   anything else: random waits 0..max_wait, PSLVERR with probability err_pct
 class br_env_cfg extends uvm_object;
   `uvm_object_utils(br_env_cfg)
@@ -18,6 +19,11 @@ class br_env_cfg extends uvm_object;
   // the next request is presented while earlier responses are pending (the bridge, being
   // single-outstanding, must hold it off with READY). Sequences may change it at any time.
   int unsigned outstanding  = 1;
+  // AXI driver handshake bound: a request VALID not accepted within this many cycles is
+  // reported once as DRV-READY-TIMEOUT (UVM_ERROR) and the driver keeps waiting. Far above the
+  // longest legal hold-off (one transfer with 0xFFFF wait states, or a 0xFFFF + 1 timeout,
+  // plus one queued transaction); +READY_TIMEOUT=<n> overrides it.
+  int unsigned ready_timeout = 200000;
   // Non-vacuity floors checked at the end of the test (CHK-NONVACUOUS)
   int unsigned min_resp     = 1;    // AXI responses checked
   int unsigned min_apb      = 0;    // APB transfers checked
@@ -25,5 +31,9 @@ class br_env_cfg extends uvm_object;
   // Target behaviours this test must exercise (names counted by br_coverage::hit),
   // space separated; checked at the end of the test (CHK-COV).
   string       need_cov     = "";
+  // Scenario family for the split TS-06 / TS-07 tests (testplan §5, TS-06a..d, TS-07a..e):
+  // "all" runs every family (br_timeout_test, br_ordering_test); a family test sets one name
+  // and its sequence runs only that family.
+  string       ts_case      = "all";
   function new(string name = "br_env_cfg"); super.new(name); endfunction
 endclass
