@@ -1,6 +1,6 @@
 # Local regression summary (serial_dp)
 
-Run on 2026-12-07 with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 12.0 for TS-10.
+Run on 2026-12-08 (GitHub Actions run 48234845893, same scripts as locally) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 12.0 for TS-10.
 Each figure below was produced by the command beside it. Full logs are under `build/` (not shipped); the lines each figure rests on are copied into `results/evidence/` by `scripts/collect_evidence.sh` (per-run verdicts, first failing checks on the shipped RTL, SVA cover hit counts, FCOV lines, mutation and AMB-04 output).
 
 ## Pass/fail
@@ -25,10 +25,10 @@ Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: *
 
 | Group | Samples | Local % |
 |---|---|---|
-| cg_frame | 1263 | 100.0 |
+| cg_frame | 1267 | 99.4 |
 | cg_reset | 128 | 97.6 |
-| cg_out | 867 | 100.0 |
-| cg_fsm (bound in `serial_dp`) | 23863 clocks, 23735 transitions, 1263 STOP decisions | 100.0 |
+| cg_out | 876 | 100.0 |
+| cg_fsm (bound in `serial_dp`) | 23696 clocks, 23568 transitions, 1267 STOP decisions | 100.0 |
 
-Outcome mix in that run: 867 valid, 196 parity error, 139 stop error, 61 both, 128 resets.
-The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_frame, cg_out and cg_fsm reach 100% in this seed; cg_reset reaches 100% in seeds 2–5 (README, functional coverage section). Per-test sample counts are in the README and in `fcov.txt`.
+Outcome mix in that run: 876 valid, 194 parity error, 141 stop error, 56 both, 128 resets.
+The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed; cg_frame reaches 100% in seeds 3 and 4 and cg_reset in seeds 2 and 3 (README, functional coverage section), and the bin-level union over all fixed-RTL runs is 247/247. Per-test sample counts are in the README and in `fcov.txt`.

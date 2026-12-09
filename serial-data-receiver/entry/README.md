@@ -82,8 +82,8 @@ Runs are reproducible: the same TEST + SEED + RTL gives the same log (`+verilato
 
 | DUT | Result | Notes |
 |---|---|---|
-| Shipped RTL (`sample/rtl`) | **0 / 32 pass** (expected) | Every test fails on BUG-001 and BUG-003. The first check to fire is `A_OUT_STABLE` (BUG-003: `out_byte changed 00 -> 80 without done` on the first data bit of the first frame, with CHK-SB-HOLD at the same cycle); for BUG-001: `WB_FRAME_TIMING`, then the port-level `A_VALID_FRAME_DONE` (`valid frame: expected done with 4b, got done=0 out_byte=a5`), `A_DONE_ONLY_VALID` and `A_DONE_START`, then `CHK-SB-MISSING`/`CHK-SB-UNEXPECTED`. BUG-002 is shown in isolation by mutant M11 (BUG-001 fixed, BUG-002 restored) and by `scripts/amb_check.sh`; on the shipped RTL it is entangled with BUG-001's one-bit window shift (see the bug report). See `dut_bugs/`. |
-| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **32 / 32 pass** | Zero UVM errors, zero SVA failures, every test above its floor (TS-02 256/256 bytes, TS-08 ≥ 55 per seed (observed 107–139), TS-06 exactly the 13 hand-derived bytes (CHK-SB-GOLDEN), TS-09 ≥ 500 per seed), all 29 SVA cover labels hit across the regression (`SVA-COVER` lines); TS-10 passes on Icarus. Full numbers: `results/regression_summary.md`. |
+| Shipped RTL (`sample/rtl`) | **0 / 32 pass** (expected) | Every test fails on BUG-001 and BUG-003. The first check to fire is `A_OUT_STABLE` in 6 of the 9 UVM tests (BUG-003: `out_byte changed 00 -> 80 without done` on the first data bit of the first frame, with CHK-SB-HOLD at the same cycle) and `WB_FRAME_TIMING` (BUG-001) in all_data, parity_err and b2b (`results/evidence/regress_baseline.txt`); for BUG-001: `WB_FRAME_TIMING`, then the port-level `A_VALID_FRAME_DONE` (`valid frame: expected done with 4b, got done=0 out_byte=a5`), `A_DONE_ONLY_VALID` and `A_DONE_START`, then `CHK-SB-MISSING`/`CHK-SB-UNEXPECTED`. BUG-002 is shown in isolation by mutant M11 (BUG-001 fixed, BUG-002 restored) and by `scripts/amb_check.sh`; on the shipped RTL it is entangled with BUG-001's one-bit window shift (see the bug report). See `dut_bugs/`. |
+| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **32 / 32 pass** | Zero UVM errors, zero SVA failures, every test above its floor (TS-02 256/256 bytes, TS-08 ≥ 55 per seed (observed 105–117), TS-06 exactly the 13 hand-derived bytes (CHK-SB-GOLDEN), TS-09 ≥ 500 per seed), all 29 SVA cover labels hit across the regression (`SVA-COVER` lines); TS-10 passes on Icarus. Full numbers: `results/regression_summary.md`. |
 
 Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 baseline` after `bash scripts/build.sh ../sample/rtl baseline`.
 
@@ -96,14 +96,14 @@ Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 base
 | TS-03 parity_err | 512 | 1 | 256 | 6690 |
 | TS-04 stop_err | 87 | 1 | 43 | 1391 |
 | TS-05 b2b | 64 | 1 | 64 | 722 |
-| TS-06 err_recovery | 23 | 1 | 10 | 328 |
-| TS-07 reset | 19 | 17 | 17 | 338 |
-| TS-08 line_noise, seeds 1–5 | 387–466 | 1 | 107–139 | 5810–6647 |
-| TS-09 random, seeds 1–5 | 1263–1301 | 113–141 | 859–892 | 23105–23863 |
+| TS-06 err_recovery | 24 | 1 | 13 | 436 |
+| TS-07 reset | 31 | 18 | 29 | 473 |
+| TS-08 line_noise, seeds 1–5 | 337–387 | 23–34 | 105–117 | 5037–5686 |
+| TS-09 random, seeds 1–5 | 1267–1300 | 113–141 | 856–892 | 23250–23696 |
 
-No group is ever unsampled. Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 100.0 / 97.6 / 100.0 / 99.4 / 100.0, cg_out 100.0 / 97.4 / 100.0 / 100.0 / 100.0, cg_reset 97.6 / 100.0 / 100.0 / 100.0 / 100.0, cg_fsm 100.0 in all five; every group reaches 100% in at least one seed. Per-log figures are in `results/evidence/fcov.txt`.
+No group is ever unsampled. Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 99.4 / 97.0 / 100.0 / 100.0 / 98.8, cg_out 100.0 in all five, cg_reset 97.6 / 100.0 / 100.0 / 95.2 / 92.9, cg_fsm 100.0 in all five; every group reaches 100% in at least one seed. Per-log figures are in `results/evidence/fcov.txt`.
 
-**Bin-level union: 247 / 247 goal bins (100%)** over the 31 fixed-RTL runs (`results/evidence/fcov_union.txt`, run 47991915632): cg_fsm 33/33 (including the new `cp_wait_dwell` and `cp_rst_entry` bins), serial_frame_cg 160/160, serial_out_cg 19/19, serial_reset_cg 35/35. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
+**Bin-level union: 247 / 247 goal bins (100%)** over the 31 fixed-RTL runs (`results/evidence/fcov_union.txt`, run 48234845893): cg_fsm 33/33 (including the new `cp_wait_dwell` and `cp_rst_entry` bins), serial_frame_cg 160/160, serial_out_cg 19/19, serial_reset_cg 35/35. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
 
 ### Checker efficacy (mutation testing)
 
@@ -113,20 +113,20 @@ After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every
 
 | Mutant | Fault | Result | Tests that failed | First check to fire | Scoreboard alone (`+SB_ONLY`) |
 |---|---|---|---|---|---|
-| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(7) A_DONE_ONLY_VALID(2) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1629) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(546) |
-| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(9) | 9/9: CHK-SB-DATA(1561) CHK-SB-GOLDEN(1) CHK-SB-NONVACUOUS(9) |
-| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_DONE_ONLY_VALID(8) A_DONE_STOP(1) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(1468) CHK-SB-UNEXPECTED(7491) |
-| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random line_noise | A_DONE_STOP(5) | 5/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(148) CHK-SB-UNEXPECTED(253) |
-| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random line_noise | WB_WAIT_HOLD(5) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(154) CHK-SB-NONVACUOUS(2) CHK-SB-SPACING(82) CHK-SB-UNEXPECTED(156) |
-| M6 | reset does not return the FSM to IDLE | **killed** | reset random line_noise | WB_RST_IDLE(3) CHK-SB-GOLDEN(1) | 3/9: CHK-SB-MISSING(87) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(45) CHK-SB-UNEXPECTED(29) |
-| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_FRAME_TIMING(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1629) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(367) |
-| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_PARITY_MODEL(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1007) CHK-SB-NONVACUOUS(9) CHK-SB-SPACING(384) CHK-SB-UNEXPECTED(384) |
-| M9 | reset does not clear done | **killed** | reset random line_noise | A_RST_DONE(3) CHK-SB-GOLDEN(1) | 3/9: CHK-SB-SPACING(27) CHK-SB-UNEXPECTED(165) |
-| M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed; BUG-003 present too) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(6) WB_FRAME_TIMING(3) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(19325) CHK-SB-MISSING(1629) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(696) |
-| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random line_noise | `cg_fsm` illegal STOP arc (`u_fsm_cov`, 5) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(35) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(38) CHK-SB-UNEXPECTED(107) |
-| M12 | BUG-003 back: out_byte shows the shift register (not latched on done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(9) | 9/9: CHK-SB-HOLD(17717) |
+| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(7) A_DONE_ONLY_VALID(2) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1657) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(535) |
+| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(9) | 9/9: CHK-SB-DATA(1590) CHK-SB-GOLDEN(1) CHK-SB-NONVACUOUS(9) |
+| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_DONE_ONLY_VALID(8) A_DONE_STOP(1) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(1489) CHK-SB-UNEXPECTED(7498) |
+| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random line_noise | A_DONE_STOP(5) | 5/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(152) CHK-SB-UNEXPECTED(269) |
+| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random line_noise | WB_WAIT_HOLD(5) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(158) CHK-SB-NONVACUOUS(2) CHK-SB-SPACING(91) CHK-SB-UNEXPECTED(151) |
+| M6 | reset does not return the FSM to IDLE | **killed** | reset random line_noise | WB_RST_IDLE(3) CHK-SB-GOLDEN(1) | 3/9: CHK-SB-MISSING(91) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(46) CHK-SB-UNEXPECTED(32) |
+| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_FRAME_TIMING(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1657) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(362) |
+| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_PARITY_MODEL(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1016) CHK-SB-NONVACUOUS(9) CHK-SB-SPACING(388) CHK-SB-UNEXPECTED(395) |
+| M9 | reset does not clear done | **killed** | reset random line_noise | A_RST_DONE(3) CHK-SB-GOLDEN(1) | 3/9: CHK-SB-SPACING(31) CHK-SB-UNEXPECTED(250) |
+| M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed; BUG-003 present too) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(6) WB_FRAME_TIMING(3) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(19486) CHK-SB-MISSING(1657) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(693) |
+| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery random line_noise | `cg_fsm` illegal STOP arc (`u_fsm_cov`, 5) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(37) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(38) CHK-SB-UNEXPECTED(103) |
+| M12 | BUG-003 back: out_byte shows the shift register (not latched on done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(9) | 9/9: CHK-SB-HOLD(17905) |
 
-**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 47991915632). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
+**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 48234845893). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
 - **M3:** the held `done` level appears as extra output events, which CHK-SB-UNEXPECTED and CHK-SB-SPACING flag.
 - **M11:** the frame after a parity error is resynchronised differently. The 13-byte TS-06 golden sequence (CHK-SB-GOLDEN) and the per-frame predictor both see it.
 - **M12:** `out_byte` changes on every data bit of every frame. The output monitor's CHK-SB-HOLD fires in all 9 tests on its own, and A_OUT_STABLE is the first assertion to fire. `amb_check.sh` case E shows these two are the only checks that fire, and case F shows the mutant passes under the §17-only reading (`+AMB05_DONTCARE`).

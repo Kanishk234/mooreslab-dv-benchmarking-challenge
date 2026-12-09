@@ -17,14 +17,14 @@ FAIL  serial_b2b_test seed=3 rc=1 sva_errors=72  log=./build/baseline/logs/seria
 FAIL  serial_err_recovery_test seed=1 rc=1 sva_errors=88  log=./build/baseline/logs/serial_err_recovery_test_s1.log
 FAIL  serial_err_recovery_test seed=2 rc=1 sva_errors=88  log=./build/baseline/logs/serial_err_recovery_test_s2.log
 FAIL  serial_err_recovery_test seed=3 rc=1 sva_errors=88  log=./build/baseline/logs/serial_err_recovery_test_s3.log
-FAIL  serial_reset_test seed=1 rc=1 sva_errors=204  log=./build/baseline/logs/serial_reset_test_s1.log
-FAIL  serial_reset_test seed=2 rc=1 sva_errors=204  log=./build/baseline/logs/serial_reset_test_s2.log
-FAIL  serial_reset_test seed=3 rc=1 sva_errors=204  log=./build/baseline/logs/serial_reset_test_s3.log
-FAIL  serial_line_noise_test seed=1 rc=1 sva_errors=32  log=./build/baseline/logs/serial_line_noise_test_s1.log
+FAIL  serial_reset_test seed=1 rc=1 sva_errors=213  log=./build/baseline/logs/serial_reset_test_s1.log
+FAIL  serial_reset_test seed=2 rc=1 sva_errors=213  log=./build/baseline/logs/serial_reset_test_s2.log
+FAIL  serial_reset_test seed=3 rc=1 sva_errors=213  log=./build/baseline/logs/serial_reset_test_s3.log
+FAIL  serial_line_noise_test seed=1 rc=1 sva_errors=22  log=./build/baseline/logs/serial_line_noise_test_s1.log
 FAIL  serial_line_noise_test seed=2 rc=1 sva_errors=11  log=./build/baseline/logs/serial_line_noise_test_s2.log
-FAIL  serial_line_noise_test seed=3 rc=1 sva_errors=20  log=./build/baseline/logs/serial_line_noise_test_s3.log
-FAIL  serial_line_noise_test seed=4 rc=1 sva_errors=18  log=./build/baseline/logs/serial_line_noise_test_s4.log
-FAIL  serial_line_noise_test seed=5 rc=1 sva_errors=32  log=./build/baseline/logs/serial_line_noise_test_s5.log
+FAIL  serial_line_noise_test seed=3 rc=1 sva_errors=42  log=./build/baseline/logs/serial_line_noise_test_s3.log
+FAIL  serial_line_noise_test seed=4 rc=1 sva_errors=11  log=./build/baseline/logs/serial_line_noise_test_s4.log
+FAIL  serial_line_noise_test seed=5 rc=1 sva_errors=9  log=./build/baseline/logs/serial_line_noise_test_s5.log
 FAIL  serial_random_test seed=1 rc=1 sva_errors=35  log=./build/baseline/logs/serial_random_test_s1.log
 FAIL  serial_random_test seed=2 rc=1 sva_errors=11  log=./build/baseline/logs/serial_random_test_s2.log
 FAIL  serial_random_test seed=3 rc=1 sva_errors=12  log=./build/baseline/logs/serial_random_test_s3.log
@@ -103,10 +103,10 @@ ts10_x4state: TS10 FAILED
 [115000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_line_noise_test_s3
 [115000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
-[125000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
+[125000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_line_noise_test_s4
-[145000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
-[155000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
+[315000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
+[325000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_line_noise_test_s5
 [125000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [135000] %Error: serial_if_sva.sv:183: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
