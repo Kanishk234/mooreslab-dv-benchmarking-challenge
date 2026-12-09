@@ -258,10 +258,11 @@ class dma_err_seq extends dma_base_seq;
       wait_all(1 << c);
     end
     // Each error kind at the length extremes (COV-XFER x_len_out): a 1-3 byte transfer, a
-    // 1025..65535-byte one, a >= 64 KiB one, and a saturated 1 MiB length (all four kinds).
+    // single word, a 1025..65535-byte one, a >= 64 KiB one, and a saturated 1 MiB length
+    // (all four kinds).
     poll_timeout = 1_500_000;                            // a long transfer that does not stop at the error still ends
     for (int k = 0; k < 4; k++) begin
-      int unsigned lens[3] = '{$urandom_range(1, 3), 2000 + $urandom_range(0, 3), 65536 + 4 * $urandom_range(0, 64) + k};
+      int unsigned lens[4] = '{$urandom_range(1, 3), 4, 2000 + $urandom_range(0, 3), 65536 + 4 * $urandom_range(0, 64) + k};
       foreach (lens[i]) begin
         int c = (k + i) % N_CH;
         case (k)
@@ -380,6 +381,15 @@ class dma_irq_seq extends dma_base_seq;
     rd_(R_IRQ_STATUS);
     wait_all('1);
     rd_(R_IRQ_STATUS);
+    // Every channel's interrupt with its own global-mask bit clear and nothing else pending:
+    // ch_irq rises while dma_irq stays low (COV-IRQPIN x_ch_dma, dma_irq = 0 for each channel).
+    for (int c = 0; c < N_CH; c++) begin
+      rd_(R_IRQ_STATUS);
+      wr(R_IRQ_MASK, ~(1 << c) & ((1 << N_CH) - 1));
+      xfer(c, src_base(c), dst_base(c), 8, C_EN | C_BLK | C_IRQ);
+      wait_all(1 << c);
+      rd_(R_IRQ_STATUS);
+    end
   endtask
 endclass
 
