@@ -34,6 +34,7 @@ class serial_item extends uvm_sequence_item;
 
   // ---- SER_IDLE / SER_RESET
   rand bit          line_level;    // SER_IDLE: level held (1 idle, 0 stuck-low); SER_RESET: `in` during reset
+  rand bit          reset_toggle;  // SER_RESET: 1 = `in` toggles every cycle (from line_level) while reset is held
   rand int unsigned cycles;        // SER_IDLE / SER_RESET duration
 
   // ---- SER_RAW: arbitrary line pattern, raw_bits[0] driven first
@@ -50,6 +51,7 @@ class serial_item extends uvm_sequence_item;
   constraint c_rst    { soft reset_at_bit == -1; reset_at_bit inside {[-1:10]};
                         reset_cycles inside {[1:4]}; }
   constraint c_len    { cycles inside {[1:64]}; raw_len inside {[1:64]}; }
+  constraint c_rtog   { soft reset_toggle == 0; }
 
   `uvm_object_utils_begin(serial_item)
     `uvm_field_enum(serial_kind_e, kind, UVM_ALL_ON)
@@ -62,6 +64,7 @@ class serial_item extends uvm_sequence_item;
     `uvm_field_int(reset_cycles,  UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(glitch_at_bit, UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(line_level,    UVM_ALL_ON)
+    `uvm_field_int(reset_toggle,  UVM_ALL_ON)
     `uvm_field_int(cycles,        UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(raw_bits,      UVM_ALL_ON | UVM_HEX)
     `uvm_field_int(raw_len,       UVM_ALL_ON | UVM_DEC)
@@ -73,6 +76,7 @@ class serial_item extends uvm_sequence_item;
     glitch_at_bit = -1;
     reset_cycles = 1;
     line_level   = 1;
+    reset_toggle = 0;
   endfunction
 
   // Odd parity over D0..D7 + P (MAS §4.4, §6.3): P makes the total count of ones odd.

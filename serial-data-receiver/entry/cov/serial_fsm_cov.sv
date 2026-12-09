@@ -112,12 +112,13 @@ module serial_fsm_cov (
   cg_fsm cg = new();
 
   final begin
-    $display("FCOV %m.cg_fsm samples=%0d trans_samples=%0d stop_decisions=%0d pct=%0.1f",
-             n_samples, n_trans, n_stop_dec, cg.get_inst_coverage());
+    // Canonical record first (FCOV <instance> samples=<n> pct=<p>); extra counters follow pct=.
+    $display("FCOV %m.cg_fsm samples=%0d pct=%0.1f trans_samples=%0d stop_decisions=%0d",
+             n_samples, cg.get_inst_coverage(), n_trans, n_stop_dec);
     // Hit counts behind cp_wait_dwell and cp_rst_entry (Verilator 5.049 has no per-coverpoint
     // get_inst_coverage), so each bin's evidence is in the log: dwell one/short/long and the
     // reset-entry state IDLE..WAIT_STOP.
-    $display("FCOV %m.cg_fsm wait_dwell one=%0d short=%0d long=%0d rst_entry idle=%0d start=%0d data=%0d parity=%0d stop=%0d wait_stop=%0d",
+    $display("FCOV-HIST %m.cg_fsm wait_dwell one=%0d short=%0d long=%0d rst_entry idle=%0d start=%0d data=%0d parity=%0d stop=%0d wait_stop=%0d",
              n_dwell[0], n_dwell[1], n_dwell[2], n_rst_in[0], n_rst_in[1], n_rst_in[2], n_rst_in[3], n_rst_in[4], n_rst_in[5]);
   end
 endmodule

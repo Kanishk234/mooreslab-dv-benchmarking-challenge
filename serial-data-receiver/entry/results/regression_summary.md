@@ -19,7 +19,7 @@ A run passes only with exit status 0, `TEST PASSED`, and no `%Error`. `TEST PASS
 
 ## Assertion antecedent coverage
 
-Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: **27 of 27** cover labels in `sva/` hit at least once.
+Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: **29 of 29** cover labels in `sva/` hit at least once (`results/evidence/sva_covers.txt`).
 
 ## Functional coverage (`serial_random_test`, seed 1)
 

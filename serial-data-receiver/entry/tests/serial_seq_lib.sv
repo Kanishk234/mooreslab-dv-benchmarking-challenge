@@ -22,10 +22,10 @@ class serial_base_seq extends uvm_sequence #(serial_item);
     finish_item(it);
   endtask
 
-  task send_reset(int unsigned n = 2, bit in_level = 1);
+  task send_reset(int unsigned n = 2, bit in_level = 1, bit toggle = 0);
     serial_item it = serial_item::type_id::create("rst");
     start_item(it);
-    it.kind = SER_RESET; it.cycles = n; it.line_level = in_level;
+    it.kind = SER_RESET; it.cycles = n; it.line_level = in_level; it.reset_toggle = toggle;
     finish_item(it);
   endtask
 
@@ -121,8 +121,8 @@ endclass
 //          arrives, so 0x96, 0x69 and 0xC3 are lost. WAIT_STOP is left on the first 1 inside
 //          the lost frame and the next 0 is taken as a start bit (mis-framed resync):
 //          - 0x96 (after the parity error, AMB-04): WAIT_STOP sees start=0, D0=0, exits on
-//            D1=1; D3=0 starts a frame whose bits are D4..D7, the parity bit and three idle
-//            ones = 1,0,0,1,1,1,1,1 -> phantom byte 0xF9, parity odd, stop high: ACCEPTED
+//            D1=1; D3=0 starts a frame whose data bits are D4..D7, the parity bit, the stop
+//            bit and two idle ones = 1,0,0,1,1,1,1,1 -> phantom byte 0xF9, parity odd, stop high: ACCEPTED
 //            (it is a legal frame on the line; the predictor expects it too);
 //          - 0x69: the mis-framed parse ends in a bad parity/stop verdict -> no byte;
 //          - 0xC3: same -> no byte;
@@ -173,6 +173,10 @@ class serial_reset_seq extends serial_base_seq;
     // long reset with the line low: no start bit may be taken during reset
     send_reset(12, 1'b0);
     send_frame(8'h18, 1);
+    // reset held for 6 cycles while the line toggles 0,1,0,1,0,1: none of that activity may
+    // start a frame, and the first frame after the reset is received normally
+    send_reset(6, 1'b0, 1'b1);
+    send_frame(8'h66, 1);
     // reset coinciding with the cycle where done would be generated (stop bit)
     send_frame(8'h81, 2, 0, 0, 0, 10, 1);
     send_frame(8'h7E, 0);
@@ -199,10 +203,12 @@ class serial_line_noise_seq extends serial_base_seq;
   int unsigned n_items = 200;
   function new(string name = "serial_line_noise_seq"); super.new(name); endfunction
   task body();
+    void'($value$plusargs("N_ITEMS=%d", n_items));   // same override as TS-09 (+N_ITEMS=<n>)
     repeat (n_items) begin
       serial_item   it = serial_item::type_id::create("it");
       serial_kind_e k_kind;
       int           r_bit;
+      bit           r_tog = $urandom_range(0, 1);   // SER_RESET: line toggling under reset in half of them
       randcase
         5: k_kind = SER_RAW;     // arbitrary bit patterns: glitches, short lows, partial frames
         3: k_kind = SER_FRAME;   // well-formed frames (random errors) between the noise
@@ -214,7 +220,7 @@ class serial_line_noise_seq extends serial_base_seq;
         1: r_bit = $urandom_range(0, 10);
       endcase
       start_item(it);
-      if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; reset_at_bit == r_bit; })
+      if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; reset_at_bit == r_bit; reset_toggle == r_tog; })
         `uvm_fatal("RAND", "randomize failed")
       finish_item(it);
     end

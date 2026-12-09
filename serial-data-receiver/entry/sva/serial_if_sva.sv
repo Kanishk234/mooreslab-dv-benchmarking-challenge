@@ -201,7 +201,7 @@ module serial_if_sva (
   C_RST_IN_WAIT:         cover property (@(posedge clk) reset && t_st == T_WAIT)               `SER_SVA_HIT("C_RST_IN_WAIT")
   C_DONE_DATA_00:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'h00) `SER_SVA_HIT("C_DONE_DATA_00")
   C_DONE_DATA_FF:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'hFF) `SER_SVA_HIT("C_DONE_DATA_FF")
-  C_VALID_FRAME:         cover property (@(posedge clk) disable iff (reset) exp_done)          `SER_SVA_HIT("C_VALID_FRAME")
+  C_VALID_FRAME:         cover property (@(posedge clk) disable iff (reset || !seen_rst) exp_done)          `SER_SVA_HIT("C_VALID_FRAME")
   C_TRK_WAIT_RECOVER:    cover property (@(posedge clk) disable iff (reset) t_st == T_WAIT ##1 t_st == T_IDLE ##1 !in)
                                                                                                 `SER_SVA_HIT("C_TRK_WAIT_RECOVER")
 endmodule

@@ -308,11 +308,12 @@ class serial_coverage extends uvm_component;
     cg_out.sample(last_prev, t.spacing, out_code(last_prev, t.spacing), amb04_alt);
   endfunction
 
-  // One line per covergroup: sample count (non-vacuity) and instance coverage.
+  // One canonical line per covergroup, FCOV <instance> samples=<n> pct=<p>, with the full
+  // instance name kept by set_inst_name in new(): sample count (non-vacuity) and coverage.
   function void report_phase(uvm_phase phase);
-    `uvm_info("FCOV", $sformatf("FCOV cg_frame samples=%0d pct=%0.1f", n_frames, cg_frame.get_inst_coverage()), UVM_NONE)
-    `uvm_info("FCOV", $sformatf("FCOV cg_reset samples=%0d pct=%0.1f", n_resets, cg_reset.get_inst_coverage()), UVM_NONE)
-    `uvm_info("FCOV", $sformatf("FCOV cg_out samples=%0d pct=%0.1f",   n_outs,   cg_out.get_inst_coverage()),   UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_reset samples=%0d pct=%0.1f", get_full_name(), n_resets, cg_reset.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_out samples=%0d pct=%0.1f",   get_full_name(), n_outs,   cg_out.get_inst_coverage()),   UVM_NONE)
     if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
     if (n_outs == 0)   `uvm_warning("FCOV-VACUOUS", "cg_out never sampled")
     if (n_resets == 0) `uvm_info("FCOV-VACUOUS", "cg_reset never sampled (this test applies no mid-run reset)", UVM_NONE)

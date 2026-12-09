@@ -14,6 +14,9 @@
 # Identifier classes: cp_* x_* cg_* (coverage), A_* C_* WB_* WC_* X4_* (assertions and
 #                     covers), CHK-* SEQ-* (scoreboard and sequence checks). Wildcards in
 #                     the documents (A_*, CHK-SB-*) and file names are skipped.
+# CSV structure     : every row of testplan_tests.csv must parse (RFC 4180 quoting) to the
+#                     same number of columns as its header, so a cell with an unquoted
+#                     comma is reported with its line number.
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ENTRY"
@@ -30,4 +33,19 @@ for id in $ids; do
   fi
 done
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
-[[ $missing -eq 0 ]]
+csv_bad=0
+if [[ -f testplan_tests.csv ]]; then
+  csv_bad=$(python3 - testplan_tests.csv <<'PY'
+import csv, sys
+rows = list(csv.reader(open(sys.argv[1], encoding="utf-8", newline="")))
+want, bad = len(rows[0]), 0
+for line, row in enumerate(rows[1:], 2):
+    if row and len(row) != want:
+        print(f"CSV-COLUMNS: testplan_tests.csv line {line} ({row[0]}) has {len(row)} columns, header has {want}", file=sys.stderr)
+        bad += 1
+print(bad)
+PY
+  )
+  echo "CHECK-CSV: testplan_tests.csv rows with a column count different from the header: $csv_bad"
+fi
+[[ $missing -eq 0 && $csv_bad -eq 0 ]]

@@ -16,6 +16,8 @@ class serial_driver extends uvm_driver #(serial_item);
   int unsigned n_null_idle, n_items;
   int unsigned n_glitch;  // sub-cycle reset pulses driven (TS-07 requires them, CHK-GLITCH-STIM)
   bit          in_seq;   // an item has been driven and the sequence has not gone idle yet
+  bit          null_since_item;  // an idle cycle was inserted (no item pending) since the last item
+  int unsigned n_gap0_broken;    // DRV-GAP0: gap-0 frames that the inserted idle turned into gap >= 1
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -32,20 +34,37 @@ class serial_driver extends uvm_driver #(serial_item);
     vif.drv_cb.in    <= b;
   endtask
 
-  // REQ-RST-01: one cycle in which reset rises 3 ns after the edge and falls 4 ns later, so no
-  // rising edge ever samples it high (period 10 ns, drv_cb output skew 1 ns). A synchronous reset
-  // (MAS §5.2 "synchronous reset", §10.2) must ignore it: the frame in flight completes, and
-  // the predictor (which models reset only as sampled at an edge) expects exactly that.
+  // Clock period, measured from two rising edges by a background process started at the top
+  // of run_phase (it does not delay the stimulus). The reset glitch below is placed from it.
+  realtime clk_period;
+
+  task measure_clk_period();
+    realtime t0;
+    @(posedge vif.clk); t0 = $realtime;
+    @(posedge vif.clk); clk_period = $realtime - t0;
+  endtask
+
+  // REQ-RST-01: one cycle in which reset rises at 30 % of the clock period after the edge and
+  // falls at 70 %, so it lies strictly between two rising edges and no edge ever samples it
+  // high, whatever the clock period (it also stays clear of the 1-time-unit drv_cb output
+  // skew). A synchronous reset (MAS §5.2 "synchronous reset", §10.2) must ignore it: the frame
+  // in flight completes, and the predictor (which models reset only as sampled at an edge)
+  // expects exactly that.
   task drive_cycle_glitch(bit b);
     @(vif.drv_cb);
     vif.drv_cb.reset <= 1'b0;
     vif.drv_cb.in    <= b;
-    #3ns vif.reset = 1'b1;
-    #4ns vif.reset = 1'b0;
+    if (clk_period <= 0)
+      `uvm_fatal("GLITCH-PERIOD", "reset glitch requested before the clock period was measured")
+    if (0.3 * clk_period <= 1.0)
+      `uvm_fatal("GLITCH-PERIOD", $sformatf("clock period %0t too short to place a glitch after the drv_cb skew", clk_period))
+    #(0.3 * clk_period) vif.reset = 1'b1;
+    #(0.4 * clk_period) vif.reset = 1'b0;
     n_glitch++;
   endtask
 
   task run_phase(uvm_phase phase);
+    fork measure_clk_period(); join_none
 `ifdef SER_LATE_RST
     // 4-state sign-off (testplan TS-10): reset unknown for 5 edges, so the outputs really
     // start as X and A_KNOWN_DONE/DATA / the out monitor's === sampling are exercised.
@@ -67,15 +86,26 @@ class serial_driver extends uvm_driver #(serial_item);
         if (in_seq)
           `uvm_info("DRV-IDLE", "no item pending: one idle-high cycle inserted", UVM_HIGH)
         n_null_idle++;
+        if (in_seq) null_since_item = 1;
         drive_cycle(1'b0, 1'b1);
         continue;
       end
+      // DRV-GAP0 (sequence contract above, enforced): a frame requested back-to-back
+      // (idle_before == 0) after the driver had to insert an idle cycle was not delivered at
+      // gap 0, so the scenario it was written for did not happen. The predictor still models
+      // the line as driven, so this is a stimulus error, not a DUT error, and it fails the run.
+      if (req.kind == SER_FRAME && req.idle_before == 0 && null_since_item) begin
+        n_gap0_broken++;
+        `uvm_error("DRV-GAP0", "a gap-0 frame was preceded by an inserted idle cycle: the sequence did not produce it in zero time")
+      end
+      null_since_item = 0;
       n_items++; in_seq = 1;
       `uvm_info("DRV", req.convert2string(), UVM_HIGH)
       case (req.kind)
         SER_FRAME: drive_frame(req);
         SER_IDLE:  repeat (req.cycles) drive_cycle(1'b0, req.line_level);
-        SER_RESET: repeat (req.cycles) drive_cycle(1'b1, req.line_level);
+        SER_RESET: for (int i = 0; i < req.cycles; i++)    // reset_toggle: line flips every cycle under reset
+                     drive_cycle(1'b1, req.reset_toggle ? req.line_level ^ i[0] : req.line_level);
         SER_RAW:   for (int i = 0; i < req.raw_len; i++) drive_cycle(1'b0, req.raw_bits[i]);
       endcase
       seq_item_port.item_done();
@@ -83,8 +113,8 @@ class serial_driver extends uvm_driver #(serial_item);
   endtask
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included), sub-cycle reset glitches=%0d",
-                               n_items, n_null_idle, n_glitch), UVM_NONE)
+    `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included), sub-cycle reset glitches=%0d, gap-0 frames broken by an inserted idle=%0d",
+                               n_items, n_null_idle, n_glitch, n_gap0_broken), UVM_NONE)
   endfunction
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop
