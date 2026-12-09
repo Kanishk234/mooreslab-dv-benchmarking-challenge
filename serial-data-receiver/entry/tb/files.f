@@ -9,7 +9,9 @@ tb/serial_sva_pkg.sv
 tb/serial_if.sv
 tb/serial_pkg.sv
 tests/serial_tests.sv
+sva/serial_spec_ref.sv
 sva/serial_if_sva.sv
 sva/serial_dp_wb_sva.sv
+sva/serial_x_sva.sv
 cov/serial_fsm_cov.sv
 tb/tb_top.sv

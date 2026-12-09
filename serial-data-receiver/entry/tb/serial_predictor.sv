@@ -26,7 +26,9 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
 
   uvm_analysis_port #(serial_out_item) exp_ap;
 
-  typedef enum {P_IDLE, P_DATA, P_PARITY, P_STOP, P_WAIT_STOP} pstate_e;
+  // P_UNKNOWN: an X/Z input was sampled after the first known reset. The DUT's state is then
+  // undefined, so the model predicts nothing until the next reset sampled as 1.
+  typedef enum {P_IDLE, P_DATA, P_PARITY, P_STOP, P_WAIT_STOP, P_UNKNOWN} pstate_e;
   pstate_e     st = P_IDLE;
   // AMB-04 decision switch. Default (0): the MAS §6 diagram, the only normative statement
   // on this arc: a parity error with a good stop bit goes to WAIT_STOP. +AMB04_IDLE selects
@@ -53,17 +55,17 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
 
   function void write(serial_line_item t);
     // CHK-SB-XIN (REQ-RST-01, MAS §10): the model is only defined for 0/1 inputs. An X/Z
-    // on reset or on the line (4-state simulators; Verilator is 2-state) is reported, and
-    // the model treats the cycle as a reset, so no prediction is built on an unknown bit.
+    // on reset or on the line (4-state simulators; Verilator is 2-state) is reported, and the
+    // model enters P_UNKNOWN: whatever the DUT does with an unknown bit is undefined, so no
+    // prediction is made (and none is built on that bit) until the next reset sampled as 1.
     // Reset-aware like the A_KNOWN_* assertions: before the first reset sampled as 1, X is
     // ordinary power-up (the SER_LATE_RST flow holds reset at X for 5 edges on purpose), so
-    // it resets the model without an error. The input framer and the output monitor apply
-    // the same "X/Z reset = reset" rule, so all three resynchronise identically.
+    // it is not an error; the model still waits for the reset in P_UNKNOWN.
     if ($isunknown({t.reset, t.in})) begin
-      if (seen_known_rst)
-        `uvm_error("CHK-SB-XIN", $sformatf("cycle %0d: reset=%b in=%b, the spec model needs known inputs",
+      if (seen_known_rst && st != P_UNKNOWN)
+        `uvm_error("CHK-SB-XIN", $sformatf("cycle %0d: reset=%b in=%b, the spec model needs known inputs; no prediction until the next reset",
                                            t.cycle, t.reset, t.in))
-      st = P_IDLE;
+      st = P_UNKNOWN;
       // The done-spacing reference restarts only when reset itself is unknown, exactly as in
       // the output monitor (seen_done = 0 on reset !== 0). An X on `in` with reset known-0
       // does not reset the DUT, so both sides keep counting from the same previous done.
@@ -78,6 +80,7 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
       have_last = 0;
       return;
     end
+    if (st == P_UNKNOWN) return;        // waiting for a known reset after an X/Z input
     case (st)
       P_IDLE: if (!t.in) begin          // start bit (REQ-FRM-01)
         st = P_DATA; nbits = 0; shreg = '0; ones_odd = 0;
@@ -110,6 +113,7 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
         end
       end
       P_WAIT_STOP: if (t.in) begin st = P_IDLE; n_wait_exits++; end // re-sync on a high line (REQ-ERR-04)
+      default: ;                        // P_UNKNOWN returned above
     endcase
   endfunction
 

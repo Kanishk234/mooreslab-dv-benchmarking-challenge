@@ -23,12 +23,20 @@ if [[ $NEG -eq 1 ]]; then
   RTL="$M"
 fi
 
-iverilog -g2012 -o "$OUT/sim" "$ENTRY/tests/x4state/serial_x4_tb.sv" "$RTL/parity.sv" "$RTL/serial_dp.sv" \
+# sva/serial_x_sva.sv is compiled in as well (SER_NO_BIND: the bench instantiates it).
+iverilog -g2012 -DSER_NO_BIND -I "$ENTRY/sva" -o "$OUT/sim" "$ENTRY/tests/x4state/serial_x4_tb.sv" \
+  "$ENTRY/sva/serial_x_sva.sv" "$RTL/parity.sv" "$RTL/serial_dp.sv" \
   > "$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; exit 2; }
 vvp -n "$OUT/sim" > "$OUT/run.log" 2>&1
-grep -E "X4_|TS10" "$OUT/run.log" | head -20
+grep -E "X4_|TS10|A_KNOWN_|SVA-COVER" "$OUT/run.log" | head -20
 
-if grep -q "TS10 PASSED" "$OUT/run.log"; then res=pass; else res=fail; fi
+# Verdict: the bench's own checks (TS10 PASSED), no output X assertion from serial_x_sva, and
+# each input rule fired in the deliberate X window of phase 2 (so it is live, not vacuous).
+n_out=$(grep -c -E "ERROR A_KNOWN_(DONE|DATA):" "$OUT/run.log")
+n_in=$(grep -c "ERROR A_KNOWN_IN:" "$OUT/run.log")
+n_rst=$(grep -c "ERROR A_KNOWN_RST:" "$OUT/run.log")
+echo "X4-SVA: serial_x_sva on Icarus: A_KNOWN_DONE/DATA failures=$n_out (must be 0), A_KNOWN_IN fired=$n_in, A_KNOWN_RST fired=$n_rst (each must be >= 1, phase 2 X window)"
+if grep -q "TS10 PASSED" "$OUT/run.log" && [[ $n_out -eq 0 && $n_in -ge 1 && $n_rst -ge 1 ]]; then res=pass; else res=fail; fi
 if [[ $NEG -eq 1 ]]; then
   [[ $res == fail ]] && { echo "NEGATIVE CONTROL: M9 caught by TS-10 (expected)"; exit 0; }
   echo "NEGATIVE CONTROL: M9 NOT caught"; exit 1

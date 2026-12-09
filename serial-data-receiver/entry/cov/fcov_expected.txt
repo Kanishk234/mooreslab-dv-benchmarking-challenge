@@ -1,0 +1,36 @@
+# Declared goal bins per coverpoint / cross (illegal_bins and ignore_bins are not goals).
+# Each count is worked out from the declaration in cov/ (the arithmetic is in the comment),
+# not copied from a run. scripts/fcov_union.py compares the merged coverage against it and
+# exits non-zero on any difference (FCOV-BINCOUNT line in results/evidence/fcov_union.txt).
+#
+# <covergroup>.<coverpoint or cross>             <goal bins>  # derivation
+cg_fsm.cp_state                                  6   # idle start data parity stop wait_stop; illegal 6,7
+cg_fsm.cp_trans                                  10  # the 10 legal arcs of MAS §6; illegal skip_arcs
+cg_fsm.cp_stop_decision                          4   # {in, odd_parity} = 11 10 01 00
+cg_fsm.cp_stop_arc                               4   # valid->IDLE, 3 error classes->WAIT_STOP; 4 illegal
+cg_fsm.cp_wait_dwell                             3   # one, 2..3, 4+
+cg_fsm.cp_rst_entry                              6   # reset entered from each of the 6 states
+serial_frame_cg.cp_data                          24  # 6 named + walk1[6] + walk0[8] + 4 quarter ranges
+serial_frame_cg.cp_data_valid                    20  # same 20 corner bins, valid frames only
+serial_frame_cg.cp_ones                          9   # ones_0 .. ones_8
+serial_frame_cg.cp_parity_bit                    2   # auto bins 0, 1
+serial_frame_cg.cp_outcome                       4   # valid parity stop both; illegal none
+serial_frame_cg.cp_gap                           5   # 0, 1, 2..4, 5..15, 16+
+serial_frame_cg.cp_prev                          5   # after reset / valid / parity / stop / both
+serial_frame_cg.cp_break                         3   # 0, 1..3, 4+
+serial_frame_cg.cp_prev_break                    3   # 0, 1..3, 4+
+serial_frame_cg.cp_pe_wait                       2   # exit at once, swallowed
+serial_frame_cg.cp_prev_gap                      22  # 25 codes - 3 ignore_bins (gap 0 after an error)
+serial_frame_cg.cp_break_gap                     12  # 15 codes - 3 ignore_bins (gap 0 after a break)
+serial_frame_cg.x_prev_vs_outcome                20  # 5 x 4
+serial_frame_cg.x_parity_value_vs_outcome        8   # 2 x 4
+serial_frame_cg.x_outcome_vs_gap                 20  # 4 x 5
+serial_frame_cg.x_ones_vs_outcome                36  # 9 x 4
+serial_reset_cg.cp_where                         12  # idle, d0..d7, parity, stop, wait_stop; ignore start_bit
+serial_reset_cg.cp_line                          2   # auto bins 0, 1
+serial_reset_cg.cp_rst_len                       3   # 1, 2..3, 4+
+serial_reset_cg.x_where_line                     24  # 12 x 2
+serial_reset_cg.x_where_len                      36  # 12 x 3
+serial_out_cg.cp_done_after                      5   # after reset / valid / parity / stop / both
+serial_out_cg.cp_spacing                         4   # first, 11, 12..15, 16+; illegal 1..10
+serial_out_cg.cp_after_spacing                   10  # 20 codes - 10 illegal_bins

@@ -2,8 +2,11 @@
 //
 // Why a separate bench: the UVM environment runs on Verilator, which is 2-state, so the
 // A_KNOWN_DONE/A_KNOWN_DATA assertions can never fire there. This bench runs on Icarus Verilog (4-state,
-// `iverilog -g2012`), which has no UVM and no concurrent SVA, so the same rules are written
-// as clocked immediate checks with the same IDs:
+// `iverilog -g2012`), which has no UVM. The authored X assertions run here unchanged:
+// sva/serial_x_sva.sv (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_IN, A_KNOWN_RST) is instantiated on
+// the DUT ports below (Icarus has no bind), and scripts/run_x4.sh fails the run on any
+// A_KNOWN_DONE / A_KNOWN_DATA error. The bench also keeps its own clocked immediate checks,
+// as a second implementation of the same rules:
 //   X4_KNOWN    (= A_KNOWN_DONE, A_KNOWN_DATA) after the first sampled reset, done is 0/1 at
 //                               every clock edge (including the cycle after reset), and
 //                               out_byte is 0/1 whenever done = 1 (AMB-05: out_byte is only
@@ -29,6 +32,8 @@ module serial_x4_tb;
   wire  [7:0] out_byte;
 
   serial_dp dut (.clk(clk), .in(in), .reset(reset), .out_byte(out_byte), .done(done));
+  // the authored X/Z assertions, the same source the UVM bench binds (sva/serial_x_sva.sv)
+  serial_x_sva u_x_sva (.clk(clk), .reset(reset), .in(in), .done(done), .out_byte(out_byte));
 
   always #5 clk = ~clk;
 

@@ -27,6 +27,16 @@ reports, per covergroup, goal bins hit / goal bins, the percentage, every goal b
 and every illegal bin that a run hit (that run also failed). Patterns that match no bin are
 reported, so the list cannot drift away from the model unnoticed. Nothing is estimated: a bin
 counts as covered only if some run recorded a hit on it.
+
+Per point: one FCOV-POINT line per coverpoint and cross (goal bins, bins hit, bins excluded),
+so the group totals can be traced to the declared model point by point.
+
+Bin-count check: cov/fcov_expected.txt lists, for every coverpoint and cross, how many goal
+bins the declaration in cov/ creates (illegal_bins and ignore_bins are not goals). The script
+compares each point's goal-bin count in the merged coverage against it and prints
+FCOV-BINCOUNT with the number of mismatches; a mismatch, a point missing from the file, or a
+listed point with no bins in the coverage makes the exit status non-zero. So the union total
+is the sum of the declared counts, and a bin Verilator drops or adds cannot go unnoticed.
 """
 import glob
 import os
@@ -36,6 +46,20 @@ from collections import OrderedDict, defaultdict
 
 REC = re.compile(r"^C '(.*)' (\d+)\s*$")
 EXCL_FILE = os.path.join("cov", "fcov_exclusions.txt")
+EXPECT_FILE = os.path.join("cov", "fcov_expected.txt")
+
+
+def load_expected():
+    """<covergroup>.<coverpoint or cross>  <declared goal bins>  [# comment]"""
+    exp = OrderedDict()
+    if os.path.isfile(EXPECT_FILE):
+        with open(EXPECT_FILE, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.split("#", 1)[0].strip()
+                if line:
+                    point, n = line.split()
+                    exp[point] = int(n)
+    return exp
 
 
 def parse(path):
@@ -84,13 +108,13 @@ def union(build_dir):
     return files, hits, kind
 
 
-def report(build_dir, excl):
+def report(build_dir, excl, expected):
     files, hits, kind = union(build_dir)
     tag = os.path.basename(os.path.normpath(build_dir))
     print(f"## configuration build/{tag}: {len(files)} runs merged")
     if not files:
         print("   (no .fcov files)")
-        return
+        return 0
     # apply cov/fcov_exclusions.txt to bins Verilator recorded as goals
     for name in hits:
         if kind[name]:
@@ -121,6 +145,31 @@ def report(build_dir, excl):
             print(f"   ILLEGAL BIN HIT: {n} ({hits[n]})")
     pct = 100.0 * tot_hit / tot_all if tot_all else 100.0
     print(f"FCOV-UNION {tag} {'ALL':<16} bins_hit={tot_hit}/{tot_all} pct={pct:.1f} (excluded illegal/ignore: {tot_ex})")
+    # per coverpoint / cross
+    points = OrderedDict()
+    for name in sorted(hits):
+        points.setdefault(".".join(name.split(".")[:2]), []).append(name)
+    goal_of = {}
+    for point, names in points.items():
+        goal = [n for n in names if kind[n] not in ("illegal", "ignore")]
+        goal_of[point] = len(goal)
+        print(f"FCOV-POINT {tag} {point:<44} goal={len(goal)} hit={sum(1 for n in goal if hits[n] > 0)} excluded={len(names) - len(goal)}")
+    bad = 0
+    if expected:
+        for point, n in expected.items():
+            got = goal_of.get(point)
+            if got is None:
+                print(f"   BIN-COUNT: {point} is in {EXPECT_FILE} but has no bins in the coverage")
+                bad += 1
+            elif got != n:
+                print(f"   BIN-COUNT MISMATCH: {point} has {got} goal bins, the declaration gives {n}")
+                bad += 1
+        for point in goal_of:
+            if point not in expected:
+                print(f"   BIN-COUNT: {point} is not listed in {EXPECT_FILE}")
+                bad += 1
+        print(f"FCOV-BINCOUNT {tag} {len(expected)} points/crosses checked, sum of declared goal bins {sum(expected.values())}, {bad} mismatches")
+    return bad
 
 
 def main(argv):
@@ -128,15 +177,17 @@ def main(argv):
         print(__doc__)
         return 2
     excl = load_exclusions()
+    expected = load_expected()
     if excl:
         print(f"# {len(excl)} exclusion patterns from {EXCL_FILE}")
+    bad = 0
     for d in argv[1:]:
         if os.path.isdir(d):
-            report(d, excl)
+            bad += report(d, excl, expected)
     for e in excl:
         if e[3] == 0:
             print(f"   EXCLUSION MATCHED NO BIN: {e[0]} {e[1].pattern}")
-    return 0
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

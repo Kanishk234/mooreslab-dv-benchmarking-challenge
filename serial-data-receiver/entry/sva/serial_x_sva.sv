@@ -1,0 +1,96 @@
+// serial_x_sva.sv - X/Z checks on every serial_dp port, run on both simulators
+//
+// These are the only checks whose result depends on 4-state values, so they live in their
+// own module, written so that the same source runs on Verilator (2-state, UVM bench: bound
+// into every serial_dp below) and on Icarus Verilog (4-state, TS-10: instantiated by
+// tests/x4state/serial_x4_tb.sv, which has no bind). Each property is the boolean form of
+// its implication, !a || b (the same rule for a non-temporal consequent), so one expression
+// serves both the concurrent form and the clocked immediate form Icarus needs.
+//
+// Doc template (see sva/serial_if_sva.sv): Intent / Spec / How / Fail / Cover.
+// With +define+SER_FORMAL the two input rules become assumptions (environment constraints
+// for a formal tool); in simulation they are assertions on the stimulus.
+`timescale 1ns/1ps
+`include "serial_sva_defs.svh"
+module serial_x_sva (
+  input logic       clk,
+  input logic       reset,
+  input logic       in,
+  input logic       done,
+  input logic [7:0] out_byte
+);
+  // A reset has been sampled: the outputs are defined from the following edge on. An unknown
+  // reset line disarms the rules again (the outputs may then legitimately go X) until the next
+  // real reset; TS-10 phase 2 drives exactly that.
+  bit seen_rst = 1'b0;
+  always @(posedge clk)
+    if (reset === 1'b1)      seen_rst <= 1'b1;
+    else if (reset !== 1'b0) seen_rst <= 1'b0;
+
+  // Each rule's expression is written once (SER_X_*), then emitted as a concurrent assertion
+  // on simulators that support SVA, and as a clocked immediate assertion with the same ID on
+  // Icarus (__ICARUS__ is predefined there; Icarus 14 rejects concurrent assertions). In the
+  // clocked block the operands are the values before the edge, as $sampled gives in SVA.
+  // X/Z is tested with an XOR reduction (any X/Z bit makes it X), which both tools agree on.
+  `define SER_X_KNOWN_DONE ((!seen_rst) || ((^done) !== 1'bx))
+  `define SER_X_KNOWN_DATA ((!(seen_rst && done === 1'b1)) || ((^out_byte) !== 1'bx))
+  `define SER_X_KNOWN_IN   ((!seen_rst) || (reset === 1'b1) || ((^in) !== 1'bx))
+  `define SER_X_KNOWN_RST  ((!seen_rst) || ((^reset) !== 1'bx))
+
+  // A_KNOWN_DONE
+  //   Intent: done is never X/Z once reset has been applied.   Spec: MAS §5.2, §10.2, REQ-OUT-03
+  //   How: seen_rst -> done is 0/1, every edge.
+  //   Fail: done flop not reset (e.g. mutant M9 on Icarus, run_x4.sh --negative).   Cover: C_X_ARMED
+  // A_KNOWN_DATA
+  //   Intent: out_byte is never X/Z in a done cycle.   Spec: MAS §5.2, §7.1, REQ-OUT-03 (AMB-05:
+  //   out_byte is only defined while done = 1, so X between pulses is not checked here; the
+  //   hold rule A_OUT_STABLE covers those cycles)
+  //   How: seen_rst && done === 1 -> out_byte is 0/1.
+  //   Fail: X data delivered with done.   Cover: C_X_DONE
+  // A_KNOWN_IN / A_KNOWN_RST (input rules; assumptions under SER_FORMAL)
+  //   Intent: the environment drives in and reset to 0/1 once reset has been applied, so an
+  //   X on an output is the DUT's own fault and not propagated stimulus.
+  //   Spec: MAS §5.2 (in, reset are 1-bit inputs), §10.2.
+  //   How: seen_rst -> reset is 0/1 at every edge, and in is 0/1 at every edge without reset
+  //   (the line is a don't-care while reset is held, MAS §10.2).
+  //   Fail: the bench (or the block driving the receiver) put X/Z on an input.   Cover: C_X_ARMED
+  //   TS-10 drives reset and in to X once on purpose (phase 2, SER_LATE_RST); scripts/run_x4.sh
+  //   requires each input rule to fire there, so they are shown to be live on a 4-state
+  //   simulator, and requires A_KNOWN_DONE / A_KNOWN_DATA never to fire.
+`ifndef __ICARUS__
+  A_KNOWN_DONE: assert property (@(posedge clk) `SER_X_KNOWN_DONE)
+    else `SER_SVA_FAIL("A_KNOWN_DONE", $sformatf("X/Z on done after reset: done=%b", $sampled(done)))
+  A_KNOWN_DATA: assert property (@(posedge clk) `SER_X_KNOWN_DATA)
+    else `SER_SVA_FAIL("A_KNOWN_DATA", $sformatf("X/Z on out_byte while done=1: out_byte=%b", $sampled(out_byte)))
+ `ifdef SER_FORMAL
+  A_KNOWN_IN:  assume property (@(posedge clk) `SER_X_KNOWN_IN);
+  A_KNOWN_RST: assume property (@(posedge clk) `SER_X_KNOWN_RST);
+ `else
+  A_KNOWN_IN:  assert property (@(posedge clk) `SER_X_KNOWN_IN)
+    else `SER_SVA_FAIL("A_KNOWN_IN", $sformatf("X/Z on in after reset: in=%b", $sampled(in)))
+  A_KNOWN_RST: assert property (@(posedge clk) `SER_X_KNOWN_RST)
+    else `SER_SVA_FAIL("A_KNOWN_RST", $sformatf("X/Z on reset after reset: reset=%b", $sampled(reset)))
+ `endif
+  // Antecedent covers: the X rules were armed, and checked in a done cycle.
+  C_X_ARMED: cover property (@(posedge clk) seen_rst)                  `SER_SVA_HIT("C_X_ARMED")
+  C_X_DONE:  cover property (@(posedge clk) seen_rst && done === 1'b1) `SER_SVA_HIT("C_X_DONE")
+`else
+  int unsigned c_x_armed = 0, c_x_done = 0;
+  always @(posedge clk) begin
+    if (!(`SER_X_KNOWN_DONE)) $display("%0t %m ERROR A_KNOWN_DONE: X/Z on done after reset: done=%b", $time, done);
+    if (!(`SER_X_KNOWN_DATA)) $display("%0t %m ERROR A_KNOWN_DATA: X/Z on out_byte while done=1: out_byte=%b", $time, out_byte);
+    if (!(`SER_X_KNOWN_IN))   $display("%0t %m ERROR A_KNOWN_IN: X/Z on in after reset: in=%b", $time, in);
+    if (!(`SER_X_KNOWN_RST))  $display("%0t %m ERROR A_KNOWN_RST: X/Z on reset after reset: reset=%b", $time, reset);
+    if (seen_rst)                     c_x_armed++;
+    if (seen_rst && done === 1'b1)    c_x_done++;
+  end
+  final $display("SVA-COVER C_X_ARMED hits=%0d", c_x_armed);
+  final $display("SVA-COVER C_X_DONE hits=%0d", c_x_done);
+`endif
+endmodule
+
+// UVM bench (Verilator): bind into every serial_dp. Icarus has no bind; TS-10 instantiates
+// serial_x_sva itself (tests/x4state/serial_x4_tb.sv), so the bind is left out there.
+`ifndef SER_NO_BIND
+bind serial_dp serial_x_sva u_x_sva (.clk(clk), .reset(reset), .in(in), .done(done), .out_byte(out_byte));
+`endif

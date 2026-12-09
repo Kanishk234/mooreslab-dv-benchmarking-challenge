@@ -50,6 +50,10 @@ class serial_driver extends uvm_driver #(serial_item);
   // skew). A synchronous reset (MAS §5.2 "synchronous reset", §10.2) must ignore it: the frame
   // in flight completes, and the predictor (which models reset only as sampled at an edge)
   // expects exactly that.
+  // The pulse is written to vif.reset directly, with blocking assignments, on purpose: a
+  // clocking-block drive (vif.drv_cb.reset <= ...) only takes effect at a clock edge, so it
+  // cannot place a pulse between two edges. This is the one off-edge drive in the bench; every
+  // other input change goes through drv_cb.
   task drive_cycle_glitch(bit b);
     @(vif.drv_cb);
     vif.drv_cb.reset <= 1'b0;
@@ -187,8 +191,8 @@ class serial_in_monitor extends uvm_monitor;
 
   function void frame(serial_line_item li);
     // An X/Z reset (4-state simulators) is treated as a reset: no frame is built on a cycle
-    // whose reset state is unknown. The predictor (CHK-SB-XIN) and the output monitor apply
-    // the same rule, so all three resynchronise identically after such a cycle.
+    // whose reset state is unknown. The output monitor and the scoreboard apply the same rule;
+    // the predictor (CHK-SB-XIN) reports it and predicts nothing until the next known reset.
     if (li.reset !== 1'b0) begin
       if (!in_rst) begin
         // First reset sample: record where reset hit (REQ-RST-02 coverage). A frame that
@@ -197,6 +201,9 @@ class serial_in_monitor extends uvm_monitor;
         rst_rec = serial_frame_obs::type_id::create("rst_rec");
         rst_rec.aborted     = 1;
         rst_rec.abort_in    = li.in;
+        // A reset sampled at the edge where the line first goes low is binned as idle: at that
+        // edge the spec FSM (and the DUT) is still in IDLE, the start bit has not been taken,
+        // so no frame was in flight (cov/serial_coverage.sv: ignore_bins start_bit).
         rst_rec.abort_bit   = (st == M_HUNT) ? SER_BIT_IDLE : (st == M_BREAK || st == M_WAIT_PE) ? SER_BIT_BREAK : idx;
         rst_rec.start_cycle = li.cycle;
         rst_rec.rst_len     = 1;
@@ -274,28 +281,19 @@ endclass
 class serial_out_monitor extends uvm_monitor;
   `uvm_component_utils(serial_out_monitor)
   virtual serial_if vif;
-  uvm_analysis_port #(serial_out_item) ap;
+  uvm_analysis_port #(serial_out_item)   ap;         // one item per done pulse
+  uvm_analysis_port #(serial_obyte_item) obyte_ap;   // one output-port sample per edge (hold rule)
   int unsigned last_done_cycle;
   bit          seen_done;
-  bit [7:0]    held;            // CHK-SB-HOLD: out_byte value that must hold until the next done
-  bit          hold_valid;
-  bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
-  // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
-  // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
-  // A_OUT_STABLE switched off can never pass (same guard as +AMB04_IDLE / +AMB04_ACK).
-  bit          amb05_ack      = $test$plusargs("AMB05_ACK");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     ap = new("ap", this);
+    obyte_ap = new("obyte_ap", this);
   endfunction
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (amb05_dontcare && !amb05_ack)
-      `uvm_error("AMB05-ALT", "+AMB05_DONTCARE active without +AMB05_ACK: CHK-SB-HOLD and A_OUT_STABLE are off (MAS §17-only reading of out_byte). This run cannot pass; the spec-default verdict needs a run without +AMB05_DONTCARE.")
-    else if (amb05_dontcare)
-      `uvm_warning("AMB05-ALT", "+AMB05_DONTCARE +AMB05_ACK: ambiguity study with the out_byte hold rule (REQ-OUT-04) off. NOT a sign-off run.")
     if (!uvm_config_db#(virtual serial_if)::get(this, "", "vif", vif))
       `uvm_fatal("NOVIF", "serial_out_monitor: no virtual interface")
   endfunction
@@ -322,14 +320,14 @@ class serial_out_monitor extends uvm_monitor;
       // (same rule as the predictor: the done of this cycle keeps its spacing).
       // An X/Z reset restarts it as well, matching the predictor, which clears have_last on
       // any unknown input (CHK-SB-XIN), so both sides keep the same spacing reference.
-      // CHK-SB-HOLD (REQ-OUT-04, MAS §7.1): out_byte changes only together with done. The first
-      // out-of-reset value is taken as the reference (the reset value is not specified, AMB-05).
-      if (vif.mon_cb.reset !== 1'b0) hold_valid = 0;
-      else if (vif.mon_cb.done === 1'b1 || !hold_valid) begin held = vif.mon_cb.out_byte; hold_valid = 1; end
-      else if (vif.mon_cb.out_byte !== held && !amb05_dontcare) begin
-        `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte changed %02h -> %02h without done (MAS §7.1)",
-                                            vif.mon_cb.cycle, held, vif.mon_cb.out_byte))
-        held = vif.mon_cb.out_byte;   // one error per change, not one per cycle
+      // Output-port sample for the hold rule (REQ-OUT-04). The monitor only observes; the
+      // scoreboard judges it (CHK-SB-HOLD, against the predictor's last accepted byte). Written
+      // after the done item of the same edge, so the scoreboard has compared that done first.
+      begin
+        serial_obyte_item s = serial_obyte_item::type_id::create("s");
+        s.cycle = vif.mon_cb.cycle; s.data = vif.mon_cb.out_byte;
+        s.done  = vif.mon_cb.done;  s.reset = vif.mon_cb.reset;
+        obyte_ap.write(s);
       end
       if (vif.mon_cb.reset !== 1'b0) seen_done = 0;
     end

@@ -21,15 +21,18 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/serial_scoreboard.sv` | Exact-cycle compare: data / unexpected / missing / spacing / reset flush / drain / accounting / non-vacuous |
 | `tb/serial_sva_pkg.sv` | SVA failure counter (feeds the UVM verdict) and per-cover hit counts |
 | `tb/serial_env.sv`, `tb/serial_env_cfg.sv`, `tb/serial_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
+| `sva/serial_spec_ref.sv` | The single SVA golden model of the MAS §6 FSM, instantiated by both assertion tiers |
 | `sva/serial_if_sva.sv` | Port-level assertions plus antecedent covers (self-bound to every `serial_dp` instance with `bind`) |
 | `sva/serial_dp_wb_sva.sv` | FSM/parity assertions plus covers, `bind serial_dp` |
+| `sva/serial_x_sva.sv` | X/Z assertions on every port (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_IN, A_KNOWN_RST); bound in the UVM bench and instantiated in the Icarus TS-10 bench, so the same source runs on both |
 | `cov/serial_coverage.sv` | Frame / reset / output covergroups |
 | `cov/serial_fsm_cov.sv` | FSM state/transition covergroup, `bind serial_dp` |
 | `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
-| `scripts/fcov_union.py`, `cov/fcov_exclusions.txt` | Bin-level coverage union over all runs (every coverpoint and cross), read from the per-run Verilator coverage files; result in `results/evidence/fcov_union.txt` (247 / 247 bins) |
-| `scripts/check_docs.sh` | Traceability lint: every check, assertion, cover and coverpoint named in the documents exists in the source |
+| `scripts/fcov_union.py`, `cov/fcov_exclusions.txt`, `cov/fcov_expected.txt` | Bin-level coverage union over all runs (every coverpoint and cross), read from the per-run Verilator coverage files; result in `results/evidence/fcov_union.txt` (247 / 247 bins) Also prints one FCOV-POINT line per coverpoint and cross, and checks each point's goal-bin count against the declared count in `cov/fcov_expected.txt` (FCOV-BINCOUNT; non-zero exit on a mismatch) |
+| `scripts/check_docs.sh` | Traceability lint: every check, assertion, cover and coverpoint named in the documents exists in the source; every COV-* tag in `cov/` is defined in testplan.md §6; testplan_tests.csv has the header's column count and well-formed TS / Seeds / Owner / Status / Related_Feature cells; the feature-model JSON is current |
+| `scripts/gen_feature_model.py`, `reports/extract-verification-features-report/moore-report.json` | Machine-readable feature model (features → requirements → tests, checks, coverage) generated from testplan.md and the CSV |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL. It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
 
@@ -129,7 +132,7 @@ After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every
 **Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 48234845893). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
 - **M3:** the held `done` level appears as extra output events, which CHK-SB-UNEXPECTED and CHK-SB-SPACING flag.
 - **M11:** the frame after a parity error is resynchronised differently. The 13-byte TS-06 golden sequence (CHK-SB-GOLDEN) and the per-frame predictor both see it.
-- **M12:** `out_byte` changes on every data bit of every frame. The output monitor's CHK-SB-HOLD fires in all 9 tests on its own, and A_OUT_STABLE is the first assertion to fire. `amb_check.sh` case E shows these two are the only checks that fire, and case F shows the mutant passes under the §17-only reading (`+AMB05_DONTCARE`).
+- **M12:** `out_byte` changes on every data bit of every frame. The scoreboard's CHK-SB-HOLD fires in all 9 tests on its own, and A_OUT_STABLE is the first assertion to fire. `amb_check.sh` case E shows these two are the only checks that fire, and case F shows the mutant passes under the §17-only reading (`+AMB05_DONTCARE`).
 
 ### Simulator notes found while building this entry
 - Verilator 5.049 treats ranged and inline `dist` weights as plain `inside` (verified with a probe), so the random sequences pick scenario weights (gap class, item kind, reset rate) with `randcase` and pin them through inline constraints. The error-class mix of a frame (parity/stop flips) still comes from the class-level `dist` in `serial_items.sv`; the measured mix (the `FCOV-MIX` line of `serial_random_test`, copied into `results/evidence/fcov.txt` and `results/regression_summary.md`) shows it is applied.

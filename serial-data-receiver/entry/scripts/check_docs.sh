@@ -16,7 +16,11 @@
 #                     the documents (A_*, CHK-SB-*) and file names are skipped.
 # CSV structure     : every row of testplan_tests.csv must parse (RFC 4180 quoting) to the
 #                     same number of columns as its header, so a cell with an unquoted
-#                     comma is reported with its line number.
+#                     comma is reported with its line number. The cells are then checked
+#                     for content, so a shifted cell is caught even when the count is right:
+#                     TS = TS-nn, Owner = DV, Seeds = a seed range or "n/a (...)",
+#                     Status = "Pass on ...", and Related_Feature names only FEAT-* and
+#                     REQ-* IDs that testplan.md defines (§1.4 and the §1 requirement table).
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ENTRY"
@@ -33,19 +37,57 @@ for id in $ids; do
   fi
 done
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
+# COV-* tags: every tag that labels a group or coverpoint in cov/ must be defined in testplan.md
+# (§6 tag index). The (?<!F) skips FCOV-* log prefixes.
+cov_missing=0
+for tag in $(grep -h -o -P '(?<![A-Z])COV-[A-Z0-9]+(-[A-Z0-9]+)*' cov/*.sv | sort -u); do
+  if ! grep -q -F -- "| $tag |" testplan.md; then
+    echo "COV-TAG: '$tag' is used in cov/ but has no row in the testplan.md §6 tag index"
+    cov_missing=$((cov_missing+1))
+  fi
+done
+echo "CHECK-COV-TAGS: COV-* tags in cov/ without a testplan.md §6 entry: $cov_missing"
+# Feature model: reports/extract-verification-features-report/moore-report.json must match
+# testplan.md and testplan_tests.csv (scripts/gen_feature_model.py --check).
+feat_bad=0
+python3 scripts/gen_feature_model.py --check || feat_bad=1
 csv_bad=0
 if [[ -f testplan_tests.csv ]]; then
   csv_bad=$(python3 - testplan_tests.csv <<'PY'
-import csv, sys
+import csv, re, sys
 rows = list(csv.reader(open(sys.argv[1], encoding="utf-8", newline="")))
-want, bad = len(rows[0]), 0
+plan = open("testplan.md", encoding="utf-8").read()
+feats = set(re.findall(r"^\| (FEAT-[A-Z]+) \|", plan, re.M))
+reqs = set(re.findall(r"^\| (REQ-[A-Z]+-\d+) \|", plan, re.M))
+head = rows[0]
+want, bad = len(head), 0
+col = {name: head.index(name) for name in ("TS", "Seeds", "Owner", "Related_Feature", "Status") if name in head}
+rules = {"TS": r"TS-\d\d", "Owner": r"DV", "Seeds": r"\d+-\d+|n/a \(.+\)", "Status": r"Pass on \S.*"}
+def report(line, row, msg):
+    global bad
+    print(f"CSV-CELL: testplan_tests.csv line {line} ({row[0]}): {msg}", file=sys.stderr)
+    bad += 1
 for line, row in enumerate(rows[1:], 2):
-    if row and len(row) != want:
+    if not row:
+        continue
+    if len(row) != want:
         print(f"CSV-COLUMNS: testplan_tests.csv line {line} ({row[0]}) has {len(row)} columns, header has {want}", file=sys.stderr)
         bad += 1
+        continue
+    for name, rx in rules.items():
+        if name in col and not re.fullmatch(rx, row[col[name]]):
+            report(line, row, f"{name} = '{row[col[name]][:60]}' does not match {rx}")
+    if "Related_Feature" in col:
+        cell = row[col["Related_Feature"]]
+        ids = re.findall(r"\b(?:FEAT-[A-Z]+|REQ-[A-Z]+-\d+)\b", cell)
+        if not ids:
+            report(line, row, "Related_Feature is empty")
+        for i in ids:
+            if i not in feats and i not in reqs:
+                report(line, row, f"Related_Feature names {i}, which testplan.md does not define")
 print(bad)
 PY
   )
-  echo "CHECK-CSV: testplan_tests.csv rows with a column count different from the header: $csv_bad"
+  echo "CHECK-CSV: testplan_tests.csv column-count and cell-content errors: $csv_bad"
 fi
-[[ $missing -eq 0 && $csv_bad -eq 0 ]]
+[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 ]]

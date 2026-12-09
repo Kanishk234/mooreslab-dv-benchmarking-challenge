@@ -22,6 +22,16 @@ DIRECTED=$(sed -e 's/#.*//' -e '/^\s*$/d' "$ENTRY/tests/directed.list")
 RANDOM_T=$(sed -e 's/#.*//' -e '/^\s*$/d' "$ENTRY/tests/random.list")
 
 pass=0; fail=0; failed=()
+# Sign-off guard: the alternative-golden and study switches (+AMB04_IDLE/+AMB04_ACK,
+# +AMB05_DONTCARE/+AMB05_ACK, +SB_ONLY) are for scripts/amb_check.sh and scripts/mutate.sh only.
+# This script passes no plusargs to run.sh, every list entry must be a plain test name, and
+# after the runs every log is searched for the "not a sign-off run" banners those switches
+# print, so a sign-off regression cannot pass with any of them active.
+for t in $DIRECTED $RANDOM_T; do
+  if [[ ! $t =~ ^serial_[a-z0-9_]+_test$ ]]; then
+    echo "SIGNOFF-GUARD: '$t' in tests/*.list is not a plain test name (plusargs are not allowed in sign-off lists)"; exit 2
+  fi
+done
 for t in $DIRECTED; do
   for s in $DIRECTED_SEEDS; do
     if bash "$ENTRY/scripts/run.sh" "$t" "$s" "$TAG"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$t:$s"); fi
@@ -43,6 +53,13 @@ else
   # TS-10 is the only closure of REQ-OUT-03 (4-state outputs), so a missing simulator is a
   # NOT-RUN that fails the regression rather than a silent skip.
   fail=$((fail+1)); failed+=("TS-10:NOT-RUN (iverilog not on PATH)"); echo "NOT-RUN  ts10_x4state: iverilog not on PATH (counted as a failure)"
+fi
+study=$(grep -l -i -E "not a sign-off run|AMB0[45]-ALT|SB_ONLY-SUPPRESSED" "$ENTRY/build/$TAG/logs/"*.log 2>/dev/null)
+if [[ -n $study ]]; then
+  fail=$((fail+1)); failed+=("SIGNOFF-GUARD: study switch active in $(echo $study | wc -w) log(s)")
+  echo "SIGNOFF-GUARD: these runs had an alternative-golden or study switch active:"; echo "$study"
+else
+  echo "SIGNOFF-GUARD: no *_ACK / alternative-golden / SB_ONLY switch active in any log"
 fi
 echo "=================================================="
 echo "REGRESSION [$TAG] RTL=$RTL_DIR : $pass passed, $fail failed"

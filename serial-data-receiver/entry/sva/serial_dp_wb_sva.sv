@@ -80,13 +80,24 @@ module serial_dp_wb_sva (
     else `SER_SVA_FAIL("WB_DATA_NEXT", $sformatf("DATA exited to state %0d", $sampled(state)))
 
   // WB_FRAME_TIMING
-  //   Intent: one bit per clock: PARITY is reached 9 cycles after the start-bit sample, STOP at 10.
-  //   Spec: MAS §5.4, §9.2, §17, REQ-FRM-02, REQ-TIM-01 (AMB-01)
-  //   How: IDLE && !in |-> ##9 PARITY ##1 STOP.
-  //   Fail: the data window is shifted (the shipped RTL's extra START cycle: BUG-001).   Cover: WC_IDLE_START
-  WB_FRAME_TIMING: assert property (@(posedge clk) disable iff (reset)
-                                    state == S_IDLE && !in |-> ##9 state == S_PARITY ##1 state == S_STOP)
-    else `SER_SVA_FAIL("WB_FRAME_TIMING", $sformatf("parity bit not sampled 9 cycles after the start bit (state=%0d)", $sampled(state)))
+  //   Intent: the DUT FSM samples the parity and stop bits in the same cycles as the spec FSM.
+  //   Spec: MAS §5.4, §6, §9.2, §17, REQ-FRM-02, REQ-TIM-01 (AMB-01)
+  //   How: the frame timing is not restated here. The single SVA golden model
+  //   (sva/serial_spec_ref.sv, shared with Tier 1) is instantiated on the same clk/reset/in,
+  //   and whenever it is in PARITY (or STOP) the DUT must be in PARITY (or STOP) too.
+  //   Fail: the data window is shifted (the shipped RTL's extra START cycle: BUG-001), or the
+  //   DUT framed a different start bit than the spec FSM.   Cover: WC_REF_PARITY
+  logic [2:0] ref_st;
+  logic       ref_exp_done;
+  logic [7:0] ref_exp_byte;
+  bit         ref_seen_rst;
+  serial_spec_ref u_ref (.clk(clk), .reset(reset), .in(in),
+                         .st(ref_st), .exp_done(ref_exp_done), .exp_byte(ref_exp_byte), .seen_rst(ref_seen_rst));
+  localparam logic [2:0] R_PARITY = 3'd2, R_STOP = 3'd3;   // serial_spec_ref state codes
+  WB_FRAME_TIMING: assert property (@(posedge clk) disable iff (reset || !ref_seen_rst)
+                                    (ref_st == R_PARITY |-> state == S_PARITY) and (ref_st == R_STOP |-> state == S_STOP))
+    else `SER_SVA_FAIL("WB_FRAME_TIMING", $sformatf("spec FSM in %s but DUT state=%0d (parity/stop not sampled on the spec cycle)",
+                         ($sampled(ref_st) == R_PARITY) ? "PARITY" : "STOP", $sampled(state)))
 
   // WB_BITCNT_RANGE [RTL-derived counter]
   //   Intent: the data-bit counter never passes 7 while in DATA.   Spec: MAS §7.1 (8 data bits)
@@ -167,6 +178,7 @@ module serial_dp_wb_sva (
   WC_WAIT_EXIT:     cover property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP && in)        `SER_SVA_HIT("WC_WAIT_EXIT")
   WC_DONE:          cover property (@(posedge clk) disable iff (reset) done)                              `SER_SVA_HIT("WC_DONE")
   WC_RST_DATA:      cover property (@(posedge clk) state == S_DATA && reset)                              `SER_SVA_HIT("WC_RST_DATA")
+  WC_REF_PARITY:    cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_PARITY) `SER_SVA_HIT("WC_REF_PARITY")
 endmodule
 
 bind serial_dp serial_dp_wb_sva u_wb_sva (

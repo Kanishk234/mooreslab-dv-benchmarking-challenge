@@ -12,12 +12,15 @@
 //   CHK-SB-ACCOUNT    every prediction ends as exactly one of matched / data error / missing / pending,
 //                     and every observed done as exactly one of matched / data error / unexpected
 //   CHK-SB-RESET      a reset sample flushes predictions the reset cancelled  (REQ-RST-02)
+//   CHK-SB-HOLD       out_byte changes outside a done cycle, or differs from the predictor's
+//                     last accepted byte between done pulses       (REQ-OUT-04, MAS §7.1, AMB-05)
 //   CHK-SB-NONVACUOUS at least cfg.min_matches bytes compared (test-specific floor)
 //   CHK-SB-GOLDEN     the bytes the DUT emitted, in order, equal cfg.golden_bytes exactly (when the
 //                     test sets it): hand-derived oracle, independent of the predictor  (TS-06)
 `uvm_analysis_imp_decl(_exp)
 `uvm_analysis_imp_decl(_act)
 `uvm_analysis_imp_decl(_tick)
+`uvm_analysis_imp_decl(_obyte)
 
 class serial_scoreboard extends uvm_component;
   `uvm_component_utils(serial_scoreboard)
@@ -25,6 +28,7 @@ class serial_scoreboard extends uvm_component;
   uvm_analysis_imp_exp  #(serial_out_item,  serial_scoreboard) exp_imp;
   uvm_analysis_imp_act  #(serial_out_item,  serial_scoreboard) act_imp;
   uvm_analysis_imp_tick #(serial_line_item, serial_scoreboard) tick_imp;
+  uvm_analysis_imp_obyte #(serial_obyte_item, serial_scoreboard) obyte_imp;
 
   serial_env_cfg  cfg;
   serial_out_item exp_q[$];
@@ -32,12 +36,57 @@ class serial_scoreboard extends uvm_component;
 
   int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed, n_resets;
   bit          in_rst;
+  // CHK-SB-HOLD state. hold_ref is the value out_byte must show between done pulses: the
+  // predictor's byte of the last matched done; after an unexpected done, the byte the DUT
+  // emitted (already reported as CHK-SB-UNEXPECTED); after reset, the first out-of-reset
+  // value (the reset value is not specified, AMB-05).
+  logic [7:0]  hold_ref;
+  bit          hold_valid;
+  bit          pred_done_valid;     // write_act matched a prediction at pred_done_cycle
+  int unsigned pred_done_cycle;
+  logic [7:0]  pred_done_byte;
+  int unsigned n_hold_err, n_hold_checked;
+  bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
+  // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
+  // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
+  // A_OUT_STABLE switched off can never pass (same guard as +AMB04_IDLE / +AMB04_ACK).
+  bit          amb05_ack      = $test$plusargs("AMB05_ACK");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     exp_imp  = new("exp_imp", this);
     act_imp  = new("act_imp", this);
     tick_imp = new("tick_imp", this);
+    obyte_imp = new("obyte_imp", this);
+  endfunction
+
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    if (amb05_dontcare && !amb05_ack)
+      `uvm_error("AMB05-ALT", "+AMB05_DONTCARE active without +AMB05_ACK: CHK-SB-HOLD and A_OUT_STABLE are off (MAS §17-only reading of out_byte). This run cannot pass; the spec-default verdict needs a run without +AMB05_DONTCARE.")
+    else if (amb05_dontcare)
+      `uvm_warning("AMB05-ALT", "+AMB05_DONTCARE +AMB05_ACK: ambiguity study with the out_byte hold rule (REQ-OUT-04) off. NOT a sign-off run.")
+  endfunction
+
+  // CHK-SB-HOLD (REQ-OUT-04, MAS §7.1 "out_byte latched when STOP bit is verified"): one
+  // output-port sample per edge. In a done cycle out_byte may change (its value is compared by
+  // CHK-SB-DATA), and the reference becomes the predictor's byte for that done. In every other
+  // out-of-reset cycle out_byte must equal the reference. One error per change, not per cycle.
+  function void write_obyte(serial_obyte_item s);
+    if (s.reset !== 1'b0) begin hold_valid = 0; return; end
+    if (s.done === 1'b1) begin
+      hold_ref   = (pred_done_valid && pred_done_cycle == s.cycle) ? pred_done_byte : s.data;
+      hold_valid = 1;
+      return;
+    end
+    if (!hold_valid) begin hold_ref = s.data; hold_valid = 1; return; end
+    n_hold_checked++;
+    if (s.data !== hold_ref && !amb05_dontcare) begin
+      n_hold_err++;
+      `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte=%02h without done; it must hold %02h, the predictor's last accepted byte (MAS §7.1)",
+                                          s.cycle, s.data, hold_ref))
+      hold_ref = s.data;
+    end
   endfunction
 
   function void write_exp(serial_out_item e);
@@ -102,6 +151,8 @@ class serial_scoreboard extends uvm_component;
         n_match++;
         `uvm_info("CHK-SB-MATCH", a.convert2string(), UVM_HIGH)
       end
+      // the predictor's byte for this done becomes the hold reference (CHK-SB-HOLD)
+      pred_done_valid = 1; pred_done_cycle = a.cycle; pred_done_byte = e.data;
       // CHK-SB-SPACING (secondary diagnostic). The exact-cycle compare above already fails any
       // done on the wrong cycle, so a spacing error normally appears together with a timing
       // error. It is kept because it names the symptom directly (done-to-done cadence, MAS
@@ -147,8 +198,8 @@ class serial_scoreboard extends uvm_component;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d",
+    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d hold_cycles_checked=%0d hold_err=%0d",
                               n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed,
-                              n_resets, exp_q.size()), UVM_NONE)
+                              n_resets, exp_q.size(), n_hold_checked, n_hold_err), UVM_NONE)
   endfunction
 endclass

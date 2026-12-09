@@ -56,9 +56,13 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins walk0[]   = {8'hFE, 8'hFD, 8'hFB, 8'hF7, 8'hEF, 8'hDF, 8'hBF, 8'h7F};
   }
   // COV-FRM-ONES: number of ones in D0..D7 -> decides the required parity bit value
+  // One explicit bin per count. (Verilator 5.049 merges an array bin over a value list,
+  // bins x[] = {0, 2, ...}, into a single bin in this coverpoint, so the bins are written
+  // out; scripts/fcov_union.py checks the merged count against cov/fcov_expected.txt.)
   cp_ones: coverpoint $countones(data) {
-    bins even_cnt[] = {0, 2, 4, 6, 8};
-    bins odd_cnt[]  = {1, 3, 5, 7};
+    bins ones_0 = {0}; bins ones_1 = {1}; bins ones_2 = {2};
+    bins ones_3 = {3}; bins ones_4 = {4}; bins ones_5 = {5};
+    bins ones_6 = {6}; bins ones_7 = {7}; bins ones_8 = {8};
   }
   // COV-FRM-PBIT: the parity bit itself at 0 and 1 (MAS §4.4); crossed with the verdict
   // below so both values are seen accepted and rejected
@@ -158,7 +162,8 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
   option.per_instance = 1;
   cp_where: coverpoint abort_bit {
     bins idle        = {SER_BIT_IDLE};
-    bins data_bit[]  = {[1:8]};
+    bins d0 = {1}; bins d1 = {2}; bins d2 = {3}; bins d3 = {4};   // data bits written out, as the
+    bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};   // 5.049 simulator merges data_bit[] = {[1:8]}
     bins parity_bit  = {SER_BIT_PARITY};
     bins stop_bit    = {SER_BIT_STOP};
     bins wait_stop   = {SER_BIT_BREAK};

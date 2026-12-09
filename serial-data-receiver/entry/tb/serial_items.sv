@@ -133,6 +133,17 @@ class serial_frame_obs extends uvm_object;
   function new(string name = "serial_frame_obs"); super.new(name); endfunction
 endclass
 
+// One sample of the output port per clock edge, from the output monitor to the scoreboard,
+// which owns the out_byte hold rule (CHK-SB-HOLD). 4-state fields, so X/Z is kept.
+class serial_obyte_item extends uvm_object;
+  int unsigned cycle;
+  logic [7:0]  data;     // out_byte sampled at this edge
+  logic        done;     // done sampled at this edge
+  logic        reset;    // reset sampled at this edge
+  `uvm_object_utils(serial_obyte_item)
+  function new(string name = "serial_obyte_item"); super.new(name); endfunction
+endclass
+
 class serial_out_item extends uvm_object;
   int unsigned cycle;    // monitor cycle at which done is (or must be) sampled high
   logic [7:0]  data;     // out_byte at that cycle (4-state: an X/Z is kept, not coerced to 0)

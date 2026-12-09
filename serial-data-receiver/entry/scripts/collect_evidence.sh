@@ -51,7 +51,9 @@ done
   for f in build/fixed/logs/*.log; do
     [[ -f $f ]] || continue
     echo "## $(basename "$f" .log)"
-    grep -a -h -E 'FCOV' "$f" | sed 's/.*\(FCOV\)/\1/' | sort -u
+    # only the coverage lines themselves (FCOV / FCOV-HIST ...), not the "[FCOV] <count>"
+    # rows of the UVM report-ID summary at the end of the log
+    grep -a -h -o -E 'FCOV(-[A-Z]+)? [A-Za-z_].*' "$f" | sort -u || true
   done
 } | trim > "$E/fcov.txt"
 
@@ -60,7 +62,7 @@ done
 {
   echo "# Functional coverage, union over all fixed-RTL runs (bin level, every coverpoint and cross)"
   echo "# scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins"
-  python3 scripts/fcov_union.py build/fixed
+  python3 scripts/fcov_union.py build/fixed || echo "FCOV-UNION-STATUS: scripts/fcov_union.py exited non-zero (bin-count mismatch, see above)"
 } | trim > "$E/fcov_union.txt"
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"

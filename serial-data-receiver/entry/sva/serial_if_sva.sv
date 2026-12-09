@@ -3,7 +3,7 @@
 // Pure port-level checker: it uses only clk/reset/in/done/out_byte, so it holds for any
 // implementation of MAS-SERIAL-RX-001. It binds itself to every serial_dp instance (bind
 // at the end of this file), so any bench that compiles this file gets the checks.
-// The spec-FSM tracker below is an intentional second, independent model of MAS §6: it is
+// The forward rules use sva/serial_spec_ref.sv, the single SVA golden model of MAS §6: it is
 // written from the spec only, shares no code with tb/serial_predictor.sv, and lets the
 // port checker state forward rules on its own (it also works without the UVM bench).
 // Every assertion is reset-aware and has a paired cover property on its antecedent
@@ -36,40 +36,26 @@ module serial_if_sva (
     else if (since_rst < 1000) since_rst <= since_rst + 1;
   end
 
-  // ---------------------------------------------------------------- spec-FSM tracker
-  // A port-level model of the MAS §6 receive FSM, written from the spec only:
-  // IDLE -> (in==0) DATA x8 -> PARITY -> STOP -> IDLE with done (stop==1 and odd
-  // parity) or WAIT_STOP (otherwise) -> IDLE once the line is high. It is independent of
-  // the RTL state encoding and gives the forward rule "valid frame => done, on time,
-  // with the right byte" that the done-triggered assertions below cannot express.
-  typedef enum logic [2:0] {T_IDLE, T_DATA, T_PARITY, T_STOP, T_WAIT} trk_e;
-  trk_e       t_st     = T_IDLE;
-  function automatic string trk_name(trk_e st); return st.name(); endfunction   // for $sampled() in messages
-  bit         amb04_idle = $test$plusargs("AMB04_IDLE");   // AMB-04 alternative reading (see predictor)
-  logic [2:0] t_n      = '0;
-  logic [7:0] t_byte   = '0;
-  logic       t_par    = 1'b0;
-  logic       exp_done = 1'b0;   // high in exactly the cycle the spec requires done
-  logic [7:0] exp_byte = '0;
-  always @(posedge clk) begin
-    if (reset) begin
-      t_st <= T_IDLE; exp_done <= 1'b0;
-    end else begin
-      exp_done <= 1'b0;
-      case (t_st)
-        T_IDLE:   if (!in) begin t_st <= T_DATA; t_n <= '0; t_par <= 1'b0; end
-        T_DATA:   begin
-                    t_byte[t_n] <= in; t_par <= t_par ^ in; t_n <= t_n + 3'd1;
-                    if (t_n == 3'd7) t_st <= T_PARITY;
-                  end
-        T_PARITY: begin t_par <= t_par ^ in; t_st <= T_STOP; end
-        T_STOP:   if (in && t_par) begin exp_done <= 1'b1; exp_byte <= t_byte; t_st <= T_IDLE; end
-                  else t_st <= (amb04_idle && in) ? T_IDLE : T_WAIT;
-        T_WAIT:   if (in) t_st <= T_IDLE;
-        default:  t_st <= T_IDLE;
-      endcase
-    end
-  end
+  // ---------------------------------------------------------------- spec-FSM reference
+  // The forward rules below need the spec FSM's view of the line. It comes from the single
+  // SVA golden model, sva/serial_spec_ref.sv (MAS §6, written from the spec only), which
+  // Tier 2 also instantiates; neither tier restates the frame timing or the accept rule.
+  // Ownership: Tier 1 (this file) owns the port contract, i.e. when done may and must rise and
+  // what out_byte carries; Tier 2 owns which DUT state took each step (arcs, counter, parity
+  // register) and does not re-check done timing or the accepted byte.
+  localparam logic [2:0] T_IDLE = 3'd0, T_DATA = 3'd1, T_PARITY = 3'd2, T_STOP = 3'd3, T_WAIT = 3'd4;   // serial_spec_ref codes
+  logic [2:0] t_st;
+  logic       exp_done;
+  logic [7:0] exp_byte;
+  bit         ref_seen_rst;
+  serial_spec_ref u_ref (.clk(clk), .reset(reset), .in(in),
+                         .st(t_st), .exp_done(exp_done), .exp_byte(exp_byte), .seen_rst(ref_seen_rst));
+  function automatic string trk_name(logic [2:0] st);   // for $sampled() in messages
+    case (st)
+      3'd0: return "IDLE"; 3'd1: return "DATA"; 3'd2: return "PARITY";
+      3'd3: return "STOP"; 3'd4: return "WAIT_STOP"; default: return "?";
+    endcase
+  endfunction
 
   // ---------------------------------------------------------------- reset
   // A_RST_DONE
@@ -136,7 +122,7 @@ module serial_if_sva (
   // A_VALID_FRAME_DONE
   //   Intent: every valid frame produces done in the cycle after its stop bit, with its byte.
   //   Spec: MAS §5.4, §6 (STOP -> IDLE "Valid Byte: done asserted"), §9.2, REQ-OUT-01, REQ-TIM-01
-  //   How: the spec-FSM tracker raises exp_done in exactly that cycle; done and out_byte must match.
+  //   How: serial_spec_ref raises exp_done in exactly that cycle; done and out_byte must match.
   //   Fail: a valid byte lost or late (BUG-001, BUG-002 on the shipped RTL).   Cover: C_VALID_FRAME
   A_VALID_FRAME_DONE: assert property (@(posedge clk) disable iff (reset || !seen_rst)
                                        exp_done |-> done && out_byte == exp_byte)
@@ -146,24 +132,15 @@ module serial_if_sva (
   // A_DONE_ONLY_VALID
   //   Intent: done appears only where the spec FSM accepts a byte (also covers WAIT_STOP recovery).
   //   Spec: MAS §6 diagram, §8.3, REQ-ERR-01..04
-  //   How: done |-> exp_done from the tracker.
+  //   How: done |-> exp_done from serial_spec_ref.
   //   Fail: a corrupt frame, or a start bit taken during WAIT_STOP, was accepted.   Cover: C_DONE
   A_DONE_ONLY_VALID: assert property (@(posedge clk) disable iff (reset || !seen_rst) done |-> exp_done)
-    else `SER_SVA_FAIL("A_DONE_ONLY_VALID", $sformatf("done (out_byte=%02h) where the spec FSM accepts no byte (tracker state=%s)",
+    else `SER_SVA_FAIL("A_DONE_ONLY_VALID", $sformatf("done (out_byte=%02h) where the spec FSM accepts no byte (spec FSM state=%s)",
                          $sampled(out_byte), trk_name($sampled(t_st))))
 
-  // A_KNOWN_DONE / A_KNOWN_DATA
-  //   Intent: the output contract is never X/Z once reset has been applied.
-  //   Spec: MAS §5.2 (port table: done / out_byte are outputs of the receiver), REQ-OUT-03; out_byte is only defined while done = 1 (§7.1, AMB-05),
-  //   so it is checked only then: an out_byte that is X between done pulses is legal here.
-  //   How: after the first reset, !$isunknown(done) at every edge, and done |-> !$isunknown(out_byte).
-  //   Fail: uninitialised done flop, or X data delivered with done. Meaningful on 4-state
-  //   simulators only (Verilator is 2-state; TS-10 runs the 4-state equivalents on Icarus,
-  //   scripts/run_x4.sh).   Cover: C_RST_SEEN, C_VALID_FRAME
-  A_KNOWN_DONE: assert property (@(posedge clk) seen_rst |-> !$isunknown(done))
-    else `SER_SVA_FAIL("A_KNOWN_DONE", $sformatf("X/Z on done after reset: done=%b", $sampled(done)))
-  A_KNOWN_DATA: assert property (@(posedge clk) seen_rst && done === 1'b1 |-> !$isunknown(out_byte))
-    else `SER_SVA_FAIL("A_KNOWN_DATA", $sformatf("X/Z on out_byte while done=1: out_byte=%b", $sampled(out_byte)))
+  // A_KNOWN_DONE / A_KNOWN_DATA (and the input rules A_KNOWN_IN / A_KNOWN_RST) live in
+  // sva/serial_x_sva.sv, written so that the same source runs on Verilator and on the 4-state
+  // Icarus bench of TS-10.
 
   // A_OUT_STABLE (REQ-OUT-04, AMB-05 decision)
   //   Intent: out_byte is latched when the stop bit is verified and holds that value until the
@@ -192,12 +169,12 @@ module serial_if_sva (
   // with a new byte; on a correct receiver only on a done edge).
   C_OUT_CHANGED:         cover property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
                                          !$past(reset) && $changed(out_byte)) `SER_SVA_HIT("C_OUT_CHANGED")
-  // C_OUT_HELD_INVALID: an invalid frame ended (FSM tracker in WAIT_STOP) while out_byte kept the
+  // C_OUT_HELD_INVALID: an invalid frame ended (serial_spec_ref in WAIT_STOP) while out_byte kept the
   // last valid byte: the hold rule exercised across an error, not just between good frames.
   C_OUT_HELD_INVALID:    cover property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
                                          t_st == T_WAIT && $stable(out_byte))   `SER_SVA_HIT("C_OUT_HELD_INVALID")
   C_DONE_SOON_AFTER_RST: cover property (@(posedge clk) disable iff (reset) done && since_rst <= 12) `SER_SVA_HIT("C_DONE_SOON_AFTER_RST")
-  C_RST_MID_FRAME:       cover property (@(posedge clk) reset && t_st inside {T_DATA, T_PARITY, T_STOP}) `SER_SVA_HIT("C_RST_MID_FRAME")
+  C_RST_MID_FRAME:       cover property (@(posedge clk) reset && (t_st == T_DATA || t_st == T_PARITY || t_st == T_STOP)) `SER_SVA_HIT("C_RST_MID_FRAME")
   C_RST_IN_WAIT:         cover property (@(posedge clk) reset && t_st == T_WAIT)               `SER_SVA_HIT("C_RST_IN_WAIT")
   C_DONE_DATA_00:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'h00) `SER_SVA_HIT("C_DONE_DATA_00")
   C_DONE_DATA_FF:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'hFF) `SER_SVA_HIT("C_DONE_DATA_FF")
