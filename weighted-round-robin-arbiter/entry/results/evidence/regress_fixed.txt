@@ -1,146 +1,165 @@
 # scripts/regress.sh, tag 'fixed': per-run verdicts (copied from build/reg_fixed.out)
 PASS  wrr_smoke_test seed=1 [fixed]
-PASS  wrr_weight_sweep_test seed=1 [fixed]
-PASS  wrr_saturate_test seed=1 [fixed]
-PASS  wrr_saturate_test seed=2 [fixed]
-PASS  wrr_saturate_test seed=3 [fixed]
 PASS  wrr_backpressure_test seed=1 [fixed]
 PASS  wrr_backpressure_test seed=2 [fixed]
+PASS  wrr_saturate_test seed=2 [fixed]
+PASS  wrr_saturate_test seed=1 [fixed]
+PASS  wrr_saturate_test seed=3 [fixed]
+PASS  wrr_weight_sweep_test seed=1 [fixed]
 PASS  wrr_backpressure_test seed=3 [fixed]
-PASS  wrr_prio_update_test seed=1 [fixed]
-PASS  wrr_prio_update_test seed=2 [fixed]
-PASS  wrr_prio_update_test seed=3 [fixed]
 PASS  wrr_reset_test seed=1 [fixed]
 PASS  wrr_reset_test seed=2 [fixed]
 PASS  wrr_reset_test seed=3 [fixed]
 PASS  wrr_corner_test seed=1 [fixed]
+PASS  wrr_prio_update_test seed=1 [fixed]
+PASS  wrr_prio_update_test seed=2 [fixed]
+PASS  wrr_prio_update_test seed=3 [fixed]
 PASS  wrr_worst_wait_test seed=1 [fixed]
-PASS  wrr_random_test seed=1 [fixed]
-PASS  wrr_random_test seed=2 [fixed]
 PASS  wrr_random_test seed=3 [fixed]
 PASS  wrr_random_glitch_test seed=1 [fixed]
-PASS  wrr_random_glitch_test seed=2 [fixed]
-PASS  wrr_random_glitch_test seed=3 [fixed]
 PASS  wrr_smoke_test seed=1 [fixed_n4]
 PASS  wrr_weight_sweep_test seed=1 [fixed_n4]
 PASS  wrr_saturate_test seed=1 [fixed_n4]
 PASS  wrr_saturate_test seed=2 [fixed_n4]
-PASS  wrr_saturate_test seed=3 [fixed_n4]
 PASS  wrr_backpressure_test seed=1 [fixed_n4]
+PASS  wrr_saturate_test seed=3 [fixed_n4]
 PASS  wrr_backpressure_test seed=2 [fixed_n4]
 PASS  wrr_backpressure_test seed=3 [fixed_n4]
 PASS  wrr_prio_update_test seed=1 [fixed_n4]
 PASS  wrr_prio_update_test seed=2 [fixed_n4]
-PASS  wrr_prio_update_test seed=3 [fixed_n4]
+PASS  wrr_random_test seed=2 [fixed]
 PASS  wrr_reset_test seed=1 [fixed_n4]
+PASS  wrr_random_glitch_test seed=2 [fixed]
 PASS  wrr_reset_test seed=2 [fixed_n4]
-PASS  wrr_reset_test seed=3 [fixed_n4]
 PASS  wrr_corner_test seed=1 [fixed_n4]
+PASS  wrr_prio_update_test seed=3 [fixed_n4]
 PASS  wrr_worst_wait_test seed=1 [fixed_n4]
-PASS  wrr_random_test seed=1 [fixed_n4]
+PASS  wrr_random_test seed=1 [fixed]
+PASS  wrr_reset_test seed=3 [fixed_n4]
+PASS  wrr_random_glitch_test seed=3 [fixed]
+PASS  wrr_random_glitch_test seed=2 [fixed_n4]
 PASS  wrr_random_test seed=2 [fixed_n4]
+PASS  wrr_smoke_test seed=1 [fixed_n8]
+PASS  wrr_random_test seed=1 [fixed_n4]
 PASS  wrr_random_test seed=3 [fixed_n4]
 PASS  wrr_random_glitch_test seed=1 [fixed_n4]
-PASS  wrr_random_glitch_test seed=2 [fixed_n4]
-PASS  wrr_random_glitch_test seed=3 [fixed_n4]
-PASS  wrr_smoke_test seed=1 [fixed_n8]
 PASS  wrr_weight_sweep_test seed=1 [fixed_n8]
-PASS  wrr_saturate_test seed=1 [fixed_n8]
-PASS  wrr_backpressure_test seed=1 [fixed_n8]
-PASS  wrr_prio_update_test seed=1 [fixed_n8]
-PASS  wrr_reset_test seed=1 [fixed_n8]
 PASS  wrr_corner_test seed=1 [fixed_n8]
+PASS  wrr_backpressure_test seed=1 [fixed_n8]
+PASS  wrr_reset_test seed=1 [fixed_n8]
 PASS  wrr_worst_wait_test seed=1 [fixed_n8]
-PASS  wrr_random_test seed=1 [fixed_n8]
-PASS  wrr_random_test seed=2 [fixed_n8]
-PASS  wrr_random_test seed=3 [fixed_n8]
-PASS  wrr_random_glitch_test seed=1 [fixed_n8]
+PASS  wrr_prio_update_test seed=1 [fixed_n8]
+PASS  wrr_saturate_test seed=1 [fixed_n8]
+PASS  wrr_random_glitch_test seed=3 [fixed_n4]
 PASS  wrr_random_glitch_test seed=2 [fixed_n8]
-PASS  wrr_random_glitch_test seed=3 [fixed_n8]
+PASS  wrr_random_test seed=2 [fixed_n8]
 PASS  wrr_smoke_test seed=1 [fixed_n16]
-PASS  wrr_weight_sweep_test seed=1 [fixed_n16]
-PASS  wrr_saturate_test seed=1 [fixed_n16]
+PASS  wrr_random_test seed=1 [fixed_n8]
+PASS  wrr_random_glitch_test seed=1 [fixed_n8]
+PASS  wrr_random_test seed=3 [fixed_n8]
 PASS  wrr_backpressure_test seed=1 [fixed_n16]
-PASS  wrr_prio_update_test seed=1 [fixed_n16]
-PASS  wrr_reset_test seed=1 [fixed_n16]
 PASS  wrr_corner_test seed=1 [fixed_n16]
+PASS  wrr_weight_sweep_test seed=1 [fixed_n16]
+PASS  wrr_reset_test seed=1 [fixed_n16]
+PASS  wrr_saturate_test seed=1 [fixed_n16]
 PASS  wrr_worst_wait_test seed=1 [fixed_n16]
-PASS  wrr_random_test seed=1 [fixed_n16]
+PASS  wrr_prio_update_test seed=1 [fixed_n16]
+PASS  wrr_random_glitch_test seed=3 [fixed_n8]
 PASS  wrr_random_test seed=2 [fixed_n16]
-PASS  wrr_random_test seed=3 [fixed_n16]
-PASS  wrr_random_glitch_test seed=1 [fixed_n16]
-PASS  wrr_random_glitch_test seed=2 [fixed_n16]
-PASS  wrr_random_glitch_test seed=3 [fixed_n16]
 PASS  wrr_smoke_test seed=1 [fixed_n64]
+PASS  wrr_random_test seed=1 [fixed_n16]
+PASS  wrr_random_test seed=3 [fixed_n16]
+PASS  wrr_random_glitch_test seed=2 [fixed_n16]
+PASS  wrr_random_glitch_test seed=1 [fixed_n16]
+PASS  wrr_reset_test seed=1 [fixed_n64]
+PASS  wrr_backpressure_test seed=1 [fixed_n64]
+PASS  wrr_corner_test seed=1 [fixed_n64]
 PASS  wrr_weight_sweep_test seed=1 [fixed_n64]
 PASS  wrr_saturate_test seed=1 [fixed_n64]
-PASS  wrr_backpressure_test seed=1 [fixed_n64]
+PASS  wrr_random_glitch_test seed=3 [fixed_n16]
 PASS  wrr_prio_update_test seed=1 [fixed_n64]
-PASS  wrr_reset_test seed=1 [fixed_n64]
-PASS  wrr_corner_test seed=1 [fixed_n64]
 PASS  wrr_worst_wait_test seed=1 [fixed_n64]
-PASS  wrr_random_test seed=1 [fixed_n64]
-PASS  wrr_random_test seed=2 [fixed_n64]
 PASS  wrr_random_test seed=3 [fixed_n64]
-PASS  wrr_random_glitch_test seed=1 [fixed_n64]
-PASS  wrr_random_glitch_test seed=2 [fixed_n64]
-PASS  wrr_random_glitch_test seed=3 [fixed_n64]
+PASS  wrr_smoke_test seed=1 [fixed] (wrr_smoke_test_A)
+PASS  wrr_smoke_test seed=1 [fixed] (wrr_smoke_test_B)
+PASS  wrr_smoke_test seed=1 [fixed] (wrr_smoke_test_C)
+PASS  wrr_smoke_test seed=1 [fixed] (wrr_smoke_test_D)
+PASS  wrr_smoke_test seed=1 [fixed] (wrr_smoke_test_E)
+PASS  wrr_corner_test seed=1 [fixed] (wrr_corner_test_idle_ack)
+PASS  wrr_corner_test seed=1 [fixed] (wrr_corner_test_single)
+PASS  wrr_corner_test seed=1 [fixed] (wrr_corner_test_wrap)
+PASS  wrr_corner_test seed=1 [fixed] (wrr_corner_test_all_req)
+PASS  wrr_corner_test seed=1 [fixed] (wrr_corner_test_long_idle)
+PASS  wrr_corner_test seed=1 [fixed] (wrr_corner_test_held)
+PASS  wrr_corner_test seed=1 [fixed] (wrr_corner_test_load_classes)
+PASS  wrr_smoke_test seed=1 [fixed_n4] (wrr_smoke_test_A)
+PASS  wrr_smoke_test seed=1 [fixed_n4] (wrr_smoke_test_B)
+PASS  wrr_smoke_test seed=1 [fixed_n4] (wrr_smoke_test_C)
+PASS  wrr_smoke_test seed=1 [fixed_n4] (wrr_smoke_test_D)
+PASS  wrr_smoke_test seed=1 [fixed_n4] (wrr_smoke_test_E)
+PASS  wrr_corner_test seed=1 [fixed_n4] (wrr_corner_test_idle_ack)
+PASS  wrr_corner_test seed=1 [fixed_n4] (wrr_corner_test_single)
+PASS  wrr_corner_test seed=1 [fixed_n4] (wrr_corner_test_wrap)
+PASS  wrr_corner_test seed=1 [fixed_n4] (wrr_corner_test_all_req)
+PASS  wrr_corner_test seed=1 [fixed_n4] (wrr_corner_test_long_idle)
+PASS  wrr_corner_test seed=1 [fixed_n4] (wrr_corner_test_held)
+PASS  wrr_corner_test seed=1 [fixed_n4] (wrr_corner_test_load_classes)
 PASS  wrr_smoke_test seed=1 [fixed_n8_pw2]
 PASS  wrr_weight_sweep_test seed=1 [fixed_n8_pw2]
-PASS  wrr_saturate_test seed=1 [fixed_n8_pw2]
+PASS  wrr_random_glitch_test seed=2 [fixed_n64]
 PASS  wrr_backpressure_test seed=1 [fixed_n8_pw2]
-PASS  wrr_prio_update_test seed=1 [fixed_n8_pw2]
+PASS  wrr_saturate_test seed=1 [fixed_n8_pw2]
 PASS  wrr_reset_test seed=1 [fixed_n8_pw2]
 PASS  wrr_corner_test seed=1 [fixed_n8_pw2]
+PASS  wrr_prio_update_test seed=1 [fixed_n8_pw2]
 PASS  wrr_worst_wait_test seed=1 [fixed_n8_pw2]
-PASS  wrr_random_test seed=1 [fixed_n8_pw2]
+PASS  wrr_random_glitch_test seed=1 [fixed_n64]
+PASS  wrr_random_test seed=1 [fixed_n64]
+PASS  wrr_random_test seed=2 [fixed_n64]
+PASS  wrr_random_glitch_test seed=3 [fixed_n64]
 PASS  wrr_random_test seed=2 [fixed_n8_pw2]
+PASS  wrr_smoke_test seed=1 [fixed_n8_pw5]
+PASS  wrr_random_test seed=1 [fixed_n8_pw2]
+PASS  wrr_saturate_test seed=1 [fixed_n8_pw5]
+PASS  wrr_backpressure_test seed=1 [fixed_n8_pw5]
+PASS  wrr_weight_sweep_test seed=1 [fixed_n8_pw5]
+PASS  wrr_reset_test seed=1 [fixed_n8_pw5]
+PASS  wrr_prio_update_test seed=1 [fixed_n8_pw5]
+PASS  wrr_corner_test seed=1 [fixed_n8_pw5]
+PASS  wrr_worst_wait_test seed=1 [fixed_n8_pw5]
 PASS  wrr_random_test seed=3 [fixed_n8_pw2]
 PASS  wrr_random_glitch_test seed=1 [fixed_n8_pw2]
 PASS  wrr_random_glitch_test seed=2 [fixed_n8_pw2]
 PASS  wrr_random_glitch_test seed=3 [fixed_n8_pw2]
-PASS  wrr_smoke_test seed=1 [fixed_n8_pw5]
-PASS  wrr_weight_sweep_test seed=1 [fixed_n8_pw5]
-PASS  wrr_saturate_test seed=1 [fixed_n8_pw5]
-PASS  wrr_backpressure_test seed=1 [fixed_n8_pw5]
-PASS  wrr_prio_update_test seed=1 [fixed_n8_pw5]
-PASS  wrr_reset_test seed=1 [fixed_n8_pw5]
-PASS  wrr_corner_test seed=1 [fixed_n8_pw5]
-PASS  wrr_worst_wait_test seed=1 [fixed_n8_pw5]
 PASS  wrr_random_test seed=1 [fixed_n8_pw5]
+PASS  wrr_smoke_test seed=1 [fixed_n8_pw4_cw5]
+PASS  wrr_weight_sweep_test seed=1 [fixed_n8_pw4_cw5]
 PASS  wrr_random_test seed=2 [fixed_n8_pw5]
+PASS  wrr_backpressure_test seed=1 [fixed_n8_pw4_cw5]
+PASS  wrr_saturate_test seed=1 [fixed_n8_pw4_cw5]
+PASS  wrr_prio_update_test seed=1 [fixed_n8_pw4_cw5]
+PASS  wrr_corner_test seed=1 [fixed_n8_pw4_cw5]
+PASS  wrr_reset_test seed=1 [fixed_n8_pw4_cw5]
+PASS  wrr_worst_wait_test seed=1 [fixed_n8_pw4_cw5]
 PASS  wrr_random_test seed=3 [fixed_n8_pw5]
 PASS  wrr_random_glitch_test seed=1 [fixed_n8_pw5]
 PASS  wrr_random_glitch_test seed=2 [fixed_n8_pw5]
 PASS  wrr_random_glitch_test seed=3 [fixed_n8_pw5]
-PASS  wrr_smoke_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_weight_sweep_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_saturate_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_backpressure_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_prio_update_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_reset_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_corner_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_worst_wait_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_random_test seed=1 [fixed_n8_pw4_cw5]
 PASS  wrr_random_test seed=2 [fixed_n8_pw4_cw5]
-PASS  wrr_random_test seed=3 [fixed_n8_pw4_cw5]
-PASS  wrr_random_glitch_test seed=1 [fixed_n8_pw4_cw5]
-PASS  wrr_random_glitch_test seed=2 [fixed_n8_pw4_cw5]
-PASS  wrr_random_glitch_test seed=3 [fixed_n8_pw4_cw5]
 PASS  wrr_smoke_test seed=1 [fixed_n64_pw5_cw16]
-PASS  wrr_weight_sweep_test seed=1 [fixed_n64_pw5_cw16]
-PASS  wrr_saturate_test seed=1 [fixed_n64_pw5_cw16]
+PASS  wrr_random_test seed=1 [fixed_n8_pw4_cw5]
+PASS  wrr_random_test seed=3 [fixed_n8_pw4_cw5]
 PASS  wrr_backpressure_test seed=1 [fixed_n64_pw5_cw16]
-PASS  wrr_prio_update_test seed=1 [fixed_n64_pw5_cw16]
+PASS  wrr_saturate_test seed=1 [fixed_n64_pw5_cw16]
 PASS  wrr_reset_test seed=1 [fixed_n64_pw5_cw16]
 PASS  wrr_corner_test seed=1 [fixed_n64_pw5_cw16]
+PASS  wrr_prio_update_test seed=1 [fixed_n64_pw5_cw16]
+PASS  wrr_weight_sweep_test seed=1 [fixed_n64_pw5_cw16]
+PASS  wrr_random_glitch_test seed=1 [fixed_n8_pw4_cw5]
 PASS  wrr_worst_wait_test seed=1 [fixed_n64_pw5_cw16]
-PASS  wrr_random_test seed=1 [fixed_n64_pw5_cw16]
-PASS  wrr_random_test seed=2 [fixed_n64_pw5_cw16]
+PASS  wrr_random_glitch_test seed=2 [fixed_n8_pw4_cw5]
+PASS  wrr_random_glitch_test seed=3 [fixed_n8_pw4_cw5]
 PASS  wrr_random_test seed=3 [fixed_n64_pw5_cw16]
-PASS  wrr_random_glitch_test seed=1 [fixed_n64_pw5_cw16]
-PASS  wrr_random_glitch_test seed=2 [fixed_n64_pw5_cw16]
-PASS  wrr_random_glitch_test seed=3 [fixed_n64_pw5_cw16]
 PASS  wrr_smoke_test seed=1 [fixed_n32_pw2_cw8]
 PASS  wrr_weight_sweep_test seed=1 [fixed_n32_pw2_cw8]
 PASS  wrr_saturate_test seed=1 [fixed_n32_pw2_cw8]
@@ -149,15 +168,20 @@ PASS  wrr_prio_update_test seed=1 [fixed_n32_pw2_cw8]
 PASS  wrr_reset_test seed=1 [fixed_n32_pw2_cw8]
 PASS  wrr_corner_test seed=1 [fixed_n32_pw2_cw8]
 PASS  wrr_worst_wait_test seed=1 [fixed_n32_pw2_cw8]
-PASS  wrr_random_test seed=1 [fixed_n32_pw2_cw8]
-PASS  wrr_random_test seed=2 [fixed_n32_pw2_cw8]
+PASS  wrr_random_glitch_test seed=1 [fixed_n64_pw5_cw16]
+PASS  wrr_random_glitch_test seed=2 [fixed_n64_pw5_cw16]
+PASS  wrr_random_test seed=1 [fixed_n64_pw5_cw16]
+PASS  wrr_random_test seed=2 [fixed_n64_pw5_cw16]
+PASS  wrr_random_glitch_test seed=3 [fixed_n64_pw5_cw16]
 PASS  wrr_random_test seed=3 [fixed_n32_pw2_cw8]
+PASS  wrr_random_test seed=2 [fixed_n32_pw2_cw8]
+PASS  wrr_random_test seed=1 [fixed_n32_pw2_cw8]
 PASS  wrr_random_glitch_test seed=1 [fixed_n32_pw2_cw8]
 PASS  wrr_random_glitch_test seed=2 [fixed_n32_pw2_cw8]
 PASS  wrr_random_glitch_test seed=3 [fixed_n32_pw2_cw8]
 PASS  ts10_x4state (Icarus 4-state) [fixed]
 PASS  ts10_x4state_negative (fault caught) [fixed]
-REGRESSION [fixed] RTL=dut_bugs/fixed_rtl configs=N{32 4 8 16 64} PW{2 5}@N8 CW{8:4:5 64:5:16 32:2:8} +TS-10(+neg) +TS-11 : 158 passed, 0 failed
+REGRESSION [fixed] RTL=dut_bugs/fixed_rtl configs=N{32 4 8 16 64} PW{2 5}@N8 CW{8:4:5 64:5:16 32:2:8} +TS-10(+neg) +TS-11 : 183 passed, 0 failed
 
 # Final TEST line of every UVM log (build/fixed*/logs/*.log)
 fixed/logs/ts10_x4state.log: TS10 PASSED
@@ -165,7 +189,14 @@ fixed/logs/ts10_x4state_negative.log: no TEST line (the run stopped on a failing
 fixed/logs/wrr_backpressure_test_s1.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_backpressure_test_s2.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_backpressure_test_s3.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_corner_test_all_req.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_corner_test_held.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_corner_test_idle_ack.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_corner_test_load_classes.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_corner_test_long_idle.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_corner_test_s1.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_corner_test_single.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_corner_test_wrap.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_prio_update_test_s1.log: wrr_prio_update_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_prio_update_test_s2.log: wrr_prio_update_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_prio_update_test_s3.log: wrr_prio_update_test: TEST PASSED (uvm errors=0, sva failures=0)
@@ -181,6 +212,11 @@ fixed/logs/wrr_reset_test_s3.log: wrr_reset_test: TEST PASSED (uvm errors=0, sva
 fixed/logs/wrr_saturate_test_s1.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_saturate_test_s2.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_saturate_test_s3.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_smoke_test_A.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_smoke_test_B.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_smoke_test_C.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_smoke_test_D.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed/logs/wrr_smoke_test_E.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_smoke_test_s1.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_weight_sweep_test_s1.log: wrr_weight_sweep_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed/logs/wrr_worst_wait_test_s1.log: wrr_worst_wait_test: TEST PASSED (uvm errors=0, sva failures=0)
@@ -215,7 +251,14 @@ fixed_n32_pw2_cw8/logs/wrr_worst_wait_test_s1.log: wrr_worst_wait_test: TEST PAS
 fixed_n4/logs/wrr_backpressure_test_s1.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_backpressure_test_s2.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_backpressure_test_s3.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_corner_test_all_req.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_corner_test_held.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_corner_test_idle_ack.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_corner_test_load_classes.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_corner_test_long_idle.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_corner_test_s1.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_corner_test_single.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_corner_test_wrap.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_prio_update_test_s1.log: wrr_prio_update_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_prio_update_test_s2.log: wrr_prio_update_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_prio_update_test_s3.log: wrr_prio_update_test: TEST PASSED (uvm errors=0, sva failures=0)
@@ -231,6 +274,11 @@ fixed_n4/logs/wrr_reset_test_s3.log: wrr_reset_test: TEST PASSED (uvm errors=0, 
 fixed_n4/logs/wrr_saturate_test_s1.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_saturate_test_s2.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_saturate_test_s3.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_smoke_test_A.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_smoke_test_B.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_smoke_test_C.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_smoke_test_D.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+fixed_n4/logs/wrr_smoke_test_E.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_smoke_test_s1.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_weight_sweep_test_s1.log: wrr_weight_sweep_test: TEST PASSED (uvm errors=0, sva failures=0)
 fixed_n4/logs/wrr_worst_wait_test_s1.log: wrr_worst_wait_test: TEST PASSED (uvm errors=0, sva failures=0)

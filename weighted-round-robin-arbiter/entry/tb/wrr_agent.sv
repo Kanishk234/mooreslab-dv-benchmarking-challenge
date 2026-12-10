@@ -7,6 +7,14 @@ class wrr_driver extends uvm_driver #(wrr_item);
   `uvm_component_utils(wrr_driver)
   wrr_vif_t vif;
   int unsigned n_idle_cycles;   // cycles driven idle because no item was ready (reported)
+  // Idle-cycle ack policy (configurable responder behaviour between items):
+  //   +IDLE_ACK=none   (default) ack = 0: no acceptance without an item's ack decision, so a
+  //                    grant shown during an idle cycle is held (implicit back-pressure)
+  //   +IDLE_ACK=if_gnt ack follows the grant: the consumer keeps accepting between items
+  //   +IDLE_ACK=random ack follows the grant with the probability +IDLE_ACK_PCT=<n> (default 50)
+  // The scoreboard and SVA check every cycle whatever the policy; no test depends on idle acks.
+  wrr_ack_mode_e idle_ack = ACK_NONE;
+  int unsigned   idle_ack_pct = 50;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -14,6 +22,18 @@ class wrr_driver extends uvm_driver #(wrr_item);
     super.build_phase(phase);
     if (!uvm_config_db#(wrr_vif_t)::get(this, "", "vif", vif))
       `uvm_fatal("NOVIF", "wrr_driver: no virtual interface")
+    begin
+      string pol = "none";
+      void'($value$plusargs("IDLE_ACK=%s", pol));
+      void'($value$plusargs("IDLE_ACK_PCT=%d", idle_ack_pct));
+      case (pol)
+        "none":   idle_ack = ACK_NONE;
+        "if_gnt": idle_ack = ACK_IF_GNT;
+        "random": idle_ack = ACK_RANDOM;
+        default:  `uvm_fatal("IDLE-ACK", $sformatf("+IDLE_ACK=%s: use none, if_gnt or random", pol))
+      endcase
+      if (pol != "none") `uvm_info("IDLE-ACK", $sformatf("idle-cycle ack policy: %s (%0d %%)", pol, idle_ack_pct), UVM_NONE)
+    end
   endfunction
 
   task run_phase(uvm_phase phase);
@@ -42,8 +62,9 @@ class wrr_driver extends uvm_driver #(wrr_item);
   endtask
 
   // Idle cycle (no item ready): the one-cycle strobes return to idle. prio_upt = 0 (an update
-  // must not repeat) and ack = 0 (no acceptance without a responder decision). req and rst
-  // keep their last level: a requestor holds its request until it is granted (MAS §6.2).
+  // must not repeat); ack follows the idle_ack policy (default 0: no acceptance without a
+  // responder decision). req and rst keep their last level: a requestor holds its request
+  // until it is granted (MAS §6.2).
   // Same timing as drive_cycle: drives 1 ns after the edge, ack at +ACK_DLY_NS.
   // ack (and the glitch rst pulse in drive_cycle) are blocking writes outside drv_cb on
   // purpose: ack must react to the grant shown after this edge, and a glitch must fall
@@ -55,7 +76,11 @@ class wrr_driver extends uvm_driver #(wrr_item);
     @(vif.drv_cb);
     vif.drv_cb.prio_upt <= 1'b0;
     #(ACK_DLY_NS);
-    vif.ack = 1'b0;
+    case (idle_ack)
+      ACK_IF_GNT: vif.ack = |vif.gnt_w;
+      ACK_RANDOM: vif.ack = (|vif.gnt_w) && ($urandom_range(1, 100) <= idle_ack_pct);
+      default:    vif.ack = 1'b0;
+    endcase
   endtask
 
   function void report_phase(uvm_phase phase);

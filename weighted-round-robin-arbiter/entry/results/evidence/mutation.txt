@@ -1,31 +1,22 @@
 # scripts/mutate.sh output (build/mutate.out)
-| M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none | 3 / 9: CHK-FAIR(5) CHK-GNT-W(311)  |
-| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | CHK-COVER(1) CHK-GNT-W(59) CHK-NONVACUOUS(1)  | 9 / 9: CHK-GNT-W(1262) CHK-NONVACUOUS(1)  |
-| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(42)  | 9 / 9: CHK-GNT-W(5290) CHK-STARVE(1)  |
-| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR(15) CHK-GNT-W(40)  | 5 / 9: CHK-FAIR(228) CHK-GNT-W(267)  |
-| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | CHK-COVER(1) CHK-GNT-W(59) CHK-NONVACUOUS(1)  | 9 / 9: CHK-GNT-W(4912) CHK-NONVACUOUS(1)  |
-| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (WB_PTR_HOLD) | CHK-FAIR(1) CHK-GNT-W(62)  | 7 / 9: CHK-FAIR(64) CHK-GNT-W(2156)  |
-| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | CHK-FAIR(61) CHK-GNT-W(58)  | 8 / 9: CHK-FAIR(10888) CHK-GNT-W(13526) CHK-WORST-WAIT(1)  |
-| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | CHK-GNT-W(15)  | 5 / 9: CHK-GNT-W(155)  |
-| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (WB_FIRST_ELIGIBLE) | illegal:cp_gnt_id_match.mismatch(1)  | 9 / 9: CHK-FAIR(214) CHK-GNT-ID(2778)  |
-| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(39)  | 9 / 9: CHK-GNT-W(7328)  |
-| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-FAIR(9) CHK-GNT-W(62)  | 9 / 9: CHK-FAIR(520) CHK-GNT-W(15159) CHK-WORST-WAIT(1)  |
-| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR(1) CHK-GNT-W(29)  | 5 / 9: CHK-FAIR(38) CHK-GNT-W(7809)  |
+# Local run on 2026-12-10 (Verilator 5.049), N=32, 9 tests at seed 1. M01-M10 ran in one pass of
+# scripts/mutate.sh, which was stopped for low host memory before M11; M11-M12 ran afterwards with
+# MATRIX=1 MUTANTS="M11 M12" scripts/mutate.sh (build/mutate_m11_12.out). Rows are copied unchanged.
 
 | Mutant | Fault | Result | First failing test (check) | Scoreboard / coverage errors in that test | Scoreboard alone, every test, `+SB_ONLY` (tests failed by CHK-*: checks) |
 |---|---|---|---|---|---|
 | M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none | 3 / 9: CHK-FAIR(5) CHK-GNT-W(311)  |
-| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | CHK-COVER(1) CHK-GNT-W(59) CHK-NONVACUOUS(1)  | 9 / 9: CHK-GNT-W(1262) CHK-NONVACUOUS(1)  |
-| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(42)  | 9 / 9: CHK-GNT-W(5290) CHK-STARVE(1)  |
-| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR(15) CHK-GNT-W(40)  | 5 / 9: CHK-FAIR(228) CHK-GNT-W(267)  |
-| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | CHK-COVER(1) CHK-GNT-W(59) CHK-NONVACUOUS(1)  | 9 / 9: CHK-GNT-W(4912) CHK-NONVACUOUS(1)  |
-| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (WB_PTR_HOLD) | CHK-FAIR(1) CHK-GNT-W(62)  | 7 / 9: CHK-FAIR(64) CHK-GNT-W(2156)  |
-| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | CHK-FAIR(61) CHK-GNT-W(58)  | 8 / 9: CHK-FAIR(10888) CHK-GNT-W(13526) CHK-WORST-WAIT(1)  |
-| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | CHK-GNT-W(15)  | 5 / 9: CHK-GNT-W(155)  |
-| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (WB_FIRST_ELIGIBLE) | illegal:cp_gnt_id_match.mismatch(1)  | 9 / 9: CHK-FAIR(214) CHK-GNT-ID(2778)  |
-| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(39)  | 9 / 9: CHK-GNT-W(7328)  |
-| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-FAIR(9) CHK-GNT-W(62)  | 9 / 9: CHK-FAIR(520) CHK-GNT-W(15159) CHK-WORST-WAIT(1)  |
-| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR(1) CHK-GNT-W(29)  | 5 / 9: CHK-FAIR(38) CHK-GNT-W(7809)  |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | illegal:cp_credit.zero(1)  | 9 / 9: CHK-GNT-W(1262) CHK-NONVACUOUS(1)  |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(42)  | 9 / 9: CHK-GNT-W(5896) CHK-STARVE(1)  |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | illegal:cp_credit_step.bad_change(1)  | 5 / 9: CHK-FAIR(228) CHK-GNT-W(267)  |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal:cp_credit_step.bad_change(1)  | 9 / 9: CHK-GNT-W(5468) CHK-NONVACUOUS(2)  |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (A_WORK_CONSERVE) | illegal:cp_credit_step.bad_change(1)  | 7 / 9: CHK-FAIR(64) CHK-GNT-W(2156)  |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | CHK-FAIR(61) CHK-GNT-W(58)  | 8 / 9: CHK-FAIR(11249) CHK-GNT-W(14657) CHK-WORST-WAIT(1)  |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal:cp_credit.zero(1)  | 5 / 9: CHK-GNT-W(155)  |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (A_GNT_ID) | illegal:cp_gnt_id_match.mismatch(1)  | 9 / 9: CHK-FAIR(216) CHK-GNT-ID(2780)  |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(39)  | 9 / 9: CHK-GNT-W(7906)  |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-FAIR(9) CHK-GNT-W(62)  | 9 / 9: CHK-FAIR(520) CHK-GNT-W(16187) CHK-WORST-WAIT(1)  |
+| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | illegal:cp_credit_step.bad_change(1)  | 5 / 9: CHK-FAIR(38) CHK-GNT-W(7809)  |
 
 MUTATION SCORE: 12 / 12 killed
 SCOREBOARD-ONLY: 11 / 12 killed mutants also raised a CHK-* error or an illegal coverage bin in the killing test

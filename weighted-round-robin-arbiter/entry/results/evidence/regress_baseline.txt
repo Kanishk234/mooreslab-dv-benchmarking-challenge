@@ -1,29 +1,41 @@
 # scripts/regress.sh, tag 'baseline': per-run verdicts (copied from build/reg_base.out)
 FAIL  wrr_smoke_test seed=1 [baseline] rc=1 sva_errors=29  log=./build/baseline/logs/wrr_smoke_test_s1.log
-FAIL  wrr_weight_sweep_test seed=1 [baseline] rc=1 sva_errors=139  log=./build/baseline/logs/wrr_weight_sweep_test_s1.log
-PASS  wrr_saturate_test seed=1 [baseline]
-PASS  wrr_saturate_test seed=2 [baseline]
-PASS  wrr_saturate_test seed=3 [baseline]
 PASS  wrr_backpressure_test seed=1 [baseline]
 PASS  wrr_backpressure_test seed=2 [baseline]
+PASS  wrr_saturate_test seed=1 [baseline]
+PASS  wrr_saturate_test seed=3 [baseline]
+FAIL  wrr_weight_sweep_test seed=1 [baseline] rc=1 sva_errors=139  log=./build/baseline/logs/wrr_weight_sweep_test_s1.log
+PASS  wrr_saturate_test seed=2 [baseline]
 PASS  wrr_backpressure_test seed=3 [baseline]
-FAIL  wrr_prio_update_test seed=1 [baseline] rc=1 sva_errors=123  log=./build/baseline/logs/wrr_prio_update_test_s1.log
-FAIL  wrr_prio_update_test seed=2 [baseline] rc=1 sva_errors=124  log=./build/baseline/logs/wrr_prio_update_test_s2.log
-FAIL  wrr_prio_update_test seed=3 [baseline] rc=1 sva_errors=124  log=./build/baseline/logs/wrr_prio_update_test_s3.log
-FAIL  wrr_reset_test seed=1 [baseline] rc=1 sva_errors=729  log=./build/baseline/logs/wrr_reset_test_s1.log
-FAIL  wrr_reset_test seed=2 [baseline] rc=1 sva_errors=795  log=./build/baseline/logs/wrr_reset_test_s2.log
-FAIL  wrr_reset_test seed=3 [baseline] rc=1 sva_errors=860  log=./build/baseline/logs/wrr_reset_test_s3.log
+FAIL  wrr_reset_test seed=2 [baseline] rc=1 sva_errors=518  log=./build/baseline/logs/wrr_reset_test_s2.log
+FAIL  wrr_reset_test seed=1 [baseline] rc=1 sva_errors=427  log=./build/baseline/logs/wrr_reset_test_s1.log
+FAIL  wrr_reset_test seed=3 [baseline] rc=1 sva_errors=526  log=./build/baseline/logs/wrr_reset_test_s3.log
 FAIL  wrr_corner_test seed=1 [baseline] rc=1 sva_errors=13  log=./build/baseline/logs/wrr_corner_test_s1.log
+FAIL  wrr_prio_update_test seed=1 [baseline] rc=1 sva_errors=123  log=./build/baseline/logs/wrr_prio_update_test_s1.log
 FAIL  wrr_worst_wait_test seed=1 [baseline] rc=1 sva_errors=397  log=./build/baseline/logs/wrr_worst_wait_test_s1.log
-FAIL  wrr_random_test seed=1 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_test_s1.log
+FAIL  wrr_prio_update_test seed=3 [baseline] rc=1 sva_errors=124  log=./build/baseline/logs/wrr_prio_update_test_s3.log
+FAIL  wrr_prio_update_test seed=2 [baseline] rc=1 sva_errors=124  log=./build/baseline/logs/wrr_prio_update_test_s2.log
+FAIL  wrr_random_glitch_test seed=3 [baseline] rc=1 sva_errors=18  log=./build/baseline/logs/wrr_random_glitch_test_s3.log
+PASS  wrr_smoke_test seed=1 [baseline] (wrr_smoke_test_A)
+PASS  wrr_smoke_test seed=1 [baseline] (wrr_smoke_test_B)
+PASS  wrr_smoke_test seed=1 [baseline] (wrr_smoke_test_C)
+PASS  wrr_smoke_test seed=1 [baseline] (wrr_smoke_test_D)
+PASS  wrr_smoke_test seed=1 [baseline] (wrr_smoke_test_E)
+PASS  wrr_corner_test seed=1 [baseline] (wrr_corner_test_idle_ack)
+PASS  wrr_corner_test seed=1 [baseline] (wrr_corner_test_single)
+PASS  wrr_corner_test seed=1 [baseline] (wrr_corner_test_wrap)
+PASS  wrr_corner_test seed=1 [baseline] (wrr_corner_test_all_req)
+PASS  wrr_corner_test seed=1 [baseline] (wrr_corner_test_long_idle)
+PASS  wrr_corner_test seed=1 [baseline] (wrr_corner_test_held)
+FAIL  wrr_corner_test seed=1 [baseline] (wrr_corner_test_load_classes) rc=1 sva_errors=13  log=./build/baseline/logs/wrr_corner_test_load_classes.log
+FAIL  wrr_random_glitch_test seed=2 [baseline] rc=1 sva_errors=63  log=./build/baseline/logs/wrr_random_glitch_test_s2.log
+FAIL  wrr_random_glitch_test seed=1 [baseline] rc=1 sva_errors=111  log=./build/baseline/logs/wrr_random_glitch_test_s1.log
 FAIL  wrr_random_test seed=2 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_test_s2.log
 FAIL  wrr_random_test seed=3 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_test_s3.log
-FAIL  wrr_random_glitch_test seed=1 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_glitch_test_s1.log
-FAIL  wrr_random_glitch_test seed=2 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_glitch_test_s2.log
-FAIL  wrr_random_glitch_test seed=3 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_glitch_test_s3.log
+FAIL  wrr_random_test seed=1 [baseline] rc=1 sva_errors=1001  log=./build/baseline/logs/wrr_random_test_s1.log
 FAIL  ts10_x4state (Icarus 4-state) [baseline]  log=./build/baseline/logs/ts10_x4state.log
 PASS  ts10_x4state_negative (fault caught) [baseline]
-REGRESSION [baseline] RTL=../sample/rtl configs=N{32} PW{}@N8 CW{} +TS-10(+neg) +TS-11 : 7 passed, 17 failed
+REGRESSION [baseline] RTL=../sample/rtl configs=N{32} PW{}@N8 CW{} +TS-10(+neg) +TS-11 : 18 passed, 18 failed
 
 # Final TEST line of every UVM log (build/baseline*/logs/*.log)
 baseline/logs/ts10_x4state.log: TS10 FAILED
@@ -31,7 +43,14 @@ baseline/logs/ts10_x4state_negative.log: no TEST line (the run stopped on a fail
 baseline/logs/wrr_backpressure_test_s1.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_backpressure_test_s2.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_backpressure_test_s3.log: wrr_backpressure_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_corner_test_all_req.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_corner_test_held.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_corner_test_idle_ack.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_corner_test_load_classes.log: wrr_corner_test: TEST FAILED (uvm errors=4, sva failures=12)
+baseline/logs/wrr_corner_test_long_idle.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_corner_test_s1.log: wrr_corner_test: TEST FAILED (uvm errors=4, sva failures=12)
+baseline/logs/wrr_corner_test_single.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_corner_test_wrap.log: wrr_corner_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_prio_update_test_s1.log: wrr_prio_update_test: TEST FAILED (uvm errors=0, sva failures=122)
 baseline/logs/wrr_prio_update_test_s2.log: wrr_prio_update_test: TEST FAILED (uvm errors=0, sva failures=123)
 baseline/logs/wrr_prio_update_test_s3.log: wrr_prio_update_test: TEST FAILED (uvm errors=0, sva failures=123)
@@ -41,12 +60,17 @@ baseline/logs/wrr_random_glitch_test_s3.log: no TEST line (the run stopped on a 
 baseline/logs/wrr_random_test_s1.log: no TEST line (the run stopped on a failing check; see below)
 baseline/logs/wrr_random_test_s2.log: no TEST line (the run stopped on a failing check; see below)
 baseline/logs/wrr_random_test_s3.log: no TEST line (the run stopped on a failing check; see below)
-baseline/logs/wrr_reset_test_s1.log: wrr_reset_test: TEST FAILED (uvm errors=299, sva failures=728)
-baseline/logs/wrr_reset_test_s2.log: wrr_reset_test: TEST FAILED (uvm errors=306, sva failures=794)
-baseline/logs/wrr_reset_test_s3.log: wrr_reset_test: TEST FAILED (uvm errors=344, sva failures=859)
+baseline/logs/wrr_reset_test_s1.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_reset_test_s2.log: no TEST line (the run stopped on a failing check; see below)
+baseline/logs/wrr_reset_test_s3.log: no TEST line (the run stopped on a failing check; see below)
 baseline/logs/wrr_saturate_test_s1.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_saturate_test_s2.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_saturate_test_s3.log: wrr_saturate_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_smoke_test_A.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_smoke_test_B.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_smoke_test_C.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_smoke_test_D.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
+baseline/logs/wrr_smoke_test_E.log: wrr_smoke_test: TEST PASSED (uvm errors=0, sva failures=0)
 baseline/logs/wrr_smoke_test_s1.log: wrr_smoke_test: TEST FAILED (uvm errors=0, sva failures=28)
 baseline/logs/wrr_weight_sweep_test_s1.log: wrr_weight_sweep_test: TEST FAILED (uvm errors=0, sva failures=138)
 baseline/logs/wrr_worst_wait_test_s1.log: wrr_worst_wait_test: TEST FAILED (uvm errors=0, sva failures=396)
@@ -60,9 +84,18 @@ wrr_x4_tb: X4_PRE_X FAILED: arbiter state never X before the first reset (test w
 ## baseline/logs/wrr_backpressure_test_s1.log
 ## baseline/logs/wrr_backpressure_test_s2.log
 ## baseline/logs/wrr_backpressure_test_s3.log
+## baseline/logs/wrr_corner_test_all_req.log
+## baseline/logs/wrr_corner_test_held.log
+## baseline/logs/wrr_corner_test_idle_ack.log
+## baseline/logs/wrr_corner_test_load_classes.log
+[96000] %Error: wrr_wb_sva.sv:188: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
+[105000] %Error: wrr_wb_sva.sv:118: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=2 act=0
+## baseline/logs/wrr_corner_test_long_idle.log
 ## baseline/logs/wrr_corner_test_s1.log
-[1996000] %Error: wrr_wb_sva.sv:188: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
-[2005000] %Error: wrr_wb_sva.sv:118: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=2 act=0
+[2036000] %Error: wrr_wb_sva.sv:188: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 2 -> 0)
+[2045000] %Error: wrr_wb_sva.sv:118: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=2 act=0
+## baseline/logs/wrr_corner_test_single.log
+## baseline/logs/wrr_corner_test_wrap.log
 ## baseline/logs/wrr_prio_update_test_s1.log
 [22726000] %Error: wrr_wb_sva.sv:188: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 0 -> 0)
 [22735000] %Error: wrr_wb_sva.sv:275: Assertion failed in tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: tb_top.dut.u_wb_sva.g_req[0].WB_PRIO_WRITE: WB_PRIO_WRITE[0]: exp 15 act 0
@@ -102,6 +135,11 @@ wrr_x4_tb: X4_PRE_X FAILED: arbiter state never X before the first reset (test w
 ## baseline/logs/wrr_saturate_test_s1.log
 ## baseline/logs/wrr_saturate_test_s2.log
 ## baseline/logs/wrr_saturate_test_s3.log
+## baseline/logs/wrr_smoke_test_A.log
+## baseline/logs/wrr_smoke_test_B.log
+## baseline/logs/wrr_smoke_test_C.log
+## baseline/logs/wrr_smoke_test_D.log
+## baseline/logs/wrr_smoke_test_E.log
 ## baseline/logs/wrr_smoke_test_s1.log
 [216000] %Error: wrr_wb_sva.sv:188: Assertion failed in tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: tb_top.dut.u_wb_sva.unnamedblk4.WB_SYNC_RST: WB_SYNC_RST: rst=1 changed between clock edges and the state changed (pointer_r 3 -> 0)
 [225000] %Error: wrr_wb_sva.sv:118: Assertion failed in tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: tb_top.dut.u_wb_sva.WB_PTR_ADVANCE: WB_PTR_ADVANCE: exp pointer_r=3 act=0

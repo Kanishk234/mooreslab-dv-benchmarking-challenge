@@ -6,6 +6,11 @@
 // comes from the coverage component's own tracker, rebuilt from the pins: it applies the
 // OBSERVED grant, ack, refill (no-grant) cycles and priority writes, so a predictor error can
 // neither hide nor create a coverage hit. COV-* IDs are listed per group in testplan.md §6.
+// The tracker restates the MAS update rules (and reads the same AMB switches as the predictor),
+// so it is cross-checked: CHK-COV-TRACK compares tracker credits, refill weights and pointer
+// with the predictor's model snapshot every cycle in which the DUT has agreed with the model
+// since the last reset. A tracker that drifts from the spec model therefore fails the test
+// instead of silently binning the wrong round position.
 //
 // Design rules for this model:
 //  * Every bin edge derives from N, PRIORITY_W or the package bounds (CREDIT_MAX,
@@ -17,12 +22,13 @@
 //    whose illegal_bins are the impossible ones (cp_load_event, cp_credit_rel). The model
 //    then means the same on every tool. The remaining plain crosses have no impossible cells.
 //  * Every bin is classified from the OBSERVED grant (gnt_w from the pins), looked up in the
-//    pin-derived tracker described above. Illegal bins are kept only for rules that the pins
-//    alone decide (multi-hot gnt_w, gnt_id not matching gnt_w, a grant to a non-requestor,
-//    a wait beyond STARVE_BOUND). Rules that need credit state (a grant with no credit, no
-//    grant while someone is eligible, credit above its refill value) are correctness checks
-//    owned by the scoreboard (CHK-GNT-W, exact compare with the predictor) and the white-box
-//    SVA (WB_ELIGIBLE, WB_FIRST_ELIGIBLE, WB_NO_GRANT_IDLE, WB_CREDIT_MAX), not coverage bins.
+//    pin-derived tracker described above. Illegal bins cover the rules the pins decide
+//    (multi-hot gnt_w, gnt_id not matching gnt_w, a grant to a non-requestor, a wait beyond
+//    STARVE_BOUND) and the impossible credit states of the granted requestor (a grant with no
+//    tracked credit, credit above CREDIT_MAX or above its refill value: cp_credit.zero/.over,
+//    cp_credit_rel.zero/.over). The scoreboard (CHK-GNT-W) and the white-box SVA (WB_ELIGIBLE,
+//    WB_CREDIT_MAX) own the same rules as checks; the illegal bins make the coverage model say
+//    the same thing on its own.
 //  * Nothing is sampled before the first reset sampled high: the tracker, like the DUT, has
 //    no defined state until then (power-up cycles of a 4-state run).
 //  * Transition bins are written as explicit chains: Verilator 5.049 does not accept the
@@ -139,8 +145,8 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
     bins two         = {2};
     bins mid         = {[3:CREDIT_MAX-1]};
     bins max         = {CREDIT_MAX};
-    // 0 and > CREDIT_MAX are not bins: a grant with no credit is a correctness error, caught
-    // by CHK-GNT-W, WB_ELIGIBLE and WB_CREDIT_MAX (header note).
+    illegal_bins zero = {0};                    // grant with no credit (also CHK-GNT-W, WB_ELIGIBLE)
+    illegal_bins over = {[CREDIT_MAX+1:$]};     // credit above 2^PW (also WB_CREDIT_MAX)
   }
   cp_prio: coverpoint prio {                                           // COV-GNT-PRIO: weight the credit came from
     bins zero = {0};
@@ -155,7 +161,8 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
     bins mid_round      = {CR_PARTIAL};  // 1 < credit < prio+1
     bins last_of_round  = {CR_LAST};     // credit == 1, prio > 0
     bins single_credit  = {CR_SINGLE};   // prio == 0: one grant per round
-    // CR_ZERO / CR_OVER are not bins (correctness, owned by CHK-GNT-W / WB_ELIGIBLE / WB_CREDIT_MAX)
+    illegal_bins zero = {CR_ZERO};       // granted with no credit left (also CHK-GNT-W, WB_ELIGIBLE)
+    illegal_bins over = {CR_OVER};       // credit above the weight it was refilled from (also WB_CREDIT_MAX)
   }
   // COV-GNT-ACK: the grant accepted (credit spent, pointer moves) or held (MAS §6.2).
   // Non-vacuity: sampled on every observed grant; both values needed for x_gid_acked.
@@ -264,19 +271,22 @@ covergroup wrr_wait_cg with function sample(int unsigned id, int unsigned wait_l
   x_wait_who: cross cp_wait, cp_waiter;
   // COV-WAITxWEIGHT: the waiter's own weight class when its acked grant arrives (0 zero,
   // 1 low, 2 high, 3 max, same classes as cp_prio). The bound does not depend on the waiter's
-  // weight, so the cross shows the bound holds whatever weight the waiting requestor has.
-  // Folded (code = wait_class*4 + weight class): the classes below STARVE_BOUND - immediate,
-  // within one pass, within one round - are crossed with every weight class; the two tail
-  // classes (worst_case, at_bound) are merged into one "beyond_round" row, since TS-09 builds
-  // the tight case with a fixed weight pattern (testplan §6).
+  // weight. Folded (code = wait_class*4 + weight class). The claim is scoped to what is
+  // binned: the three classes below one full round (immediate, within one pass, within one
+  // round) are crossed with every weight class, so the bound is shown to hold for a waiter of
+  // any weight there. The two tail classes are separate bins but NOT crossed with weight:
+  // worst_case (beyond one round, below the bound) and at_bound (the tight case) are reached
+  // by TS-09, whose construction fixes every weight at the maximum (testplan §1.2), so their
+  // weight cells other than max are not claimed as covered.
   cp_wclass: coverpoint wcls { bins zero = {0}; bins low = {1}; bins high = {2}; bins max = {3}; }
   cp_wait_weight: coverpoint ((wait_len == 0) ? 0 : (wait_len <= N-1) ? 1 : (wait_len <= (N-1)*CREDIT_MAX) ? 2 :
-                              (wait_len <= STARVE_BOUND) ? 3 : 4) * 4 + wcls {
+                              (wait_len < STARVE_BOUND) ? 3 : (wait_len == STARVE_BOUND) ? 4 : 5) * 4 + wcls {
     bins immediate[]    = {[0:3]};
     bins within_pass[]  = {[4:7]};
     bins within_round[] = {[8:11]};
-    bins beyond_round   = {[12:15]};   // one row: worst_case + at_bound, any weight
-    ignore_bins starved = {[16:19]};   // already illegal in cp_wait
+    bins worst_case     = {[12:15]};   // beyond one round, below the bound (any weight, not crossed)
+    bins at_bound       = {[16:19]};   // the tight case itself (TS-09; any weight, not crossed)
+    ignore_bins starved = {[20:23]};   // already illegal in cp_wait
   }
 endgroup
 
@@ -318,6 +328,8 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
   int unsigned         tk_credit [N];   // credits left this round (saturates at 0)
   bit [ID_BITS-1:0]    tk_ptr;          // pointer: one past the last accepted grant
   bit                  tk_valid;        // a reset has been sampled high
+  bit                  trk_sync;        // DUT grant == model grant in every cycle since the last reset
+  int unsigned         n_trk_checks, n_trk_err;   // CHK-COV-TRACK compares and failures
   // temporal trackers
   int unsigned  hold_run;          // consecutive hold cycles on the current grant
   bit [ID_BITS-1:0] hold_id;       // requestor the current hold run belongs to
@@ -347,8 +359,8 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     wrr_upt_ev_e   ue;
     bit            moved_now;
     int unsigned   load_cls_now;
-    // The grant the DUT actually showed, looked up in the predictor's model snapshot. These
-    // are locals: the broadcast item p is read, never written.
+    // The grant the DUT actually showed, looked up in the pin-derived tracker (tk_*), not in
+    // the predictor. These are locals: the broadcast item p is read, never written.
     bit                  obs_found = !$isunknown(t.gnt_w) && $onehot(t.gnt_w);
     bit [ID_BITS-1:0]    obs_id = '0;
     bit [CREDIT_W-1:0]   credit_of_obs = '0;
@@ -359,6 +371,26 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     if (sb_only) return;
     if (t.rst === 1'b1) tk_valid = 1'b1;
     if (!tk_valid) return;   // power-up cycles before the first reset: no defined state to bin
+    // CHK-COV-TRACK (header note): while the DUT has shown the model's grant in every cycle
+    // since the last reset, the pin-derived tracker and the predictor have seen the same
+    // grants, acks, refills and updates, so their state must be identical. A difference is a
+    // coverage-model error (the tracker restated a rule wrongly), not a DUT error. Once the DUT
+    // diverges, the scoreboard owns the failure and the compare pauses until the next reset.
+    if (!t.rst && trk_sync && p.model_valid) begin
+      n_trk_checks++;
+      if (tk_ptr != p.ptr_before) begin
+        n_trk_err++;
+        `uvm_error("CHK-COV-TRACK", $sformatf("@%0d tracker pointer %0d != predictor pointer %0d", t.cycle, tk_ptr, p.ptr_before))
+      end
+      for (int j = 0; j < N; j++)
+        if (tk_credit[j] != int'(p.credit_snap[j]) || tk_refw[j] != p.refill_prio_snap[j]) begin
+          n_trk_err++;
+          `uvm_error("CHK-COV-TRACK", $sformatf("@%0d requestor %0d: tracker credit %0d / refill weight %0d != predictor %0d / %0d",
+                                                 t.cycle, j, tk_credit[j], tk_refw[j], p.credit_snap[j], p.refill_prio_snap[j]))
+          break;
+        end
+    end
+    if (!t.rst && t.gnt_w !== p.exp_gnt_w) trk_sync = 1'b0;
     if (obs_found) begin
       for (int k = 0; k < N; k++) if (t.gnt_w[k]) obs_id = k[ID_BITS-1:0];
       credit_of_obs      = CREDIT_W'(tk_credit[obs_id]);
@@ -512,6 +544,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     if (t.rst !== 1'b0) begin
       foreach (tk_prio[i]) begin tk_prio[i] = '0; tk_refw[i] = '0; tk_credit[i] = 1; end
       tk_ptr = '0;
+      trk_sync = 1'b1;   // tracker and predictor both restart from the reset state
     end else begin
       if (obs_found && t.ack) begin
         if (tk_credit[obs_id] != 0) tk_credit[obs_id]--;
@@ -570,6 +603,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     dumped = 1;   // report_phase printed the FCOV lines; the final block stays quiet
     foreach (hits[k]) ev_list = {ev_list, $sformatf(" %s=%0d", k, hits[k])};
     `uvm_info("COV", {"EVENTS", ev_list}, UVM_NONE)
+    `uvm_info("COV", $sformatf("CHK-COV-TRACK tracker-vs-predictor compares=%0d errors=%0d", n_trk_checks, n_trk_err), UVM_NONE)
     `uvm_info("COV", $sformatf("FCOV cg_cycle samples=%0d pct=%0.1f",  n_cycle,  cg_cycle.get_inst_coverage()),  UVM_NONE)
     `uvm_info("COV", $sformatf("FCOV cg_grant samples=%0d pct=%0.1f",  n_grant,  cg_grant.get_inst_coverage()),  UVM_NONE)
     `uvm_info("COV", $sformatf("FCOV cg_prio samples=%0d pct=%0.1f",   n_prio,   cg_prio.get_inst_coverage()),   UVM_NONE)

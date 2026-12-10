@@ -105,8 +105,7 @@ if [[ "${MATRIX:-0}" == 1 ]]; then
   echo "Mutant x test matrix (MATRIX=1: every test is run on every mutant)"
   echo "| Mutant | Tests that kill it | Killing tests | Tests that pass on it |"
   echo "|---|---|---|---|"
-  printf '%s
-' "${mrows[@]}"
+  printf '%s\n' "${mrows[@]}"
   echo
 fi
 echo "MUTATION SCORE: $killed / $total killed"

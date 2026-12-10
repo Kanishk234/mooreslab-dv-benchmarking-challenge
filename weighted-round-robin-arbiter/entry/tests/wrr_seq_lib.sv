@@ -43,7 +43,8 @@ class wrr_smoke_seq extends wrr_base_seq;
   // Scenario selection (failure locality, as in wrr_corner_seq). The five MAS §17 scenarios
   // are TS-01a..TS-01e (testplan §4); each starts with its own reset and a SCENARIO-BEGIN
   // marker in the log, so a failing check is attributed to the scenario that was running.
-  // +SCENARIO=<A..E> runs one scenario (triage); default "all" (regression).
+  // +SCENARIO=<A..E> runs one scenario; default "all" (regression). wrr_smoke_test scopes its
+  // floors and CHK-COVER events to the selected scenario, so each one passes on its own.
   string scenario = "all";
   function new(string name = "wrr_smoke_seq"); super.new(name); endfunction
   function bit sel(string nm, string ts);
@@ -173,6 +174,12 @@ class wrr_backpressure_seq extends wrr_base_seq;
       cyc(r, ACK_NONE, $urandom_range(16, 24));
       cyc(r, ACK_IF_GNT, 1);
     end
+    // Steady back-pressure (CHK-FAIR under stalls): every requestor requests in every cycle
+    // and the consumer accepts about half of the grants, so whole rounds complete with random
+    // stalls inside them. CHK-FAIR then checks prio+1 accepted grants per steady requestor per
+    // round (the stalls must not cost or add a grant); the test requires >= 4 such checks.
+    // 32*N cycles at 50 % acceptance give ~16*N grants, at least 4 rounds of <= 4*N grants.
+    cyc('1, ACK_RANDOM, 32 * N, 0, 0, 0, 0, 0, 50);
     // Long (6 cycles) and very long (18 cycles) holds under every load class (COV-TMP-HOLDxLOAD
     // x_hold_load): one requestor, a few (2), all but one, all. The request set is constant
     // during the hold, so the grant stays on one requestor until it is accepted.
@@ -288,9 +295,9 @@ class wrr_corner_seq extends wrr_base_seq;
   `uvm_object_utils(wrr_corner_seq)
   // Scenario selection for failure locality. Every scenario starts with a CORNER-BEGIN
   // marker in the log, so a failure in the full run is attributed to its scenario.
-  // +CORNER=<name> runs one scenario after the power-on reset (debug and triage). Names:
-  // idle_ack, single, wrap, all_req, long_idle, held, load_classes. Default "all" (regression).
-  // CHK-COVER lists the events of the full test, so a single-scenario run is for triage only.
+  // +CORNER=<name> runs one scenario after the power-on reset. Names: idle_ack, single, wrap,
+  // all_req, long_idle, held, load_classes. Default "all" (regression). wrr_corner_test scopes
+  // its floors and CHK-COVER events to the selected scenario, so each one passes on its own.
   string corner = "all";
   function new(string name = "wrr_corner_seq"); super.new(name); endfunction
   function bit sel(string nm);
@@ -304,7 +311,11 @@ class wrr_corner_seq extends wrr_base_seq;
     do_reset(1);
     if (sel("idle_ack")) cyc('0, ACK_FORCE, 10);                       // ack while idle: no effect
     if (sel("single")) for (int i = 0; i < N; i++) begin r = '0; r[i] = 1; cyc(r, ACK_IF_GNT, 3); end
-    if (sel("wrap")) begin r = '0; r[N-1] = 1; r[0] = 1; cyc(r, ACK_IF_GNT, 12); end   // wrap: N-1 then 0
+    if (sel("wrap")) begin
+      r = '0; r[N/2] = 1; cyc(r, ACK_IF_GNT, 2);                     // park the pointer past N/2
+      r = '0; r[0] = 1;   cyc(r, ACK_IF_GNT, 2);                     // scan wraps past N-1 to #0
+      r = '0; r[N-1] = 1; r[0] = 1; cyc(r, ACK_IF_GNT, 12);          // pointer wrap: N-1 then 0
+    end
     if (sel("all_req")) cyc('1, ACK_FORCE, 40);                        // all requesting, ack every cycle
     if (sel("long_idle")) cyc('0, ACK_NONE, 20);                       // long idle
     if (sel("held")) begin

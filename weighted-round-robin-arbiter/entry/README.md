@@ -5,7 +5,7 @@ It contains:
 - a cycle-accurate credit/pointer/priority predictor with a per-cycle grant scoreboard;
 - fairness and starvation checkers that work from the pins only, independent of the predictor;
 - port-level SVA (work conservation, per-requestor bounded liveness, X checks), plus white-box SVA bound to the debug-visible state the MAS names (§14.1): first-eligible selection, no grant-free cycle while eligible, a live synchronous-reset check;
-- functional coverage in seven covergroups in `cov/` plus the white-box `wb_state_cg` bound into the DUT (eight in all), with bins derived from N/PRIORITY_W, plus transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage;
+- functional coverage in nine covergroups: seven class-based groups in `cov/wrr_coverage.sv` (binned from a pin-derived tracker that CHK-COV-TRACK cross-checks against the predictor) and two white-box groups, `cg_wb_state` and `cg_wb_req`, in `cov/wrr_wb_cov.sv`, bound into the DUT. Bins derive from N/PRIORITY_W, and the model includes transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage. Every illegal credit change (white-box `cp_credit_step`) and impossible granted-credit state is an illegal bin;
 - 10 tests, run in ten DUT configurations (N = 4, 8, 16, 32, 64 at PRIORITY_W = 4; PRIORITY_W = 2 and 5 at N = 8; N = 32 / PRIORITY_W = 2; and the CREDIT_W corners N = 8 / CREDIT_W = 5 and N = 64 / PRIORITY_W = 5 / CREDIT_W = 16);
 - one confirmed RTL bug.
 
@@ -19,13 +19,14 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `testplan.md` | Requirements (REQ-*), ambiguities, environment, checks (CHK-*/A_*/WB_*), tests (TS-*), traceability, coverage, failure-mode table |
 | `tb/wrr_if.sv` | Pin interface, cycle counter, pin-level reset-glitch detector |
 | `tb/wrr_items.sv` | Stimulus item (requests, ack mode, priority update, reset, reset glitch) and per-cycle observation |
-| `tb/wrr_agent.sv` | Driver (with a reactive same-cycle ack responder), monitor, agent |
+| `tb/wrr_agent.sv` | Driver (with a reactive same-cycle ack responder; idle-cycle ack policy `+IDLE_ACK=none\|if_gnt\|random`, default none), monitor, agent |
 | `tb/wrr_predictor.sv` | Reference model, written from the MAS only |
 | `tb/wrr_scoreboard.sv` | Per-cycle grant compare (CHK-GNT-W/ID), X check (CHK-GNT-X), pin-only fairness (CHK-FAIR), starvation against the derived bound (CHK-STARVE), worst-case wait (CHK-WORST-WAIT), non-vacuity floors |
 | `tb/wrr_env.sv`, `wrr_env_cfg.sv`, `wrr_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config, package (N, PRIORITY_W, CREDIT_W from `WRR_N` / `WRR_PRIORITY_W` / `WRR_CREDIT_W`; STARVE_BOUND), top, filelist |
 | `sva/wrr_if_sva.sv` | Port assertions plus antecedent covers, `bind weighted_round_robin` (black-box, port names only) |
-| `sva/wrr_wb_sva.sv` | Credit/pointer/priority bookkeeping assertions, `bind weighted_round_robin` |
-| `cov/wrr_coverage.sv` | Cycle, grant, priority, reset, hold, wait and refill covergroups; one `FCOV` line per group |
+| `sva/wrr_wb_sva.sv` | Credit/pointer/priority bookkeeping assertions and their antecedent covers, `bind weighted_round_robin` (no covergroups) |
+| `cov/wrr_coverage.sv` | Cycle, grant, priority, reset, hold, wait and refill covergroups; one `FCOV` line per group; CHK-COV-TRACK (tracker vs predictor snapshot) |
+| `cov/wrr_wb_cov.sv` | White-box covergroups `cg_wb_state` (pointer, wrap-neighbour credits, pointer transitions) and `cg_wb_req` (every requestor's credit level, weight class, legal/illegal credit transitions and transition × weight), `bind weighted_round_robin`; one `FCOV-WB` line per group |
 | `cov/fcov_exclusions.txt` | Coverage-union exclusions (two lines, one per PRIORITY_W = 2 configuration: a parameter-dependent `ignore_bins` Verilator does not record), read by `scripts/fcov_union.py` |
 | `tests/wrr_seq_lib.sv`, `tests/wrr_tests.sv` | Sequences and tests (TS-01..TS-09) |
 | `tests/x4state/wrr_x4_tb.sv`, `scripts/run_x4.sh` | TS-10: 4-state X/reset sign-off on Icarus Verilog 14, with a negative control |
@@ -33,6 +34,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tests/directed.list`, `random.list` | Regression lists (every list runs at every N) |
 | `dut_bugs/BUG-001_asynchronous_reset.md` | Confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (one line changed, marked `[FIX BUG-001]`). It shows the environment passes on a spec-correct DUT. **Not** the shipped DUT. |
+| `scripts/gen_feature_model.py`, `reports/extract-verification-features-report/moore-report.json` (+ `moore-report.md`) | Machine-readable feature model generated from the testplan: features (requirement families) -> requirements -> tests, checks and coverage; the Markdown twin shows the same model as tables. `scripts/check_docs.sh` fails if it is out of date |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing on copies of `fixed_rtl` |
 | `scripts/param_neg.sh` | TS-11: illegal parameter sets must be rejected by CHK-PARAM |
 | `scripts/amb_switch.sh` | Spec-decision switches (testplan §1.5): each flipped switch must fail the fixed RTL on its documented checks only |
@@ -77,7 +79,9 @@ The source `RTL_DIR` is never modified. On a simulator without this issue, set `
 bash scripts/build.sh  [RTL_DIR] [TAG]                 # -> build/<TAG>/simv
 DEFINES="+define+WRR_N=4" bash scripts/build.sh ../sample/rtl n4
 bash scripts/run.sh    TEST [SEED] [TAG] [+TRACE=n]    # one test; log in build/<TAG>/logs/TEST_sSEED.log
-bash scripts/regress.sh [RTL_DIR] [TAG]                # N=32/4 x SEEDS, N=8/16/64 + PW=2/5@N8 seed 1, then TS-10
+RUN_NAME=wrr_smoke_test_D bash scripts/run.sh wrr_smoke_test 1 fixed +SCENARIO=D   # one sub-scenario alone (own floors/events)
+bash scripts/run.sh wrr_corner_test 1 fixed +CORNER=wrap                          # one TS-07 corner alone
+bash scripts/regress.sh [RTL_DIR] [TAG]                # ten configs: directed + random x SEEDS (hybrid x SEEDS and 12 sub-scenario runs at N=32/4), then TS-10, TS-11
 SEEDS="1 2 3 4 5 6" bash scripts/regress.sh            # more seeds
 bash scripts/mutate.sh                                # fault injection on copies of dut_bugs/fixed_rtl
 bash scripts/run_x4.sh [RTL_DIR]                      # TS-10 4-state X/reset sign-off (Icarus Verilog 14)
@@ -95,23 +99,23 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 
 `bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` runs ten configurations, then the non-UVM checks:
 - N=32 (default) and N=4: 8 directed tests (seed 1), the four hybrid tests of `tests/hybrid.list` (randomised weights, loads and ack patterns) at seeds 2 and 3, and 2 random tests × 3 seeds;
-- N=8, N=16, N=64, PRIORITY_W=2 and 5 at N=8, and the CREDIT_W corners (N=8 CW=5, N=64 PW=5 CW=16): 8 directed plus 2 random tests at seed 1 (10 runs each);
+- N=8, N=16, N=64, PRIORITY_W=2 and 5 at N=8, N=32 PW=2 (CW=8), and the CREDIT_W corners (N=8 CW=5, N=64 PW=5 CW=16): eight configurations, each with 8 directed tests (seed 1) plus 2 random tests × 3 seeds (14 runs each);
 - TS-10 (4-state X/reset bench on Icarus) and its negative control, and TS-11 (illegal parameters rejected, `scripts/param_neg.sh`).
 
 | DUT | Result | Notes |
 |---|---|---|
-| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **158 / 158 pass** (156 UVM runs over the ten configurations + TS-10 + TS-10 negative; local run on 2026-12-09); TS-11 runs as its own step (`scripts/param_neg.sh`): 4 / 4 illegal parameter sets rejected by CHK-PARAM (non-power-of-two N = 12, PRIORITY_W = 8 with CREDIT_W too narrow, ID_BITS = 4 at N = 8, PRIORITY_W = 1) | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. |
-| Shipped RTL (`sample/rtl`), N=32 | **7 / 24 pass** (17 fail): 6 of 22 UVM runs (`wrr_saturate_test` and `wrr_backpressure_test`, seeds 1–3), plus the TS-10 negative control, which does not depend on the DUT under test | Every failure is BUG-001 (asynchronous reset). The first failing check in each UVM log is the live synchronous-reset rule `WB_SYNC_RST`, which fires whenever `rst` changes between clock edges. It is followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. TS-10 (4-state bench) also fails on the shipped RTL. The passing UVM tests, `wrr_saturate_test` and `wrr_backpressure_test`, never toggle `rst` after the first reset. |
+| Reference-fixed RTL (`dut_bugs/fixed_rtl`) | **183 / 183 pass** (180 UVM runs over the ten configurations: 2 × 34 at N=32 and N=4, including the 12 single-scenario runs each, and 8 × 14 elsewhere; + TS-10 + TS-10 negative + TS-11; `REGRESSION [fixed] ... 183 passed, 0 failed`, local run on 2026-12-10). TS-11 (`scripts/param_neg.sh`): 4 / 4 illegal parameter sets rejected by CHK-PARAM (non-power-of-two N = 12, PRIORITY_W = 8 with CREDIT_W too narrow, ID_BITS = 4 at N = 8, PRIORITY_W = 1) | Zero UVM errors, zero SVA failures, every per-test required coverage event reached (CHK-COVER), every test above its non-vacuity floor. |
+| Shipped RTL (`sample/rtl`), N=32 | **18 / 36 pass** (18 fail; `REGRESSION [baseline] ... 18 passed, 18 failed`, local run on 2026-12-10): 17 of 34 UVM runs pass (`wrr_saturate_test` and `wrr_backpressure_test` at seeds 1–3, the five TS-01 scenarios A–E run alone and six of the seven TS-07 corners run alone), plus the TS-10 negative control, which does not depend on the DUT under test | Every failure is BUG-001 (asynchronous reset): the first failing check in each of the 17 failing UVM logs is the live synchronous-reset rule `WB_SYNC_RST`, which fires whenever `rst` changes between clock edges, followed by `WB_PRIO_WRITE`, `WB_CREDIT_KEEP`, `WB_PTR_ADVANCE` and `[CHK-GNT-W]` as the cleared state diverges from the model. TS-10 (4-state bench) also fails on the shipped RTL. The passing runs never toggle `rst` after the first reset: the full `wrr_smoke_test` and `wrr_corner_test` fail because they reset between their scenarios, while the single-scenario runs (one scenario, one reset) pass; the `load_classes` corner resets inside the scenario and fails. |
 
-Functional coverage, bin-level union over every run of each fixed-RTL configuration (`results/evidence/fcov_union.txt`, local run on 2026-12-09): **100 % of the legal bins in all ten configurations** (N=32 394/394, N=4 254/254, N=8 274/274, N=16 314/314, N=64 554/554, N=8 PW=2 273/273, N=8 PW=5 274/274, N=8 CW=5 274/274, N=64 PW=5 CW=16 554/554, N=32 PW=2 CW=8 393/393). Illegal and ignore bins are not goals. The one parameter-dependent exclusion that Verilator does not write to the coverage file (`cp_prio_rel.low_mid` at PRIORITY_W = 2, mirroring `ignore_bins low_mid_pw2`; one line per PRIORITY_W = 2 configuration) is listed with its reason in `cov/fcov_exclusions.txt`.
+Functional coverage, bin-level union over every run of each fixed-RTL configuration (`results/evidence/fcov_union.txt`, local run on 2026-12-10): **100 % of the legal bins in all ten configurations** (N=32 411/411, N=4 271/271, N=8 291/291, N=16 331/331, N=64 571/571, N=8 PW=2 290/290, N=8 PW=5 291/291, N=8 CW=5 291/291, N=64 PW=5 CW=16 571/571, N=32 PW=2 CW=8 410/410). Illegal and ignore bins are not goals. The one parameter-dependent exclusion that Verilator does not write to the coverage file (`cp_prio_rel.low_mid` at PRIORITY_W = 2, mirroring `ignore_bins low_mid_pw2`; one line per PRIORITY_W = 2 configuration) is listed with its reason in `cov/fcov_exclusions.txt`.
 
 The shipped RTL is run at the default configuration only. BUG-001 does not depend on N or PRIORITY_W, so the other configurations would show the same failures.
 
 TS-09 (`wrr_worst_wait_test`) drives the worst-case construction and reaches the starvation bound (N−1)·CREDIT_MAX + 1 + (N−2) exactly in every configuration (scoreboard `max_wait` = bound; a wait one cycle longer fails CHK-STARVE):
 
-| Config | N=4 | N=8 | N=16 | N=32 | N=64 | N=8, PW=2 | N=8, PW=5 |
-|---|---|---|---|---|---|---|---|
-| max_wait = bound (cycles) | 51 | 119 | 255 | 527 | 1071 | 35 | 231 |
+| Config | N=4 | N=8 | N=16 | N=32 | N=64 | N=8, PW=2 | N=8, PW=5 | N=32, PW=2 | N=8, CW=5 | N=64, PW=5, CW=16 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| max_wait = bound (cycles) | 51 | 119 | 255 | 527 | 1071 | 35 | 231 | 155 | 119 | 2079 |
 
 How BUG-001 shows up in the logs:
 - **Reset glitch strictly between edges (TS-06, TS-08b).** The shipped DUT clears its credits and pointer, so the next grant goes to the wrong requestor. Example: at cycle 1083 the DUT grants id 0 where the pointer predicts id 24. WB_PTR_ADVANCE and WB_CREDIT_KEEP also fail.
@@ -129,19 +133,19 @@ Each mutant is one edit to a copy of `dut_bugs/fixed_rtl`, built at N=32 and run
 | Mutant | Fault | Result | First failing test (check) | Black-box errors in that test (scoreboard `CHK-*`, coverage `illegal_bins`) | Scoreboard alone, all 9 tests rerun with `+SB_ONLY` (tests failed by a `CHK-*` check: counts) |
 |---|---|---|---|---|---|
 | M01 | BUG-001 back: asynchronous reset | **killed** | wrr_smoke_test (WB_SYNC_RST) | none | 3 / 9: CHK-FAIR(5) CHK-GNT-W(311)  |
-| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | CHK-COVER(1) CHK-GNT-W(59) CHK-NONVACUOUS(1)  | 9 / 9: CHK-GNT-W(1262) CHK-NONVACUOUS(1)  |
-| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(42)  | 9 / 9: CHK-GNT-W(5290) CHK-STARVE(1)  |
-| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR(15) CHK-GNT-W(40)  | 5 / 9: CHK-FAIR(228) CHK-GNT-W(267)  |
-| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | CHK-COVER(1) CHK-GNT-W(59) CHK-NONVACUOUS(1)  | 9 / 9: CHK-GNT-W(4912) CHK-NONVACUOUS(1)  |
-| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (WB_PTR_HOLD) | CHK-FAIR(1) CHK-GNT-W(62)  | 7 / 9: CHK-FAIR(64) CHK-GNT-W(2156)  |
-| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | CHK-FAIR(61) CHK-GNT-W(58)  | 8 / 9: CHK-FAIR(10888) CHK-GNT-W(13526) CHK-WORST-WAIT(1)  |
-| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | CHK-GNT-W(15)  | 5 / 9: CHK-GNT-W(155)  |
-| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (WB_FIRST_ELIGIBLE) | illegal:cp_gnt_id_match.mismatch(1)  | 9 / 9: CHK-FAIR(214) CHK-GNT-ID(2778)  |
-| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(39)  | 9 / 9: CHK-GNT-W(7328)  |
-| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-FAIR(9) CHK-GNT-W(62)  | 9 / 9: CHK-FAIR(520) CHK-GNT-W(15159) CHK-WORST-WAIT(1)  |
-| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | CHK-FAIR(1) CHK-GNT-W(29)  | 5 / 9: CHK-FAIR(38) CHK-GNT-W(7809)  |
+| M02 | grant ignores remaining credit | **killed** | wrr_smoke_test (WB_ELIGIBLE) | illegal:cp_credit.zero(1)  | 9 / 9: CHK-GNT-W(1262) CHK-NONVACUOUS(1)  |
+| M03 | round-robin pointer stays on the winner | **killed** | wrr_smoke_test (WB_PTR_ADVANCE) | CHK-GNT-W(42)  | 9 / 9: CHK-GNT-W(5896) CHK-STARVE(1)  |
+| M04 | replenished credit one short of weight + 1 | **killed** | wrr_smoke_test (WB_REFILL) | illegal:cp_credit_step.bad_change(1)  | 5 / 9: CHK-FAIR(228) CHK-GNT-W(267)  |
+| M05 | credit not consumed by a grant | **killed** | wrr_smoke_test (WB_CREDIT_DEC) | illegal:cp_credit_step.bad_change(1)  | 9 / 9: CHK-GNT-W(5468) CHK-NONVACUOUS(2)  |
+| M06 | state advances without ack (grant not held) | **killed** | wrr_smoke_test (A_WORK_CONSERVE) | illegal:cp_credit_step.bad_change(1)  | 7 / 9: CHK-FAIR(64) CHK-GNT-W(2156)  |
+| M07 | priority update ignored | **killed** | wrr_smoke_test (WB_PRIO_WRITE) | CHK-FAIR(61) CHK-GNT-W(58)  | 8 / 9: CHK-FAIR(11249) CHK-GNT-W(14657) CHK-WORST-WAIT(1)  |
+| M08 | wrong credit value after reset | **killed** | wrr_smoke_test (WB_RST_VALUES) | illegal:cp_credit.zero(1)  | 5 / 9: CHK-GNT-W(155)  |
+| M09 | gnt_id does not match gnt_w | **killed** | wrr_smoke_test (A_GNT_ID) | illegal:cp_gnt_id_match.mismatch(1)  | 9 / 9: CHK-FAIR(216) CHK-GNT-ID(2780)  |
+| M10 | search starts one past the pointer | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-GNT-W(39)  | 9 / 9: CHK-GNT-W(7906)  |
+| M11 | scan misses the requestor just before the pointer (not work-conserving) | **killed** | wrr_smoke_test (WB_PTR_REFILL) | CHK-FAIR(9) CHK-GNT-W(62)  | 9 / 9: CHK-FAIR(520) CHK-GNT-W(16187) CHK-WORST-WAIT(1)  |
+| M12 | refill ignores a same-cycle priority update (the RTL's +bug path forced on) | **killed** | wrr_smoke_test (WB_REFILL) | illegal:cp_credit_step.bad_change(1)  | 5 / 9: CHK-FAIR(38) CHK-GNT-W(7809)  |
 
-**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ALONE: 12 / 12` in `results/evidence/mutation.txt`, GitHub Actions run 48367565119; that run, like the shipped-RTL run in `results/evidence/regress_baseline.txt`, used the v7 sources before the two coverage-collection fixes in `sva/wrr_wb_sva.sv` (per-requestor sampling variables) and `wrr_backpressure_seq` (hold-length stimulus); neither fix removes or weakens a check). The last column reruns every killed mutant on all 9 tests with `+SB_ONLY`, which turns coverage sampling off: a white-box SVA failure does not stop a run, but an `illegal_bins` hit calls `$stop` in the same cycle, before the scoreboard has compared it, so without the switch a coverage stop could hide a scoreboard check (it did for M09, whose `CHK-GNT-ID` was preempted by `cp_gnt_id_match`). The test prints a `NOT A SIGN-OFF RUN` warning under `+SB_ONLY`, and `CHK-COVER` then fails, so it can never be used for sign-off. Every mutant fails at least one test on the scoreboard alone. M01 (BUG-001, asynchronous reset) is the weakest by construction: the smoke test only resets on a clock edge, where asynchronous and synchronous resets agree, so the white-box `WB_SYNC_RST` sees it first there, and the scoreboard alone still fails 3 of the 9 tests: `wrr_reset_test` (which moves `rst` between edges), `wrr_random_test` and `wrr_corner_test`. `wrr_random_glitch_test`, which is not in the 9-test mutation set, catches it the same way on the shipped RTL (table above). `SCOREBOARD-ONLY: 11 / 12` is the narrower first-killing-test measure (M01 again).
+**Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`MUTATION SCORE: 12 / 12 killed` and `SCOREBOARD-ALONE: 12 / 12` in `results/evidence/mutation.txt`, local run on 2026-12-10 with the v8 sources: M01–M10 in one pass of `scripts/mutate.sh`, which the host stopped for low memory before M11, and M11–M12 in a second pass, `MATRIX=1 MUTANTS="M11 M12" bash scripts/mutate.sh`; the rows are copied unchanged from both outputs). In 11 of 12 killing tests a black-box check also fired; M01 (asynchronous reset) is the exception there, and its `+SB_ONLY` rerun still fails 3 of 9 tests on the scoreboard alone. The mutation runs use the 9 tests in `mutate.sh` (`TESTS`); `wrr_random_glitch_test` (TS-08b, the TS-08 mix plus reset glitches) is not in the list: every mutant is already killed by `wrr_smoke_test`, and TS-08b adds reset-glitch stimulus, not new output checks. The last column reruns every killed mutant on all 9 tests with `+SB_ONLY`, which turns coverage sampling off: a white-box SVA failure does not stop a run, but an `illegal_bins` hit calls `$stop` in the same cycle, before the scoreboard has compared it, so without the switch a coverage stop could hide a scoreboard check (it did for M09, whose `CHK-GNT-ID` was preempted by `cp_gnt_id_match`). The test prints a `NOT A SIGN-OFF RUN` warning under `+SB_ONLY`, and `CHK-COVER` then fails, so it can never be used for sign-off. Every mutant fails at least one test on the scoreboard alone. M01 (BUG-001, asynchronous reset) is the weakest by construction: the smoke test only resets on a clock edge, where asynchronous and synchronous resets agree, so the white-box `WB_SYNC_RST` sees it first there, and the scoreboard alone still fails 3 of the 9 tests: `wrr_reset_test` (which moves `rst` between edges), `wrr_random_test` and `wrr_corner_test`. `wrr_random_glitch_test`, which is not in the 9-test mutation set, catches it the same way on the shipped RTL (table above). `SCOREBOARD-ONLY: 11 / 12` is the narrower first-killing-test measure (M01 again).
 
 Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped RTL), the first failing checks on the shipped RTL, SVA cover hits, FCOV lines, the mutation output and the TS-11 parameter negatives, all copied from the logs by `scripts/collect_evidence.sh`.
 

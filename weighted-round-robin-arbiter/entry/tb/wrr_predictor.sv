@@ -76,8 +76,9 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
       p.upt_hits_winner  = t.prio_upt && (t.prio_id == idx);
     end
     p.refill = !t.rst && !p.exp_found;
-    // Model-state snapshot for coverage. The predictor never reads the DUT outputs: the
-    // coverage collector looks up the grant the DUT showed in this snapshot.
+    // Model-state snapshot. The predictor never reads the DUT outputs. wrr_coverage bins from
+    // its own pin-derived tracker and uses this snapshot only for CHK-COV-TRACK (tracker ==
+    // model while the DUT agrees), so the coverage tracker cannot drift from the spec model.
     foreach (credit_m[j]) begin
       p.credit_snap[j]      = credit_m[j];
       p.refill_prio_snap[j] = refill_prio_m[j];

@@ -29,5 +29,6 @@ for id in $ids; do
     missing=$((missing+1))
   fi
 done
+python3 scripts/gen_feature_model.py --check || missing=$((missing+1))   # feature model in step with the plan
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
 [[ $missing -eq 0 ]]

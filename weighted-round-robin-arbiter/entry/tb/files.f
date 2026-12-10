@@ -9,4 +9,5 @@ tb/wrr_pkg.sv
 tests/wrr_tests.sv
 sva/wrr_if_sva.sv
 sva/wrr_wb_sva.sv
+cov/wrr_wb_cov.sv
 tb/tb_top.sv
