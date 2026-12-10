@@ -42,9 +42,16 @@ done
 
 {
   echo "# SVA cover hits: union over build/fixed/logs/*.log (max hits per label)"
-  grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[0-9]+' build/fixed/logs/*.log 2>/dev/null |
-    awk '{split($3,h,"="); if (h[2] > m[$2]) m[$2] = h[2]; seen[$2] = 1}
+  # A label may carry an instance suffix ("C_BUF_FULL data_fifo"); it stays part of the label.
+  grep -a -h -o -E 'SVA-COVER C_[A-Za-z0-9_]+( [a-z_]+)? hits=[0-9]+' build/fixed/logs/*.log 2>/dev/null |
+    sed -E 's/^SVA-COVER //; s/ hits=/|/' |
+    awk -F'|' '{if ($2 + 0 > m[$1] + 0) m[$1] = $2 + 0; seen[$1] = 1}
          END {for (k in seen) printf "%-28s max_hits=%d\n", k, m[k]}' | sort
+  echo
+  echo "# Declared in sva/*.sv but hit in no run (declared, 0 hits; reason for each in testplan.md §4.1)"
+  comm -23 <(grep -h -o -E '^ *C_[A-Z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Z0-9_]+):.*/\1/' | sort -u) \
+           <(grep -a -h -o -E 'SVA-COVER C_[A-Za-z0-9_]+' build/fixed/logs/*.log 2>/dev/null | sed 's/^SVA-COVER //' | sort -u) |
+    paste -sd' ' -
   echo
   echo "# Cover properties declared in sva/*.sv"
   grep -h -o -E '^ *C_[A-Z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Z0-9_]+):.*/\1/' | sort -u | paste -sd' ' - | fold -s -w 280
