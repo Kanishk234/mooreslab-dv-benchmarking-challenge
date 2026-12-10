@@ -97,7 +97,7 @@ while IFS='|' read -r id file sub desc; do
 done <<< "$TABLE"
 
 echo
-echo "| Mutant | Fault | Result | First failing test (check) | Scoreboard / coverage errors in that test | Scoreboard alone, every test, `+SB_ONLY` (tests failed by CHK-*: checks) |"
+echo "| Mutant | Fault | Result | First failing test (check) | Scoreboard / coverage errors in that test | Scoreboard alone, every test, \`+SB_ONLY\` (tests failed by CHK-*: checks) |"
 echo "|---|---|---|---|---|---|"
 printf '%s\n' "${rows[@]}"
 echo

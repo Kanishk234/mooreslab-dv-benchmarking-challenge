@@ -376,9 +376,11 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     if (!rst) begin
       n_wb_state++;
       for (int k = 0; k < N; k++) begin
-        int unsigned c  = credit_r[k];
-        int unsigned pv = prio_reg[k];
-        int unsigned st;
+        // Assigned (not initialized) each iteration: a declaration initializer inside a
+        // module's always block is static and would run only once, at time zero.
+        int unsigned c, pv, st;
+        c  = credit_r[k];
+        pv = prio_reg[k];
         if (!ptr_q_valid || c == int'(cred_q[k]))  st = 0;
         else if (c + 1 == int'(cred_q[k]))         st = 1;
         else if (cred_q[k] == '0)                  st = 2;

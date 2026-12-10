@@ -147,6 +147,7 @@ class wrr_backpressure_seq extends wrr_base_seq;
   function new(string name = "wrr_backpressure_seq"); super.new(name); endfunction
   task body();
     bit [N-1:0] r;
+    int unsigned hold_lens[2] = '{6, 18};
     do_reset(1);
     for (int i = 0; i < N; i++) set_prio(i, $urandom_range(0, 3));
     repeat (400) begin
@@ -172,6 +173,20 @@ class wrr_backpressure_seq extends wrr_base_seq;
       cyc(r, ACK_NONE, $urandom_range(16, 24));
       cyc(r, ACK_IF_GNT, 1);
     end
+    // Long (6 cycles) and very long (18 cycles) holds under every load class (COV-TMP-HOLDxLOAD
+    // x_hold_load): one requestor, a few (2), all but one, all. The request set is constant
+    // during the hold, so the grant stays on one requestor until it is accepted.
+    for (int lc = 1; lc <= 4; lc++)
+      foreach (hold_lens[h]) repeat (2) begin
+        r = (lc == 4) ? '1 : (lc == 3) ? ~(N'(1) << $urandom_range(0, N-1)) : '0;
+        if (lc == 1) r[$urandom_range(0, N-1)] = 1'b1;
+        if (lc == 2) begin
+          int unsigned a = $urandom_range(0, N-1);
+          r[a] = 1'b1; r[(a + 1 + $urandom_range(0, N-2)) % N] = 1'b1;
+        end
+        cyc(r, ACK_NONE, hold_lens[h]);
+        cyc(r, ACK_IF_GNT, 1);
+      end
     drain();
   endtask
 endclass
