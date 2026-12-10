@@ -881,8 +881,8 @@ endclass
 //  (c) REQ-START-05 / BUG-012: a software START (CTRL.START and SYNC_LATCH write) with the engine
 //      busy and the request not yet accepted must leave SYNC_LATCH.LATCHED = 0 (CHK-REG); an
 //      external start reads 1 until accepted.
-//  (d) REQ-REG-03 / BUG-013: LENGTH_BYTES reads back exactly what was written, also above the
-//      1 MiB block cap (CHK-REG); the cap applies to the transfer only.
+//  (d) REQ-REG-03: LENGTH_BYTES saturates writes above 1048576 to 1048576 (register XML,
+//      LENGTH_BYTES description) and keeps every value up to the cap as written (CHK-REG).
 class dma_status_seq extends dma_base_seq;
   `uvm_object_utils(dma_status_seq)
   function new(string name = "dma_status_seq"); super.new(name); endfunction
@@ -939,7 +939,7 @@ class dma_status_seq extends dma_base_seq;
     wait_all(8'h80);
     wr(ra(7, R_CTRL), C_EN | C_IRQ | C_BLK);
     rd_(ra(7, R_SYNC));
-    // (d) LENGTH_BYTES read-back above the block cap
+    // (d) LENGTH_BYTES saturation at the block cap: just above, far above, all ones, exactly at it, below
     foreach (lens[i]) begin
       wr(ra(i % N_CH, R_LEN), lens[i]);
       rd_(ra(i % N_CH, R_LEN));

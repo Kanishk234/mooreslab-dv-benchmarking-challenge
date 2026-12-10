@@ -1,5 +1,5 @@
 # Functional coverage, union over all runs of each fixed-RTL configuration (bin level)
-# scripts/fcov_union.py build/fixed build/fixed_n4 ; goal bins = all bins except illegal_bins / ignore_bins (incl. cov/fcov_exclusions.txt)
+# scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins (incl. cov/fcov_exclusions.txt)
 # 15 exclusion patterns from cov/fcov_exclusions.txt
 ## configuration build/fixed: 38 runs merged
 FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)

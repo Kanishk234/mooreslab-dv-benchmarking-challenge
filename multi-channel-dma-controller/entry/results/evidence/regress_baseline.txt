@@ -1,6 +1,6 @@
 # scripts/regress.sh, tag 'baseline': per-run verdicts (copied from the regression output)
 FAIL  dma_smoke_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_smoke_test_s1.log
-FAIL  dma_reg_test seed=1 rc=1 sva_errors=1 illegal_bins=0  log=./build/baseline/logs/dma_reg_test_s1.log
+PASS  dma_reg_test seed=1
 FAIL  dma_len_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_len_test_s1.log
 FAIL  dma_4k_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_4k_test_s1.log
 FAIL  dma_multi_test seed=1 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_multi_test_s1.log
@@ -29,7 +29,7 @@ FAIL  dma_fifo_test seed=2 rc=1 sva_errors=1 illegal_bins=0  log=./build/baselin
 FAIL  dma_busy_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_busy_test_s2.log
 FAIL  dma_errpos_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_errpos_test_s2.log
 FAIL  dma_arb_test seed=2 rc=1 sva_errors=3 illegal_bins=0  log=./build/baseline/logs/dma_arb_test_s2.log
-REGRESSION [baseline] RTL=../sample/rtl N_CH=8 : 0 passed, 30 failed
+REGRESSION [baseline] RTL=../sample/rtl N_CH=8 : 1 passed, 29 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
 dma_4k_test_s1: no TEST line (the run stopped on a failing check; see below)
@@ -48,13 +48,13 @@ dma_glitch_test_s1: no TEST line (the run stopped on a failing check; see below)
 dma_idfault_test_s1: no TEST line (the run stopped on a failing check; see below)
 dma_irq_test_s1: dma_irq_test: TEST FAILED (uvm errors=1473, sva failures=0)
 dma_len_test_s1: no TEST line (the run stopped on a failing check; see below)
-dma_max_test_s1: dma_max_test: TEST FAILED (uvm errors=75108, sva failures=0)
+dma_max_test_s1: dma_max_test: TEST FAILED (uvm errors=75107, sva failures=0)
 dma_multi_test_s1: no TEST line (the run stopped on a failing check; see below)
 dma_multi_test_s2: no TEST line (the run stopped on a failing check; see below)
 dma_outs_test_s1: no TEST line (the run stopped on a failing check; see below)
 dma_random_test_s1: no TEST line (the run stopped on a failing check; see below)
 dma_random_test_s2: no TEST line (the run stopped on a failing check; see below)
-dma_reg_test_s1: dma_reg_test: TEST FAILED (uvm errors=22, sva failures=0)
+dma_reg_test_s1: dma_reg_test: TEST PASSED (uvm errors=0, sva failures=0)
 dma_reset_test_s1: no TEST line (the run stopped on a failing check; see below)
 dma_reset_test_s2: no TEST line (the run stopped on a failing check; see below)
 dma_smoke_test_s1: dma_smoke_test: TEST FAILED (uvm errors=40, sva failures=0)
@@ -126,7 +126,6 @@ dma_zero_test_s1: dma_zero_test: TEST FAILED (uvm errors=1018, sva failures=0)
 [965000] %Error: dma_sva.sv:407: Assertion failed in tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER: tb_top.dut.u_arb.u_arb_sva.A_ARB_RR_ORDER A_ARB_RR_ORDER: req=00101010 last served ch0 -> grant=00001000, expected 00000010
 [4245000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
 ## dma_reg_test_s1
-%Error: tests/dma_tests.sv:66: Verilog $stop
 ## dma_reset_test_s1
 [3205000] %Error: dma_sva.sv:93: Assertion failed in tb_top.u_sva.A_OUTS_RD: tb_top.u_sva.A_OUTS_RD A_OUTS_RD: read transaction 5 accepted while 4 are outstanding (limit OUTS_MAX = 4)
 [3208000] %Error: dma_coverage.sv:132: Assertion failed in dma_pkg.dma_burst_cg.sample: Illegal bin 'over_limit' hit in coverpoint 'cp_rd_out'

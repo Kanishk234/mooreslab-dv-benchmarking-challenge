@@ -133,7 +133,7 @@ module dma_apb_regs #(
               r_sync_en    [ch] <= apb.Pwdata[3];
               if (apb.Pwdata[4]) w1p_sw_start[ch] <= 1'b1;
             end
-            8'h04: r_len_bytes[ch] <= apb.Pwdata;   // [FIX BUG-013] store LEN as written; the block cap applies to the transfer (dma_channel)
+            8'h04: r_len_bytes[ch] <= (apb.Pwdata > MAX_BLOCK_BYTES) ? MAX_BLOCK_BYTES : apb.Pwdata;
             8'h08: r_src_addr [ch] <= apb.Pwdata;
             8'h0C: r_dst_addr [ch] <= apb.Pwdata;
             8'h14: if (apb.Pwdata[0]) w1p_sw_start[ch] <= 1'b1;

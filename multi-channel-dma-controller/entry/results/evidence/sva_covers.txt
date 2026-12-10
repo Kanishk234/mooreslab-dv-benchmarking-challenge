@@ -1,13 +1,13 @@
 # SVA cover hits: union over build/fixed/logs/*.log (max hits per label)
-C_APB_ACCESS                 max_hits=17079
+C_APB_ACCESS                 max_hits=16616
 C_APB_B2B                    max_hits=11803
 C_APB_B2B_WR_RD              max_hits=77
-C_APB_DONE                   max_hits=17079
-C_APB_RD                     max_hits=16948
-C_APB_RST_HELD               max_hits=119
+C_APB_DONE                   max_hits=16616
+C_APB_RD                     max_hits=16485
+C_APB_RST_HELD               max_hits=115
 C_APB_RST_IN_ACCESS          max_hits=3
-C_APB_SETUP                  max_hits=17079
-C_APB_STATUS_RD              max_hits=16948
+C_APB_SETUP                  max_hits=16616
+C_APB_STATUS_RD              max_hits=16485
 C_APB_WR                     max_hits=687
 C_ARB_CONTEND                max_hits=29
 C_ARB_PASS                   max_hits=14
@@ -15,7 +15,7 @@ C_ARB_WRAP                   max_hits=8
 C_AR_16                      max_hits=20530
 C_AR_4K_END                  max_hits=324
 C_AR_HS                      max_hits=20539
-C_AR_STALL                   max_hits=1455
+C_AR_STALL                   max_hits=614
 C_AW_16                      max_hits=20510
 C_AW_4K_END                  max_hits=324
 C_AW_HS                      max_hits=20559
@@ -34,16 +34,16 @@ C_OUTS_RD_AT_LIMIT           max_hits=22856
 C_OUTS_WR_3                  max_hits=96
 C_OUTS_WR_AT_LIMIT           max_hits=394
 C_RST_EXIT                   max_hits=59
-C_RST_HELD                   max_hits=119
-C_R_ERR                      max_hits=475
-C_R_ERR_MID                  max_hits=443
+C_RST_HELD                   max_hits=115
+C_R_ERR                      max_hits=446
+C_R_ERR_MID                  max_hits=414
 C_R_HS                       max_hits=328521
 C_SAME_ID                    max_hits=20505
 C_WLAST_HS                   max_hits=20559
 C_WR_OUT_3                   max_hits=1595
 C_W_HS                       max_hits=328521
 C_W_MULTI                    max_hits=20549
-C_W_STALL                    max_hits=126723
+C_W_STALL                    max_hits=122735
 
 # Declared in sva/*.sv but hit in no run (declared, 0 hits; reason for each in testplan.md §4.1)
 C_APB_WAIT C_B_STALL C_MULTI_IRQ C_RREADY_LOW C_W_OWED

@@ -1,3 +1,0 @@
-# scripts/regress.sh, tag 'fixed_n4': per-run verdicts (copied from the regression output)
-
-# Final TEST line of every UVM log (build/fixed_n4/logs/*.log)

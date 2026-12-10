@@ -21,7 +21,8 @@ restores one defect at a time on top of the fixed copy (mutants M01..M30) to sho
 | BUG-010 | `dma_irq` is a one-cycle pulse and ignores pending IRQ_STATUS bits (mask set after a completion never interrupts) | XML IRQ_STATUS / IRQ_ENABLE_MASK, MAS §8.1, §11.3 | `dma.sv` `dma_irq = \|(w_irq_status_ro & mask)` (pulses, not `r_irq_pending_sticky`) | CHK-IRQ-LEVEL (TS-22) |
 | BUG-011 | ERR_CODE is cleared when a new transfer starts, losing the last failure cause | XML ERR_CODE "Last error code captured", MAS §8.1 | `dma_channel.sv` `last_err_code <= 0` on every start event | CHK-ERRCODE (TS-22) |
 | BUG-012 | SYNC_LATCH.LATCHED is set by software starts, not only external ones | XML SYNC_LATCH.LATCHED, MAS §11.2 | `dma_channel.sv` `sync_latched <= 1` on any start event | CHK-REG (TS-20, TS-22) |
-| BUG-013 | LENGTH_BYTES is clamped to 1 MiB on write, so it does not read back the written value | XML LEN read-write, MAS §6.1, §15 | `dma_apb_regs.sv` saturating write of `r_len_bytes` | CHK-REG (TS-02, TS-22) |
+
+**Withdrawn: BUG-013 of the previous revision** ("LENGTH_BYTES is clamped to 1 MiB on write"). The register XML describes LENGTH_BYTES as "Transfer length in bytes. Writes above 1048576 are saturated to the RTL max block size.", so the saturating write in `dma_apb_regs.sv` is the specified behaviour, not a defect. The report quoted only the field's `read-write` access and missed that register description. REQ-REG-03, the predictor and `fixed_rtl` now follow the XML, and mutant M06 removes the saturation instead of restoring it.
 
 ## Hypotheses (not reported as bugs)
 

@@ -7,7 +7,7 @@
 #   scripts/mutate.sh            # all mutants
 #   MUTANTS="M06 M08" scripts/mutate.sh
 #
-# M01-M04, M06, M18, M24-M30 undo one bug fix each, so they also show that every reported RTL bug is caught
+# M01-M04, M18, M24-M30 undo one bug fix each, so they also show that every reported RTL bug is caught
 # on its own, with the others fixed. A file field of "*" applies the edit to every .sv file.
 # The table is split on "|", so a literal | inside a pattern is written \x7c.
 set -uo pipefail
@@ -22,7 +22,7 @@ M02|*|s/always_ff \@\(posedge clk\) begin   \/\/ \[FIX BUG-002\] synchronous res
 M03|dma.sv|s/dq_push  = \(ch_eff_len\[i\] != 0\);/dq_push  = 1'b1;/|BUG-003 back: zero-length descriptor also queued
 M04|dma_axi_mm_engine.sv|s/axi\.WSTRB   = \(wr_bytes_rem >= BYTES\) \? \{BYTES\{1'b1\}\} : BYTES'\(\(1 << wr_bytes_rem\) - 1\);/axi.WSTRB   = {BYTES{1'b1}};/|BUG-004 back: full strobes on the last partial word
 M05|dma_apb_regs.sv|s/if \(status_read && \(status_read_ch == i\[3:0\]\)\) begin/if (1'b0) begin/|DONE/ERROR not cleared by a status read
-M06|dma_apb_regs.sv|s/r_len_bytes\[ch\] <= apb\.Pwdata;   \/\/ \[FIX BUG-013\]/r_len_bytes[ch] <= (apb.Pwdata > MAX_BLOCK_BYTES) ? MAX_BLOCK_BYTES : apb.Pwdata;   \/\/ [FIX BUG-013]/|BUG-013 back: LENGTH_BYTES clamped to 1 MiB when written (read-back differs from the written value)
+M06|dma_apb_regs.sv|s/r_len_bytes\[ch\] <= \(apb\.Pwdata > MAX_BLOCK_BYTES\) \? MAX_BLOCK_BYTES : apb\.Pwdata;/r_len_bytes[ch] <= apb.Pwdata;/|LENGTH_BYTES not saturated on write (register XML: writes above 1048576 are saturated)
 M07|dma_axi_mm_engine.sv|s/wire \[7:0\] _rd_max_capped = [^;]*;/wire [7:0] _rd_max_capped = BURST_MAX[7:0];/|read bursts may cross 4 KB
 M08|dma_axi_mm_engine.sv|s/axi\.WLAST  = wr_data_phase && \(wr_beats_left == 8'd1\)/axi.WLAST  = wr_data_phase \&\& (wr_beats_left == 8'd2)/|WLAST one beat early
 M09|dma_axi_mm_engine.sv|s/fifo_wdata   <= axi\.RDATA;/fifo_wdata   <= axi.RDATA ^ 32'h100;/|data bit corrupted in the FIFO path

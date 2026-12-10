@@ -2,7 +2,8 @@
 # collect_evidence.sh - extract the run evidence behind results/regression_summary.md from
 # the simulator logs under build/ into small text files in results/evidence/ (shipped).
 # Run after:  scripts/regress.sh (fixed + baseline), scripts/mutate.sh,
-#             (the DMA stage tees them to build/reg_fixed.out, build/reg_base.out, build/mutate.out, build/reg_n4.out)
+#             (the DMA stage tees them to build/reg_fixed.out, build/reg_base.out, build/mutate.out;
+#             the N_CH = 4 variant runs inside the fixed regression, tag fixed_nch4)
 # Every line is copied from a log; nothing is computed or edited beyond trimming and
 # replacing the home directory with "~".
 # The one exception is fcov_union.txt: the bin-level union of every run's covergroup bins per
@@ -15,12 +16,18 @@ mkdir -p "$E"
 # absolute paths (local checkout or CI runner) become paths relative to entry/
 trim() { sed -e "s#[^ =]*/multi-channel-dma-controller/entry/#./#g" -e "s#${HOME}#~#g" | cut -c1-300; }
 
-for tag in fixed fixed_n4 baseline; do
+for tag in fixed fixed_nch4 baseline; do
   out="$E/regress_${tag}.txt"
   {
     echo "# scripts/regress.sh, tag '$tag': per-run verdicts (copied from the regression output)"
-    src="build/reg_${tag/baseline/base}.out"; [[ $tag == fixed_n4 ]] && src=build/reg_n4.out
-    grep -a -E '^(PASS|FAIL) |^REGRESSION' "$src" 2>/dev/null
+    src="build/reg_${tag/baseline/base}.out"
+    if [[ $tag == fixed_nch4 ]]; then
+      # run.sh prints no tag on PASS lines, so the variant's verdicts come from its own logs below;
+      # the variant's SKIP lines and the combined summary come from the fixed regression output
+      grep -a -E '^SKIP .*fixed_nch4|^REGRESSION' build/reg_fixed.out 2>/dev/null
+    else
+      grep -a -E '^(PASS|FAIL) |^REGRESSION' "$src" 2>/dev/null
+    fi
     echo
     echo "# Final TEST line of every UVM log (build/$tag/logs/*.log)"
     for f in build/$tag/logs/*.log; do
@@ -68,8 +75,8 @@ done
 
 {
   echo "# Functional coverage, union over all runs of each fixed-RTL configuration (bin level)"
-  echo "# scripts/fcov_union.py build/fixed build/fixed_n4 ; goal bins = all bins except illegal_bins / ignore_bins (incl. cov/fcov_exclusions.txt)"
-  python3 scripts/fcov_union.py build/fixed build/fixed_n4
+  echo "# scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins (incl. cov/fcov_exclusions.txt)"
+  python3 scripts/fcov_union.py build/fixed
 } | trim > "$E/fcov_union.txt"
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"

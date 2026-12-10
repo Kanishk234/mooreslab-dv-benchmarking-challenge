@@ -1,12 +1,10 @@
 # scripts/mutate.sh output (build/mutate.out)
 | M01 | BUG-001 back: write address advances only on B | **killed** | dma_smoke_test ([CHK-AW-ADDR]) |
-grep: write error: Broken pipe
-grep: write error: Broken pipe
 | M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_W_HOLD) |
 | M03 | BUG-003 back: zero-length descriptor also queued | **killed** | dma_zero_test ([CHK-IRQ]) |
 | M04 | BUG-004 back: full strobes on the last partial word | **killed** | dma_len_test ([CHK-WR-RANGE]) |
 | M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-REG]) |
-| M06 | BUG-013 back: LENGTH_BYTES clamped to 1 MiB when written (read-back differs from the written value) | **killed** | dma_reg_test ([CHK-REG]) |
+| M06 | LENGTH_BYTES not saturated on write (register XML: writes above 1048576 are saturated) | **killed** | dma_reg_test ([CHK-REG]) |
 | M07 | read bursts may cross 4 KB | **killed** | dma_len_test (A_AR_4KB) |
 | M08 | WLAST one beat early | **killed** | dma_smoke_test (A_WLAST) |
 | M09 | data bit corrupted in the FIFO path | **killed** | dma_smoke_test ([CHK-WDATA]) |
@@ -17,8 +15,6 @@ grep: write error: Broken pipe
 | M14 | external start ignores SYNC_ENABLE | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 | M15 | start accepted with ENABLE = 0 | **killed** | dma_sync_test ([CHK-REG]) |
 | M16 | AXI ID not the channel index | **killed** | dma_smoke_test ([CHK-AXI-UNEXPECTED]) |
-grep: write error: Broken pipe
-grep: write error: Broken pipe
 | M17 | read error responses ignored | **killed** | dma_err_test ([SEQ-ERR]) |
 | M18 | BUG-005 back: FIFO write register not counted (overflow) | **killed** | dma_fifo_test (A_BUF_NO_OVERFLOW) |
 | M19 | arbiter pointer never rotates (fixed priority) | **killed** | dma_arb_test (A_ARB_RR_ORDER) |
@@ -29,7 +25,6 @@ grep: write error: Broken pipe
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
 | M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |
-grep: write error: Broken pipe
 | M27 | BUG-009 back: external start is level-sensitive (a held input relaunches the transfer) | **killed** | dma_sync_test ([CHK-AXI-UNEXPECTED]) |
 | M28 | BUG-010 back: dma_irq is a one-cycle pulse, not held from the sticky IRQ_STATUS | **killed** | dma_smoke_test ([CHK-IRQ-LEVEL]) |
 | M29 | BUG-011 back: ERR_CODE cleared when a new start is accepted | **killed** | dma_err_test ([CHK-ERRCODE]) |
@@ -42,7 +37,7 @@ grep: write error: Broken pipe
 | M03 | BUG-003 back: zero-length descriptor also queued | **killed** | dma_zero_test ([CHK-IRQ]) |
 | M04 | BUG-004 back: full strobes on the last partial word | **killed** | dma_len_test ([CHK-WR-RANGE]) |
 | M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-REG]) |
-| M06 | BUG-013 back: LENGTH_BYTES clamped to 1 MiB when written (read-back differs from the written value) | **killed** | dma_reg_test ([CHK-REG]) |
+| M06 | LENGTH_BYTES not saturated on write (register XML: writes above 1048576 are saturated) | **killed** | dma_reg_test ([CHK-REG]) |
 | M07 | read bursts may cross 4 KB | **killed** | dma_len_test (A_AR_4KB) |
 | M08 | WLAST one beat early | **killed** | dma_smoke_test (A_WLAST) |
 | M09 | data bit corrupted in the FIFO path | **killed** | dma_smoke_test ([CHK-WDATA]) |

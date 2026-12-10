@@ -32,14 +32,14 @@
         },
         {
           "id": "REQ-REG-03",
-          "statement": "LENGTH_BYTES is a 32-bit read-write field: every value, including values above 1 MiB, reads back as written. The 1 MiB block cap applies to the transfer length in block mode, not to the register (BUG-013).",
-          "mas_sections": "XML LEN read-write, MAS §6.1, §11.2, §15",
+          "statement": "LENGTH_BYTES saturates on write: a value above 1048576 is stored and read back as 1048576, any value up to 1048576 reads back as written. A block-mode transfer therefore never exceeds 1 MiB.",
+          "mas_sections": "Register XML, LENGTH_BYTES description (\\\"Writes above 1048576 are saturated to the RTL max block size\\\"); MAS §6.1, §11.2, §15",
           "tests": [
             "TS-02",
             "TS-14",
             "TS-22"
           ],
-          "checks": "CHK-REG (LENGTH read-back as written), CHK-COPY of 1 MiB (cap on the transfer)",
+          "checks": "CHK-REG (LENGTH read-back saturated at 1048576), CHK-COPY of 1 MiB (cap on the transfer)",
           "coverage": "reg_cg.cp_len_wr, xfer_cg.cp_len.max_1MiB"
         },
         {

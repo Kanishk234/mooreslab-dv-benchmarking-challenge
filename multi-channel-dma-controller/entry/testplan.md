@@ -29,7 +29,7 @@ Tie-offs and environment assumptions:
 |---|---|---|
 | REQ-REG-01 | Per-channel register window at `ch*0x100`: CHANNEL_CONTROL 0x00 {ENABLE[0], IRQ_ENABLE[1], MODE[2] (1 = block), SYNC_ENABLE[3]}, LENGTH_BYTES 0x04, SOURCE 0x08, DESTINATION 0x0C, CHANNEL_STATUS 0x10, SYNC_LATCH 0x14. Fields read back as written. | MAS §11, XML |
 | REQ-REG-02 | START (CHANNEL_CONTROL[4]) is a write-one pulse and reads 0. | XML |
-| REQ-REG-03 | LENGTH_BYTES is a 32-bit read-write field: every value, including values above 1 MiB, reads back as written. The 1 MiB block cap applies to the transfer length in block mode, not to the register (BUG-013). | XML LEN read-write, MAS §6.1, §11.2, §15 |
+| REQ-REG-03 | LENGTH_BYTES saturates on write: a value above 1048576 is stored and read back as 1048576, any value up to 1048576 reads back as written. A block-mode transfer therefore never exceeds 1 MiB. | Register XML, LENGTH_BYTES description (\"Writes above 1048576 are saturated to the RTL max block size\"); MAS §6.1, §11.2, §15 |
 | REQ-REG-04 | Global window at 0xF00: IRQ_STATUS 0x00 (per-channel pending, read-to-clear), IRQ_ENABLE_MASK 0x04 [N_CH-1:0]. | MAS §8.1, XML |
 | REQ-REG-05 | Reserved offsets, unmapped channel windows and read-only registers ignore writes. Reserved and unmapped reads return 0. | XML (reserved), AMB-07 |
 | REQ-REG-06 | All registers reset to 0, including ERR_CODE, which stays 0 until the channel's first error. | XML reset values, MAS §10 |
@@ -203,7 +203,7 @@ Regression and seed budget: `tests/directed.list` runs each of the 22 tests (TS-
 | REQ | Tests | Checks | Coverage |
 |---|---|---|---|
 | REQ-REG-01/02 | TS-02 (fields), TS-08 (START), TS-15 (reprogram) | CHK-REG | reg_cg.x_off_dir, cp_ctrl_* |
-| REQ-REG-03 | TS-02, TS-14, TS-22 | CHK-REG (LENGTH read-back as written), CHK-COPY of 1 MiB (cap on the transfer) | reg_cg.cp_len_wr, xfer_cg.cp_len.max_1MiB |
+| REQ-REG-03 | TS-02, TS-14, TS-22 | CHK-REG (LENGTH read-back saturated at 1048576), CHK-COPY of 1 MiB (cap on the transfer) | reg_cg.cp_len_wr, xfer_cg.cp_len.max_1MiB |
 | REQ-REG-04 | TS-02, TS-09 | CHK-REG (IRQ_STATUS, mask) | reg_cg.x_goff_dir, cp_mask_wr, cp_irqst_rd |
 | REQ-REG-05 | TS-02 | CHK-REG | reg_cg reserved, cp_ch unmapped |
 | REQ-REG-06 | TS-02, TS-10 | CHK-REG, CHK-ERRCODE (reset value) | reg_cg.cp_errcode, rst_cg |
@@ -285,7 +285,7 @@ Each run prints `FCOV <group> samples=<n> pct=<p>` per covergroup (sample counts
 | ERR_CODE cleared by a new start (BUG-011, M29) | CHK-ERRCODE |
 | `dma_irq` a pulse / not held from IRQ_STATUS (BUG-010, M28) | CHK-IRQ-LEVEL |
 | SYNC_LATCH set by a software start (BUG-012, M30) | CHK-REG (LATCHED) |
-| LENGTH_BYTES clamped on write (BUG-013, M06) | CHK-REG |
+| LENGTH_BYTES not saturated on write (M06) | CHK-REG |
 | Data buffer overflow: an accepted R beat dropped when the buffer is full | CHK-WDATA, CHK-COPY (TS-13) |
 | Channel starved or served unfairly by arbitration (fixed priority, pointer not moved past the winner) | A_ARB_RR_ORDER on every accepted grant (M19, M25 = BUG-007), CHK-ARB-WAIT (TS-17), CHK-DRAIN, SEQ-TIMEOUT |
 | BUSY cleared while a re-triggered (queued) descriptor of the channel is still running | CHK-REG on CHANNEL_STATUS polls during TS-15 (M26 = BUG-008) |

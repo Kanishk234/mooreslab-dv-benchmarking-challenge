@@ -62,7 +62,7 @@ class dma_predictor extends uvm_object;
         en[ch] = d[0]; irq_en[ch] = d[1]; mode_blk[ch] = d[2]; sync_en[ch] = d[3];
         if (d[4] && en[ch]) begin how = S_CTRL; return 1; end
       end
-      8'h04: len[ch] = d;   // REQ-REG-03 / BUG-013: LEN is a 32-bit read-write field; the 1 MiB cap applies to the transfer (eff_len)
+      8'h04: len[ch] = (d > MAX_BLOCK) ? MAX_BLOCK : d;   // REQ-REG-03: register XML, LENGTH_BYTES: writes above 1048576 are saturated
       8'h08: src[ch] = d;
       8'h0C: dst[ch] = d;
       8'h14: if (d[0] && en[ch]) begin how = S_SYNC_LATCH; return 1; end
