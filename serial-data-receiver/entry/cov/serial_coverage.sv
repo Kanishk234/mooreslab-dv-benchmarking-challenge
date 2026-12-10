@@ -54,6 +54,12 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins msb_only  = {8'h80};
     bins walk1[]   = {8'h02, 8'h04, 8'h08, 8'h10, 8'h20, 8'h40};
     bins walk0[]   = {8'hFE, 8'hFD, 8'hFB, 8'hF7, 8'hEF, 8'hDF, 8'hBF, 8'h7F};
+    // value quarters on accepted frames (same ranges as cp_data): every region of the byte
+    // range is offered as a valid frame, not only as an errored one
+    bins low_q     = {8'h03, [8'h05:8'h07], [8'h09:8'h0F], [8'h11:8'h1F], [8'h21:8'h3F]};
+    bins mid_q     = {[8'h41:8'h54], [8'h56:8'h7E]};
+    bins high_q    = {[8'h81:8'hA9], [8'hAB:8'hBE]};
+    bins top_q     = {[8'hC0:8'hDE], [8'hE0:8'hEE], [8'hF0:8'hF6], [8'hF8:8'hFA], 8'hFC};
   }
   // COV-FRM-ONES: number of ones in D0..D7 -> decides the required parity bit value
   // One explicit bin per count. (Verilator 5.049 merges an array bin over a value list,
@@ -166,7 +172,11 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
     bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};   // 5.049 simulator merges data_bit[] = {[1:8]}
     bins parity_bit  = {SER_BIT_PARITY};
     bins stop_bit    = {SER_BIT_STOP};
-    bins wait_stop   = {SER_BIT_BREAK};
+    // WAIT_STOP entered two ways (MAS §6): a bad stop bit (line break, framer M_BREAK) or a
+    // parity error with a good stop bit (framer M_WAIT_PE, AMB-04). Separate bins, so a reset
+    // in each kind of WAIT_STOP dwell is shown on its own.
+    bins wait_stop_break  = {SER_BIT_BREAK};
+    bins wait_stop_parity = {SER_BIT_WAIT_PE};
     ignore_bins start_bit = {0};     // unreachable by construction: the framer reports a reset on the
                                      // start-bit sample as idle (the frame had not begun), never as bit 0
   }
@@ -179,8 +189,9 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
     bins two_three = {[2:3]};
     bins long_rst  = {[4:$]};
   }
-  // Every phase with both line levels. wait_stop x high is reachable: reset lands on the
-  // first high sample after a bad stop bit (TS-07 drives it directly).
+  // Every phase with both line levels. wait_stop_* x high is reachable: reset lands on the
+  // first high sample of the WAIT_STOP dwell, after a bad stop bit or after a parity error
+  // (TS-07 drives both directly).
   x_where_line: cross cp_where, cp_line;
   // COV-X-RST-LEN: every phase hit by short and long resets
   x_where_len: cross cp_where, cp_rst_len;

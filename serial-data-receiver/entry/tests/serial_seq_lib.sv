@@ -170,6 +170,25 @@ class serial_reset_seq extends serial_base_seq;
     send_idle(2, 1'b0);
     send_reset(1, 1'b1);
     send_frame(8'hC3, 1);
+    // long reset (5 cycles) in a line break, line low
+    send_frame(8'h2B, 2, 0, 1, 0);
+    send_idle(1, 1'b0);
+    send_reset(5, 1'b0);
+    send_frame(8'hD4, 1);
+    // reset in WAIT_STOP after a parity error with a good stop bit (MAS §6, AMB-04): line low
+    // (2 cycles), on the first high sample of the dwell (1 cycle), and a long one (5 cycles)
+    send_frame(8'h96, 2, 1, 0, 0);
+    send_idle(3, 1'b0);
+    send_reset(2, 1'b0);
+    send_frame(8'h69, 1);
+    send_frame(8'h33, 2, 1, 0, 0);
+    send_idle(2, 1'b0);
+    send_reset(1, 1'b1);
+    send_frame(8'hCC, 1);
+    send_frame(8'h0F, 2, 1, 0, 0);
+    send_idle(1, 1'b0);
+    send_reset(5, 1'b0);
+    send_frame(8'hF0, 1);
     // long reset with the line low: no start bit may be taken during reset
     send_reset(12, 1'b0);
     send_frame(8'h18, 1);
@@ -241,6 +260,7 @@ class serial_random_seq extends serial_base_seq;
       serial_kind_e k_kind;
       int           r_bit;
       int unsigned  g_lo, g_hi, c_hi;
+      int           g_bit;
       bit           l_level;
       // Scenario mix (exact weights via randcase):
       randcase
@@ -260,10 +280,16 @@ class serial_random_seq extends serial_base_seq;
       endcase
       randcase 3: l_level = 1; 1: l_level = 0; endcase   // idle high vs stuck-low / reset with line low
       randcase 4: c_hi = 4; 1: c_hi = 20; endcase
+      // 2% of frames without a mid-frame reset carry a sub-cycle reset glitch in bit 0..10
+      // (REQ-RST-01: never sampled, so the frame must still be received; TS-07 drives one
+      // glitch per bit position, this mixes them into random traffic)
+      g_bit = -1;
+      if (r_bit < 0) randcase 98: g_bit = -1; 2: g_bit = $urandom_range(0, 10); endcase
       start_item(it);
       if (!it.randomize() with {
             kind == k_kind;
             reset_at_bit == r_bit;
+            glitch_at_bit == g_bit;
             idle_before inside {[g_lo:g_hi]};
             line_level == l_level;
             cycles inside {[1:c_hi]};

@@ -16,7 +16,8 @@ typedef enum {OUT_NONE, OUT_VALID, OUT_PARITY_ERR, OUT_STOP_ERR, OUT_BOTH_ERR} s
 localparam int SER_BIT_IDLE   = -1;
 localparam int SER_BIT_PARITY = 9;
 localparam int SER_BIT_STOP   = 10;
-localparam int SER_BIT_BREAK  = 11;
+localparam int SER_BIT_BREAK  = 11;   // WAIT_STOP after a bad stop bit (line break)
+localparam int SER_BIT_WAIT_PE = 12;  // WAIT_STOP after a parity error with a good stop bit (AMB-04)
 
 class serial_item extends uvm_sequence_item;
   rand serial_kind_e kind;

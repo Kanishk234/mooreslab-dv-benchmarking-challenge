@@ -66,6 +66,9 @@ package serial_test_pkg;
       int n_uvm = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
       int n_sva = serial_sva_pkg::fail_count;
       string names[$];
+      // An alternative golden (+AMB04_IDLE / +AMB05_DONTCARE, ambiguity study only) is tagged in
+      // the verdict line itself, and scripts/run.sh reports it as PASS-ALT, never as a plain PASS.
+      bit alt_golden = $test$plusargs("AMB04_IDLE") || $test$plusargs("AMB05_DONTCARE");
       // Cover hit table: runtime non-vacuity evidence for every assertion antecedent.
       foreach (serial_sva_pkg::hit_by_name[nm])
         `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", nm, serial_sva_pkg::hit_by_name[nm]), UVM_NONE)
@@ -74,7 +77,8 @@ package serial_test_pkg;
       failed = (n_uvm != 0) || (n_sva != 0);
       `uvm_info("TEST", $sformatf("%s: %s%s (uvm errors=%0d, sva failures=%0d, bytes checked=%0d)",
                 get_type_name(), failed ? "TEST FAILED" : "TEST PASSED",
-                serial_sva_pkg::sb_only ? " [SB_ONLY: SVA muted, not a sign-off run]" : "",
+                {serial_sva_pkg::sb_only ? " [SB_ONLY: SVA muted, not a sign-off run]" : "",
+                 alt_golden ? " [ALTERNATIVE GOLDEN: ambiguity study, not a sign-off run]" : ""},
                 n_uvm, n_sva, env.sb.n_match), UVM_NONE)
     endfunction
 
@@ -154,7 +158,7 @@ package serial_test_pkg;
     `uvm_component_utils(serial_reset_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "C_RST_IN_WAIT", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST"}; endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 15 + 11; endfunction   // + the 11 glitched frames (REQ-RST-01)
+    function void configure(serial_env_cfg c); c.min_matches = 19 + 11; endfunction   // + the 11 glitched frames (REQ-RST-01)
     function serial_base_seq make_seq(); return serial_reset_seq::type_id::create("seq"); endfunction
     // CHK-GLITCH-STIM: the sub-cycle reset pulses were really driven (one per frame bit), so
     // REQ-RST-01 (synchronous) is not passed vacuously; that each glitched frame was decoded is CHK-SB-*'s job.

@@ -18,8 +18,8 @@ BUG-002 is cleanest in isolation, with BUG-001 fixed, because BUG-001 shifts the
 
 Isolated (reference-fixed RTL with only the BUG-002 line restored, mutant M11):
 ```
-bash scripts/mutate.sh M11                 # killed by smoke, parity_err, err_recovery, random
-bash scripts/amb_check.sh                  # run C: the same 5 tests fail; run D: zero checker failures
+bash scripts/mutate.sh M11                 # killed by smoke, parity_err, err_recovery, reset, random, line_noise
+bash scripts/amb_check.sh                  # run C: the same 6 tests fail; run D: zero checker failures
 ```
 Stimulus (TS-06, `serial_err_recovery_seq`): frame 0x11 with the parity bit flipped and a good stop bit, then frame 0x96 with **no idle bit** (gap 0).
 

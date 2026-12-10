@@ -19,7 +19,10 @@ mkdir -p "$OUT/logs"
 RC=$?
 NERR=$(grep -c '%Error' "$LOG")
 if [[ $RC -eq 0 && $NERR -eq 0 ]] && grep -q 'TEST PASSED' "$LOG"; then
-  echo "PASS  $TEST seed=$SEED"
+  # A run on an alternative golden (+AMB04_IDLE / +AMB05_DONTCARE) is an ambiguity study, not
+  # sign-off evidence: it is reported as PASS-ALT so a regression summary can never count it.
+  if grep -q 'ALTERNATIVE GOLDEN' "$LOG"; then echo "PASS-ALT  $TEST seed=$SEED (alternative golden, not sign-off)"
+  else echo "PASS  $TEST seed=$SEED"; fi
   exit 0
 fi
 FIRST=$(grep -m1 -E '%Error|UVM_ERROR [^:]|UVM_FATAL [^:]' "$LOG" | cut -c1-200)

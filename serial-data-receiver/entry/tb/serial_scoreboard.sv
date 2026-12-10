@@ -45,7 +45,7 @@ class serial_scoreboard extends uvm_component;
   bit          pred_done_valid;     // write_act matched a prediction at pred_done_cycle
   int unsigned pred_done_cycle;
   logic [7:0]  pred_done_byte;
-  int unsigned n_hold_err, n_hold_checked;
+  int unsigned n_hold_err, n_hold_checked, n_xdone;
   bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
   // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
   // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
@@ -73,6 +73,14 @@ class serial_scoreboard extends uvm_component;
   // CHK-SB-DATA), and the reference becomes the predictor's byte for that done. In every other
   // out-of-reset cycle out_byte must equal the reference. One error per change, not per cycle.
   function void write_obyte(serial_obyte_item s);
+    // CHK-SB-XDONE (REQ-OUT-03): done must be 0/1 out of reset. The output monitor publishes
+    // the 4-state done of every edge; an X/Z done would otherwise never produce a done item and
+    // pass unseen. (Verilator is 2-state, so this fires only on a 4-state simulator; A_KNOWN_DONE
+    // covers it at the SVA level.)
+    if (s.reset === 1'b0 && $isunknown(s.done)) begin
+      n_xdone++;
+      `uvm_error("CHK-SB-XDONE", $sformatf("cycle %0d: done=%b out of reset", s.cycle, s.done))
+    end
     if (s.reset !== 1'b0) begin hold_valid = 0; return; end
     if (s.done === 1'b1) begin
       hold_ref   = (pred_done_valid && pred_done_cycle == s.cycle) ? pred_done_byte : s.data;

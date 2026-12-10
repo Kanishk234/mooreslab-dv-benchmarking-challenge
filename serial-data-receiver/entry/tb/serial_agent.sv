@@ -163,6 +163,9 @@ class serial_in_monitor extends uvm_monitor;
   serial_frame_obs cur;
   serial_frame_obs rst_rec;        // reset record being built while reset stays high
   bit              in_rst;
+  // Same AMB-04 switch as the predictor (tb/serial_predictor.sv): the framer's WAIT_STOP entry
+  // after a parity error follows the golden model that is in force.
+  bit              amb04_idle = $test$plusargs("AMB04_IDLE");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -204,7 +207,8 @@ class serial_in_monitor extends uvm_monitor;
         // A reset sampled at the edge where the line first goes low is binned as idle: at that
         // edge the spec FSM (and the DUT) is still in IDLE, the start bit has not been taken,
         // so no frame was in flight (cov/serial_coverage.sv: ignore_bins start_bit).
-        rst_rec.abort_bit   = (st == M_HUNT) ? SER_BIT_IDLE : (st == M_BREAK || st == M_WAIT_PE) ? SER_BIT_BREAK : idx;
+        rst_rec.abort_bit   = (st == M_HUNT) ? SER_BIT_IDLE : (st == M_BREAK) ? SER_BIT_BREAK :
+                              (st == M_WAIT_PE) ? SER_BIT_WAIT_PE : idx;
         rst_rec.start_cycle = li.cycle;
         rst_rec.rst_len     = 1;
         if (st == M_BREAK) publish();
@@ -243,7 +247,10 @@ class serial_in_monitor extends uvm_monitor;
                                         : (li.in ? OUT_PARITY_ERR : OUT_BOTH_ERR);
           if (li.in) begin
             publish();
-            if (cur.outcome == OUT_PARITY_ERR) begin   // MAS §6: STOP -> WAIT_STOP on odd_parity == 0
+            // MAS §6: STOP -> WAIT_STOP on odd_parity == 0. Under the alternative AMB-04 reading
+            // (+AMB04_IDLE, ambiguity study only) the spec FSM goes straight to IDLE, and the
+            // framer follows the same reading as the predictor.
+            if (cur.outcome == OUT_PARITY_ERR && !amb04_idle) begin
               st = M_WAIT_PE; wait_low = 0;
             end
           end else begin
@@ -301,11 +308,8 @@ class serial_out_monitor extends uvm_monitor;
   task run_phase(uvm_phase phase);
     forever begin
       @(vif.mon_cb);
-      // CHK-SB-XDONE (REQ-OUT-03): done must be 0/1 out of reset. On a 4-state simulator an
-      // X/Z done would otherwise be skipped silently by the === test below (A_KNOWN_DONE/DATA covers it
-      // at the SVA level as well; Verilator is 2-state, so this is structural locally).
-      if (!vif.mon_cb.reset && $isunknown(vif.mon_cb.done))
-        `uvm_error("CHK-SB-XDONE", $sformatf("cycle %0d: done=%b out of reset", vif.mon_cb.cycle, vif.mon_cb.done))
+      // The monitor only observes. An X/Z done is not reported here: the 4-state sample is
+      // published on obyte_ap below, and the scoreboard judges it (CHK-SB-XDONE).
       if (vif.mon_cb.done === 1'b1) begin
         serial_out_item o = serial_out_item::type_id::create("o");
         o.cycle   = vif.mon_cb.cycle;

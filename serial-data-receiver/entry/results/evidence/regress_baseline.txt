@@ -17,19 +17,19 @@ FAIL  serial_b2b_test seed=3 rc=1 sva_errors=83  log=./build/baseline/logs/seria
 FAIL  serial_err_recovery_test seed=1 rc=1 sva_errors=97  log=./build/baseline/logs/serial_err_recovery_test_s1.log
 FAIL  serial_err_recovery_test seed=2 rc=1 sva_errors=97  log=./build/baseline/logs/serial_err_recovery_test_s2.log
 FAIL  serial_err_recovery_test seed=3 rc=1 sva_errors=97  log=./build/baseline/logs/serial_err_recovery_test_s3.log
-FAIL  serial_reset_test seed=1 rc=1 sva_errors=230  log=./build/baseline/logs/serial_reset_test_s1.log
-FAIL  serial_reset_test seed=2 rc=1 sva_errors=230  log=./build/baseline/logs/serial_reset_test_s2.log
-FAIL  serial_reset_test seed=3 rc=1 sva_errors=230  log=./build/baseline/logs/serial_reset_test_s3.log
+FAIL  serial_reset_test seed=1 rc=1 sva_errors=235  log=./build/baseline/logs/serial_reset_test_s1.log
+FAIL  serial_reset_test seed=2 rc=1 sva_errors=235  log=./build/baseline/logs/serial_reset_test_s2.log
+FAIL  serial_reset_test seed=3 rc=1 sva_errors=235  log=./build/baseline/logs/serial_reset_test_s3.log
 FAIL  serial_line_noise_test seed=1 rc=1 sva_errors=24  log=./build/baseline/logs/serial_line_noise_test_s1.log
 FAIL  serial_line_noise_test seed=2 rc=1 sva_errors=12  log=./build/baseline/logs/serial_line_noise_test_s2.log
 FAIL  serial_line_noise_test seed=3 rc=1 sva_errors=46  log=./build/baseline/logs/serial_line_noise_test_s3.log
 FAIL  serial_line_noise_test seed=4 rc=1 sva_errors=12  log=./build/baseline/logs/serial_line_noise_test_s4.log
 FAIL  serial_line_noise_test seed=5 rc=1 sva_errors=10  log=./build/baseline/logs/serial_line_noise_test_s5.log
-FAIL  serial_random_test seed=1 rc=1 sva_errors=38  log=./build/baseline/logs/serial_random_test_s1.log
-FAIL  serial_random_test seed=2 rc=1 sva_errors=12  log=./build/baseline/logs/serial_random_test_s2.log
-FAIL  serial_random_test seed=3 rc=1 sva_errors=13  log=./build/baseline/logs/serial_random_test_s3.log
-FAIL  serial_random_test seed=4 rc=1 sva_errors=47  log=./build/baseline/logs/serial_random_test_s4.log
-FAIL  serial_random_test seed=5 rc=1 sva_errors=46  log=./build/baseline/logs/serial_random_test_s5.log
+FAIL  serial_random_test seed=1 rc=1 sva_errors=18  log=./build/baseline/logs/serial_random_test_s1.log
+FAIL  serial_random_test seed=2 rc=1 sva_errors=26  log=./build/baseline/logs/serial_random_test_s2.log
+FAIL  serial_random_test seed=3 rc=1 sva_errors=69  log=./build/baseline/logs/serial_random_test_s3.log
+FAIL  serial_random_test seed=4 rc=1 sva_errors=13  log=./build/baseline/logs/serial_random_test_s4.log
+FAIL  serial_random_test seed=5 rc=1 sva_errors=24  log=./build/baseline/logs/serial_random_test_s5.log
 FAIL  ts10_x4state (Icarus 4-state) [baseline]
 REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 32 failed
 

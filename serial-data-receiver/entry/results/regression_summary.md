@@ -1,6 +1,6 @@
 # Local regression summary (serial_dp)
 
-Run on 2026-12-09 (GitHub Actions run 48251888664, same scripts as locally) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
+Run locally on 2026-12-09 (regression, `amb_check.sh`, `mutate.sh`; the TS-10 shipped-RTL and negative-control rows are from GitHub Actions run 48251888664, whose TS-10 bench and RTL are unchanged since) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
 Each figure below was produced by the command beside it. Full logs are under `build/` (not shipped); the lines each figure rests on are copied into `results/evidence/` by `scripts/collect_evidence.sh` (per-run verdicts, first failing checks on the shipped RTL, SVA cover hit counts, FCOV lines, mutation and AMB-04 output).
 
 ## Pass/fail
@@ -13,7 +13,7 @@ Each figure below was produced by the command beside it. Full logs are under `bu
 | `bash scripts/run_x4.sh` | reference-fixed RTL, Icarus 4-state | TS-10 | **PASS**: pre-reset X seen, 8/8 bytes, zero X4_* failures; `serial_x_sva` zero A_KNOWN_DONE/DATA failures, A_KNOWN_IN / A_KNOWN_RST each fire in the deliberate X window |
 | `bash scripts/run_x4.sh ../sample/rtl` | shipped RTL | TS-10 | **FAIL** on X4_DATA (BUG-001), as expected |
 | `bash scripts/run_x4.sh --negative` | fixed RTL with M9 (reset does not clear `done`) | TS-10 | **caught** by A_KNOWN_DONE (the authored assertion), X4_KNOWN and X4_RST_DONE |
-| `bash scripts/amb_check.sh` | fixed RTL and fixed RTL + BUG-002 under both AMB-04 readings; fixed RTL + BUG-003 under both AMB-05 readings | 9 tests × 6 | **as expected**: A 9/9 pass; B 5 fail; C the same 5 fail; D zero checker failures (one required-cover gate, WC_WAIT_EXIT, unreachable under that reading); E 9 fail, only A_OUT_STABLE / CHK-SB-HOLD fire; F 9/9 pass with `+AMB05_DONTCARE`. See testplan §1.2. |
+| `bash scripts/amb_check.sh` | fixed RTL and fixed RTL + BUG-002 under both AMB-04 readings; fixed RTL + BUG-003 under both AMB-05 readings | 9 tests × 6 | **as expected**: A 9/9 pass; B 6 fail; C the same 6 fail; D zero checker failures (one required-cover gate, WC_WAIT_EXIT, unreachable under that reading); E 9 fail, only A_OUT_STABLE / CHK-SB-HOLD fire; F 9/9 pass with `+AMB05_DONTCARE`. See testplan §1.2. |
 
 A run passes only with exit status 0, `TEST PASSED`, and no `%Error`. `TEST PASSED` requires zero UVM errors, zero SVA failures (counted through `serial_sva_pkg`), the per-test non-vacuity floor, no pending predictions at end of test, and every required SVA cover of that test hit (CHK-COVER-REQ).
 
@@ -25,10 +25,10 @@ Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: *
 
 | Group | Samples | Local % |
 |---|---|---|
-| cg_frame | 1267 | 99.0 |
-| cg_reset | 128 | 97.4 |
-| cg_out | 876 | 100.0 |
-| cg_fsm (bound in `serial_dp`) | 23696 clocks, 23568 transitions, 1267 STOP decisions | 100.0 |
+| cg_frame | 1310 | 98.5 |
+| cg_reset | 97 | 89.2 |
+| cg_out | 887 | 100.0 |
+| cg_fsm (bound in `serial_dp`) | 23996 clocks, 23899 transitions, 1310 STOP decisions | 100.0 |
 
-Outcome mix in that run: 876 valid, 194 parity error, 141 stop error, 56 both, 128 resets.
-The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed. cg_frame and cg_reset close only in the union, since each now has one bin per ones-count and per data-bit reset position: the bin-level union over all fixed-RTL runs is 324/324, with every point at its declared goal-bin count (FCOV-BINCOUNT, 0 mismatches). Per-test sample counts are in the README and in `fcov.txt`.
+Outcome mix in that run: 887 valid, 199 parity error, 162 stop error, 62 both, 97 resets.
+The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed. cg_frame and cg_reset close only in the union, since each now has one bin per ones-count and per data-bit reset position: the bin-level union over all fixed-RTL runs is 334/334, with every point at its declared goal-bin count (FCOV-BINCOUNT, 0 mismatches). Per-test sample counts are in the README and in `fcov.txt`.

@@ -346,7 +346,7 @@
           ],
           "tests_text": "TS-07, TS-08, TS-09",
           "checks": "A_RST_NO_EARLY_DONE, CHK-SB-RESET + CHK-SB-UNEXPECTED (predictor drops the frame)",
-          "coverage": "cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop × cp_line"
+          "coverage": "cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop_break/wait_stop_parity × cp_line"
         },
         {
           "id": "REQ-RST-03",
