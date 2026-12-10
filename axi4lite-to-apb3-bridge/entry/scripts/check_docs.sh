@@ -33,4 +33,5 @@ done
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
 # testplan section 5 REQ column must be the exact inverse of the section 6 traceability table
 python3 scripts/gen_trace.py --check || missing=$((missing+1))
+python3 scripts/gen_feature_model.py --check || missing=$((missing+1))   # feature model in step with the plan
 [[ $missing -eq 0 ]]
