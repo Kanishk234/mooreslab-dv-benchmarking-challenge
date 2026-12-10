@@ -36,6 +36,9 @@ module serial_fsm_cov (
     if (!reset)                    n_samples++;
     if (!reset && !reset_q)        n_trans++;
     if (!reset && state == 3'd4)   n_stop_dec++;
+`ifdef SER_SVA_COUNT
+    if (!reset && state == 3'd4 && !sb_only) serial_sva_pkg::fsm_stop_dec[{in, odd_parity}]++;   // CHK-COV-XCHK source
+`endif
   end
 
   bit amb04_idle = $test$plusargs("AMB04_IDLE");

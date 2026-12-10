@@ -15,11 +15,18 @@ class serial_driver extends uvm_driver #(serial_item);
   // so turns an intended gap-0 pair into gap 1) is visible in the log, not silent.
   int unsigned n_null_idle, n_items;
   int unsigned n_glitch;  // sub-cycle reset pulses driven (TS-07 requires them, CHK-GLITCH-STIM)
+  // Frame bit (0 start .. 10 stop) of every sub-cycle reset glitch driven, for coverage
+  // (serial_coverage cg_glitch, COV-RST-GLITCH). The pins cannot show a glitch that covers no
+  // clock edge, so the driver's own record is the only source.
+  uvm_analysis_port #(int unsigned) glitch_ap;
   bit          in_seq;   // an item has been driven and the sequence has not gone idle yet
   bit          null_since_item;  // an idle cycle was inserted (no item pending) since the last item
   int unsigned n_gap0_broken;    // DRV-GAP0: gap-0 frames that the inserted idle turned into gap >= 1
 
-  function new(string name, uvm_component parent); super.new(name, parent); endfunction
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    glitch_ap = new("glitch_ap", this);
+  endfunction
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
@@ -129,7 +136,7 @@ class serial_driver extends uvm_driver #(serial_item);
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));
         return;  // frame abandoned by reset; the next item, or the idle cycle above, releases it
       end
-      if (i == t.glitch_at_bit) drive_cycle_glitch(t.frame_bit(i));
+      if (i == t.glitch_at_bit) begin drive_cycle_glitch(t.frame_bit(i)); glitch_ap.write(i); end
       else                      drive_cycle(1'b0, t.frame_bit(i));
     end
     repeat (t.break_cycles) drive_cycle(1'b0, 1'b0);

@@ -67,5 +67,20 @@ done
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 [[ -f build/amb/summary.txt ]] && { echo "# scripts/amb_check.sh output (build/amb/summary.txt)"; cat build/amb/summary.txt; } | trim > "$E/amb_check.txt"
+# Random-test seed sweep (scripts/seed_sweep.sh): verdicts for seeds 6..20 plus the predictor's
+# valid-byte count of every random-test log, seeds 1-5 from the regression and 6-20 from the sweep,
+# so the TS-08 / TS-09 min_matches floors (55 / 500) can be checked against every seed.
+[[ -f build/sweep.out ]] && {
+  echo "# scripts/seed_sweep.sh output (build/sweep.out)"
+  grep -a -E '^(PASS|FAIL) |^SWEEP' build/sweep.out
+  echo
+  echo "# Predictor counts per log (last [PRED] line): fixed regression seeds 1-5, sweep seeds 6-20"
+  for t in $(sed -e 's/#.*//' -e '/^\s*$/d' tests/random.list); do
+    for f in build/fixed/logs/${t}_s*.log build/sweep/logs/${t}_s*.log; do
+      [[ -f $f ]] || continue
+      echo "$(basename "$f" .log): $(grep -a -o 'valid_bytes=.*' "$f" | tail -1)"
+    done | sort -V
+  done
+} | trim > "$E/seed_sweep.txt"
 
 ls -l "$E"

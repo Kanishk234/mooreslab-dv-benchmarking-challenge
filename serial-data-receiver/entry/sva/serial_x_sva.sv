@@ -26,6 +26,12 @@ module serial_x_sva (
   always @(posedge clk)
     if (reset === 1'b1)      seen_rst <= 1'b1;
     else if (reset !== 1'b0) seen_rst <= 1'b0;
+  // out_byte has been loaded by a done since the last reset: from the next edge on it holds a
+  // received byte (MAS §7.1, latched on a verified stop bit), so it must stay 0/1 between pulses.
+  bit seen_done = 1'b0;
+  always @(posedge clk)
+    if (reset !== 1'b0)                   seen_done <= 1'b0;
+    else if (seen_rst && done === 1'b1)   seen_done <= 1'b1;
 
   // Each rule's expression is written once (SER_X_*), then emitted as a concurrent assertion
   // on simulators that support SVA, and as a clocked immediate assertion with the same ID on
@@ -34,6 +40,7 @@ module serial_x_sva (
   // X/Z is tested with an XOR reduction (any X/Z bit makes it X), which both tools agree on.
   `define SER_X_KNOWN_DONE ((!seen_rst) || ((^done) !== 1'bx))
   `define SER_X_KNOWN_DATA ((!(seen_rst && done === 1'b1)) || ((^out_byte) !== 1'bx))
+  `define SER_X_KNOWN_HOLD ((!(seen_rst && seen_done && reset === 1'b0)) || ((^out_byte) !== 1'bx))
   `define SER_X_KNOWN_IN   ((!seen_rst) || (reset === 1'b1) || ((^in) !== 1'bx))
   `define SER_X_KNOWN_RST  ((!seen_rst) || ((^reset) !== 1'bx))
 
@@ -47,6 +54,14 @@ module serial_x_sva (
   //   hold rule A_OUT_STABLE covers those cycles)
   //   How: seen_rst && done === 1 -> out_byte is 0/1.
   //   Fail: X data delivered with done.   Cover: C_X_DONE
+  // A_KNOWN_HOLD
+  //   Intent: once a done has loaded out_byte after a reset, the held byte stays 0/1 in every
+  //   cycle until the next reset (between pulses too).   Spec: MAS §7.1 (out_byte latched when
+  //   the stop bit is verified and held), §5.2, REQ-OUT-03. The reset value before the first
+  //   done stays unchecked (AMB-05); A_OUT_STABLE checks that the held value does not change.
+  //   How: seen_rst && seen_done && reset == 0 -> out_byte is 0/1, every edge.
+  //   Fail: a held-byte flop goes X between pulses (corrupted hold, X leaking from the shift
+  //   register into out_byte).   Cover: C_X_HOLD
   // A_KNOWN_IN / A_KNOWN_RST (input rules; assumptions under SER_FORMAL)
   //   Intent: the environment drives in and reset to 0/1 once reset has been applied, so an
   //   X on an output is the DUT's own fault and not propagated stimulus.
@@ -62,6 +77,8 @@ module serial_x_sva (
     else `SER_SVA_FAIL("A_KNOWN_DONE", $sformatf("X/Z on done after reset: done=%b", $sampled(done)))
   A_KNOWN_DATA: assert property (@(posedge clk) `SER_X_KNOWN_DATA)
     else `SER_SVA_FAIL("A_KNOWN_DATA", $sformatf("X/Z on out_byte while done=1: out_byte=%b", $sampled(out_byte)))
+  A_KNOWN_HOLD: assert property (@(posedge clk) `SER_X_KNOWN_HOLD)
+    else `SER_SVA_FAIL("A_KNOWN_HOLD", $sformatf("X/Z on the held out_byte between done pulses: out_byte=%b", $sampled(out_byte)))
  `ifdef SER_FORMAL
   A_KNOWN_IN:  assume property (@(posedge clk) `SER_X_KNOWN_IN);
   A_KNOWN_RST: assume property (@(posedge clk) `SER_X_KNOWN_RST);
@@ -74,18 +91,22 @@ module serial_x_sva (
   // Antecedent covers: the X rules were armed, and checked in a done cycle.
   C_X_ARMED: cover property (@(posedge clk) seen_rst)                  `SER_SVA_HIT("C_X_ARMED")
   C_X_DONE:  cover property (@(posedge clk) seen_rst && done === 1'b1) `SER_SVA_HIT("C_X_DONE")
+  C_X_HOLD:  cover property (@(posedge clk) seen_rst && seen_done && reset === 1'b0 && done === 1'b0) `SER_SVA_HIT("C_X_HOLD")
 `else
-  int unsigned c_x_armed = 0, c_x_done = 0;
+  int unsigned c_x_armed = 0, c_x_done = 0, c_x_hold = 0;
   always @(posedge clk) begin
     if (!(`SER_X_KNOWN_DONE)) $display("%0t %m ERROR A_KNOWN_DONE: X/Z on done after reset: done=%b", $time, done);
     if (!(`SER_X_KNOWN_DATA)) $display("%0t %m ERROR A_KNOWN_DATA: X/Z on out_byte while done=1: out_byte=%b", $time, out_byte);
+    if (!(`SER_X_KNOWN_HOLD)) $display("%0t %m ERROR A_KNOWN_HOLD: X/Z on the held out_byte between done pulses: out_byte=%b", $time, out_byte);
     if (!(`SER_X_KNOWN_IN))   $display("%0t %m ERROR A_KNOWN_IN: X/Z on in after reset: in=%b", $time, in);
     if (!(`SER_X_KNOWN_RST))  $display("%0t %m ERROR A_KNOWN_RST: X/Z on reset after reset: reset=%b", $time, reset);
     if (seen_rst)                     c_x_armed++;
     if (seen_rst && done === 1'b1)    c_x_done++;
+    if (seen_rst && seen_done && reset === 1'b0 && done === 1'b0) c_x_hold++;
   end
   final $display("SVA-COVER C_X_ARMED hits=%0d", c_x_armed);
   final $display("SVA-COVER C_X_DONE hits=%0d", c_x_done);
+  final $display("SVA-COVER C_X_HOLD hits=%0d", c_x_hold);
 `endif
 endmodule
 

@@ -46,6 +46,12 @@ class serial_scoreboard extends uvm_component;
   int unsigned pred_done_cycle;
   logic [7:0]  pred_done_byte;
   int unsigned n_hold_err, n_hold_checked, n_xdone;
+  // Re-seeds of the hold reference, counted so each is visible in the SB summary line:
+  //   n_hold_seed_rst  first out-of-reset sample after a reset, before any done. The reset value
+  //                    of out_byte is not specified (AMB-05), so it is adopted, not checked.
+  //   n_hold_seed_err  after a CHK-SB-HOLD error the observed value becomes the reference, so one
+  //                    wrong change gives one error rather than one per cycle.
+  int unsigned n_hold_seed_rst, n_hold_seed_err;
   bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
   // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
   // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
@@ -87,13 +93,14 @@ class serial_scoreboard extends uvm_component;
       hold_valid = 1;
       return;
     end
-    if (!hold_valid) begin hold_ref = s.data; hold_valid = 1; return; end
+    if (!hold_valid) begin hold_ref = s.data; hold_valid = 1; n_hold_seed_rst++; return; end
     n_hold_checked++;
     if (s.data !== hold_ref && !amb05_dontcare) begin
       n_hold_err++;
       `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte=%02h without done; it must hold %02h, the predictor's last accepted byte (MAS §7.1)",
                                           s.cycle, s.data, hold_ref))
       hold_ref = s.data;
+      n_hold_seed_err++;
     end
   endfunction
 
@@ -108,6 +115,10 @@ class serial_scoreboard extends uvm_component;
   // A reset sample at cycle R flushes every prediction for a cycle after R: a synchronous
   // reset at R cancels any frame still in flight (REQ-RST-02). A done predicted for R itself
   // was registered before the reset took effect, so it stays and must be seen.
+  // Defensive path: serial_predictor applies the same synchronous reset before it looks at the
+  // line, so it never queues a done past a reset sample, and flushed_by_reset is 0 in every
+  // regression log. The flush is there so that a predictor/scoreboard ordering change (or a
+  // predictor bug) shows up as a counted flush rather than a spurious CHK-SB-MISSING.
   function void write_tick(serial_line_item t);
     // X/Z reset counts as reset, as in the predictor and both monitors (t.reset !== 1'b0).
     if (t.reset !== 1'b0) begin
@@ -206,8 +217,8 @@ class serial_scoreboard extends uvm_component;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d hold_cycles_checked=%0d hold_err=%0d",
+    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d hold_cycles_checked=%0d hold_err=%0d hold_reseed_after_reset=%0d hold_reseed_after_err=%0d",
                               n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed,
-                              n_resets, exp_q.size(), n_hold_checked, n_hold_err), UVM_NONE)
+                              n_resets, exp_q.size(), n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err), UVM_NONE)
   endfunction
 endclass

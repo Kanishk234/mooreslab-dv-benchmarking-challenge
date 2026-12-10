@@ -3,9 +3,10 @@
 // Why a separate bench: the UVM environment runs on Verilator, which is 2-state, so the
 // A_KNOWN_DONE/A_KNOWN_DATA assertions can never fire there. This bench runs on Icarus Verilog (4-state,
 // `iverilog -g2012`), which has no UVM. The authored X assertions run here unchanged:
-// sva/serial_x_sva.sv (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_IN, A_KNOWN_RST) is instantiated on
-// the DUT ports below (Icarus has no bind), and scripts/run_x4.sh fails the run on any
-// A_KNOWN_DONE / A_KNOWN_DATA error. The bench also keeps its own clocked immediate checks,
+// sva/serial_x_sva.sv (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST) is
+// instantiated on the DUT ports below (Icarus has no bind), and scripts/run_x4.sh fails the run
+// on any A_KNOWN_DONE / A_KNOWN_DATA / A_KNOWN_HOLD error and requires A_KNOWN_IN / A_KNOWN_RST
+// to fire in the phase-2 X window. The bench also keeps its own clocked immediate checks,
 // as a second implementation of the same rules:
 //   X4_KNOWN    (= A_KNOWN_DONE, A_KNOWN_DATA) after the first sampled reset, done is 0/1 at
 //                               every clock edge (including the cycle after reset), and
@@ -16,11 +17,16 @@
 //   X4_PRE_X    (non-vacuity)   before the first reset the outputs really are X, so the
 //                               test proves that reset, not power-up luck, makes them known
 //
-// Stimulus (SER_LATE_RST semantics from testplan §4.1):
-//   1. reset = X and in = X for 5 cycles (power-up, outputs start X);
-//   2. reset = 1 for 2 cycles with the line idle high, then released;
-//   3. MAS §17 frames: 0x4B valid, 0x62 valid, 0x4B valid, 0x62 with a bad parity bit
-//      (must give no done), then 0x00 and 0xFF valid, and one more reset mid-frame.
+// Stimulus (phase 2 is the SER_LATE_RST case of testplan §4.1):
+//   Phase 1  power-up straight into reset: reset = 1 with the line X for 2 cycles, then the line
+//            idle high for 1 cycle, reset released (every flop starts X, so the first edges
+//            give the X4_PRE_X samples);
+//            MAS §17 frames 0x4B, 0x62, 0x4B valid, 0x62 with a bad parity bit (no done), then
+//            0x00 and 0xFF valid; a reset 4 cycles into a frame; then 0xA5 valid.
+//   Phase 2  reset and line X for 5 cycles in mid-run (state may be corrupted; the X rules are
+//            disarmed and A_KNOWN_IN / A_KNOWN_RST must fire), then a real 2-cycle reset, then
+//            0x4B and 0x3C valid: the receiver must be known and working again.
+// Expected bytes: 4B 62 4B 00 FF A5 4B 3C.
 // Pass: no X4_* failure, at least one pre-reset X sample, and the expected byte list.
 // The run prints "TS10 PASSED" or "TS10 FAILED" and calls $fatal on failure.
 `timescale 1ns/1ps

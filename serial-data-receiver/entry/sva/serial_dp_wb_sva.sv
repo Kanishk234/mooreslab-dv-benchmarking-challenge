@@ -30,6 +30,9 @@ module serial_dp_wb_sva (
   localparam logic [2:0] S_IDLE = 3'd0, S_START = 3'd1, S_DATA = 3'd2,
                          S_PARITY = 3'd3, S_STOP = 3'd4, S_WAIT_STOP = 3'd5;
   bit amb04_idle = $test$plusargs("AMB04_IDLE");   // AMB-04 alternative reading (see serial_predictor)
+  // Checker-local notice, independent of the UVM layer: a run that changes a check says so.
+  initial if (amb04_idle)
+    $warning("%m: +AMB04_IDLE is active: WB_STOP_BAD expects parity-error frames with stop=1 to return to IDLE (alternative golden, NOT a sign-off run)");
 
   // WB_ENC_CONTRACT [RTL-derived encoding]
   //   Intent: the white-box checkers read the FSM with the DUT's real encoding.
@@ -157,7 +160,7 @@ module serial_dp_wb_sva (
   //   Intent: done is produced only by the STOP state.   Spec: MAS §6 (done on STOP -> IDLE), REQ-OUT-01
   //   How: done |-> previous state was STOP, with no reset in between.
   //   Fail: done from any other state or held over.   Cover: WC_DONE
-  WB_DONE_SRC: assert property (@(posedge clk) disable iff (reset) done |-> $past(state) == S_STOP && !$past(reset))
+  WB_DONE_SRC: assert property (@(posedge clk) done |-> $past(state) == S_STOP && !$past(reset))   // no disable: the consequent itself excludes a done that follows a reset edge
     else `SER_SVA_FAIL("WB_DONE_SRC", $sformatf("done not preceded by STOP (previous state=%0d)", $past(state)))
 
   // ---------------------------------------------------------------- antecedent coverage

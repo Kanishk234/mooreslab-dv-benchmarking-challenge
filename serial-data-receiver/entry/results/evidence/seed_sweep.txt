@@ -1,0 +1,74 @@
+# scripts/seed_sweep.sh output (build/sweep.out)
+PASS  serial_line_noise_test seed=6
+PASS  serial_line_noise_test seed=7
+PASS  serial_line_noise_test seed=8
+PASS  serial_line_noise_test seed=9
+PASS  serial_line_noise_test seed=10
+PASS  serial_line_noise_test seed=11
+PASS  serial_line_noise_test seed=12
+PASS  serial_line_noise_test seed=13
+PASS  serial_line_noise_test seed=14
+PASS  serial_line_noise_test seed=15
+PASS  serial_line_noise_test seed=16
+PASS  serial_line_noise_test seed=17
+PASS  serial_line_noise_test seed=18
+PASS  serial_line_noise_test seed=19
+PASS  serial_line_noise_test seed=20
+PASS  serial_random_test seed=6
+PASS  serial_random_test seed=7
+PASS  serial_random_test seed=8
+PASS  serial_random_test seed=9
+PASS  serial_random_test seed=10
+PASS  serial_random_test seed=11
+PASS  serial_random_test seed=12
+PASS  serial_random_test seed=13
+PASS  serial_random_test seed=14
+PASS  serial_random_test seed=15
+PASS  serial_random_test seed=16
+PASS  serial_random_test seed=17
+PASS  serial_random_test seed=18
+PASS  serial_random_test seed=19
+PASS  serial_random_test seed=20
+SWEEP seeds 6-20: 30 passed, 0 failed
+
+# Predictor counts per log (last [PRED] line): fixed regression seeds 1-5, sweep seeds 6-20
+serial_line_noise_test_s1: valid_bytes=117 parity_errors=156 stop_errors=178 wait_stop_exits=255 frames_cut_by_reset=18
+serial_line_noise_test_s2: valid_bytes=109 parity_errors=182 stop_errors=176 wait_stop_exits=274 frames_cut_by_reset=24
+serial_line_noise_test_s3: valid_bytes=107 parity_errors=181 stop_errors=156 wait_stop_exits=247 frames_cut_by_reset=20
+serial_line_noise_test_s4: valid_bytes=108 parity_errors=147 stop_errors=151 wait_stop_exits=227 frames_cut_by_reset=19
+serial_line_noise_test_s5: valid_bytes=105 parity_errors=187 stop_errors=204 wait_stop_exits=278 frames_cut_by_reset=17
+serial_line_noise_test_s6: valid_bytes=105 parity_errors=203 stop_errors=199 wait_stop_exits=298 frames_cut_by_reset=22
+serial_line_noise_test_s7: valid_bytes=105 parity_errors=172 stop_errors=193 wait_stop_exits=263 frames_cut_by_reset=13
+serial_line_noise_test_s8: valid_bytes=104 parity_errors=174 stop_errors=179 wait_stop_exits=262 frames_cut_by_reset=19
+serial_line_noise_test_s9: valid_bytes=104 parity_errors=191 stop_errors=179 wait_stop_exits=271 frames_cut_by_reset=17
+serial_line_noise_test_s10: valid_bytes=103 parity_errors=192 stop_errors=164 wait_stop_exits=263 frames_cut_by_reset=21
+serial_line_noise_test_s11: valid_bytes=99 parity_errors=200 stop_errors=191 wait_stop_exits=290 frames_cut_by_reset=18
+serial_line_noise_test_s12: valid_bytes=93 parity_errors=208 stop_errors=181 wait_stop_exits=283 frames_cut_by_reset=19
+serial_line_noise_test_s13: valid_bytes=98 parity_errors=171 stop_errors=160 wait_stop_exits=246 frames_cut_by_reset=20
+serial_line_noise_test_s14: valid_bytes=103 parity_errors=146 stop_errors=161 wait_stop_exits=216 frames_cut_by_reset=20
+serial_line_noise_test_s15: valid_bytes=105 parity_errors=213 stop_errors=197 wait_stop_exits=312 frames_cut_by_reset=11
+serial_line_noise_test_s16: valid_bytes=122 parity_errors=192 stop_errors=175 wait_stop_exits=270 frames_cut_by_reset=15
+serial_line_noise_test_s17: valid_bytes=120 parity_errors=172 stop_errors=188 wait_stop_exits=265 frames_cut_by_reset=15
+serial_line_noise_test_s18: valid_bytes=103 parity_errors=150 stop_errors=149 wait_stop_exits=222 frames_cut_by_reset=28
+serial_line_noise_test_s19: valid_bytes=117 parity_errors=170 stop_errors=179 wait_stop_exits=259 frames_cut_by_reset=23
+serial_line_noise_test_s20: valid_bytes=86 parity_errors=154 stop_errors=149 wait_stop_exits=224 frames_cut_by_reset=24
+serial_random_test_s1: valid_bytes=887 parity_errors=261 stop_errors=224 wait_stop_exits=416 frames_cut_by_reset=67
+serial_random_test_s2: valid_bytes=869 parity_errors=268 stop_errors=206 wait_stop_exits=407 frames_cut_by_reset=88
+serial_random_test_s3: valid_bytes=903 parity_errors=259 stop_errors=197 wait_stop_exits=389 frames_cut_by_reset=81
+serial_random_test_s4: valid_bytes=868 parity_errors=270 stop_errors=202 wait_stop_exits=400 frames_cut_by_reset=88
+serial_random_test_s5: valid_bytes=879 parity_errors=262 stop_errors=219 wait_stop_exits=404 frames_cut_by_reset=85
+serial_random_test_s6: valid_bytes=867 parity_errors=254 stop_errors=207 wait_stop_exits=400 frames_cut_by_reset=90
+serial_random_test_s7: valid_bytes=905 parity_errors=249 stop_errors=187 wait_stop_exits=376 frames_cut_by_reset=82
+serial_random_test_s8: valid_bytes=904 parity_errors=270 stop_errors=192 wait_stop_exits=392 frames_cut_by_reset=82
+serial_random_test_s9: valid_bytes=862 parity_errors=275 stop_errors=220 wait_stop_exits=404 frames_cut_by_reset=105
+serial_random_test_s10: valid_bytes=878 parity_errors=247 stop_errors=206 wait_stop_exits=388 frames_cut_by_reset=95
+serial_random_test_s11: valid_bytes=865 parity_errors=241 stop_errors=206 wait_stop_exits=373 frames_cut_by_reset=98
+serial_random_test_s12: valid_bytes=884 parity_errors=247 stop_errors=227 wait_stop_exits=392 frames_cut_by_reset=97
+serial_random_test_s13: valid_bytes=851 parity_errors=255 stop_errors=213 wait_stop_exits=405 frames_cut_by_reset=99
+serial_random_test_s14: valid_bytes=910 parity_errors=253 stop_errors=192 wait_stop_exits=366 frames_cut_by_reset=82
+serial_random_test_s15: valid_bytes=834 parity_errors=278 stop_errors=231 wait_stop_exits=420 frames_cut_by_reset=94
+serial_random_test_s16: valid_bytes=901 parity_errors=275 stop_errors=196 wait_stop_exits=398 frames_cut_by_reset=64
+serial_random_test_s17: valid_bytes=922 parity_errors=244 stop_errors=211 wait_stop_exits=373 frames_cut_by_reset=85
+serial_random_test_s18: valid_bytes=837 parity_errors=266 stop_errors=260 wait_stop_exits=448 frames_cut_by_reset=68
+serial_random_test_s19: valid_bytes=908 parity_errors=244 stop_errors=203 wait_stop_exits=378 frames_cut_by_reset=76
+serial_random_test_s20: valid_bytes=842 parity_errors=279 stop_errors=230 wait_stop_exits=430 frames_cut_by_reset=78

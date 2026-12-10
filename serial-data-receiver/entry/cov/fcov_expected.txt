@@ -13,7 +13,7 @@ cg_fsm.cp_rst_entry                              6   # reset entered from each o
 serial_frame_cg.cp_data                          24  # 6 named + walk1[6] + walk0[8] + 4 quarter ranges
 serial_frame_cg.cp_data_valid                    24  # same 20 corner bins + 4 value quarters, valid frames only
 serial_frame_cg.cp_ones                          9   # ones_0 .. ones_8
-serial_frame_cg.cp_parity_bit                    2   # auto bins 0, 1
+serial_frame_cg.cp_parity_bit                    2   # p0, p1 (explicit)
 serial_frame_cg.cp_outcome                       4   # valid parity stop both; illegal none
 serial_frame_cg.cp_gap                           5   # 0, 1, 2..4, 5..15, 16+
 serial_frame_cg.cp_prev                          5   # after reset / valid / parity / stop / both
@@ -27,10 +27,11 @@ serial_frame_cg.x_parity_value_vs_outcome        8   # 2 x 4
 serial_frame_cg.x_outcome_vs_gap                 20  # 4 x 5
 serial_frame_cg.x_ones_vs_outcome                36  # 9 x 4
 serial_reset_cg.cp_where                         13  # idle, d0..d7, parity, stop, wait_stop_break, wait_stop_parity; ignore start_bit
-serial_reset_cg.cp_line                          2   # auto bins 0, 1
+serial_reset_cg.cp_line                          2   # line_low, line_high (explicit)
 serial_reset_cg.cp_rst_len                       3   # 1, 2..3, 4+
 serial_reset_cg.x_where_line                     26  # 13 x 2
 serial_reset_cg.x_where_len                      39  # 13 x 3
 serial_out_cg.cp_done_after                      5   # after reset / valid / parity / stop / both
 serial_out_cg.cp_spacing                         4   # first, 11, 12..15, 16+; illegal 1..10
 serial_out_cg.cp_after_spacing                   10  # 20 codes - 10 illegal_bins
+serial_glitch_cg.cp_glitch_bit                   11  # start_bit, d0..d7, parity, stop; illegal outside_frame

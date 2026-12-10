@@ -173,11 +173,12 @@ package serial_test_pkg;
   class serial_line_noise_test extends serial_base_test;
     `uvm_component_utils(serial_line_noise_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
-    // Floor: about half the lowest valid-byte count observed on seeds 1-5 (107), so a
-    // receiver that silently drops a large share of frames fails while seed variation passes.
-    function void configure(serial_env_cfg c); c.min_matches = 55; endfunction   // ~50% of the lowest observed count (107, seeds 1-5)
+    // Floor: about half the lowest valid-byte count on seeds 1-5 (105), so a receiver that
+    // silently drops a large share of frames fails while seed variation passes. Checked on
+    // seeds 1-20: lowest 86 (seed 20), still above the floor (results/evidence/seed_sweep.txt).
+    function void configure(serial_env_cfg c); c.min_matches = 55; endfunction
     // Gate on the behaviours noise exists to provoke: every STOP verdict, WAIT_STOP dwell
-    // and exit, recovery into a new frame, back-to-back frames (hit on seeds 1-5).
+    // and exit, recovery into a new frame, back-to-back frames (hit on every seed 1-20).
     function void configure_covers(); req_covers = '{"WC_STOP_GOOD", "WC_STOP_PERR", "WC_STOP_SERR", "WC_STOP_BOTH",
                                                      "WC_WAIT_HOLD", "WC_WAIT_EXIT", "C_TRK_WAIT_RECOVER", "C_DONE_B2B"}; endfunction
     function serial_base_seq make_seq(); return serial_line_noise_seq::type_id::create("seq"); endfunction
@@ -189,7 +190,8 @@ package serial_test_pkg;
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure(serial_env_cfg c); c.min_matches = 500; endfunction
     // Gate: every error class, WAIT_STOP recovery, back-to-back frames, data corners and
-    // reset in a frame and in WAIT_STOP must occur on every seed (all hit on seeds 1-5).
+    // reset in a frame and in WAIT_STOP must occur on every seed (all hit on seeds 1-20; lowest
+    // valid-byte count 834, seed 15, against the 500 floor).
     function void configure_covers(); req_covers = '{"WC_STOP_PERR", "WC_STOP_SERR", "WC_STOP_BOTH", "C_TRK_WAIT_RECOVER",
                                                      "C_DONE_B2B", "C_DONE_DATA_00", "C_DONE_DATA_FF",
                                                      "C_RST_MID_FRAME", "C_RST_IN_WAIT", "C_DONE_SOON_AFTER_RST"}; endfunction

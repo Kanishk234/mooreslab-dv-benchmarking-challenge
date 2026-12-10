@@ -9,6 +9,8 @@
 `ifndef SERIAL_SVA_DEFS_SVH
 `define SERIAL_SVA_DEFS_SVH
 `ifdef SER_SVA_COUNT
+  // serial_if_sva also prints a time-0 $warning from the SVA layer when +SB_ONLY is active,
+  // so the relaxed verdict is announced even before any failure is suppressed.
   // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun) keeps SVA failures out of the verdict so
   // that it comes from the black-box scoreboard alone; it is never used for a sign-off run. A
   // suppressed failure is not silent: each one is still printed, as a $warning tagged

@@ -11,6 +11,19 @@
 // subscriber below decides exactly when each group samples.
 // The FSM state/transition model is white-box and lives in cov/serial_fsm_cov.sv.
 // COV-* IDs are referenced from testplan.md.
+//
+// Framer dependence of the exclusions. The three ignore_bins below (cp_prev_gap
+// b2b_after_error, cp_break_gap b2b_after_break, cg_reset.cp_where start_bit) are unreachable
+// because of two conventions of the input monitor's framer (tb/serial_agent.sv), not because of
+// anything the DUT does: (1) the high sample that ends WAIT_STOP is counted as the first idle
+// bit, so no framed byte follows an error class at gap 0; (2) a reset on the start-bit sample is
+// reported as a reset in idle, since the frame had not begun. Changing either convention makes
+// those cells reachable, and the exclusions must then be revisited (cov/fcov_expected.txt
+// fails on the changed goal-bin count, so the change cannot pass unnoticed). The framer's
+// verdicts themselves are cross-checked against the DUT's own FSM every run (CHK-COV-XCHK in
+// check_phase below), and cg_fsm (white-box) does not depend on the framer at all.
+// cg_glitch takes the driver's glitch record, since a sub-cycle reset pulse covers no clock
+// edge and so cannot be seen at the pins.
 
 // COV-FRM: what was put on the line
 covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
@@ -72,7 +85,7 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
   }
   // COV-FRM-PBIT: the parity bit itself at 0 and 1 (MAS §4.4); crossed with the verdict
   // below so both values are seen accepted and rejected
-  cp_parity_bit: coverpoint parity_bit;
+  cp_parity_bit: coverpoint parity_bit { bins p0 = {1'b0}; bins p1 = {1'b1}; }   // explicit named bins
   // COV-FRM-OUTCOME: every error class (MAS §8.3, §17)
   cp_outcome: coverpoint outcome {
     bins valid      = {OUT_VALID};
@@ -182,7 +195,7 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
   }
   // COV-RST-LINE: line level in the cycle the reset landed (MAS §10.3: reset wins over
   // a start bit, and over a high line in WAIT_STOP)
-  cp_line: coverpoint abort_in;
+  cp_line: coverpoint abort_in { bins line_low = {1'b0}; bins line_high = {1'b1}; }   // explicit named bins
   // COV-RST-LEN: reset width (MAS §10.2 gives no minimum; one sampled edge is enough)
   cp_rst_len: coverpoint rst_len {
     bins one_cycle = {1};
@@ -256,17 +269,35 @@ endgroup
 
 `uvm_analysis_imp_decl(_frame)
 `uvm_analysis_imp_decl(_out)
+`uvm_analysis_imp_decl(_glitch)
+
+// COV-RST-GLITCH: where in the frame a sub-cycle reset glitch landed (MAS §10.2: a pulse that
+// covers no clock edge must not reset the receiver). One bin per frame bit, written out one by
+// one (Verilator 5.049 can merge array bins); sampled from the driver's glitch record.
+covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
+  option.per_instance = 1;
+  cp_glitch_bit: coverpoint glitch_bit {
+    bins start_bit = {0};
+    bins d0 = {1}; bins d1 = {2}; bins d2 = {3}; bins d3 = {4};
+    bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};
+    bins parity = {9};
+    bins stop   = {10};
+    illegal_bins outside_frame = {[11:$]};
+  }
+endgroup
 
 class serial_coverage extends uvm_component;
   `uvm_component_utils(serial_coverage)
 
   uvm_analysis_imp_frame #(serial_frame_obs, serial_coverage) frame_imp;
   uvm_analysis_imp_out   #(serial_out_item,  serial_coverage) out_imp;
+  uvm_analysis_imp_glitch #(int unsigned,    serial_coverage) glitch_imp;
 
   serial_frame_cg  cg_frame;
   serial_reset_cg  cg_reset;
   serial_out_cg    cg_out;
-  int unsigned     n_frames, n_resets, n_outs;
+  serial_glitch_cg cg_glitch;
+  int unsigned     n_frames, n_resets, n_outs, n_glitches;
   int unsigned     n_by_outcome[5];   // indexed by serial_outcome_e (OUT_NONE..OUT_BOTH_ERR)
   serial_outcome_e last_prev = OUT_NONE;   // prev_outcome of the most recent completed frame
 
@@ -274,6 +305,9 @@ class serial_coverage extends uvm_component;
     super.new(name, parent);
     frame_imp = new("frame_imp", this);
     out_imp   = new("out_imp", this);
+    glitch_imp = new("glitch_imp", this);
+    cg_glitch = new();
+    cg_glitch.set_inst_name({get_full_name(), ".cg_glitch"});
     cg_frame  = new();
     cg_reset  = new();
     cg_out    = new();
@@ -316,6 +350,33 @@ class serial_coverage extends uvm_component;
     return int'(after) * 4 + cls;
   endfunction
 
+  function void write_glitch(int unsigned glitch_bit);
+    if (sb_only) return;
+    n_glitches++;
+    cg_glitch.sample(glitch_bit);
+  endfunction
+
+  // CHK-COV-XCHK: the class model bins frame outcomes reconstructed by the input monitor from
+  // the line. The DUT's own FSM (serial_fsm_cov, white box) counts the STOP decisions it took.
+  // On a spec-correct DUT every completed frame reaches STOP exactly once with the same
+  // verdict, so the per-class counts must agree; a mismatch means the reconstruction (or the
+  // DUT) framed the line differently, and the class-level bins cannot be trusted as they are.
+  function void check_phase(uvm_phase phase);
+    int unsigned want[4];
+    if (sb_only) return;
+    want[3] = n_by_outcome[int'(OUT_VALID)];
+    want[2] = n_by_outcome[int'(OUT_PARITY_ERR)];
+    want[1] = n_by_outcome[int'(OUT_STOP_ERR)];
+    want[0] = n_by_outcome[int'(OUT_BOTH_ERR)];
+    `uvm_info("COV-XCHK", $sformatf("CHK-COV-XCHK frame outcomes valid/parity/stop/both=%0d/%0d/%0d/%0d, DUT FSM STOP decisions=%0d/%0d/%0d/%0d",
+              want[3], want[2], want[1], want[0], serial_sva_pkg::fsm_stop_dec[3], serial_sva_pkg::fsm_stop_dec[2],
+              serial_sva_pkg::fsm_stop_dec[1], serial_sva_pkg::fsm_stop_dec[0]), UVM_NONE)
+    foreach (want[k])
+      if (want[k] != serial_sva_pkg::fsm_stop_dec[k])
+        `uvm_error("CHK-COV-XCHK", $sformatf("%s: input-monitor frames=%0d but DUT FSM STOP decisions=%0d",
+                   k == 3 ? "valid" : k == 2 ? "parity_err" : k == 1 ? "stop_err" : "both_err", want[k], serial_sva_pkg::fsm_stop_dec[k]))
+  endfunction
+
   function void write_out(serial_out_item t);
     if (sb_only) return;
     // The frame that produced this done was published by the input monitor at its stop
@@ -330,6 +391,7 @@ class serial_coverage extends uvm_component;
     `uvm_info("FCOV", $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage()), UVM_NONE)
     `uvm_info("FCOV", $sformatf("FCOV %s.cg_reset samples=%0d pct=%0.1f", get_full_name(), n_resets, cg_reset.get_inst_coverage()), UVM_NONE)
     `uvm_info("FCOV", $sformatf("FCOV %s.cg_out samples=%0d pct=%0.1f",   get_full_name(), n_outs,   cg_out.get_inst_coverage()),   UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_glitch samples=%0d pct=%0.1f", get_full_name(), n_glitches, cg_glitch.get_inst_coverage()), UVM_NONE)
     if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
     if (n_outs == 0)   `uvm_warning("FCOV-VACUOUS", "cg_out never sampled")
     if (n_resets == 0) `uvm_info("FCOV-VACUOUS", "cg_reset never sampled (this test applies no mid-run reset)", UVM_NONE)

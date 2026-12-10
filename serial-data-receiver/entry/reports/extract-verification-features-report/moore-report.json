@@ -24,7 +24,7 @@
             "TS-09",
             "TS-10"
           ],
-          "tests_text": "TS-01..09 (TS-08 glitches); also TS-09, TS-10",
+          "tests_text": "TS-01..09 (TS-08 adds line glitches) and TS-10 (4-state)",
           "checks": "CHK-SB-UNEXPECTED, A_DONE_START, WB_IDLE_HOLD, WB_IDLE_START",
           "coverage": "cg_fsm.cp_trans idle_idle/idle_start; cg_frame.cp_gap"
         },
@@ -156,7 +156,7 @@
             "TS-10"
           ],
           "tests_text": "TS-10 (executed, §4.1)",
-          "checks": "A_KNOWN_DONE/DATA, CHK-SB-XDATA, CHK-SB-XDONE (4-state); X4_KNOWN, X4_RST_DONE in TS-10",
+          "checks": "A_KNOWN_DONE/DATA/HOLD, CHK-SB-XDATA, CHK-SB-XDONE (4-state); X4_KNOWN, X4_RST_DONE in TS-10",
           "coverage": "X4_PRE_X non-vacuity count"
         },
         {
@@ -174,7 +174,7 @@
             "TS-08",
             "TS-09"
           ],
-          "tests_text": "TS-01..TS-09 (every cycle of every test); TS-03, TS-04, TS-06 hold across invalid frames",
+          "tests_text": "TS-01..TS-09 (every cycle of every test), with the hold across invalid frames driven in TS-03, TS-04 and TS-06",
           "checks": "CHK-SB-HOLD, A_OUT_STABLE",
           "coverage": "cg_out.cp_done_after (each error class between two dones, i.e. the byte held across it); SVA covers C_OUT_CHANGED, C_OUT_HELD_INVALID"
         }
@@ -333,7 +333,7 @@
           ],
           "tests_text": "TS-07, TS-08, TS-09, every test (power-on); also TS-10",
           "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07's 11 sub-cycle reset glitches must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
-          "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state)"
+          "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit)"
         },
         {
           "id": "REQ-RST-02",
