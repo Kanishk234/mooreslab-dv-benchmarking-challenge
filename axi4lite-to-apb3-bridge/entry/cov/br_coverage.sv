@@ -112,19 +112,23 @@ covergroup br_txn_cg with function sample(br_txn_kind_e kind, bit [1:0] resp, in
     ignore_bins wr = binsof(cp_kind) intersect {K_CSR_WR, K_APB_WR_FULL, K_APB_WR_PART, K_DEC_WR} &&
                      binsof(cp_order) intersect {O_READ};
   }
+  // Intent: every low-bit address offset for every transaction class (MAS §5: all accesses
+  // are treated as naturally aligned, so each class must ignore the low bits; REQ-ADDR-02).
   x_kind_low : cross cp_kind, cp_low;
+  // Intent: every transaction class answered under each master back-pressure class on B / R
+  // (AXI A3.2.1: the bridge must hold the response stable until READY; REQ-AXI-05).
   x_kind_bp  : cross cp_kind, cp_bp {
   }
   // COV-TXN-RESPBP: every response code held under master back-pressure, so the
   // A_BVALID_HOLD / A_RVALID_HOLD rule is exercised on OKAY, SLVERR and DECERR alike.
   x_resp_bp  : cross cp_resp, cp_bp;
-  // Intent: every transaction class under each CTRL configuration it can run in (§9.3):
-  // ENABLE x TO_EN at planning time. An APB transfer with ENABLE = 0, or a DECERR with
-  // ENABLE = 1, is a DUT error (illegal); register accesses run in all four configurations.
   // Intent: CTRL.TO_EN when the transaction was planned (§9.3, §7.4).
   cp_to_en : coverpoint int'(to_en) {
     bins off = {0}; bins on = {1};
   }
+  // Intent: every transaction class under each CTRL configuration it can run in (§9.3):
+  // ENABLE x TO_EN at planning time. An APB transfer with ENABLE = 0, or a DECERR with
+  // ENABLE = 1, is a DUT error (illegal); register accesses run in all four configurations.
   x_kind_cfg : cross cp_kind, cp_en, cp_to_en {
     illegal_bins apb_while_disabled = binsof(cp_kind) intersect {K_APB_RD, K_APB_WR_FULL, K_APB_WR_PART} && binsof(cp_en.disabled);
     illegal_bins decerr_while_enabled = binsof(cp_kind) intersect {K_DEC_RD, K_DEC_WR} && binsof(cp_en.enabled);
@@ -164,6 +168,37 @@ covergroup br_errrec_cg with function sample(bit is_info, bit [3:0] v, bit [2:0]
     illegal_bins write_no_source = {4'b0001};
     illegal_bins several_sources = {4'b0110, 4'b0111, 4'b1010, 4'b1011, 4'b1100, 4'b1101, 4'b1110, 4'b1111};
   }
+endgroup
+
+// COV-ERRADDR: ERR_ADDR (offset 0x010) as returned on OKAY reads (§9.6; REQ-CSR-03, AMB-05,
+// AMB-12). The record state is tracked here, from the checked transactions and the reset
+// events, independently of the predictor's register model: state 0 = no error since time 0,
+// 1 = no error since the last reset but one before it (the reset cleared the record), 2 / 3 =
+// a recorded error whose AXI address was aligned / unaligned to the data word, 4 = the value
+// read back differs from the tracked record (also a CHK-RDATA failure in the scoreboard).
+// Intent: ERR_ADDR read back at reset (zero), cleared by a reset after an error, and holding
+// the address of the last error, issued aligned and unaligned (AMB-05: the AXI address as
+// issued, not the aligned PADDR), for each error source and direction.
+covergroup br_erraddr_cg with function sample(int unsigned state, br_err_src_e src, bit is_wr);
+  option.per_instance = 1;
+  cp_state : coverpoint state {
+    bins reset_zero       = {0};   // no error since time 0: the §9.2 reset value
+    bins zero_after_reset = {1};   // an error was recorded, then a reset cleared it (AMB-12)
+    bins recorded_aligned   = {2}; // ERR_ADDR = the aligned AXI address of the last error
+    bins recorded_unaligned = {3}; // ERR_ADDR = the unaligned AXI address as issued (AMB-05)
+    illegal_bins mismatch = {4};   // not the tracked record: a wrong, stale or uncleared ERR_ADDR
+  }
+  // Intent: the source and direction of the error the record holds (§9.6 ERR_INFO fields).
+  cp_src : coverpoint src iff (state == 2 || state == 3) {
+    bins pslverr = {E_PSLVERR}; bins decerr = {E_DECERR}; bins timeout = {E_TIMEOUT};
+  }
+  cp_dir : coverpoint is_wr iff (state == 2 || state == 3) { bins read = {0}; bins write = {1}; }
+  // Intent: the last error's address recorded aligned and unaligned for every source.
+  x_state_src : cross cp_state, cp_src {
+    ignore_bins no_record = binsof(cp_state) intersect {0, 1, 4};
+  }
+  // Intent: every source on reads and on writes (the address of the last error either way).
+  x_src_dir : cross cp_src, cp_dir;
 endgroup
 
 // COV-STRB: every WSTRB pattern on APB-window writes, with the outcome (§5.1). The full
@@ -423,7 +458,7 @@ endgroup
 // COV-REQ: every AXI request handshake, sampled when the monitor sees it: channel x how
 // long the bridge held it off with READY low (0, 1, 2-4, 5+ cycles) - the stall classes
 // are produced by single-outstanding back-pressure (§2) and write-first arbitration (§7.3).
-covergroup br_req_cg with function sample(int unsigned ch, int unsigned stall);
+covergroup br_req_cg with function sample(int unsigned ch, int unsigned stall, int unsigned ar_cause);
   option.per_instance = 1;
   // Intent: the request channel (AXI A3.3: AW, W and AR are independent).
   cp_ch    : coverpoint ch { bins aw = {0}; bins w = {1}; bins ar = {2}; }
@@ -431,7 +466,23 @@ covergroup br_req_cg with function sample(int unsigned ch, int unsigned stall);
   // VALID cycle (READY pre-asserted, REQ-AXI-07); one/few/many = held off by a transaction in
   // service or by write-first arbitration (§2, §7.3, §8.2).
   cp_stall : coverpoint stall { bins none = {0}; bins one = {1}; bins few = {[2:4]}; bins many = {[5:$]}; }
+  // Intent: every channel accepted at once and held off by each stall class.
   x_ch_stall : cross cp_ch, cp_stall;
+  // Intent: why an AR was held off (MAS §2, §7.3, §8.2; AMB-15): busy = a transaction was in
+  // service (single outstanding); write_first = AWVALID or WVALID was high on the edge the AR
+  // was first presented, so the write won arbitration (the same-cycle write/read race). none =
+  // accepted in its VALID cycle. Tagged by the AXI monitor (br_axi_evt.ar_cause).
+  cp_ar_cause : coverpoint ar_cause iff (ch == 2) { bins none = {0}; bins busy = {1}; bins write_first = {2}; }
+  // Intent: each hold-off cause at each stall length. A held-off AR has stall >= 1 and an AR
+  // accepted at once has no cause, by the definition of the classes. A write that wins
+  // arbitration is captured and answered before the AR can be accepted (capture cycle, then
+  // the response: 2 cycles for a register write, 4 for an APB write, MAS §7.4, §10), so a
+  // write-first hold-off is never exactly one cycle (write_first_one).
+  x_ar_cause_stall : cross cp_ar_cause, cp_stall {
+    ignore_bins none_stalled    = binsof(cp_ar_cause) intersect {0} && !binsof(cp_stall) intersect {0};
+    ignore_bins cause_no_stall  = binsof(cp_ar_cause) intersect {1, 2} && binsof(cp_stall) intersect {0};
+    ignore_bins write_first_one = binsof(cp_ar_cause) intersect {2} && binsof(cp_stall) intersect {1};
+  }
 endgroup
 
 // COV-LAT: response latency of APB-window transactions, sampled at the response handshake.
@@ -488,12 +539,16 @@ class br_coverage extends uvm_subscriber #(br_txn);
   br_apb_phase_cg apb_phase_cg;
   br_apb_xfer_cg  apb_xfer_cg;
   br_errrec_cg    errrec_cg;
+  br_erraddr_cg   erraddr_cg;
   br_lat_cg       lat_cg;
   br_ctrl_cg      ctrl_cg;
   br_data_cg      data_cg;
-  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req, n_apb_arc, n_apb_xfer, n_errrec, n_lat, n_ctrl, n_data;   // samples per covergroup
+  int unsigned n_txn, n_strb, n_err, n_to, n_to_off, n_csr, n_rst, n_req, n_apb_arc, n_apb_xfer, n_errrec, n_erraddr, n_lat, n_ctrl, n_data;   // samples per covergroup
   bit [2:0]    status_prev = 3'b000;  // last STATUS LAST_ERR fields read back (kept across reset: COV-ERRREC reset_clears)
   bit [1:0]    ctrl_prev   = 2'b01;   // CTRL {TO_EN, ENABLE}, reset value (§9.2)
+  // COV-ERRADDR: the error record as tracked here (not read from the predictor's model)
+  bit          rec_valid, rec_cleared;   // an error recorded since the last reset / a reset cleared one
+  br_err_src_e rec_src;  bit rec_wr;  bit [31:0] rec_addr;
   int unsigned last_apb_end;  bit have_apb_end;
   // Named target behaviours, counted where they are sampled. Each test lists the targets
   // it exists to exercise in cfg.need_cov; check_phase fails the test (CHK-COV) if one of
@@ -509,7 +564,7 @@ class br_coverage extends uvm_subscriber #(br_txn);
     arc_imp = new("arc_imp", this);
     txn_cg = new(); strb_cg = new(); err_cg = new(); to_off_cg = new(); rst_cg = new();
     req_cg = new(); apb_phase_cg = new(); apb_xfer_cg = new(); lat_cg = new();
-    csr_cg = new(); to_cg = new(); errrec_cg = new(); ctrl_cg = new(); data_cg = new();
+    csr_cg = new(); to_cg = new(); errrec_cg = new(); erraddr_cg = new(); ctrl_cg = new(); data_cg = new();
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -562,15 +617,16 @@ class br_coverage extends uvm_subscriber #(br_txn);
       if (sh == SH_CHUNK_WISE) hit("strb_chunk_wise");
     end
     if (t.err_src != E_NONE) begin err_cg.sample(t.err_src, t.err_leg); n_err++; end
+    // COV-ERRADDR tracking: the last errored transaction (§9.6), from the response it was checked with
+    if (t.err_src != E_NONE) begin rec_valid = 1; rec_src = t.err_src; rec_wr = t.is_write; rec_addr = t.addr; end
     // AMB-14: a partial write whose read leg waited and whose write leg then timed out (the
     // timeout count restarts for each leg).
     if (t.kind == K_APB_WR_PART && t.err_src == E_TIMEOUT && t.err_leg == L_WRITE && t.rd_leg_waits > 0)
       hit("timeout_rmw_write_after_wait");
-    // COV-DATA: strobed WDATA bytes of APB-window writes; PRDATA bytes of OKAY APB reads.
+    // COV-DATA: strobed WDATA bytes of APB-window writes (here); PRDATA bytes are sampled from
+    // the APB monitor's completed read transfers (write_apbx), i.e. the observed bus value.
     if (t.kind == K_APB_WR_FULL || t.kind == K_APB_WR_PART)
       for (int l = 0; l < SW; l++) if (t.strb[l]) sample_data(l, t.data[8*l +: 8], 1'b1);
-    if (t.kind == K_APB_RD && t.obs_resp == 2'b00 && t.rdata_known)
-      for (int l = 0; l < SW; l++) sample_data(l, t.exp_rdata[8*l +: 8], 1'b0);
     if (t.to_en && apb) begin
       to_cg.sample(t.to_cycles, t.err_src == E_TIMEOUT ? 2 : t.to_boundary ? 1 : 0); n_to++;
     end
@@ -612,6 +668,17 @@ class br_coverage extends uvm_subscriber #(br_txn);
           end
           if (info && r32[3:0] != 0) hit("errinfo_readback");
         end
+        // COV-ERRADDR: ERR_ADDR as returned on RDATA, classified against the tracked record.
+        if (!t.is_write && t.obs_resp == 2'b00 && off == 12'h010) begin
+          int unsigned st;
+          if (!rec_valid)                       st = (r32 != 0) ? 4 : rec_cleared ? 1 : 0;
+          else if (r32 != rec_addr)             st = 4;
+          else                                  st = ((rec_addr & (SW - 1)) == 0) ? 2 : 3;
+          erraddr_cg.sample(st, rec_src, rec_wr);
+          n_erraddr++;
+          hit(st == 0 ? "erraddr_reset_zero" : st == 1 ? "erraddr_zero_after_reset" :
+              st == 2 ? "erraddr_aligned" : st == 3 ? "erraddr_unaligned" : "erraddr_mismatch");
+        end
       end
   endfunction
 
@@ -651,6 +718,10 @@ class br_coverage extends uvm_subscriber #(br_txn);
       if (x.addr >= 32'h8000_0000 && x.addr <= 32'hFFFF_FFFF - SW) hit("pslverr_upper");
     end
     n_apb_xfer++;
+    // COV-DATA read side: PRDATA as observed on the APB bus, every completed OKAY read transfer
+    // (APB reads and RMW read legs)
+    if (!x.write && !x.slverr && !x.aborted)
+      for (int l = 0; l < SW; l++) sample_data(l, x.rdata[8*l +: 8], 1'b0);
     last_apb_end = x.end_cycle; have_apb_end = 1;
   endfunction
 
@@ -660,6 +731,8 @@ class br_coverage extends uvm_subscriber #(br_txn);
     rst_cg.sample(ph, e.rst_mid, e.rst_kind);
     n_rst++;
     ctrl_prev = 2'b01;      // CTRL back to its reset value (§9.2); status_prev is kept (reset_clears)
+    if (rec_valid) rec_cleared = 1;   // COV-ERRADDR: the reset returns the record to zero (§9.2, AMB-12)
+    rec_valid = 0;
     have_apb_end = 0;
     hit($sformatf("rst_phase%0d", ph));
     if (e.rst_mid) hit("rst_mid");
@@ -667,9 +740,11 @@ class br_coverage extends uvm_subscriber #(br_txn);
 
   function void write_req(br_axi_evt e);
     if (e.kind == EV_AW || e.kind == EV_W || e.kind == EV_AR) begin
-      req_cg.sample(e.kind == EV_AW ? 0 : e.kind == EV_W ? 1 : 2, e.cycle - e.valid_cycle);
+      req_cg.sample(e.kind == EV_AW ? 0 : e.kind == EV_W ? 1 : 2, e.cycle - e.valid_cycle, e.ar_cause);
       n_req++;
       if (e.cycle != e.valid_cycle) hit(e.kind == EV_AW ? "aw_stall" : e.kind == EV_W ? "w_stall" : "ar_stall");
+      if (e.kind == EV_AR && e.ar_cause == 1) hit("ar_held_busy");
+      if (e.kind == EV_AR && e.ar_cause == 2) hit("ar_held_write_first");
     end
   endfunction
 
@@ -707,6 +782,7 @@ class br_coverage extends uvm_subscriber #(br_txn);
     fcov("br_apb_phase_cg", n_apb_arc);
     fcov("br_apb_xfer_cg",  n_apb_xfer);
     fcov("br_errrec_cg",    n_errrec);
+    fcov("br_erraddr_cg",   n_erraddr);
     fcov("br_lat_cg",       n_lat);
     fcov("br_ctrl_cg",      n_ctrl);
     fcov("br_data_cg",      n_data);

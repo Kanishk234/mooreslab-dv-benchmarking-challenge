@@ -28,8 +28,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -66,8 +73,15 @@
         "TS-03",
         "TS-04",
         "TS-05",
-        "TS-06",
-        "TS-07",
+        "TS-06a",
+        "TS-06b",
+        "TS-06c",
+        "TS-06d",
+        "TS-07a",
+        "TS-07b",
+        "TS-07c",
+        "TS-07d",
+        "TS-07e",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -82,7 +96,8 @@
           "mas_sections": "§4.2, §7.3, §8.2",
           "tests": [
             "TS-03",
-            "TS-07",
+            "TS-07a",
+            "TS-07b",
             "TS-10"
           ],
           "checks": "CHK-APB-TIMING (from the later handshake), CHK-APB-WDATA",
@@ -94,7 +109,7 @@
           "mas_sections": "§11, AXI",
           "tests": [
             "TS-03",
-            "TS-07"
+            "TS-07c"
           ],
           "checks": "A_BVALID_HOLD, A_RVALID_HOLD",
           "coverage": "COV-TXN cp_bp, x_kind_bp"
@@ -109,8 +124,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -128,8 +150,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -147,8 +176,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -161,7 +197,8 @@
           "statement": "Requests arriving while a transaction is in service (from a master with several requests in flight) are held off with READY low and served in order.",
           "mas_sections": "§2, §7.3",
           "tests": [
-            "TS-07",
+            "TS-07d",
+            "TS-07e",
             "TS-10"
           ],
           "checks": "A_READY_IDLE, scoreboard acceptance order, M_*VALID_HOLD",
@@ -177,8 +214,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -191,7 +235,7 @@
           "statement": "Partial write acceptance: after only AW (only W) of a write is captured, AWREADY (WREADY) drops, the other write channel's READY stays 1, and ARREADY stays 0 until the write completes.",
           "mas_sections": "§7.3 IDLE (\"deasserting that channel's READY as each is accepted\"), §7.4 IDLE rows (\"deassert AWREADY; keep WREADY asserted\" and the converse), §8.2",
           "tests": [
-            "TS-07",
+            "TS-07a",
             "TS-08",
             "TS-10"
           ],
@@ -205,8 +249,15 @@
         "TS-03",
         "TS-04",
         "TS-05",
-        "TS-06",
-        "TS-07",
+        "TS-06a",
+        "TS-06b",
+        "TS-06c",
+        "TS-06d",
+        "TS-07a",
+        "TS-07b",
+        "TS-07c",
+        "TS-07d",
+        "TS-07e",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -220,7 +271,9 @@
           "statement": "Responses are returned in acceptance order.",
           "mas_sections": "§2",
           "tests": [
-            "TS-07",
+            "TS-07b",
+            "TS-07d",
+            "TS-07e",
             "TS-10"
           ],
           "checks": "A_RESP_ORDER; scoreboard acceptance-order queue (CHK-RESP, CHK-RDATA)",
@@ -231,7 +284,8 @@
           "statement": "Single outstanding: no request (AW, W or AR) is accepted while an earlier accepted request is unanswered; a request presented meanwhile is held off with READY low.",
           "mas_sections": "§2, §5.1, §11",
           "tests": [
-            "TS-07",
+            "TS-07d",
+            "TS-07e",
             "TS-10"
           ],
           "checks": "A_ACCEPT_IDLE, CHK-ACCEPT-BUSY (incl. a read accepted while a write is half-captured), A_RESP_ORDER (queue depth 1)",
@@ -242,7 +296,7 @@
           "statement": "Write-first: when a write (AW or W) and a read are presented in the same cycle, the write is accepted and the read is held off (no AR handshake).",
           "mas_sections": "§7.3, §7.4, §8.2",
           "tests": [
-            "TS-07",
+            "TS-07b",
             "TS-10"
           ],
           "checks": "A_WRITE_FIRST, CHK-WRITE-FIRST",
@@ -250,7 +304,9 @@
         }
       ],
       "tests": [
-        "TS-07",
+        "TS-07b",
+        "TS-07d",
+        "TS-07e",
         "TS-10"
       ]
     },
@@ -267,8 +323,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -286,8 +349,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -317,8 +387,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -333,8 +410,15 @@
         "TS-03",
         "TS-04",
         "TS-05",
-        "TS-06",
-        "TS-07",
+        "TS-06a",
+        "TS-06b",
+        "TS-06c",
+        "TS-06d",
+        "TS-07a",
+        "TS-07b",
+        "TS-07c",
+        "TS-07d",
+        "TS-07e",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -351,7 +435,7 @@
             "TS-01",
             "TS-03",
             "TS-04",
-            "TS-07"
+            "TS-07a"
           ],
           "checks": "CHK-APB-DIR/ADDR/WDATA, CHK-APB-UNEXPECTED, A_PWRITE_MAP, A_PWDATA_MAP",
           "coverage": "COV-STRB full; COV-DATA x_lane_class_dir (write), x_lane_walk"
@@ -363,7 +447,7 @@
           "tests": [
             "TS-01",
             "TS-04",
-            "TS-07",
+            "TS-07d",
             "TS-10"
           ],
           "checks": "CHK-APB-DIR (read then write), CHK-APB-WDATA (merge), CHK-APB-TIMING (write leg), A_PWRITE_MAP, A_PWDATA_MAP",
@@ -376,7 +460,8 @@
           "tests": [
             "TS-04",
             "TS-05",
-            "TS-06"
+            "TS-06a",
+            "TS-06b"
           ],
           "checks": "CHK-APB-UNEXPECTED (no write-back), A_APB_XFER_COUNT (no SETUP after a failed leg; transfer count per kind), CHK-RESP",
           "coverage": "COV-ERR x_src_leg rmw_read; C_RMW_RD_ERR"
@@ -387,8 +472,10 @@
         "TS-03",
         "TS-04",
         "TS-05",
-        "TS-06",
-        "TS-07",
+        "TS-06a",
+        "TS-06b",
+        "TS-07a",
+        "TS-07d",
         "TS-10"
       ]
     },
@@ -526,18 +613,20 @@
           "statement": "With CTRL.TO_EN = 1, an APB transfer still not ready after TIMEOUT.TO_CYCLES wait states is abandoned and answered with SLVERR (AMB-03).",
           "mas_sections": "§7.4, §9.3, §9.4",
           "tests": [
-            "TS-06",
+            "TS-06a",
+            "TS-06b",
+            "TS-06d",
             "TS-10"
           ],
           "checks": "CHK-TO, CHK-RESP, CHK-RESP-TIMING, A_ABORT_ONLY_ON_TIMEOUT, A_ABORT_DEADLINE, A_ABORT_SLVERR, A_RESP_LATENCY",
-          "coverage": "COV-TO x_thr_out, C_TIMEOUT_ABORT"
+          "coverage": "COV-TO x_thr_out, C_TIMEOUT_ABORT, C_ABORT_DEADLINE"
         },
         {
           "id": "REQ-TO-02",
           "statement": "With CTRL.TO_EN = 0 the bridge waits for PREADY indefinitely.",
           "mas_sections": "§9.3",
           "tests": [
-            "TS-06"
+            "TS-06c"
           ],
           "checks": "CHK-TO, A_WAIT_HOLD, A_ABORT_ONLY_ON_TIMEOUT (abort with TO_EN = 0 is an error)",
           "coverage": "COV-TO-OFF x_thr_waits, illegal timeout_while_disabled"
@@ -547,14 +636,18 @@
           "statement": "The timeout covers the RMW read phase and the write phase.",
           "mas_sections": "§5.1, §9.3",
           "tests": [
-            "TS-06"
+            "TS-06a",
+            "TS-06b"
           ],
           "checks": "CHK-TO (counted per leg, AMB-14), CHK-APB-UNEXPECTED",
           "coverage": "COV-ERR timeout × rmw_read / write; need_cov timeout_rmw_write_after_wait (TS-06b)"
         }
       ],
       "tests": [
-        "TS-06",
+        "TS-06a",
+        "TS-06b",
+        "TS-06c",
+        "TS-06d",
         "TS-10"
       ]
     },
@@ -589,17 +682,18 @@
           "mas_sections": "§9.5, §9.6",
           "tests": [
             "TS-05",
-            "TS-06",
+            "TS-06b",
+            "TS-08",
             "TS-10"
           ],
           "checks": "CHK-RDATA on STATUS/ERR_ADDR/ERR_INFO after each error (persistence: AMB-12), A_RESP_MAP",
-          "coverage": "COV-ERR, COV-ERRREC cp_status, cp_info, cp_status_tr (first error / overwrite / persist / reset clears)"
+          "coverage": "COV-ERR, COV-ERRREC cp_status, cp_info, cp_status_tr (first error / overwrite / persist / reset clears); COV-ERRADDR x_state_src, x_src_dir (ERR_ADDR at reset, cleared by reset, aligned / unaligned per source)"
         }
       ],
       "tests": [
         "TS-02",
         "TS-05",
-        "TS-06",
+        "TS-06b",
         "TS-08",
         "TS-10"
       ]
@@ -617,8 +711,15 @@
             "TS-03",
             "TS-04",
             "TS-05",
-            "TS-06",
-            "TS-07",
+            "TS-06a",
+            "TS-06b",
+            "TS-06c",
+            "TS-06d",
+            "TS-07a",
+            "TS-07b",
+            "TS-07c",
+            "TS-07d",
+            "TS-07e",
             "TS-08",
             "TS-09",
             "TS-10"
@@ -644,8 +745,15 @@
         "TS-03",
         "TS-04",
         "TS-05",
-        "TS-06",
-        "TS-07",
+        "TS-06a",
+        "TS-06b",
+        "TS-06c",
+        "TS-06d",
+        "TS-07a",
+        "TS-07b",
+        "TS-07c",
+        "TS-07d",
+        "TS-07e",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -689,25 +797,74 @@
       "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, WR-03, ERR-01/02/03, CSR-03, PERF-01/02"
     },
     {
-      "id": "TS-06",
-      "name": "br_timeout_test",
+      "id": "TS-06a",
+      "name": "br_timeout_limits_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, WR-03, TO-01/02/03, CSR-03, PERF-01"
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, WR-03, TO-01/03, PERF-01"
     },
     {
-      "id": "TS-07",
-      "name": "br_ordering_test",
+      "id": "TS-06b",
+      "name": "br_timeout_rmw_legs_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, WR-03, TO-01/03, CSR-03, PERF-01"
+    },
+    {
+      "id": "TS-06c",
+      "name": "br_timeout_off_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, TO-02, PERF-01"
+    },
+    {
+      "id": "TS-06d",
+      "name": "br_timeout_wide_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, TO-01, PERF-01"
+    },
+    {
+      "id": "TS-07a",
+      "name": "br_ordering_order_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-01/03/04/05/07/08, APB-01/02/04, WR-01, PERF-01"
+    },
+    {
+      "id": "TS-07b",
+      "name": "br_ordering_race_test",
       "type": "D+R",
       "priority": "P1",
-      "requirements_text": "RST-02, AXI-01/02/03/04/05/06/07/08, ORD-01/02/03, APB-01/02/04, WR-01/02, PERF-01"
+      "requirements_text": "RST-02, AXI-01/03/04/05/07, ORD-01/02, APB-01/02/04, PERF-01"
+    },
+    {
+      "id": "TS-07c",
+      "name": "br_ordering_bp_test",
+      "type": "D+R",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-02/03/04/05/07, APB-01/02/04, PERF-01"
+    },
+    {
+      "id": "TS-07d",
+      "name": "br_ordering_busy_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/06/07, ORD-01/03, APB-01/02/04, WR-02, PERF-01"
+    },
+    {
+      "id": "TS-07e",
+      "name": "br_ordering_pipe_test",
+      "type": "R",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/06/07, ORD-01/03, APB-01/02/04, PERF-01"
     },
     {
       "id": "TS-08",
       "name": "br_reset_test",
       "type": "D+R",
       "priority": "P1",
-      "requirements_text": "RST-01/02/03/04, AXI-03/04/05/07/08, APB-01/02/04, CSR-01/02, PERF-01"
+      "requirements_text": "RST-01/02/03/04, AXI-03/04/05/07/08, APB-01/02/04, CSR-01/02/03, PERF-01"
     },
     {
       "id": "TS-09",

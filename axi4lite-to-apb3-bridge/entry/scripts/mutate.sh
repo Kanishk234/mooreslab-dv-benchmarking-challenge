@@ -16,7 +16,7 @@ ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 SB_ONLY="${SB_ONLY:-0}"
 WORK="${BUILD_ROOT:-$ENTRY/build}/mutants$([[ $SB_ONLY == 1 ]] && echo _sb)"
 MDEF="${DEFINES:-}"; [[ $SB_ONLY == 1 ]] && MDEF="$MDEF +define+BR_SVA_MUTE"
-TESTS="${TESTS:-br_smoke_test br_csr_test br_strobe_test br_error_test br_timeout_test br_ordering_test br_reset_test br_unaligned_test}"
+TESTS="${TESTS:-br_smoke_test br_csr_test br_strobe_test br_error_test br_timeout_limits_test br_timeout_rmw_legs_test br_timeout_off_test br_timeout_wide_test br_ordering_order_test br_ordering_race_test br_ordering_bp_test br_ordering_busy_test br_ordering_pipe_test br_reset_test br_unaligned_test}"
 B=axi2apb_bridge.sv; C=bridge_ctrl_blk.sv
 
 # id | file | perl substitution (applied with -0pi) | description

@@ -2,7 +2,9 @@
 # (the same six tests as random.list at DW = 32).
 br_random_test       # TS-10
 br_reset_test        # TS-08
-br_ordering_test     # TS-07
+br_ordering_race_test    # TS-07b (D+R: random skew grid and races)
+br_ordering_bp_test      # TS-07c (D+R: random back-pressure and back-to-back)
+br_ordering_pipe_test    # TS-07e (R: pipelined, 2-3 in flight)
 br_apb_rw_test       # TS-03
 br_csr_test          # TS-02 (D+R: 60 random register operations)
 br_error_test        # TS-05 (D+R: 120 operations with random PSLVERR)

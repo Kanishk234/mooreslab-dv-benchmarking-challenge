@@ -6,6 +6,7 @@
 # Every line mirrors one declaration in cov/br_coverage.sv; the reason is the one written there.
 #
 # <illegal|ignore>[@config]  <regex on covergroup.cross.bin>  <declaration: reason>
+# @dw32 lines apply to every build made for DW = 32 (scripts/build.sh writes <build>/config.txt).
 
 # COV-TXN x_kind_resp
 illegal ^br_txn_cg\.x_kind_resp\.csr_(rd|wr)_x_(slverr|decerr)$                csr_err: register accesses always answer OKAY (MAS §9)
@@ -19,16 +20,16 @@ ignore  ^br_txn_cg\.x_kind_waits\.(csr_rd|csr_wr|dec_rd|dec_wr)_x_(one|few|many|
 ignore  ^br_txn_cg\.x_kind_order\.(csr_rd|apb_rd|dec_rd)_x_(same|aw_first|w_first)$      rd: AW/W arrival order does not apply to reads
 ignore  ^br_txn_cg\.x_kind_order\.(csr_wr|apb_wr_full|apb_wr_part|dec_wr)_x_read$        wr: the read order class does not apply to writes
 # COV-STRB cp_shape
-ignore@fixed ^br_strb_cg\.cp_shape\.chunk_wise$                               chunk_wise_needs_dw64: a chunk-wise strobe needs more than one 4-lane chunk (DW = 64)
+ignore@dw32  ^br_strb_cg\.cp_shape\.chunk_wise$                               chunk_wise_needs_dw64: a chunk-wise strobe needs more than one 4-lane chunk (DW = 64)
 # COV-TXN cp_low and its crosses (x_kind_low, x_region_low): address offsets 4-7 exist only at DW = 64
-ignore@fixed ^br_txn_cg\.cp_low\.(off[4-7]|hi_offsets_need_dw64)$                       hi_offsets_need_dw64: offsets 4-7 need DW = 64
-ignore@fixed ^br_txn_cg\.x_(kind|region)_low\..*_x_(off[4-7]|hi_offsets_need_dw64)$     hi_offsets_need_dw64: offsets 4-7 need DW = 64
+ignore@dw32  ^br_txn_cg\.cp_low\.(off[4-7]|hi_offsets_need_dw64)$                       hi_offsets_need_dw64: offsets 4-7 need DW = 64
+ignore@dw32  ^br_txn_cg\.x_(kind|region)_low\..*_x_(off[4-7]|hi_offsets_need_dw64)$     hi_offsets_need_dw64: offsets 4-7 need DW = 64
 # COV-STRB cp_chunk and x_chunk_strb: chunk 1 (lanes 7..4) exists only at DW = 64
-ignore@fixed ^br_strb_cg\.cp_chunk\.(c1|hi_chunk_needs_dw64)$                           hi_chunk_needs_dw64: chunk 1 needs DW = 64
-ignore@fixed ^br_strb_cg\.x_chunk_strb\.(c1|hi_chunk_needs_dw64)_x_                     hi_chunk_needs_dw64: chunk 1 needs DW = 64
+ignore@dw32  ^br_strb_cg\.cp_chunk\.(c1|hi_chunk_needs_dw64)$                           hi_chunk_needs_dw64: chunk 1 needs DW = 64
+ignore@dw32  ^br_strb_cg\.x_chunk_strb\.(c1|hi_chunk_needs_dw64)_x_                     hi_chunk_needs_dw64: chunk 1 needs DW = 64
 # COV-DATA cp_lane and its crosses: byte lanes 4-7 exist only at DW = 64
-ignore@fixed ^br_data_cg\.cp_lane\.(lane[4-7]|hi_lanes_need_dw64)$                      hi_lanes_need_dw64: lanes 4-7 need DW = 64
-ignore@fixed ^br_data_cg\.x_lane_(class_dir|walk)\.(lane[4-7]|hi_lanes_need_dw64)_x_                          hi_lanes_need_dw64: lanes 4-7 need DW = 64
+ignore@dw32  ^br_data_cg\.cp_lane\.(lane[4-7]|hi_lanes_need_dw64)$                      hi_lanes_need_dw64: lanes 4-7 need DW = 64
+ignore@dw32  ^br_data_cg\.x_lane_(class_dir|walk)\.(lane[4-7]|hi_lanes_need_dw64)_x_                          hi_lanes_need_dw64: lanes 4-7 need DW = 64
 # COV-APB x_dir_gap
 illegal ^br_apb_xfer_cg\.x_dir_gap\.read_x_b2b$                                read_b2b: gap 0 exists only for the RMW write-back leg (MAS §7.4)
 # COV-ERR x_src_leg
@@ -43,3 +44,9 @@ ignore  ^br_rst_cg\.x_phase_kind\.half_write_x_(apb_rd|wr_full|wr_part|csr|decer
 ignore  ^br_rst_cg\.x_phase_kind\.(captured|response)_x_unplanned$             planned: a planned transaction is never 'unplanned'
 ignore  ^br_rst_cg\.x_phase_kind\.(apb|rmw_writeback)_x_(csr|decerr|unplanned)$  no_apb: register and DECERR kinds have no APB phase
 ignore  ^br_rst_cg\.x_phase_kind\.rmw_writeback_x_(apb_rd|wr_full)$            wb_only: only a partial write has a write-back leg
+# COV-ERRADDR x_state_src: the source exists only for a recorded error (states 2 / 3)
+ignore  ^br_erraddr_cg\.x_state_src\.(reset_zero|zero_after_reset)_x_(pslverr|decerr|timeout)$   no_record: ERR_ADDR at zero has no error source
+# COV-REQ x_ar_cause_stall
+ignore  ^br_req_cg\.x_ar_cause_stall\.none_x_(one|few|many)$                  none_stalled: "none" means accepted in the VALID cycle
+ignore  ^br_req_cg\.x_ar_cause_stall\.(busy|write_first)_x_none$             cause_no_stall: a cause exists only for a held-off AR
+ignore  ^br_req_cg\.x_ar_cause_stall\.write_first_x_one$                     write_first_one: the winning write needs its capture and response cycles first (MAS §7.4, §10)

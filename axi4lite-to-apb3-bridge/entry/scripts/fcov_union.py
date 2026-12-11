@@ -22,7 +22,9 @@ coverage model and naming it:
 
     <illegal|ignore>[@<config>]  <regex on the bin name>  <the declaration it mirrors, and why>
 
-(@<config> limits a line to one build directory name, for a rule that depends on a parameter.)
+(@<config> limits a line to one configuration, for a rule that depends on a parameter: @dw32 or
+@dw64 match the data width scripts/build.sh recorded in <build dir>/config.txt, whatever the
+build directory is called; any other @<name> matches the build directory name.)
 
 The script sums the counts of each bin over all runs of a configuration (the union) and
 reports, per covergroup, goal bins hit / goal bins, the percentage, every goal bin no run hit,
@@ -74,6 +76,22 @@ def load_exclusions():
     return excl
 
 
+def configs(build_dir, tag):
+    """Configuration labels of one build: its directory name and dw<N> from config.txt."""
+    labels = {tag}
+    cfg = os.path.join(build_dir, "config.txt")
+    if os.path.isfile(cfg):
+        with open(cfg, encoding="utf-8") as fh:
+            for line in fh:
+                k, _, v = line.strip().partition("=")
+                if k == "DW" and v:
+                    labels.add("dw" + v)
+    else:
+        print(f"   NOTE: {cfg} missing (build predates it); width-keyed exclusions assume DW=32")
+        labels.add("dw32")
+    return labels
+
+
 def union(build_dir, files=None):
     if files is None:
         files = sorted(glob.glob(os.path.join(build_dir, "logs", "*.fcov")))
@@ -90,6 +108,7 @@ def union(build_dir, files=None):
 def report(build_dir, excl, files=None, tag=None, label="FCOV-UNION"):
     files, hits, kind = union(build_dir, files)
     tag = tag or os.path.basename(os.path.normpath(build_dir))
+    labels = configs(build_dir, tag)
     if label == "FCOV-UNION":
         print(f"## configuration build/{tag}: {len(files)} runs merged")
     if not files:
@@ -100,7 +119,7 @@ def report(build_dir, excl, files=None, tag=None, label="FCOV-UNION"):
         if kind[name]:
             continue
         for e in excl:
-            if (not e[2] or e[2] == tag) and e[1].search(name):
+            if (not e[2] or e[2] in labels) and e[1].search(name):
                 kind[name] = e[0]
                 e[3] += 1
                 break
@@ -136,7 +155,9 @@ def main(argv):
     excl = load_exclusions()
     if argv[1] == "--run":
         # one run's goal-only percentages (illegal/ignore cells and the exclusion list removed)
-        report(os.path.dirname(argv[2]), excl, files=[argv[2]], tag=argv[3] if len(argv) > 3 else "fixed",
+        # <build>/logs/<run>.fcov: the build directory (and its config.txt) is two levels up
+        report(os.path.dirname(os.path.dirname(os.path.abspath(argv[2]))), excl, files=[argv[2]],
+               tag=argv[3] if len(argv) > 3 else "fixed",
                label="FCOV-GOAL")
         return 0
     if excl:

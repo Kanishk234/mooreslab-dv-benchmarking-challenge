@@ -13,6 +13,7 @@ class br_apb_responder extends uvm_component;
   br_ctl_vif_t ctl;
   br_env_cfg   cfg;
   br_apb_mem   mem;      // shared memory model, built by br_env (config_db "apb_mem")
+  int unsigned n_planned;  // transfers answered from a per-transaction plan (br_apb_mem::plan)
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -71,7 +72,10 @@ class br_apb_responder extends uvm_component;
       if (!ctl.aresetn) begin active = 0; #1 drive_noise(); continue; end
       if (vif.PSEL && !vif.PENABLE) begin                     // SETUP closes: plan ACCESS
         a = vif.PADDR; wr = vif.PWRITE;
-        left = pick_waits(a, wr); err = pick_err(a, wr); active = 1;
+        // a per-transaction plan from the test layer wins over the region / cfg selection
+        if (mem.take_plan(a, wr, left, err)) n_planned++;
+        else begin left = pick_waits(a, wr); err = pick_err(a, wr); end
+        active = 1;
       end else if (active && vif.PSEL && vif.PENABLE) begin
         if (vif.PREADY) begin                                 // transfer completed at this edge
           if (wr && !err) mem.write_word(a, vif.PWDATA);
@@ -134,6 +138,15 @@ class br_apb_monitor extends uvm_monitor;
         x.setup_cycle = c; x.addr = vif.PADDR; x.write = vif.PWRITE; x.wdata = vif.PWDATA;
         in_access = 1;
       end else if (x != null && vif.PSEL && vif.PENABLE) begin
+        // PADDR / PWRITE / PWDATA re-sampled at every ACCESS edge, including the completing
+        // one, against the SETUP values (APB §3.1, MAS §6): the transfer is recorded with the
+        // SETUP values, so a change would otherwise go unseen here (A_SETUP_ACCESS / A_WAIT_HOLD
+        // check the same rule on the pins). Reported once per transfer.
+        if (!x.ctrl_changed && (vif.PADDR != x.addr || vif.PWRITE != x.write || (x.write && vif.PWDATA != x.wdata))) begin
+          x.ctrl_changed = 1;
+          `uvm_error("MON-APB-STABLE", $sformatf("ACCESS controls differ from SETUP: PADDR %h->%h PWRITE %0b->%0b PWDATA %h->%h",
+                                                 x.addr, vif.PADDR, x.write, vif.PWRITE, x.wdata, vif.PWDATA))
+        end
         if (vif.PREADY) begin
           x.end_cycle = c; x.rdata = vif.PRDATA; x.slverr = vif.PSLVERR;
           ap.write(x); x = null; in_access = 0;

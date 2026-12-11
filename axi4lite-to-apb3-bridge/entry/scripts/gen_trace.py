@@ -54,10 +54,10 @@ def main(argv):
         if sec == "5":
             if "REQ (REQ-)" in cells:
                 req_col = cells.index("REQ (REQ-)")
-            elif re.match(r"TS-\d\d$", cells[0]) and req_col is not None:
+            elif re.match(r"TS-\d\d[a-z]?$", cells[0]) and req_col is not None:
                 tests[cells[0]] = i
         elif sec == "6" and cells[0].startswith("REQ-"):
-            ts = re.findall(r"TS-\d\d", cells[1])
+            ts = re.findall(r"TS-\d\d[a-z]?", cells[1])   # TS-06a: scenario-family tests
             every = re.match(r"all\b", cells[1]) is not None
             for r in expand_req(cells[0]):
                 trace.append((r, ts, every))

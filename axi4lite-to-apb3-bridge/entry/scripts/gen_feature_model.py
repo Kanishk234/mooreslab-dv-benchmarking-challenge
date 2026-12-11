@@ -54,7 +54,7 @@ def build():
         c = cells(line)
         if c[0] == "ID":
             header = c
-        elif header and re.match(r"TS-\d+$", c[0]):
+        elif header and re.match(r"TS-\d+[a-z]?$", c[0]):
             row = dict(zip(header, c))
             tests.append({"id": c[0], "name": row.get("Test", "").strip("`"), "type": row.get("Type", ""),
                           "priority": row.get("Priority", ""), "requirements_text": row.get("REQ (REQ-)", "")})
@@ -66,7 +66,7 @@ def build():
         c = cells(line)
         m = re.match(r"REQ-([A-Z]+)-([0-9/]+)$", c[0])
         ids = [f"REQ-{m.group(1)}-{n}" for n in m.group(2).split("/")] if m else []
-        ts = all_ts if re.match(r"all\b", c[1]) else re.findall(r"TS-\d+", c[1])
+        ts = all_ts if re.match(r"all\b", c[1]) else re.findall(r"TS-\d+[a-z]?", c[1])
         for i in ids:
             if i not in reqs:
                 errors.append(f"section 6 names {i}, which section 1 does not define")
@@ -79,7 +79,7 @@ def build():
     for r in reqs.values():
         fam.setdefault(r["id"].split("-")[1], []).append(r)
     features = [{"id": "FEAT-" + f, "requirements": rs,
-                 "tests": sorted({t for r in rs for t in r["tests"]}, key=lambda s: int(s[3:]))}
+                 "tests": sorted({t for r in rs for t in r["tests"]}, key=lambda s: (int(s[3:5]), s[5:]))}   # TS-06 < TS-06a < TS-07
                 for f, rs in fam.items()]
     model = {"schema": "moore-feature-model/1", "dut": "axi2apb_bridge (AXI4-Lite to APB3 bridge)",
              "generated_by": "scripts/gen_feature_model.py from testplan.md sections 1, 5 and 6",

@@ -20,6 +20,13 @@ module br_sva #(
   // CTRL.TO_EN = 1; a partial write has two transfers: 2 x (255 + 3) + margin < 1024.
   // With TO_EN = 1 the bound follows the observed TO_CYCLES: 2 x (TO_CYCLES + 3) + margin.
   parameter int LIVE_MAX = 1024,
+  // TO_EN = 0 lets a slave that never asserts PREADY hang the bridge legally (§9.3: "0 =
+  // wait indefinitely"), so no liveness bound follows from the spec then. ENV_LIVE = 1 states
+  // that THIS environment bounds the wait (the APB responder answers within 255 wait states
+  // whenever TO_EN = 0), which enables A_RESP_LIVENESS_TO_OFF / A_REQ_ACCEPT_LIVENESS_TO_OFF.
+  // Set ENV_LIVE = 0 for a slave that may legally never answer; in formal (BR_SVA_FORMAL) the
+  // bounded checks are replaced by s_eventually properties under a PREADY fairness assumption.
+  parameter bit ENV_LIVE = 1'b1,
   // Edges after ARESETn is released before the request READYs must be pre-asserted in IDLE:
   // the MAS §4.1 two-flop release synchronizer (the FSM leaves reset on the 2nd edge, READY
   // is driven from the 3rd sampled edge on).
@@ -233,7 +240,8 @@ module br_sva #(
   // =====================================================================================
   // APB master behaviour (MAS §6, §7.3, §7.4, §11; APB §3)
   // =====================================================================================
-  // Intent: PENABLE only inside a selected transfer | Spec: §6, APB §3 | Cover: C_ACCESS
+  // Intent: PENABLE only inside a selected transfer | Spec: §6, APB §3 | Failure: PENABLE driven while PSEL is low (an unselected ACCESS) |
+  // Cover: C_ACCESS
   // How: PENABLE sampled high implies PSEL sampled high, every edge.
   A_PENABLE_PSEL: assert property (disable iff (!aresetn) penable |-> psel)
     else fail($sformatf("%m A_PENABLE_PSEL: PENABLE=1 with PSEL=0 (paddr=%h)", $sampled(paddr)));
@@ -246,6 +254,7 @@ module br_sva #(
                 $past(psel), $past(penable)));
 
   // Intent: SETUP lasts one cycle, then ACCESS with the same controls | Spec: §6, §7.3, §11 |
+  // Failure: SETUP longer than one cycle, or PADDR/PWRITE/PWDATA changed between SETUP and ACCESS |
   // Cover: C_SETUP
   // How: a SETUP edge is followed by an ACCESS edge with PADDR, PWRITE (and PWDATA on writes) unchanged.
   A_SETUP_ACCESS: assert property (disable iff (!aresetn)
@@ -279,7 +288,7 @@ module br_sva #(
   // (REQ-TO-01, AMB-03). A_ABORT_ONLY_ON_TIMEOUT rejects early or unwarranted aborts; this one
   // rejects a missing or late abort at the exact deadline cycle, instead of leaving it to the
   // A_RESP_LIVENESS bound | Spec: §7.4, §9.3, §9.4 | Failure: timeout never fires or fires late
-  // (a never-ready slave hangs the bus) | Cover: C_TIMEOUT_ABORT
+  // (a never-ready slave hangs the bus) | Cover: C_ABORT_DEADLINE (exact antecedent), C_TIMEOUT_ABORT
   // How: on a not-ready ACCESS edge with the TO_EN shadow 1 and TO_CYCLES not-ready cycles
   // already counted, the next edge samples PSEL and PENABLE low.
   A_ABORT_DEADLINE: assert property (disable iff (!aresetn)
@@ -303,6 +312,7 @@ module br_sva #(
                 $sampled(ord_n) == 0 ? "none" : $sampled(ord_q[0]) ? "write" : "read", $sampled(ord_q)));
 
   // Intent: an abandoned transfer is answered with SLVERR | Spec: §7.4, §8.1 |
+  // Failure: an aborted transfer answered OKAY, or not answered within 2 edges |
   // Cover: C_TIMEOUT_ABORT
   // How: within 2 edges of an abort, BVALID or RVALID is high with response SLVERR.
   A_ABORT_SLVERR: assert property (disable iff (!aresetn)
@@ -311,6 +321,7 @@ module br_sva #(
                 $past(paddr), $past(pwrite), $sampled(bvalid), $sampled(bresp), $sampled(rvalid), $sampled(rresp)));
 
   // Intent: the transfer ends in the cycle PREADY is sampled high | Spec: §6, APB §3 |
+  // Failure: PENABLE still high on the edge after the completing (PREADY = 1) ACCESS cycle |
   // Cover: C_ACCESS_DONE
   // How: the edge after PREADY=1 in ACCESS samples PENABLE low.
   A_ACCESS_END: assert property (disable iff (!aresetn) psel && penable && pready |=> !penable)
@@ -322,7 +333,8 @@ module br_sva #(
   A_PADDR_ALIGNED: assert property (disable iff (!aresetn) psel |-> paddr[LSB-1:0] == '0)
     else fail($sformatf("%m A_PADDR_ALIGNED: PADDR=%h has non-zero low bits", $sampled(paddr)));
 
-  // Intent: the control block (0x000-0xFFF) never reaches APB | Spec: §9.1 | Cover: C_SETUP
+  // Intent: the control block (0x000-0xFFF) never reaches APB | Spec: §9.1 | Failure: a control-block address (0x000-0xFFF) driven on PADDR |
+  // Cover: C_SETUP
   // How: while PSEL is high, PADDR[31:12] is non-zero.
   A_PADDR_WINDOW: assert property (disable iff (!aresetn) psel |-> paddr[31:12] != '0)
     else fail($sformatf("%m A_PADDR_WINDOW: PADDR=%h is inside the control block", $sampled(paddr)));
@@ -387,7 +399,8 @@ module br_sva #(
   // =====================================================================================
   // AXI slave behaviour (AXI A3.2, A3.3; MAS §2, §7.3, §8.1, §11)
   // =====================================================================================
-  // Intent: response held until READY | Spec: AXI A3.2.1, §11 | Cover: C_B_BACKPRESS / C_R_BACKPRESS
+  // Intent: response held until READY | Spec: AXI A3.2.1, §11 | Failure: BVALID dropped or BRESP changed before BREADY |
+  // Cover: C_B_BACKPRESS / C_R_BACKPRESS
   // How: BVALID with BREADY low is followed by BVALID with unchanged BRESP.
   A_BVALID_HOLD: assert property (disable iff (!aresetn) bvalid && !bready |=> bvalid && $stable(bresp))
     else fail($sformatf("%m A_BVALID_HOLD: BVALID/BRESP changed before BREADY (bvalid=%0b bresp %0d->%0d)",
@@ -399,12 +412,14 @@ module br_sva #(
 
   // Intent: a write response only after both its AW and W handshakes, never for a write
   // already answered (no orphan, no duplicate) | Spec: AXI A3.3.1 (BVALID after AWVALID/
-  // AWREADY and WVALID/WREADY), §2 | Cover: C_B_HS, C_B_DEP
+  // AWREADY and WVALID/WREADY), §2 | Failure: a write response before both handshakes of its write (orphan or early B) |
+  // Cover: C_B_HS, C_B_DEP
   // How: handshake counters since reset: while BVALID is high, AW and W counts both exceed the B count.
   A_B_AFTER_AW_W: assert property (disable iff (!aresetn) bvalid |-> (n_aw > n_b) && (n_w > n_b))
     else fail($sformatf("%m A_B_AFTER_AW_W: BVALID with AW handshakes=%0d W handshakes=%0d B handshakes=%0d",
                 $sampled(n_aw), $sampled(n_w), $sampled(n_b)));
   // Intent: read data only after its AR handshake, never twice | Spec: AXI A3.3.1, §2 |
+  // Failure: read data before its AR handshake, or a second R for one AR |
   // Cover: C_R_HS, C_R_DEP
   // How: while RVALID is high, the AR handshake count exceeds the R count.
   A_R_AFTER_AR: assert property (disable iff (!aresetn) rvalid |-> n_ar > n_r)
@@ -418,16 +433,36 @@ module br_sva #(
   A_NO_DUP_R: assert property (disable iff (!aresetn) n_r <= n_ar)
     else fail($sformatf("%m A_NO_DUP_R: %0d R responses for %0d AR", $sampled(n_r), $sampled(n_ar)));
 
-  // Intent: bounded liveness - an accepted request gets its response VALID within LIVE_MAX
-  // cycles (environment bound, see LIVE_MAX) | Spec: §7.4 (every transfer completes or
-  // times out), §2 | Failure: hang | Cover: C_LONG_SERVICE
-  // How: counts consecutive edges with a request outstanding and no response VALID; must stay below the bound.
-  A_RESP_LIVENESS: assert property (disable iff (!aresetn) stall_cnt < live_lim)
-    else fail($sformatf("%m A_RESP_LIVENESS: %0d cycles with %0d write(s) / %0d read(s) outstanding and no response",
-                $sampled(stall_cnt), $sampled(wr_out), $sampled(rd_out)));
+  // Intent: bounded liveness with the timeout enabled - an accepted request gets its response
+  // VALID within the bound the timeout guarantees (two APB legs of at most TO_CYCLES + 1
+  // not-ready cycles each, plus fixed overhead; never below LIVE_MAX) | Spec: §7.4 (every
+  // transfer completes or times out), §9.3, §2 | Failure: hang although the timeout is armed |
+  // Cover: C_LONG_SERVICE
+  // How: counts consecutive edges with a request outstanding and no response VALID while the
+  // observed CTRL.TO_EN shadow is 1; must stay below live_lim.
+  A_RESP_LIVENESS: assert property (disable iff (!aresetn || !to_en_sh) stall_cnt < live_lim)
+    else fail($sformatf("%m A_RESP_LIVENESS: %0d cycles with %0d write(s) / %0d read(s) outstanding and no response (TO_EN=1, TO_CYCLES=%0d)",
+                $sampled(stall_cnt), $sampled(wr_out), $sampled(rd_out), $sampled(to_sh)));
+  // Intent: the same bound with the timeout disabled, where only the environment bounds the
+  // wait (ENV_LIVE, see the parameter) | Spec: §9.3 (TO_EN = 0 waits indefinitely), §2 |
+  // Failure: hang although the APB responder answered within its bound | Cover: C_LONG_SERVICE
+  // How: as A_RESP_LIVENESS, while the TO_EN shadow is 0; compiled only with ENV_LIVE = 1.
+  if (ENV_LIVE) begin : g_live_to_off
+    A_RESP_LIVENESS_TO_OFF: assert property (disable iff (!aresetn || to_en_sh) stall_cnt < LIVE_MAX)
+      else fail($sformatf("%m A_RESP_LIVENESS_TO_OFF: %0d cycles with %0d write(s) / %0d read(s) outstanding and no response (TO_EN=0, environment bound %0d)",
+                  $sampled(stall_cnt), $sampled(wr_out), $sampled(rd_out), LIVE_MAX));
+  end
+`ifdef BR_SVA_FORMAL
+  // Formal form of the liveness rules, independent of any cycle bound: with a slave that
+  // eventually answers every ACCESS (fairness assumption), every accepted request is
+  // eventually answered, whatever TO_EN is.
+  M_PREADY_FAIR:     assume property (disable iff (!aresetn) psel && penable |-> s_eventually pready);
+  A_RESP_EVENTUALLY: assert property (disable iff (!aresetn) (wr_out != 0 || rd_out != 0) |-> s_eventually (bvalid || rvalid));
+`endif
 
   // Intent: AXI4-Lite has no exclusive access, so EXOKAY is never returned | Spec: §8.1,
-  // AXI B1.1 | Cover: C_B_HS, C_R_HS
+  // AXI B1.1 | Failure: EXOKAY returned on B or R |
+  // Cover: C_B_HS, C_R_HS
   // How: BRESP is never 2'b01 while BVALID is high.
   A_NO_EXOKAY_B: assert property (disable iff (!aresetn) bvalid |-> bresp != 2'b01)
     else fail($sformatf("%m A_NO_EXOKAY_B: BRESP=%0d (EXOKAY) with bvalid=%0b", $sampled(bresp), $sampled(bvalid)));
@@ -437,6 +472,7 @@ module br_sva #(
 
   // Intent: single outstanding transaction - one response at a time, no APB activity while
   // a response is pending, no new request READY while busy | Spec: §2, §7.3, §11 |
+  // Failure: BVALID and RVALID together, or APB activity while a response is pending |
   // Cover: C_B_HS, C_R_HS, C_AW_STALL, C_AR_STALL
   // How: BVALID and RVALID never sampled high together.
   A_ONE_RESP: assert property (disable iff (!aresetn) !(bvalid && rvalid))
@@ -510,7 +546,9 @@ module br_sva #(
   // Cover: C_AW_STALL, C_W_STALL, C_AR_STALL, C_AR_WAITS_FOR_WRITE
   // How: consecutive edges with VALID high and READY low, per channel, stay below
   // 2 x live_lim + 64 (one transaction in service, one write-first winner, margin).
-  A_REQ_ACCEPT_LIVENESS: assert property (disable iff (!aresetn)
+  // Gated like A_RESP_LIVENESS: checked while TO_EN = 1 (spec bound), and while TO_EN = 0 only
+  // when ENV_LIVE states that the environment bounds the APB wait.
+  A_REQ_ACCEPT_LIVENESS: assert property (disable iff (!aresetn || (!to_en_sh && !ENV_LIVE))
       aw_wait < 2 * live_lim + 64 && w_wait < 2 * live_lim + 64 && ar_wait < 2 * live_lim + 64)
     else fail($sformatf("%m A_REQ_ACCEPT_LIVENESS: request VALID not accepted (AW waited %0d, W %0d, AR %0d edges; bound %0d)",
                 $sampled(aw_wait), $sampled(w_wait), $sampled(ar_wait), 2 * $sampled(live_lim) + 64));
@@ -588,8 +626,10 @@ module br_sva #(
     else fail($sformatf("%m A_RESP_LATENCY: no response VALID on the edge after the last APB leg of the %s at %h (bvalid=%0b rvalid=%0b, legs=%0d, abort=%0b)",
                 $sampled(cur_wr) ? "write" : "read", $sampled(cur_addr), $sampled(bvalid), $sampled(rvalid), $sampled(n_setup), $sampled(abort_now)));
 
-  // Intent: no X/Z on control outputs or on VALID-qualified payload (4-state simulators) |
-  // Spec: §11 | Cover: C_B_HS, C_R_HS, C_SETUP
+  // Intent: no X/Z on control outputs or on VALID-qualified payload (4-state simulators; the
+  // same rules run as procedural checks on Icarus in TS-11, tests/x4/br_x4_tb.sv) |
+  // Spec: §11 | Failure: X or Z on a control output, or on payload qualified by its VALID |
+  // Cover: C_B_HS, C_R_HS, C_SETUP
   // How: no X/Z on the control outputs, every edge out of reset.
   A_KNOWN: assert property (disable iff (!aresetn)
       !$isunknown({awready, wready, arready, bvalid, rvalid, psel, penable}))
@@ -688,6 +728,8 @@ module br_sva #(
   C_WAIT_STATE:   cover property (disable iff (!aresetn) psel && penable && !pready) hit("C_WAIT_STATE");
   C_LONG_WAIT:    cover property (disable iff (!aresetn) (psel && penable && !pready)[*8]) hit("C_LONG_WAIT");
   C_TIMEOUT_ABORT:cover property (disable iff (!aresetn) abort_now) hit("C_TIMEOUT_ABORT");
+  // exact antecedent of A_ABORT_DEADLINE: the (TO_CYCLES + 1)-th not-ready ACCESS cycle, TO_EN = 1
+  C_ABORT_DEADLINE: cover property (disable iff (!aresetn) psel && penable && !pready && to_en_sh && wcnt == to_sh) hit("C_ABORT_DEADLINE");
   C_PSLVERR:      cover property (disable iff (!aresetn) psel && penable && pready && pslverr) hit("C_PSLVERR");
   C_RMW:          cover property (disable iff (!aresetn) psel && penable && pready && !pwrite ##1 psel && !penable && pwrite) hit("C_RMW");
   C_LONG_SERVICE: cover property (disable iff (!aresetn) stall_cnt == 200) hit("C_LONG_SERVICE");

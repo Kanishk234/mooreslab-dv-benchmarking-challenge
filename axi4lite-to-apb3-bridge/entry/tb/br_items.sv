@@ -79,6 +79,8 @@ class br_axi_evt extends uvm_object;
   int unsigned      rst_phase;    // EV_RST, stamped by the scoreboard: bridge phase the reset hit (br_rst_cg)
   int unsigned      rst_kind;     // EV_RST, stamped by the scoreboard: kind class of the transaction hit
   bit               wr_pending;   // EV_AR: AWVALID or WVALID was high at the AR handshake edge
+  int unsigned      ar_cause;     // EV_AR: 0 = accepted in its VALID cycle; held off: 1 = by a transaction in
+                                  // service, 2 = by a write presented on the AR's first VALID edge (write-first)
   `uvm_object_utils(br_axi_evt)
   function new(string name = "br_axi_evt"); super.new(name); endfunction
   function string convert2string();
@@ -97,6 +99,7 @@ class br_apb_xfer extends uvm_object;
   bit               slverr;
   int unsigned      waits;        // ACCESS cycles with PREADY = 0
   bit               aborted;      // ACCESS left without PREADY (timeout, MAS §7.4)
+  bit               ctrl_changed; // PADDR/PWRITE/PWDATA at an ACCESS edge differed from SETUP (MON-APB-STABLE)
   `uvm_object_utils(br_apb_xfer)
   function new(string name = "br_apb_xfer"); super.new(name); endfunction
   function string convert2string();
@@ -177,5 +180,20 @@ class br_apb_mem extends uvm_object;
     while ($fscanf(fd, "%h %h", a, d) == 2) begin mem[a] = d; n++; end
     $fclose(fd);
     `uvm_info("MEM_INIT", $sformatf("preloaded %0d words from %s", n, fn), UVM_LOW)
+  endfunction
+  // Per-transaction responder plan (test layer): the next APB transfer to word address a in
+  // direction wr takes exactly `waits` wait states and answers PSLVERR = err, overriding the
+  // address-region / cfg selection of br_apb_responder::pick_waits / pick_err. One entry is
+  // consumed per transfer, in the order planned. The scoreboard never reads the plan: it checks
+  // the response against the PSLVERR and PREADY the APB monitor observed.
+  int unsigned plan_waits[bit [32:0]][$];
+  bit          plan_err[bit [32:0]][$];
+  function void plan(bit [31:0] a, bit wr, int unsigned waits, bit err);
+    plan_waits[{wr, a}].push_back(waits); plan_err[{wr, a}].push_back(err);
+  endfunction
+  function bit take_plan(bit [31:0] a, bit wr, output int unsigned waits, output bit err);
+    if (!plan_waits.exists({wr, a}) || plan_waits[{wr, a}].size() == 0) return 0;
+    waits = plan_waits[{wr, a}].pop_front(); err = plan_err[{wr, a}].pop_front();
+    return 1;
   endfunction
 endclass

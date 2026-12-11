@@ -24,6 +24,12 @@ class br_env_cfg extends uvm_object;
   // longest legal hold-off (one transfer with 0xFFFF wait states, or a 0xFFFF + 1 timeout,
   // plus one queued transaction); +READY_TIMEOUT=<n> overrides it.
   int unsigned ready_timeout = 200000;
+  // AXI driver response bound, per channel: a request accepted and not answered (B / R VALID)
+  // within this many cycles is reported once as DRV-RESP-TIMEOUT (UVM_ERROR), naming the
+  // channel; the driver keeps waiting. Same derivation as ready_timeout (the longest legal
+  // service is a partial write of two legs, each up to a 0xFFFF + 1 timeout);
+  // +RESP_TIMEOUT=<n> overrides it.
+  int unsigned resp_timeout = 200000;
   // Non-vacuity floors checked at the end of the test (CHK-NONVACUOUS)
   int unsigned min_resp     = 1;    // AXI responses checked
   int unsigned min_apb      = 0;    // APB transfers checked
@@ -32,8 +38,8 @@ class br_env_cfg extends uvm_object;
   // space separated; checked at the end of the test (CHK-COV).
   string       need_cov     = "";
   // Scenario family for the split TS-06 / TS-07 tests (testplan §5, TS-06a..d, TS-07a..e):
-  // "all" runs every family (br_timeout_test, br_ordering_test); a family test sets one name
-  // and its sequence runs only that family.
+  // each family test sets one name and its sequence runs only that family; the default "all"
+  // (every family) applies only when a sequence is started without a family test.
   string       ts_case      = "all";
   function new(string name = "br_env_cfg"); super.new(name); endfunction
 endclass

@@ -21,6 +21,15 @@
 //   CHK-RESP-TIMING     VALID the cycle after the last ACCESS cycle (§7.4, §10);
 //                       DECERR VALID 2 cycles after acceptance; register access
 //                       response within 4 cycles (liveness bound, AMB-06)
+//   CHK-CSR-LAT-CONST   every register read answers at the same cycle offset from the start
+//                       of service, and every register write likewise (the first one of each
+//                       sets the reference). The MAS gives no figure (AMB-06), but a fixed
+//                       function has one: a varying latency is reported, an exact value is not
+//                       imposed
+//   CHK-RDATA-PROV      a CHK-RDATA mismatch confined to bits whose expected value rests on a
+//                       provisional DV decision: STATUS.BUSY (AMB-04) or, at DW = 64, the upper
+//                       register lane (AMB-11 interim layout). Still a failure; the separate ID
+//                       says the expectation awaits the MAS author's confirmation
 //   CHK-RESP-UNEXPECTED response with no accepted transaction
 //   CHK-ACCEPT-BUSY     a request accepted while another accepted request is unanswered
 //                       (single outstanding, MAS §2 "accepted only when the bridge is idle",
@@ -89,6 +98,7 @@ class br_scoreboard extends uvm_component;
   function void write_axi(br_axi_evt e);  axi_q.push_back(e); endfunction
   function void write_apb(br_apb_xfer x); apb_q.push_back(x); endfunction
 
+  int unsigned csr_lat[2]; bit csr_lat_set[2];   // CHK-CSR-LAT-CONST reference: [0] read, [1] write
   function void cmp(string id); n_cmp[id] = n_cmp.exists(id) ? n_cmp[id] + 1 : 1; endfunction
 
   function void err(string id, string msg);
@@ -334,9 +344,18 @@ class br_scoreboard extends uvm_component;
       err("CHK-RESP", $sformatf("%s: expected resp=%0d for %s", e.convert2string(), cur.exp_resp, cur.convert2string()));
     else if (!is_b && cur.exp_resp == 2'b00 && cur.rdata_known) begin
       bit [DW-1:0] m = (cur.kind == K_CSR_RD) ? br_predictor::csr_read_mask(cur.addr) : '1;
+      bit [DW-1:0] prov = '0;              // expected bits that rest on AMB-04 / AMB-11
+      if (cur.kind == K_CSR_RD)
+        for (int k = 0; k < SW / 4; k++) begin
+          if (12'(br_predictor::align(cur.addr)) + 12'(4 * k) == 12'h00C) prov[32 * k] = 1'b1;   // STATUS.BUSY (AMB-04)
+          if (k > 0) prov[32 * k +: 32] = '1;                                                   // DW = 64 upper lane (AMB-11)
+        end
       cmp("CHK-RDATA");
+      if ((prov & m) != 0) cmp("CHK-RDATA-PROV");    // compares that depend on a provisional decision
       if ((e.data & m) !== (cur.exp_rdata & m))
-        err("CHK-RDATA", $sformatf("%s: expected RDATA=%h (mask %h) for %s", e.convert2string(), cur.exp_rdata, m,
+        err(((e.data ^ cur.exp_rdata) & m & ~prov) == 0 ? "CHK-RDATA-PROV" : "CHK-RDATA",
+            $sformatf("%s: expected RDATA=%h (mask %h%s) for %s", e.convert2string(), cur.exp_rdata, m,
+            ((e.data ^ cur.exp_rdata) & m & ~prov) == 0 ? "; differs only in bits set by the provisional AMB-04 / AMB-11 decisions" : "",
             cur.convert2string()));
     end
     if (resp_cycle_known || cur.kind == K_CSR_RD || cur.kind == K_CSR_WR) cmp("CHK-RESP-TIMING");
@@ -346,6 +365,15 @@ class br_scoreboard extends uvm_component;
     if (!resp_cycle_known && (cur.kind == K_CSR_RD || cur.kind == K_CSR_WR) && e.valid_cycle > cur.start_ref + 4)
       err("CHK-RESP-TIMING", $sformatf("%s: register access answered later than 4 cycles after start (%0d)",
           e.convert2string(), cur.start_ref));
+    // CHK-CSR-LAT-CONST: one fixed latency per register access direction (AMB-06)
+    if (cur.kind == K_CSR_RD || cur.kind == K_CSR_WR) begin
+      int unsigned d = cur.kind == K_CSR_WR, lat = e.valid_cycle - cur.start_ref;
+      cmp("CHK-CSR-LAT-CONST");
+      if (!csr_lat_set[d]) begin csr_lat[d] = lat; csr_lat_set[d] = 1; end
+      else if (lat != csr_lat[d])
+        err("CHK-CSR-LAT-CONST", $sformatf("%s: register %s answered %0d cycles after start of service, earlier ones %0d (%s)",
+            e.convert2string(), d ? "write" : "read", lat, csr_lat[d], cur.convert2string()));
+    end
     cur.resp_wait = e.cycle - e.valid_cycle;
     cur.obs_resp  = e.resp;
     cur.obs_rdata = e.data;

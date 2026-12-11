@@ -63,24 +63,23 @@ package br_test_pkg;
     endclass
 
   `BR_TEST(br_smoke_test,     br_smoke_seq,     c.need_cov = "K_CSR_RD K_CSR_WR K_APB_RD K_APB_WR_FULL rmw wait_state"; c.min_resp = 12; c.min_apb = 8; c.max_wait = 0;)          // TS-01
-  `BR_TEST(br_csr_test,       br_csr_seq,       c.need_cov = "K_CSR_RD K_CSR_WR csr_wstrb_none csr_wstrb_partial csr_lane0_ctrl csr_lane1_ctrl csr_lane2_ctrl csr_lane3_ctrl csr_lane0_timeout csr_lane1_timeout csr_lane2_timeout csr_lane3_timeout edge_csr_top_en edge_csr_top_dis edge_apb_base_en edge_apb_base_dis edge_apb_top_en edge_apb_top_dis"; c.min_resp = 100;)                                       // TS-02
+  `BR_TEST(br_csr_test,       br_csr_seq,       c.need_cov = "K_CSR_RD K_CSR_WR csr_wstrb_none csr_wstrb_partial csr_lane0_ctrl csr_lane1_ctrl csr_lane2_ctrl csr_lane3_ctrl csr_lane0_timeout csr_lane1_timeout csr_lane2_timeout csr_lane3_timeout edge_csr_top_en edge_csr_top_dis edge_apb_base_en edge_apb_base_dis edge_apb_top_en edge_apb_top_dis erraddr_reset_zero"; c.min_resp = 100;)                                       // TS-02
   `BR_TEST(br_apb_rw_test,    br_apb_rw_seq,    c.need_cov = "K_APB_RD K_APB_WR_FULL wait_state resp_backpressure aw_first w_first"; c.min_resp = 300; c.min_apb = 300; c.max_wait = 4;)     // TS-03
   `BR_TEST(br_strobe_test,    br_strobe_seq,    c.need_cov = "rmw pslverr_rmw_read pslverr_write data_zero_wr data_ones_wr data_alt55_wr data_altaa_wr data_walk1_wr data_zero_rd data_ones_rd data_alt55_rd data_altaa_rd data_walk1_rd"; c.min_resp = 80; c.min_apb = 100; c.min_err = 32;)      // TS-04
-  `BR_TEST(br_error_test,     br_error_seq,     c.need_cov = "pslverr_read pslverr_write pslverr_rmw_read decerr K_DEC_RD K_DEC_WR pslverr_win_first pslverr_win_last pslverr_upper"; c.min_resp = 150; c.min_err = 30;)                      // TS-05
-  `BR_TEST(br_timeout_test,   br_timeout_seq,   c.need_cov = "timeout_read timeout_write timeout_rmw_read timeout_at_limit to_off_zero_threshold timeout_reset_thr timeout_max_thr limit_reset_thr limit_max_thr timeout_rmw_write_after_wait"; c.min_resp = 60; c.min_err = 30; c.noise = 1;)          // TS-06 (all families)
-  // TS-06 scenario families, each runnable alone (testplan §5, TS-06a..d)
+  `BR_TEST(br_error_test,     br_error_seq,     c.need_cov = "pslverr_read pslverr_write pslverr_rmw_read decerr K_DEC_RD K_DEC_WR pslverr_win_first pslverr_win_last pslverr_upper erraddr_aligned erraddr_unaligned"; c.min_resp = 150; c.min_err = 30;)                      // TS-05
+  // TS-06 scenario families (testplan §5, TS-06a..d). TS-06 has no umbrella test: each family is
+  // one test with its own requirements, target behaviours and floors, so no scenario runs twice.
   `BR_TEST(br_timeout_limits_test,   br_timeout_seq, c.ts_case = "limits";   c.need_cov = "timeout_read timeout_write timeout_rmw_read timeout_at_limit"; c.min_resp = 40; c.min_err = 20; c.noise = 1;)   // TS-06a
   `BR_TEST(br_timeout_rmw_legs_test, br_timeout_seq, c.ts_case = "rmw_legs"; c.need_cov = "timeout_rmw_write_after_wait timeout_at_limit"; c.min_resp = 12; c.min_err = 3; c.noise = 1;)               // TS-06b
   `BR_TEST(br_timeout_off_test,      br_timeout_seq, c.ts_case = "off";      c.need_cov = "to_off_zero_threshold"; c.min_resp = 10; c.noise = 1;)                                                       // TS-06c
   `BR_TEST(br_timeout_wide_test,     br_timeout_seq, c.ts_case = "wide";     c.need_cov = "timeout_reset_thr timeout_max_thr limit_reset_thr limit_max_thr"; c.min_resp = 8; c.min_err = 2; c.noise = 1;) // TS-06d
-  `BR_TEST(br_ordering_test,  br_ordering_seq,  c.need_cov = "aw_first w_first queued resp_backpressure aw_stall w_stall ar_stall"; c.min_resp = 120; c.min_apb = 100;)                     // TS-07 (all families)
-  // TS-07 scenario families, each runnable alone (testplan §5, TS-07a..e)
+  // TS-07 scenario families (testplan §5, TS-07a..e), likewise without an umbrella test.
   `BR_TEST(br_ordering_order_test, br_ordering_seq, c.ts_case = "order"; c.need_cov = "aw_first w_first"; c.min_resp = 12; c.min_apb = 12;)          // TS-07a
-  `BR_TEST(br_ordering_race_test,  br_ordering_seq, c.ts_case = "race";  c.need_cov = "ar_stall"; c.min_resp = 50; c.min_apb = 40;)                  // TS-07b
+  `BR_TEST(br_ordering_race_test,  br_ordering_seq, c.ts_case = "race";  c.need_cov = "ar_stall ar_held_write_first"; c.min_resp = 50; c.min_apb = 40;)                  // TS-07b
   `BR_TEST(br_ordering_bp_test,    br_ordering_seq, c.ts_case = "bp";    c.need_cov = "resp_backpressure"; c.min_resp = 70; c.min_apb = 50;)         // TS-07c
-  `BR_TEST(br_ordering_busy_test,  br_ordering_seq, c.ts_case = "busy";  c.need_cov = "queued"; c.min_resp = 12; c.min_apb = 8;)                     // TS-07d
+  `BR_TEST(br_ordering_busy_test,  br_ordering_seq, c.ts_case = "busy";  c.need_cov = "queued ar_held_busy"; c.min_resp = 12; c.min_apb = 8;)                     // TS-07d
   `BR_TEST(br_ordering_pipe_test,  br_ordering_seq, c.ts_case = "pipe";  c.need_cov = "queued"; c.min_resp = 50; c.min_apb = 30;)                    // TS-07e
-  `BR_TEST(br_reset_test,     br_reset_seq,     c.need_cov = "rst_phase0 rst_phase1 rst_phase2 rst_phase3 rst_phase4 rst_phase5 rst_mid rst_in_armed_wait"; c.min_resp = 80;)                                       // TS-08
+  `BR_TEST(br_reset_test,     br_reset_seq,     c.need_cov = "rst_phase0 rst_phase1 rst_phase2 rst_phase3 rst_phase4 rst_phase5 rst_mid rst_in_armed_wait erraddr_zero_after_reset"; c.min_resp = 80;)                                       // TS-08
   `BR_TEST(br_unaligned_test, br_unaligned_seq, c.need_cov = "unaligned rmw"; c.min_resp = 20; c.min_apb = 12;)                       // TS-09
   `BR_TEST(br_random_test,    br_random_seq,    c.need_cov = "rmw decerr pslverr_read queued unaligned ar_stall rst_mid"; c.min_resp = 450; c.min_apb = 300; c.min_err = 10;)     // TS-10
 endpackage

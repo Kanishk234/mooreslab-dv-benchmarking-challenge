@@ -26,7 +26,9 @@ def cells(l):
 
 def exp_ts(t):
     o = set()
-    for a, b in re.findall(r'TS-(\d+)(?:\s*(?:\.\.|–)\s*(?:TS-)?(\d+))?', t):
+    for a, f, b in re.findall(r'TS-(\d+)([a-z]?)(?:\s*(?:\.\.|–)\s*(?:TS-)?(\d+))?', t):
+        if f:                                   # scenario-family test, e.g. TS-06a
+            o.add('TS-%02d%s' % (int(a), f)); continue
         lo = int(a); hi = int(b) if b else lo
         if hi < lo or hi - lo > 40:
             hi = lo
@@ -77,7 +79,7 @@ trace, trace_at = {}, {}
 for j, c, col in table_rows(tr_lo, tr_hi, lambda h: next((k for k, x in enumerate(h) if 'test' in x.lower()), None), r'REQ-[A-Z0-9]+-\d+'):
     trace.setdefault(c[0], set()).update(exp_ts(c[col])); trace_at[c[0]] = (j, col)
 tests, tests_at = {}, {}
-for j, c, col in table_rows(ts_lo, ts_hi, lambda h: next((k for k, x in enumerate(h) if re.search(r'\bREQ', x)), None), r'TS-\d+'):
+for j, c, col in table_rows(ts_lo, ts_hi, lambda h: next((k for k, x in enumerate(h) if re.search(r'\bREQ', x)), None), r'TS-\d+[a-z]?'):
     if c[0] not in tests_at:
         tests.setdefault(c[0], set()).update(exp_req(c[col])); tests_at[c[0]] = (j, col)
 

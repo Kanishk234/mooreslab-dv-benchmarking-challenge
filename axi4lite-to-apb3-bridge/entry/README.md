@@ -9,8 +9,8 @@ It includes:
 - a spec-derived predictor (register model, decode, read-modify-write, timeout, error recording);
 - a cycle-timing scoreboard;
 - protocol, response-dependency, liveness and reset assertions, each with an antecedent cover;
-- fourteen covergroups (incl. COV-DATA per-lane data corners), every log ending with one `FCOV <covergroup> samples=<n> pct=<p>` line per covergroup (goal-only bin percentage of that run; a missing percentage fails the run);
-- 10 tests;
+- fifteen covergroups (incl. COV-DATA per-lane data corners and COV-ERRADDR, the ERR_ADDR record read back), every log ending with one `FCOV <covergroup> samples=<n> pct=<p>` line per covergroup (goal-only bin percentage of that run; a missing percentage fails the run);
+- 17 UVM tests (TS-01..TS-05, TS-08..TS-10, and the TS-06 / TS-07 scenario families TS-06a..d, TS-07a..e, each with its own requirements) plus a 4-state X/Z bench (TS-11, Icarus);
 - 5 confirmed RTL bugs;
 - a mutation script that shows each check catches its fault, with a scoreboard-only mode (`SB_ONLY=1`: assertions compiled silent with `+define+BR_SVA_MUTE`, never a run-time switch).
 
@@ -20,7 +20,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 
 | Path | What it is |
 |---|---|
-| `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`MAS_AXI_to_APB_Bridge.pdf`, `axi2apb_bridge_registers.xml`), plus `MAS_AXI_to_APB_Bridge.txt`, a plain-text rendering of the PDF (pdftotext) for text tools; every MAS § reference in this entry points here |
+| `spec/` | The sample's own documents, copied unchanged from the benchmark bundle (`MAS_AXI_to_APB_Bridge.pdf`, `axi2apb_bridge_registers.xml`, and the AMBA specifications it cites: `AMBAaxi.pdf` = ARM IHI 0022B, `IHI0024D_amba_apb_protocol_spec.pdf` = ARM IHI 0024D; testplan.md maps the AXI/APB section numbers it uses onto them), plus `MAS_AXI_to_APB_Bridge.txt`, a plain-text rendering of the PDF (pdftotext) for text tools; every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), coverage (COV-*), traceability, failure-mode table |
 | `tb/br_ctl_if.sv` | Reset and cycle counter. The AXI/APB pins use the bundle's own `axi4lite_if` / `apb3_if`. |
 | `tb/br_items.sv` | Stimulus item, AXI handshake event, APB transfer, checked transaction |
@@ -33,9 +33,10 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `sva/br_sva.sv`, `sva/br_sva_bind.sv` | Reset, APB, AXI, READY pre-assertion and ordering assertions plus covers; bound to every `axi2apb_bridge` instance |
 | `cov/br_coverage.sv` | Transaction / strobe / APB phase / APB transfer / error / error-record readback / timeout / timeout-off / register / reset / request-handshake covergroups |
 | `cov/fcov_exclusions.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) |
-| `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10) |
-| `tests/directed.list`, `tests/random.list` | Regression lists (32-bit): the ten tests TS-01..TS-10, the nine TS-06 / TS-07 scenario-family tests (`br_timeout_{limits,rmw_legs,off,wide}_test`, `br_ordering_{order,race,bp,busy,pipe}_test`), and six seeded tests |
-| `tests/dw64.list`, `tests/dw64_random.list` | 64-bit data-width regression lists (the same 19 tests and the same six seeded tests) |
+| `tests/br_seq_lib.sv`, `tests/br_tests.sv` | Sequences and tests (TS-01..TS-10; TS-06 and TS-07 as scenario-family tests) |
+| `tests/x4/br_x4_tb.sv`, `scripts/run_x4.sh` | TS-11: 4-state X/Z bench on Icarus Verilog, with two negative controls |
+| `tests/directed.list`, `tests/random.list` | Regression lists (32-bit): the eight tests TS-01..TS-05 and TS-08..TS-10, the nine TS-06 / TS-07 scenario-family tests (`br_timeout_{limits,rmw_legs,off,wide}_test`, `br_ordering_{order,race,bp,busy,pipe}_test`; no umbrella test, so no scenario runs twice), and eight seeded tests |
+| `tests/dw64.list`, `tests/dw64_random.list` | 64-bit data-width regression lists (the same 17 tests and the same eight seeded tests) |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (each change tagged `[FIX BUG-00n]`; the DW = 64 register lane layout of AMB-11 is tagged `[DV-INTERIM AMB-11]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test (fails on any `%Error`, UVM error, illegal coverage bin hit or missing per-covergroup percentage), regression (writes a machine-readable per-test status file `build/TAG/status.jsonl`, exported to `results/evidence/status_TAG.jsonl`), mutation testing |
@@ -68,7 +69,7 @@ bash scripts/regress.sh /path/to/axi4lite-to-apb3-bridge/rtl baseline
 ```bash
 bash scripts/build.sh  [RTL_DIR] [TAG]           # -> build/<TAG>/simv
 bash scripts/run.sh    TEST [SEED] [TAG]         # one test; log in build/<TAG>/logs/TEST_sSEED.log
-bash scripts/regress.sh [RTL_DIR] [TAG]          # 10 tests (seed 1) + the 6 tests of random.list x SEEDS
+bash scripts/regress.sh [RTL_DIR] [TAG]          # 17 tests (seed 1) + the 8 tests of random.list x SEEDS
 SEEDS="2 3 4 5 6 7 8 9" bash scripts/regress.sh
 bash scripts/run.sh br_random_test 7 baseline +N_ITEMS=5000
 bash scripts/run.sh br_smoke_test 1 baseline +TRACE=60  # print both buses for the first 60 cycles
@@ -77,7 +78,8 @@ bash scripts/collect_evidence.sh                 # copy verdict / SVA-COVER / FC
 DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list   bash scripts/regress.sh dut_bugs/fixed_rtl dw64                 # 64-bit data-width regression
 grep '^FCOV ' build/<TAG>/logs/*.log                              # per-covergroup samples and goal-only % of each run
 SB_ONLY=1 bash scripts/mutate.sh                                  # scoreboard-only kills (SVA compiled silent)
-TEST=br_timeout_rmw_legs_test; bash scripts/run.sh $TEST 1 fixed  # one TS-06 / TS-07 scenario family alone
+TEST=br_timeout_rmw_legs_test; bash scripts/run.sh $TEST 1 fixed  # one TS-06 / TS-07 scenario family
+bash scripts/run_x4.sh [RTL_DIR]                                  # TS-11 4-state X/Z run (Icarus): clean PASS + two negative controls
 ```
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
@@ -98,6 +100,10 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
   - the APB responder drives random PRDATA/PREADY/PSLVERR in every cycle except the completing ACCESS cycle;
   - the AXI driver drives random payload while VALID is low;
   - the stimulus-side assertions (`M_*`) prove the driver itself is legal.
+- **Agent self-checks:** the AXI driver reports `DRV-READY-TIMEOUT` (request VALID never accepted) and `DRV-RESP-TIMEOUT` (accepted request never answered, per B / R channel) once each, bounded by `cfg.ready_timeout` / `cfg.resp_timeout` (`+READY_TIMEOUT` / `+RESP_TIMEOUT`); the APB monitor re-samples PADDR / PWRITE / PWDATA at every ACCESS edge against SETUP (`MON-APB-STABLE`); the AXI monitor flags an ARESETn pulse released before any clock edge sampled it (`MON-RST-PULSE`), since the scoreboard takes reset in-stream from those edges.
+- **Per-transaction APB responses:** besides the address regions (testplan §3.2), a test can plan the exact wait states and PSLVERR of the next transfer to a word (`br_apb_mem::plan`; TS-05 uses it for long-wait errors and same-address OKAY follow-ups). The scoreboard never reads the plan: it checks against the PREADY / PSLVERR the APB monitor saw.
+- **Provisional expectations:** compares that rest on a DV decision still awaiting the MAS author (STATUS.BUSY, AMB-04; the DW = 64 upper register lane, AMB-11) are counted as `CHK-RDATA-PROV`, and a mismatch confined to those bits fails under that ID rather than `CHK-RDATA`. Register-access latency, which the MAS does not give (AMB-06), is checked for constancy (`CHK-CSR-LAT-CONST`) as well as against the 4-cycle bound.
+- **Liveness:** `A_RESP_LIVENESS` is checked while TO_EN = 1 with the bound the timeout guarantees; with TO_EN = 0 the MAS allows an indefinite wait, so `A_RESP_LIVENESS_TO_OFF` applies only because this environment bounds the APB wait (`ENV_LIVE = 1`); under `BR_SVA_FORMAL` both become `s_eventually` properties with a PREADY fairness assumption.
 - **Register model:** `tb/br_reg_model.sv` is a `uvm_reg` model (`br_reg_block`) of the six control-block registers (§9.2-§9.6): field positions, RO/RW access policies and reset values from the MAS table. The predictor keeps its register state in that model: every observed AXI control-block write is applied with `predict(UVM_PREDICT_WRITE)` after merging the WSTRB bytes into the mirror (so the access policy decides which bits change), every read is predicted from the mirror and compared on every bit (STATUS.BUSY included, AMB-04), and each error response updates STATUS/ERR_ADDR/ERR_INFO with `UVM_PREDICT_DIRECT` because the bridge, not the bus, writes those RO fields. The model is a passive mirror with no bus adapter: the MAS defines only the AXI front door, which the AXI agent already drives.
 - **Checker reuse:** `sva/br_sva.sv` is standalone by default (no package dependency; failures through `$error` and the `n_fail` count), so it can be dropped into a formal or non-UVM bench as is. `sva/br_sva_bind.sv` attaches it to every `axi2apb_bridge` instance with `bind` (ports connected to the DUT's own interface ports; no edit to the RTL or to `tb_top`). This bench builds with `+define+BR_SVA_UVM` (`scripts/build.sh`), which also reports every failure as a UVM_ERROR, so an assertion failure fails the UVM verdict.
 
@@ -162,8 +168,8 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 
 - **Cross-bin exclusions:** Verilator 5.049 ignores explicit cross-bin selects (`binsof ... intersect`) with a COVERIGN warning and records those cells as ordinary bins, so the simulator's own covergroup percentage would include cells marked `ignore_bins`/`illegal_bins`; the bench therefore does not print it, and `scripts/run.sh` appends each run's goal-only percentage per covergroup (`FCOV-GOAL`, computed from that run's coverage file by `fcov_union.py --run`) and one combined `FCOV <covergroup> samples=<n> pct=<p>` line, failing the run (`FCOV-MISSING`) if a covergroup has no percentage. `cov/fcov_exclusions.txt` mirrors each such declaration (one regular expression per line, naming the declaration and its reason), and `scripts/fcov_union.py` applies it when it merges the per-run coverage files into the bin-level union in `results/evidence/fcov_union.txt`. The script reports any pattern that matches no bin, so the list cannot drift from the model, and it reports any illegal cell a run hit. The coverage source itself is standard IEEE 1800.
 - **DW = 64 register layout (AMB-11, interim):** the MAS gives only 32-bit registers at 4-byte offsets. At DW = 64 the bench uses MAS §5 byte addressing: an aligned 64-bit word carries the register at its offset in lanes 0-3 and the register at offset + 4 in lanes 4-7 (CTRL = lanes 4-7 of word 0x000, STATUS of 0x008, ERR_INFO of 0x010). The predictor, the SVA register shadow, the coverage sampling and the sequences (`reg_wr`) follow it and the reference-fixed RTL implements it (`[DV-INTERIM AMB-11]`), so the full suite (DECERR, timeouts, error record) runs at DW = 64 with the same coverage goals as DW = 32 and no DW = 64 exclusions. An author-specified layout would change `reg_read32` / `reg_write32`, the SVA shadow decode and `reg_wr` only. No bug is claimed against the shipped RTL's DW = 64 register behaviour, because the layout is not specified.
-- **X/Z checks:** Verilator is 2-state, so `A_KNOWN`, `A_KNOWN_PAYLOAD` (DUT outputs) and `M_APB_KNOWN` (APB responder) cannot fire locally; they are standard SVA for a 4-state simulator or formal run, which was not available here.
+- **X/Z checks (TS-11, 4-state):** Verilator is 2-state, so `A_KNOWN`, `A_KNOWN_PAYLOAD` (DUT outputs) and `M_APB_KNOWN` (APB responder) cannot fire in the UVM regression. `bash scripts/run_x4.sh [RTL_DIR]` runs the same rules on Icarus Verilog (4-state, `-g2012`; Icarus does not run concurrent SVA, so `tests/x4/br_x4_tb.sv` states them as procedural checks X4-CTRL / X4-PAYLOAD / X4-DATA sampled every falling edge). The bench drives X on every input the protocols leave undefined (AXI payload while VALID is low; PRDATA / PSLVERR outside the completing ACCESS cycle, PREADY outside ACCESS) through register, APB, RMW, PSLVERR, DECERR, timeout and mid-wait reset traffic. Required verdicts: `clean` PASS on the reference-fixed RTL; two negative controls must FAIL for the named reason: `x_prdata` (X read data in a completing ACCESS: reaches RDATA and, through the RMW merge, PWDATA, so X4-PAYLOAD fires) and `x_ready` (DUT AWREADY forced X, so X4-CTRL fires). On the shipped RTL the clean run fails on BUG-001 (READYs high in reset). CI stage `bridge:x4`, evidence `results/evidence/x4.txt`. The control path cannot produce X by construction (every output gets a default before the FSM case, and an X reset or state takes the `else` branch), which is why the controls inject X rather than withhold reset.
 - **Reset-release latency** through the synchronizer is not specified (AMB-02) and not checked.
-- **64-bit option:** regressed with every test (`tests/dw64.list` = the same 19 tests as `directed.list`, and `dw64_random.list` = the same six seeded tests as `random.list`), register requirements included, under the AMB-11 interim layout above.
+- **64-bit option:** regressed with every test (`tests/dw64.list` = the same 17 tests as `directed.list`, and `dw64_random.list` = the same eight seeded tests as `random.list`), register requirements included, under the AMB-11 interim layout above.
 - **SVA register shadow:** `A_WAIT_HOLD`, `A_ABORT_ONLY_ON_TIMEOUT`, `A_ABORT_DEADLINE` and `A_RESP_MAP` rebuild CTRL.TO_EN / CTRL.ENABLE / TIMEOUT.TO_CYCLES from OKAY register writes seen on the AXI pins, per 32-bit sub-word of the data word, so the shadow is exact at both widths and none of these assertions is relaxed or disabled at DW = 64.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.

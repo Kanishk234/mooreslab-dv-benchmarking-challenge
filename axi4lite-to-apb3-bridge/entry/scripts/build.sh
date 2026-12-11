@@ -21,6 +21,9 @@ VERILATOR="${VERILATOR:-verilator}"
 OUT="${BUILD_ROOT:-$ENTRY/build}/$TAG"
 DEFINES="${DEFINES:-}"
 mkdir -p "$OUT"
+# Record the data width this build was made for: scripts/fcov_union.py keys the width-dependent
+# lines of cov/fcov_exclusions.txt (@dw32 / @dw64) on it, not on the build directory's name.
+case " $DEFINES " in *BR_DW=64*) echo "DW=64" ;; *) echo "DW=32" ;; esac > "$OUT/config.txt"
 
 # DUT files from the bundle's own filelist, relative to RTL_DIR (+incdir+. -> RTL_DIR)
 mapfile -t RTL_FILES < <(sed -e 's,//.*,,' -e 's/[[:space:]]*$//' -e '/^$/d' "$RTL_DIR/rtl.vf" \

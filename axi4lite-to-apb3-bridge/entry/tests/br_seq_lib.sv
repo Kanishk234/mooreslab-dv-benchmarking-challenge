@@ -7,11 +7,19 @@
 class br_base_seq extends uvm_sequence #(br_axi_item);
   `uvm_object_utils(br_base_seq)
   br_env_cfg cfg;
+  br_apb_mem apb_mem;      // shared APB memory / responder plan (br_apb_mem::plan)
   function new(string name = "br_base_seq"); super.new(name); endfunction
 
   task pre_body();
     if (!uvm_config_db#(br_env_cfg)::get(m_sequencer, "", "cfg", cfg)) `uvm_fatal("NOCFG", "sequence: no cfg")
+    if (!uvm_config_db#(br_apb_mem)::get(m_sequencer, "", "apb_mem", apb_mem)) `uvm_fatal("NOMEM", "sequence: no apb_mem")
   endtask
+  // Plan the APB response of the next transfer(s) of one transaction (per-transaction error
+  // and wait-state selection, overriding the address region): a read or full write has one
+  // transfer, a partial write a read leg then a write leg at the same word address.
+  function void apb_plan(bit [31:0] a, bit wr, int unsigned waits, bit err);
+    apb_mem.plan(a & ~32'(SW - 1), wr, waits, err);
+  endfunction
 
   task send(br_kind_e k, bit [31:0] a, bit [DW-1:0] d = '0, bit [SW-1:0] s = '1,
             int unsigned awd = 0, int unsigned wd = 0, int rdl = -1,
@@ -264,8 +272,9 @@ class br_apb_rw_seq extends br_base_seq;
   task body();
     repeat (n_ops) begin
       bit [31:0] a = ($urandom_range(0, 9) == 0) ? any_apb_addr() : pool_addr();
-      if ($urandom_range(0, 1)) wr(a, rnd_data(), '1, $urandom_range(0, 3), $urandom_range(0, 3), $urandom_range(0, 4) - 1);
-      else                      rd(a, $urandom_range(0, 3), $urandom_range(0, 4) - 1);
+      // knobs from br_axi_item's constraints (c_delays: AW/W/AR launch 0-3; c_resp: READY -1..4)
+      if ($urandom_range(0, 1)) send_rand(BR_WRITE, a, 0, 1, '1);   // full write (strobe pinned)
+      else                      send_rand(BR_READ, a);
     end
     // Long APB waits (16-24 wait states; CTRL.TO_EN is 0 out of reset, so nothing times out),
     // completing OKAY and PSLVERR, with B/R held off 1-3 cycles (COV-APB cp_waits long,
@@ -335,8 +344,18 @@ class br_error_seq extends br_base_seq;
     rd(32'h5000_0010);             read_err_regs();
     wr(32'h5000_0014, rnd_data()); read_err_regs();
     wr(32'h5000_0018, rnd_data(), 4'b0001);
+    rd(32'h5000_0023);             read_err_regs();          // unaligned DECERR read: ERR_ADDR as issued (AMB-05)
+    wr(32'h5000_0026, rnd_data()); read_err_regs();          // unaligned DECERR write
     reg_wr(32'h004, 32'h1);
     rd(32'h5000_0000);                                       // enabled again: OKAY
+    // timeouts recorded in ERR_ADDR, aligned and unaligned, read and write (never-ready region
+    // 0xF0, TO_CYCLES = 4; COV-ERRADDR x_state_src / x_src_dir)
+    set_timeout(16'h0004, 1);
+    rd(32'hF000_0100);             read_err_regs();          // aligned timeout read
+    rd(32'hF000_0107);             read_err_regs();          // unaligned timeout read
+    wr(32'hF000_0200, rnd_data()); read_err_regs();          // aligned timeout write
+    wr(32'hF000_0209, rnd_data()); read_err_regs();          // unaligned timeout write
+    set_timeout(16'h1000, 0);                                // back to the reset values (§9.2)
     // random PSLVERR in the normal region
     cfg.err_pct = 30;
     repeat (120) begin
@@ -348,17 +367,20 @@ class br_error_seq extends br_base_seq;
         3: read_err_regs();
       endcase
     end
+    cfg.err_pct = 0;
     // PSLVERR after a long wait (16-24 wait states, timeout disabled) on reads and writes
-    // (COV-APB x_dir_waits_err long x pslverr). Waits are drawn from 0..24, so 12 of each
-    // direction make a long one practically certain; the union evidence shows the hit.
-    cfg.max_wait = 24; cfg.zero_wait_pct = 0; cfg.err_pct = 100;
-    repeat (12) begin
-      rd(pool_addr());
-      wr(pool_addr(), rnd_data());
+    // (COV-APB x_dir_waits_err long x pslverr), chosen per transaction through the responder
+    // plan (br_apb_mem::plan) so every one is a long-wait error, not a random draw; then the
+    // same addresses answered OKAY with zero and with a long wait (the plan, not the region,
+    // decides the response).
+    for (int i = 0; i < 6; i++) begin
+      bit [31:0] a = pool_addr(), b = pool_addr();
+      apb_plan(a, 0, 16 + $urandom_range(0, 8), 1); rd(a);
+      apb_plan(b, 1, 16 + $urandom_range(0, 8), 1); wr(b, rnd_data());
+      apb_plan(a, 0, 0, 0);                         rd(a);
+      apb_plan(b, 1, 20, 0);                        wr(b, rnd_data());
     end
     read_err_regs();
-    cfg.max_wait = 3; cfg.zero_wait_pct = 50;
-    cfg.err_pct = 0;
     region_sweep_err();                              // PSLVERR in every PADDR region (COV-APB x_region_err)
     read_err_regs();                                 // ERR_ADDR = last region (last window word)
   endtask
@@ -481,10 +503,9 @@ class br_ordering_seq extends br_base_seq;
       cfg.outstanding = depth;
       repeat (30) begin
         bit [31:0] a = pool_addr(4);
-        randcase
-          3: wr(a, rnd_data(), $urandom_range(0, 2) ? '1 : SW'($urandom), $urandom_range(0, 2), $urandom_range(0, 2),
-                $urandom_range(0, 3) - 1);
-          3: rd(a, $urandom_range(0, 2), $urandom_range(0, 3) - 1);
+        randcase   // write / read knobs from br_axi_item's constraints (c_delays, c_resp, c_strb)
+          3: send_rand(BR_WRITE, a);
+          3: send_rand(BR_READ, a);
           1: rd(32'h00C);
           1: race_skew(a, rnd_data(), '1, pool_addr(4), $urandom_range(0, 2), $urandom_range(0, 2), $urandom_range(0, 2));
         endcase
@@ -501,6 +522,13 @@ class br_reset_seq extends br_base_seq;
   function new(string name = "br_reset_seq"); super.new(name); endfunction
   task body();
     do_reset(2, 0); do_reset(1, 1);
+    // Error record cleared by reset (§9.2, AMB-12; COV-ERRADDR zero_after_reset, COV-ERRREC
+    // reset_clears): a PSLVERR read (aligned) and a write (unaligned) are recorded, then a reset
+    // on an edge and one mid-cycle each return STATUS / ERR_ADDR / ERR_INFO to zero.
+    rd(32'hE000_0010);             read_err_regs();
+    do_reset(2, 0);                read_err_regs();
+    wr(32'hE000_0023, rnd_data()); read_err_regs();
+    do_reset(1, 1);                read_err_regs();
     // Directed phase sweep. Half-captured write: AW accepted, W held back 4 cycles, reset
     // 1-2 cycles in. RMW: partial write into 2 wait states per leg, reset 2-9 cycles in,
     // which walks the reset across capture, read leg, write-back leg and response.

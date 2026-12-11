@@ -54,6 +54,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     if (!uvm_config_db#(br_ctl_vif_t)::get(this, "", "ctl_vif", ctl)) `uvm_fatal("NOVIF", "ctl_vif")
     if (!uvm_config_db#(br_env_cfg)::get(this, "", "cfg", cfg))       `uvm_fatal("NOCFG", "cfg")
     void'($value$plusargs("READY_TIMEOUT=%d", cfg.ready_timeout));
+    void'($value$plusargs("RESP_TIMEOUT=%d", cfg.resp_timeout));
   endfunction
 
   task run_phase(uvm_phase phase);
@@ -242,7 +243,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   task collect(bit is_b);
     forever begin
       int          rd, left;
-      int unsigned g;
+      int unsigned g, waited;
       // Poll at edge + 2 ns: issue_write/issue_read push at edge + 1 ns (after the handshake
       // edge), so the poll always sees a push from the same cycle and READY for a rd < 0 policy
       // is up before the next edge (no one-cycle-late early READY).
@@ -251,9 +252,15 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
       rd   = is_b ? b_dly_q[0] : r_dly_q[0];
       left = (rd > 0) ? rd : 0;
       if (rd < 0) set_ready(is_b, 1);
+      waited = 0;
       forever begin
         @(posedge ctl.clk);
         if (gen != g || !ctl.aresetn) break;
+        // DRV-RESP-TIMEOUT: the response this collector waits for has not arrived within
+        // cfg.resp_timeout edges of the request's handshake (reported once, per channel)
+        if (!(is_b ? vif.BVALID : vif.RVALID) && ++waited == cfg.resp_timeout)
+          `uvm_error("DRV-RESP-TIMEOUT", $sformatf("%s: request accepted, no %s within %0d cycles (cfg.resp_timeout)",
+                                                   is_b ? "B" : "R", is_b ? "BVALID" : "RVALID", waited))
         if (is_b ? (vif.BVALID && vif.BREADY) : (vif.RVALID && vif.RREADY)) break;
         if (is_b ? vif.BVALID : vif.RVALID) begin
           if (left == 0) begin #1 if (gen == g) set_ready(is_b, 1); end
@@ -298,12 +305,24 @@ class br_axi_monitor extends uvm_monitor;
   endfunction
 
   task run_phase(uvm_phase phase);
-    bit b_on, r_on, aw_on, w_on, ar_on, mid_seen;
+    bit b_on, r_on, aw_on, w_on, ar_on, mid_seen, ar_wr0;
+    bit rst_edge_seen = 1;   // the current reset pulse has been sampled low on a clock edge
     int unsigned b_start, r_start, aw_start, w_start, ar_start;
     fork
       forever begin                            // reset falling between edges (async assertion)
         @(negedge ctl.aresetn);
+        rst_edge_seen = 0;
         if (ctl.clk == 1'b0) mid_seen = 1;   // second half of the cycle
+      end
+      // MON-RST-PULSE: reset reaches the scoreboard and coverage in-stream, as an EV_RST at each
+      // clock edge that samples ARESETn low. A pulse released before any edge sampled it would
+      // reset the DUT asynchronously (§4.1) with no EV_RST, leaving the scoreboard's model stale;
+      // this environment only drives edge-spanning pulses, and this check enforces it.
+      forever begin
+        @(posedge ctl.aresetn);
+        if (!rst_edge_seen)
+          `uvm_error("MON-RST-PULSE", "ARESETn pulse released before any clock edge sampled it: no EV_RST was published for it")
+        rst_edge_seen = 1;
       end
     join_none
     forever begin
@@ -312,6 +331,7 @@ class br_axi_monitor extends uvm_monitor;
       @(posedge ctl.clk);
       c = ctl.cycle;
       if (!ctl.aresetn) begin
+        rst_edge_seen = 1;
         e = mk(EV_RST, c); e.rst_mid = mid_seen; mid_seen = 0;
         ap.write(e);
         b_on = 0; r_on = 0; aw_on = 0; w_on = 0; ar_on = 0;
@@ -320,7 +340,7 @@ class br_axi_monitor extends uvm_monitor;
       mid_seen = 0;
       if (vif.AWVALID && !aw_on) begin aw_on = 1; aw_start = c; end
       if (vif.WVALID  && !w_on)  begin w_on  = 1; w_start  = c; end
-      if (vif.ARVALID && !ar_on) begin ar_on = 1; ar_start = c; end
+      if (vif.ARVALID && !ar_on) begin ar_on = 1; ar_start = c; ar_wr0 = vif.AWVALID || vif.WVALID; end
       if (vif.AWVALID && vif.AWREADY) begin
         e = mk(EV_AW, c); e.addr = vif.AWADDR; e.valid_cycle = aw_start; ap.write(e); aw_on = 0;
       end
@@ -330,6 +350,9 @@ class br_axi_monitor extends uvm_monitor;
       if (vif.ARVALID && vif.ARREADY) begin
         e = mk(EV_AR, c); e.addr = vif.ARADDR; e.valid_cycle = ar_start;
         e.wr_pending = vif.AWVALID || vif.WVALID;   // same-edge write request (write-first, MAS §8.2)
+        // hold-off cause (COV-REQ cp_ar_cause): a write presented on the AR's first VALID edge
+        // wins arbitration (MAS §7.3, §8.2, AMB-15); otherwise a transaction was in service (§2)
+        e.ar_cause = (c == ar_start) ? 0 : ar_wr0 ? 2 : 1;
         ap.write(e); ar_on = 0;
       end
       if (vif.BVALID && !b_on) begin b_on = 1; b_start = c; end

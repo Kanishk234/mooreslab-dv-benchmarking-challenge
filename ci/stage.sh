@@ -47,6 +47,9 @@ case "$SAMPLE:$STAGE" in
                      bash scripts/regress.sh dut_bugs/fixed_rtl dw64 > build/reg_dw64.out 2>&1 || rc=$? ;;
   bridge:baseline) bash scripts/regress.sh ../sample/rtl baseline > build/reg_base.out 2>&1 || rc=$? ;;
   bridge:mutate)   bash scripts/mutate.sh > build/mutate.out 2>&1 || rc=$? ;;
+  # TS-11 4-state X run (Icarus): the three verdicts on the reference-fixed RTL gate the stage; the
+  # shipped RTL run is recorded for information (its clean run fails on BUG-001, READY high in reset).
+  bridge:x4)       { bash scripts/run_x4.sh dut_bugs/fixed_rtl || rc=$?; echo; bash scripts/run_x4.sh ../sample/rtl || true; } > build/x4.out 2>&1 ;;
 
   dma:fixed)       SEEDS="${SEEDS:-2 3}" bash scripts/regress.sh dut_bugs/fixed_rtl fixed > build/reg_fixed.out 2>&1 || rc=$? ;;
   dma:shipped)     NCH_CONFIGS="" SEEDS="${SEEDS:-2}" bash scripts/regress.sh ../sample/rtl baseline > build/reg_base.out 2>&1 || rc=$? ;;
