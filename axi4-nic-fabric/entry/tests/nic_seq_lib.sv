@@ -487,21 +487,30 @@ class nic_random_vseq extends nic_base_vseq;
   `uvm_object_utils(nic_random_vseq)
   int unsigned rounds = 16;
   bit          resets = 1;          // occasionally assert reset with random traffic in flight
+  int unsigned min_margin = 10;     // checked requests per direction above the floor before the rounds may stop
   function new(string name = "nic_random_vseq"); super.new(name); endfunction
   task body();
     bit shared = $urandom_range(0, 1);   // per seed: per-port pages or the cross-port shared pool
-    `uvm_info("SEQ", $sformatf("TS-09 knobs: rounds=%0d shared_pool=%0b resets=%0b", rounds, shared, resets), UVM_NONE)
-    repeat (rounds) begin
+    int unsigned r = 0, n_w = 0, n_r = 0;
+    `uvm_info("SEQ", $sformatf("TS-09 knobs: rounds=%0d (min) shared_pool=%0b resets=%0b", rounds, shared, resets), UVM_NONE)
+    // At least `rounds` rounds, then more until the scoreboard has checked the test's CHK-NONVACUOUS
+    // floors plus min_margin in each direction (requests flushed by a reset are never checked), at
+    // most 4x rounds. The seed sweep found a seed (10) whose 16 rounds left only 34 writes checked.
+    while (r < rounds || ((env.sb.n_wr < env.cfg.min_wr + min_margin || env.sb.n_rd < env.cfg.min_rd + min_margin)
+                          && r < 4 * rounds)) begin
       bit [S_COUNT-1:0] act = $urandom_range(1, 63);
+      r++;
       for (int p = 0; p < S_COUNT; p++) if (act[p]) repeat ($urandom_range(1, 8)) begin
         nic_txn t = rand_txn_c(p, $urandom_range(0, 9) ? $urandom_range(0, 2) : -1, $urandom_range(0, 1), 1, shared);
         t.aw_delay = $urandom_range(0, 1) ? 0 : $urandom_range(1, 5);
         t.w_gap_max = $urandom_range(0, 2);
+        if (t.is_write) n_w++; else n_r++;
         send(t);
       end
       if (resets && $urandom_range(0, 9) == 0) begin clk($urandom_range(1, 30)); do_reset($urandom_range(1, 3)); end
       else if ($urandom_range(0, 1)) wait_idle(); else clk($urandom_range(0, 40));
     end
+    `uvm_info("SEQ", $sformatf("TS-09: %0d rounds, %0d writes and %0d reads issued, %0d / %0d checked so far", r, n_w, n_r, env.sb.n_wr, env.sb.n_rd), UVM_NONE)
     wait_idle();
   endtask
 endclass

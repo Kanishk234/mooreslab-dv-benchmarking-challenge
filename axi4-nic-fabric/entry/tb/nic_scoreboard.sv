@@ -58,7 +58,7 @@ class nic_scoreboard extends uvm_component;
   bit           amb[bit [39:0]];         // byte had two overlapping writes in flight: final value not defined by AXI (AMB-08)
   bit [7:0]     amb_vals[bit [39:0]][$]; // legal final values of an ambiguous byte: its value when the overlap began and each overlapping write's data
 
-  int unsigned  n_wr, n_rd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism, n_fwd;
+  int unsigned  n_wr, n_rd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism, n_fwd, n_amb_resolved;
   int unsigned  n_req_held, n_rsp_held;   // back-pressure floors (CHK-NONVACUOUS, TS-07b)
   int unsigned  n_err_bytes;     // read bytes compared on SLVERR / target-DECERR beats
   int unsigned  n_pair_cls;      // R beats whose pairing the response class decided (not rsp_seq alone)
@@ -467,16 +467,7 @@ class nic_scoreboard extends uvm_component;
         if (amb.exists(a)) begin              // overlapping writes: no defined final value (AMB-08)
           n_skipped++;
           if (ok_wr) amb_vals[a].push_back(t.wb[a]);
-          if (!pend.exists(a) || pend[a] == 0) begin
-            // the last overlapping write has completed: the byte the target holds must be one of
-            // the overlapping writers' values (or the value before them), never anything else
-            bit [7:0] v = mem.rd(a); bit legal = 0;
-            foreach (amb_vals[a][j]) if (amb_vals[a][j] == v) legal = 1;
-            if (!legal) err("CHK-WDATA-AMB", $sformatf("%s: byte %010h after overlapping writes = %02h, not one of the writers' values %p",
-                                                        t.convert2string(), a, v, amb_vals[a]));
-            refm[a] = v; amb.delete(a); amb_vals.delete(a);
-          end
-          continue;
+          continue;                           // resolved below, over the whole burst span
         end
         if (ok_wr) begin
           if (mem.rd(a) !== t.wb[a]) begin
@@ -488,6 +479,22 @@ class nic_scoreboard extends uvm_component;
         end
       end
       t.wb.delete();
+    end
+    // Resolve every ambiguous byte of this burst's span whose last overlapping write has now
+    // completed, whether or not THIS write strobed it: the write that completes last may leave a
+    // byte unstrobed that an earlier overlapping writer did strobe (found by the seed sweep,
+    // nic_random_test seed 22: a FIXED burst from S1 and a one-beat FIXED write from S5 to the same
+    // line). The target byte must be one of the overlapping writers' values or the value before
+    // them; the reference then takes it.
+    foreach (q[k]) begin
+      bit [39:0] a = q[k];
+      if (amb.exists(a) && (!pend.exists(a) || pend[a] == 0)) begin
+        bit [7:0] v = mem.rd(a); bit legal = 0;
+        foreach (amb_vals[a][j]) if (amb_vals[a][j] == v) legal = 1;
+        if (!legal) err("CHK-WDATA-AMB", $sformatf("%s: byte %010h after overlapping writes = %02h, not one of the writers' values %p",
+                                                    t.convert2string(), a, v, amb_vals[a]));
+        refm[a] = v; amb.delete(a); amb_vals.delete(a); n_amb_resolved++;
+      end
     end
     t.mwb.delete();
     n_wr++;
@@ -737,7 +744,7 @@ class nic_scoreboard extends uvm_component;
               n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep), UVM_NONE)
     `uvm_info("SB", $sformatf("forwarded_w_bytes_compared=%0d reset_resync_bytes_checked=%0d merged_bursts_checked=%0d max_park_cycles=%0d (PARK_MAX=%0d)",
                               n_fwd_bytes, n_rst_bytes, n_merge_chk, max_park, PARK_MAX), UVM_NONE)
-    `uvm_info("SB", $sformatf("error_beat_bytes_compared=%0d r_pairings_by_response_class=%0d requests_held_4plus=%0d responses_held_4plus=%0d", n_err_bytes, n_pair_cls, n_req_held, n_rsp_held), UVM_NONE)
+    `uvm_info("SB", $sformatf("error_beat_bytes_compared=%0d r_pairings_by_response_class=%0d requests_held_4plus=%0d responses_held_4plus=%0d overlap_bytes_resolved=%0d", n_err_bytes, n_pair_cls, n_req_held, n_rsp_held, n_amb_resolved), UVM_NONE)
     for (int p = 0; p < S_COUNT; p++) if (perf_n[p] && perf_last[p] > perf_first[p]) begin
       real bpc = real'(perf_bytes[p]) / real'(perf_last[p] - perf_first[p]);
       `uvm_info("PERF", $sformatf("PERF S%0d txns=%0d bytes=%0d cycles=%0d bytes_per_cycle=%0.2f ceiling=%0d utilisation=%0.1f%%",
