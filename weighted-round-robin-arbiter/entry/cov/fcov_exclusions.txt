@@ -8,3 +8,20 @@
 # ordinary goal bin; this line applies the same exclusion to the PRIORITY_W = 2 build.
 ignore@fixed_n8_pw2  ^wrr_grant_cg\.cp_prio_rel\.low_mid$  cp_prio_rel ignore_bins low_mid_pw2 (PRIORITY_W = 2: low class has no mid-round credit)
 ignore@fixed_n32_pw2_cw8  ^wrr_grant_cg\.cp_prio_rel\.low_mid$  cp_prio_rel ignore_bins low_mid_pw2 (PRIORITY_W = 2 at N = 32: low class has no mid-round credit)
+
+# PRIORITY_W = 1 (CFG-8-PW1): the only weights are 0 and PRIO_MAX = 1, so the "low" and "high"
+# weight classes (strictly between 0 and PRIO_MAX) are empty, and CREDIT_MAX = 2 leaves no
+# credit level strictly between 1 and the maximum ("mid"). Every bin below is built from one
+# of those empty classes and cannot be hit by any stimulus at this width; each is a named,
+# per-configuration exclusion (bins stay declared so the model is identical at every PW).
+ignore@fixed_n8_pw1  ^wrr_grant_cg\.cp_prio\.(low|high)$  cp_prio low/high: no weight strictly between 0 and 1 (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wrr_grant_cg\.cp_prio_rel\.(low|high)_(first|mid|last)$  cp_prio_rel low_*/high_*: empty weight classes (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wrr_grant_cg\.cp_prio_rel\.max_mid$  cp_prio_rel max_mid: weight 1 gives credit 2, a round has only first and last grants (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wrr_grant_cg\.cp_credit\.mid$  cp_credit mid: credit is 1 or 2 (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wrr_grant_cg\.cp_credit_rel\.mid_round$  cp_credit_rel mid_round: refill value <= 2 has no middle (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wrr_wait_cg\.cp_wclass\.(low|high)$  cp_wclass low/high: empty weight classes (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wrr_wait_cg\.cp_wait_weight\.\w+\[(1|2)\]$  cp_wait_weight [1]/[2]: weight classes low/high empty (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wb_req_cg\.cp_prio_cls\.(low|high)$  wb cp_prio_cls low/high: empty prio_reg classes (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wb_req_cg\.cp_cstep_prio\.\w+_w\[(1|2)\]$  wb cp_cstep_prio low/high weight elements: empty prio_reg classes (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wb_state_cg\.cp_credit_(first|last)\.mid$  wb cp_credit_first/last mid: credit_r is 0, 1 or 2 (PRIORITY_W = 1)
+ignore@fixed_n8_pw1  ^wb_state_cg\.x_credit_(first|last)_move\.mid_x_\w+$  wb credit x move mid_x_*: mid credit level empty (PRIORITY_W = 1)

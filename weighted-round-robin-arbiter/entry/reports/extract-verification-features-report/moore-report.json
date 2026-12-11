@@ -253,7 +253,7 @@
       "requirements": [
         {
           "id": "REQ-LIVE-01",
-          "statement": "Bounded wait (zero starvation): a requestor that keeps requesting is granted within STARVE_BOUND progressing cycles (§1.2).",
+          "statement": "Bounded wait (zero starvation): a requestor that keeps requesting is granted within STARVE_BOUND progressing cycles (TP §1.2).",
           "mas_sections": "§3, §4.1, §14.2",
           "tests": [
             "TS-03",
@@ -368,7 +368,7 @@
             "TS-06",
             "TS-08b"
           ],
-          "checks": "**WB_SYNC_RST**, CHK-GNT-W (the model ignores the glitch), A_HOLD_NO_ACK, CHK-FAIR",
+          "checks": "**WB_SYNC_RST**, WB_SYNC_RST_CYC, WB_SYNC_RST_F (formal, sign-off), CHK-GNT-W (the model ignores the glitch), A_HOLD_NO_ACK, CHK-FAIR",
           "coverage": "cg_reset.cp_kind.glitch, x_kind_ctx (glitch × each context), cp_upt.dropped_update, cp_ack.ack_ignored; WC_RST_MIDCYCLE"
         }
       ],
@@ -399,6 +399,24 @@
       "tests": [
         "TS-07",
         "TS-08"
+      ]
+    },
+    {
+      "id": "FEAT-CFG",
+      "requirements": [
+        {
+          "id": "REQ-CFG-01",
+          "statement": "Parameter legality: N is a power of two from 4 to 64, ID_BITS = log2(N), and CREDIT_W holds the largest refill 2^PRIORITY_W (CREDIT_W ≥ PRIORITY_W + 1). Every legal configuration in the regressed set (TP §0) builds and runs; an illegal one is rejected at elaboration before any stimulus.",
+          "mas_sections": "§3, §6.2, §15",
+          "tests": [
+            "TS-11"
+          ],
+          "checks": "CHK-PARAM (`tb_top.sv`, time 0), `PARAM-NEG` summary of `scripts/param_neg.sh`",
+          "coverage": "Configuration matrix TP §0 (each covergroup derives its bins from N and PRIORITY_W; `FCOV-UNION <cfg>` per configuration)"
+        }
+      ],
+      "tests": [
+        "TS-11"
       ]
     }
   ],
@@ -457,7 +475,7 @@
       "name": "wrr_random_test",
       "type": "Random (seeded)",
       "priority": "P2",
-      "requirements_text": "GNT-01..04, RR-01..03, CRD-01..03, WGT-01, LIVE-01, PRI-01..02, RST-01, ACK-01, PERF-01..02"
+      "requirements_text": "GNT-01..04, RR-01..03, CRD-01..03, WGT-01, LIVE-01, PRI-01..02, RST-01, ACK-01, PERF-01..02, RST-02"
     },
     {
       "id": "TS-08b",
@@ -485,7 +503,7 @@
       "name": "scripts/param_neg.sh",
       "type": "Negative (elaboration)",
       "priority": "P2",
-      "requirements_text": "CFG (parameter legality)"
+      "requirements_text": "CFG-01 (parameter legality)"
     }
   ],
   "untraced_requirements": []

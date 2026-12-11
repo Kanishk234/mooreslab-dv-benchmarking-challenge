@@ -88,7 +88,7 @@ package wrr_test_pkg;
   `WRR_TEST(wrr_saturate_test,     wrr_saturate_seq,     5000, 64, "all_req_grant prio_max_grant prio_zero_grant")  // TS-03
   `WRR_TEST(wrr_backpressure_test, wrr_backpressure_seq, 300,  4,  "hold long_hold hold_to_other")   // TS-04
   `WRR_TEST(wrr_prio_update_test,  wrr_prio_update_seq,  1000, 16, "upt_refill upt_hits_winner upt_with_ack")  // TS-05
-  `WRR_TEST(wrr_reset_test,        wrr_reset_seq,        200,  8,  "rst_ctx_idle rst_ctx_grant_ack rst_ctx_grant_hold rst_ctx_refill rst_multi glitch upt_during_reset reset_to_grant")   // TS-06
+  `WRR_TEST(wrr_reset_test,        wrr_reset_seq,        200,  8,  "rst_ctx_idle rst_ctx_grant_ack rst_ctx_grant_hold rst_ctx_refill rst_multi glitch rst_low_pulse upt_during_reset reset_to_grant")   // TS-06
   class wrr_corner_test extends wrr_base_test;   // TS-07
     `uvm_component_utils(wrr_corner_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction

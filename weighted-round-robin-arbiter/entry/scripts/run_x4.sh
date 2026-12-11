@@ -2,7 +2,7 @@
 # TS-10: 4-state X/reset sign-off on Icarus Verilog (REQ-GNT-04, REQ-RST-01).
 #
 #   scripts/run_x4.sh [RTL_DIR]      run tests/x4state/wrr_x4_tb.sv against RTL_DIR
-#                                    (default dut_bugs/fixed_rtl)
+#                                    (default dut_bugs/fixed_rtl) at N = 4, 8, 32 (X4_NS)
 #   scripts/run_x4.sh --negative     negative control: the pointer reset is removed from a
 #                                    copy of fixed_rtl; TS-10 must FAIL
 #
@@ -35,12 +35,19 @@ sed -i -e 's/break;/k = N;  \/\/ Icarus: replaces break (same loop exit)/' \
        "$C/weighted_round_robin.sv"
 RTL="$C"
 
-iverilog -g2012 -o "$OUT/sim" "$ENTRY/tests/x4state/wrr_x4_tb.sv" "$RTL/weighted_round_robin.sv" \
-  > "$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; exit 2; }
-vvp -n "$OUT/sim" > "$OUT/run.log" 2>&1
-grep -E "X4_|TS10" "$OUT/run.log" | head -20
-
-if grep -q "TS10 PASSED" "$OUT/run.log"; then res=pass; else res=fail; fi
+# The bench is parametric in N (+define X4_N); the X / reset rules are checked at N = 4, 8 and
+# 32 (X4_NS), so the 4-state evidence is not tied to one configuration. The negative control
+# runs at the first N only (one failing configuration is enough to show the check is live).
+X4_NS="${X4_NS:-4 8 32}"
+[[ $NEG -eq 1 ]] && X4_NS="${X4_NS%% *}"
+res=pass
+for n in $X4_NS; do
+  iverilog -g2012 -DX4_N=$n -o "$OUT/sim_n$n" "$ENTRY/tests/x4state/wrr_x4_tb.sv" "$RTL/weighted_round_robin.sv" \
+    > "$OUT/build_n$n.log" 2>&1 || { cat "$OUT/build_n$n.log"; exit 2; }
+  vvp -n "$OUT/sim_n$n" > "$OUT/run_n$n.log" 2>&1
+  grep -E "X4_|TS10" "$OUT/run_n$n.log" | head -20
+  grep -q "TS10 PASSED" "$OUT/run_n$n.log" || res=fail
+done
 if [[ $NEG -eq 1 ]]; then
   [[ $res == fail ]] && { echo "NEGATIVE CONTROL: unreset pointer caught by TS-10 (expected)"; exit 0; }
   echo "NEGATIVE CONTROL: unreset pointer NOT caught"; exit 1

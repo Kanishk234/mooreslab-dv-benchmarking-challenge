@@ -37,11 +37,10 @@ module tb_top;
     if (ID_BITS != $clog2(N))
       $fatal(1, "%m: CHK-PARAM: ID_BITS=%0d must equal $clog2(N)=%0d (MAS §15), so every prio_id / gnt_id value names a requestor",
              ID_BITS, $clog2(N));
-    // PRIORITY_W = 1 (weights 0/1, CREDIT_MAX = 2) is outside the DV-supported range: the
-    // coverage classes (zero / low / high / max weight, credit two / mid / max) need at least
-    // four weight values to be distinct. Rejected here and waived in testplan §1.5 (W-07).
-    if (PRIORITY_W < 2)
-      $fatal(1, "%m: CHK-PARAM: PRIORITY_W=%0d is below the DV-supported minimum of 2 (testplan W-07)", PRIORITY_W);
+    // PRIORITY_W = 1 (weights 0 / 1) is legal (MAS §6.1, §15) and regressed as CFG-8-PW1; a
+    // weight needs at least one bit.
+    if (PRIORITY_W < 1)
+      $fatal(1, "%m: CHK-PARAM: PRIORITY_W=%0d: a weight needs at least one bit (MAS §6.1)", PRIORITY_W);
     if (CREDIT_W <= PRIORITY_W)
       $fatal(1, "%m: CHK-PARAM: CREDIT_W=%0d cannot hold the largest refill 2^PRIORITY_W=%0d (MAS §6.2)",
              CREDIT_W, 2 ** PRIORITY_W);

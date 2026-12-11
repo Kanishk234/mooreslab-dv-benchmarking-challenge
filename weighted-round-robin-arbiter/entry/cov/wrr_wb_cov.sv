@@ -1,7 +1,7 @@
 // wrr_wb_cov.sv - white-box functional coverage bound into weighted_round_robin
 // Bins the DUT's own state registers (pointer_r, prio_reg[N], credit_r[N]; MAS §14.1, §18.3),
-// complementing the class-based model in cov/wrr_coverage.sv, which bins a tracker rebuilt
-// from the pins. Kept apart from the white-box assertion checker (sva/wrr_wb_sva.sv) so the
+// complementing the class-based model in cov/wrr_coverage.sv, which bins the observed pins
+// against the predictor's model state. Kept apart from the white-box assertion checker (sva/wrr_wb_sva.sv) so the
 // coverage model and the checks can be reused, enabled or replaced independently. Bound with
 // `bind weighted_round_robin` at the end of the file; the RTL is unmodified.
 //
@@ -25,11 +25,15 @@ module wrr_wb_cov #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
 );
   localparam int CREDIT_MAX = 2 ** PRIORITY_W;
   localparam int PRIO_MAX   = 2 ** PRIORITY_W - 1;
+  // mid credit (2 .. CREDIT_MAX-1) needs CREDIT_MAX >= 3; at PRIORITY_W = 1 (CREDIT_MAX = 2) the
+  // bin holds the unreachable CREDIT_MAX + 1 and is excluded for that build (fcov_exclusions.txt)
+  localparam int WB_MID_LO  = (PRIORITY_W > 1) ? 2 : CREDIT_MAX + 1;
+  localparam int WB_MID_HI  = (PRIORITY_W > 1) ? CREDIT_MAX - 1 : CREDIT_MAX + 1;
   bit sb_only = $test$plusargs("SB_ONLY");
 
   // ------------------------------------------------------------------------------------
   // COV-WB: functional coverage of the DUT's own state registers (white-box, bound). The
-  // class-based model (cov/wrr_coverage.sv) bins a state tracker rebuilt from the pins; these
+  // class-based model (cov/wrr_coverage.sv) bins observed pins in the predictor's state; these
   // groups bin the RTL registers directly. Both sample at each rising edge out of reset, and
   // read the registers as they are during the cycle (credit_r / pointer_r update 2 ns after
   // the edge in this RTL, so the edge sees the pre-update value).
@@ -61,9 +65,13 @@ module wrr_wb_cov #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     int unsigned refw = wrr_sva_pkg::refill_weight(upt_q, pid_q, pval_q, k, prio_q[k]);
     if (c > CREDIT_MAX)                         return 5;
     if (!ptr_q_valid)                           return 0;   // first cycle out of reset: no previous cycle
-    if (gnt_q == '0)                            return (c != refw + 1) ? 4 : (prev == 0) ? 2 : 3;
-    if (ack_q && int'(gid_q) == k)              return (prev != 0 && c + 1 == prev) ? 1 : 4;
-    return (c == prev) ? 0 : 4;
+    // the expected value comes from the shared rule (wrr_sva_pkg::exp_next_credit, also used by
+    // WB_CREDIT_DEC / WB_CREDIT_KEEP / WB_REFILL); this function only names the kind of step
+    if (gnt_q != '0 && ack_q && int'(gid_q) == k && prev == 0) return 4;   // spent with no credit
+    if (c != wrr_sva_pkg::exp_next_credit(prev, gnt_q != '0, ack_q && int'(gid_q) == k, refw)) return 4;
+    if (gnt_q == '0)                            return (prev == 0) ? 2 : 3;
+    if (ack_q && int'(gid_q) == k)              return 1;
+    return 0;
   endfunction
   // pointer_r transition, previous cycle -> this cycle, judged against what the previous cycle
   // did (MAS §6.3, same rules and AMB switches as WB_PTR_ADVANCE / WB_PTR_HOLD / WB_PTR_REFILL):
@@ -74,12 +82,11 @@ module wrr_wb_cov #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   //   4 accepted grant to requestor N-1: pointer wraps to 0
   //   5 any move these rules do not explain (illegal)
   function automatic int unsigned ptr_step(logic [ID_BITS-1:0] prev, logic [ID_BITS-1:0] cur);
-    int unsigned adv = (int'(gid_q) + 1) % N;
-    if (gnt_q == '0)
-      return (int'(cur) == (int'(prev) + int'(wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL)) % N) ? 0 : 5;
-    if (!ack_q)
-      return (int'(cur) == (wrr_sva_pkg::AMB09_PTR_ON_UNACKED ? adv : int'(prev))) ? 1 : 5;
-    if (int'(cur) != adv)        return 5;
+    // expected pointer from the shared rule (wrr_sva_pkg::exp_next_ptr, also used by
+    // WB_PTR_ADVANCE / WB_PTR_HOLD / WB_PTR_REFILL); this function only names the kind of step
+    if (int'(cur) != wrr_sva_pkg::exp_next_ptr(N, prev, gnt_q != '0, gid_q, ack_q)) return 5;
+    if (gnt_q == '0)             return 0;
+    if (!ack_q)                  return 1;
     if (int'(gid_q) == N - 1)    return 4;
     return (gid_q == prev) ? 2 : 3;
   endfunction
@@ -89,10 +96,10 @@ module wrr_wb_cov #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     option.name = "cg_wb_state";
     cp_pointer: coverpoint pointer_r iff (!rst) { bins ptr[] = {[0:N-1]}; }          // COV-WB-PTR: every pointer position
     cp_credit_first: coverpoint credit_r[0] iff (!rst) {
-      bins zero = {0}; bins one = {1}; bins mid = {[2:CREDIT_MAX-1]}; bins at_max = {CREDIT_MAX};
+      bins zero = {0}; bins one = {1}; bins mid = {[WB_MID_LO:WB_MID_HI]}; bins at_max = {CREDIT_MAX};
     }
     cp_credit_last: coverpoint credit_r[N-1] iff (!rst) {
-      bins zero = {0}; bins one = {1}; bins mid = {[2:CREDIT_MAX-1]}; bins at_max = {CREDIT_MAX};
+      bins zero = {0}; bins one = {1}; bins mid = {[WB_MID_LO:WB_MID_HI]}; bins at_max = {CREDIT_MAX};
     }
     cp_ptr_move: coverpoint {gnt_w != '0, ack} iff (!rst) {                          // COV-WB-MOVE
       bins refill = {2'b00, 2'b01};   // no grant: pointer held (AMB-02)

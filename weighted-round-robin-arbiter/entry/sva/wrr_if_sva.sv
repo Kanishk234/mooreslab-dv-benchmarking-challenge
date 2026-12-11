@@ -232,6 +232,13 @@ module wrr_if_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // refill the no-grant cycle performs anyway), so it is a cover, not an assertion. Its effect
   // is checked by WB_REFILL / WB_PTR_HOLD (wrr_wb_sva.sv) and CHK-GNT-W, and TS-07 drives it.
   C_ACK_NO_GNT:    cover property (@(posedge clk) !rst && ack && gnt_w == '0) wrr_sva_pkg::sva_hit("C_ACK_NO_GNT");
+  // A_ACK_NO_GNT: the same condition as an environment assertion, generated only under the
+  // spec-owner switch WRR_ILLEGAL_ACK_ASSERT (wrr_sva_pkg), for an integration that makes
+  // MAS §16.2 illegal_ack a rule. Off by default (REQ-ACK-01 allows ack without a grant).
+  if (wrr_sva_pkg::ILLEGAL_ACK_ASSERT) begin : g_illegal_ack
+    A_ACK_NO_GNT: assert property (@(posedge clk) !rst |-> !(ack && gnt_w == '0))
+      else begin wrr_sva_pkg::sva_fail(); $error("%m: A_ACK_NO_GNT: ack with no grant shown (illegal_ack, MAS §16.2)"); end
+  end
   C_GNT_IN_RST:    cover property (@(posedge clk) init_done && rst && gnt_w != '0) wrr_sva_pkg::sva_hit("C_GNT_IN_RST");           // grant structure checked in a reset cycle
   C_RST_UNDER_LOAD:cover property (@(posedge clk) !rst && gnt_w != '0 && ack ##1 rst) wrr_sva_pkg::sva_hit("C_RST_UNDER_LOAD");          // reset in a busy cycle
   C_UPT_ACK:       cover property (@(posedge clk) !rst && prio_upt && ack && gnt_w != '0) wrr_sva_pkg::sva_hit("C_UPT_ACK");      // MAS §17 C

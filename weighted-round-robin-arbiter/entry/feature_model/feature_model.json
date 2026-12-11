@@ -1,0 +1,510 @@
+{
+  "schema": "moore-feature-model/1",
+  "dut": "wrr_arbiter (weighted round-robin arbiter)",
+  "generated_by": "scripts/gen_feature_model.py from testplan.md sections 1, 4 and 5",
+  "features": [
+    {
+      "id": "FEAT-GNT",
+      "requirements": [
+        {
+          "id": "REQ-GNT-01",
+          "statement": "`gnt_w` is one-hot or zero.",
+          "mas_sections": "§5, §7.2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-08b",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_GNT_ONEHOT, A_GNT_ID, CHK-GNT-W/ID",
+          "coverage": "cg_grant.cp_gid, x_gid_acked"
+        },
+        {
+          "id": "REQ-GNT-02",
+          "statement": "`gnt_id` is the binary index of the set bit of `gnt_w`.",
+          "mas_sections": "§5, §16.1",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-08b",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_GNT_ONEHOT, A_GNT_ID, CHK-GNT-W/ID",
+          "coverage": "cg_grant.cp_gid, x_gid_acked"
+        },
+        {
+          "id": "REQ-GNT-03",
+          "statement": "Only a requestor with `req[i] = 1` **and** `credit[i] > 0` is granted.",
+          "mas_sections": "§6.3",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-08b",
+            "TS-09"
+          ],
+          "checks": "A_GNT_REQ, WB_ELIGIBLE, WB_FIRST_ELIGIBLE, CHK-GNT-W",
+          "coverage": "cg_grant.cp_credit and cp_credit_rel (tracked credit of the **observed** winner), cg_wb_req.cp_req_credit"
+        },
+        {
+          "id": "REQ-GNT-04",
+          "statement": "Grant outputs are combinational from the current state and `req`. They are valid in the same cycle and never X/Z after reset.",
+          "mas_sections": "§5 timing, §4.1",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-08b",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "CHK-GNT-W (same-cycle compare), CHK-GNT-X, A_KNOWN, A_KNOWN_IN, A_KNOWN_UPT, A_KNOWN_RST",
+          "coverage": "cg_cycle.cp_event"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-08b",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-RR",
+      "requirements": [
+        {
+          "id": "REQ-RR-01",
+          "statement": "After an acked grant to i, the pointer becomes (i+1) mod N.",
+          "mas_sections": "§6.3",
+          "tests": [
+            "TS-02",
+            "TS-03",
+            "TS-07",
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "WB_PTR_ADVANCE, CHK-GNT-W",
+          "coverage": "cg_grant.cp_dist, cp_wrap; WC_PTR_WRAP"
+        },
+        {
+          "id": "REQ-RR-02",
+          "statement": "Work conservation: there is no grant-free cycle while any requestor is eligible, and a grant-free cycle happens exactly when none is.",
+          "mas_sections": "§6.3, §8 REPLENISH, §12.1",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-08b",
+            "TS-09"
+          ],
+          "checks": "A_WORK_CONSERVE, WB_NO_GRANT_IDLE, CHK-GNT-W",
+          "coverage": "cg_cycle.cp_load_event (refill[] only with credits spent); WC_NO_ELIG_REQ"
+        },
+        {
+          "id": "REQ-RR-03",
+          "statement": "First-eligible selection: the scan starts at the pointer, wraps modulo N, and grants the first requestor with `req && credit > 0`.",
+          "mas_sections": "§6.3",
+          "tests": [
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-08",
+            "TS-09"
+          ],
+          "checks": "WB_FIRST_ELIGIBLE, CHK-GNT-W",
+          "coverage": "cg_grant.cp_dist, cp_wrap; WC_FIRST_ELIG_SCAN/WRAP, WC_SKIPPED[i]"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-08b",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-CRD",
+      "requirements": [
+        {
+          "id": "REQ-CRD-01",
+          "statement": "An acked grant decrements the winner's credit by exactly 1.",
+          "mas_sections": "§6.2, §14.2",
+          "tests": [
+            "TS-02",
+            "TS-03",
+            "TS-05",
+            "TS-08"
+          ],
+          "checks": "WB_CREDIT_DEC, CHK-GNT-W, CHK-FAIR",
+          "coverage": "cg_grant.cp_credit (last_credit … max), cp_prio_rel"
+        },
+        {
+          "id": "REQ-CRD-02",
+          "statement": "Credits change only on an acked grant or a refill. An unaccepted grant (ack = 0) leaves credits and pointer unchanged, so the grant is held.",
+          "mas_sections": "§6.2 \"decremented only ... upon ack=1\"",
+          "tests": [
+            "TS-01",
+            "TS-04",
+            "TS-07",
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "A_HOLD_NO_ACK, WB_CREDIT_KEEP, WB_PTR_HOLD",
+          "coverage": "cg_cycle.cp_event grant_hold, cp_event_seq hold_then_ack / long_hold; cg_hold"
+        },
+        {
+          "id": "REQ-CRD-03",
+          "statement": "When no requestor is eligible, there is no grant that cycle, and every credit is set to prio + 1 at the edge. The next cycle grants any request (refill latency 2).",
+          "mas_sections": "§6.2, §12.2, §14.2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-05",
+            "TS-07",
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "A_GNT_AFTER_REFILL, WB_REFILL, CHK-GNT-W",
+          "coverage": "cg_cycle.cp_event refill_req / idle, cp_event_seq refill_to_ack / grant_to_refill; cg_refill"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-07",
+        "TS-08",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-WGT",
+      "requirements": [
+        {
+          "id": "REQ-WGT-01",
+          "statement": "A requestor that keeps requesting receives exactly prio + 1 grants per refill period (proportional bandwidth).",
+          "mas_sections": "§3, §14.2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-05",
+            "TS-08"
+          ],
+          "checks": "CHK-FAIR",
+          "coverage": "cg_grant.cp_prio_rel (first/mid/last of round per weight class)"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-05",
+        "TS-08"
+      ]
+    },
+    {
+      "id": "FEAT-LIVE",
+      "requirements": [
+        {
+          "id": "REQ-LIVE-01",
+          "statement": "Bounded wait (zero starvation): a requestor that keeps requesting is granted within STARVE_BOUND progressing cycles (TP §1.2).",
+          "mas_sections": "§3, §4.1, §14.2",
+          "tests": [
+            "TS-03",
+            "TS-08",
+            "TS-09"
+          ],
+          "checks": "A_LIVE[i], CHK-STARVE, CHK-WORST-WAIT",
+          "coverage": "cg_wait.cp_wait (worst_case and at_bound bins, `illegal_bins starved`); C_LIVE_WAITED[i]"
+        }
+      ],
+      "tests": [
+        "TS-03",
+        "TS-08",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-PRI",
+      "requirements": [
+        {
+          "id": "REQ-PRI-01",
+          "statement": "`prio_upt` writes `prio` into `prio_reg[prio_id]` at the edge. No other entry changes.",
+          "mas_sections": "§6.1, §11.1",
+          "tests": [
+            "TS-01",
+            "TS-05",
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "WB_PRIO_WRITE, CHK-GNT-W (via refill values)",
+          "coverage": "cg_prio.cp_id, cp_value; WC_PRIO_UPT[i]"
+        },
+        {
+          "id": "REQ-PRI-02",
+          "statement": "Priority updates may coincide with ack and with a refill without hazard. A refill in the same cycle uses the new value. `prio_id < N`.",
+          "mas_sections": "§5 timing, §6.1, §16.1, §17 C/E",
+          "tests": [
+            "TS-01",
+            "TS-05",
+            "TS-08"
+          ],
+          "checks": "WB_REFILL (same-cycle update), A_PRIO_ID_RANGE / C_PRIO_ID_MAX",
+          "coverage": "cg_prio.cp_with_ack, x_value_refill; cg_cycle.cp_upt_event, cp_upt_win"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-05",
+        "TS-08",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-PERF",
+      "requirements": [
+        {
+          "id": "REQ-PERF-01",
+          "statement": "One grant per cycle is possible: with requestors eligible and ack = 1, consecutive cycles each carry an acked grant, the refill cycle being the only grant-free cycle.",
+          "mas_sections": "§12.1",
+          "tests": [
+            "TS-02",
+            "TS-03",
+            "TS-08"
+          ],
+          "checks": "A_WORK_CONSERVE, WB_NO_GRANT_IDLE, CHK-GNT-W (a missing grant in an eligible cycle is a same-cycle mismatch)",
+          "coverage": "cg_cycle.cp_event_seq grant_burst, cp_load_event grant_ack[]"
+        },
+        {
+          "id": "REQ-PERF-02",
+          "statement": "Grant latency (AMB-10): an eligible requestor is granted in the cycle it requests (stage 0 is combinational, latency 1 in the §9.2/§12.2 counting), and a requestor whose credit is spent is granted no earlier than after one refill cycle (latency 2). The §9.2 two-cycle worst case is the arbitration pipeline latency, not the wait under contention; that wait is REQ-LIVE-01 (STARVE_BOUND).",
+          "mas_sections": "§9.1, §9.2, §12.2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-05",
+            "TS-08"
+          ],
+          "checks": "CHK-GNT-W (grant compared in the same cycle as the inputs), A_GNT_AFTER_REFILL",
+          "coverage": "cg_cycle.cp_event_seq refill_to_ack / refill_to_hold"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-05",
+        "TS-08"
+      ]
+    },
+    {
+      "id": "FEAT-RST",
+      "requirements": [
+        {
+          "id": "REQ-RST-01",
+          "statement": "A synchronous active-high reset sets prio = 0, credit = 1 and pointer = 0.",
+          "mas_sections": "§5, §10.2, §10.3",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-06",
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "A_RST_STATE, WB_RST_VALUES, WB_RST_PTR, CHK-GNT-W",
+          "coverage": "cg_cycle.cp_event reset, cp_load_event reset[], cp_event_seq reset_to_ack / back_to_back_rst; cg_reset.cp_kind single/multi, cp_ctx"
+        },
+        {
+          "id": "REQ-RST-02",
+          "statement": "The reset is **synchronous**. A change of `rst` between clock edges changes no state, and a pulse that covers no rising edge has no effect.",
+          "mas_sections": "§5 \"Active-high synchronous reset\", §10.2, §18.1",
+          "tests": [
+            "TS-06",
+            "TS-08b"
+          ],
+          "checks": "**WB_SYNC_RST**, WB_SYNC_RST_CYC, WB_SYNC_RST_F (formal, sign-off), CHK-GNT-W (the model ignores the glitch), A_HOLD_NO_ACK, CHK-FAIR",
+          "coverage": "cg_reset.cp_kind.glitch, x_kind_ctx (glitch × each context), cp_upt.dropped_update, cp_ack.ack_ignored; WC_RST_MIDCYCLE"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-06",
+        "TS-08",
+        "TS-08b",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-ACK",
+      "requirements": [
+        {
+          "id": "REQ-ACK-01",
+          "statement": "`ack` without a grant has no effect beyond the refill that the no-grant cycle performs anyway.",
+          "mas_sections": "§16.2 (\"illegal_ack\" is left to integrators)",
+          "tests": [
+            "TS-07",
+            "TS-08"
+          ],
+          "checks": "CHK-GNT-W, WB_PTR_HOLD, WB_CREDIT_KEEP",
+          "coverage": "cg_cycle.cp_ack_no_gnt"
+        }
+      ],
+      "tests": [
+        "TS-07",
+        "TS-08"
+      ]
+    },
+    {
+      "id": "FEAT-CFG",
+      "requirements": [
+        {
+          "id": "REQ-CFG-01",
+          "statement": "Parameter legality: N is a power of two from 4 to 64, ID_BITS = log2(N), and CREDIT_W holds the largest refill 2^PRIORITY_W (CREDIT_W ≥ PRIORITY_W + 1). Every legal configuration in the regressed set (TP §0) builds and runs; an illegal one is rejected at elaboration before any stimulus.",
+          "mas_sections": "§3, §6.2, §15",
+          "tests": [
+            "TS-11"
+          ],
+          "checks": "CHK-PARAM (`tb_top.sv`, time 0), `PARAM-NEG` summary of `scripts/param_neg.sh`",
+          "coverage": "Configuration matrix TP §0 (each covergroup derives its bins from N and PRIORITY_W; `FCOV-UNION <cfg>` per configuration)"
+        }
+      ],
+      "tests": [
+        "TS-11"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "TS-01",
+      "name": "wrr_smoke_test",
+      "type": "Smoke (directed)",
+      "priority": "P1",
+      "requirements_text": "GNT-01..04, RR-02, CRD-02..03, WGT-01, PRI-01..02, RST-01, PERF-02"
+    },
+    {
+      "id": "TS-02",
+      "name": "wrr_weight_sweep_test",
+      "type": "Directed",
+      "priority": "P1",
+      "requirements_text": "GNT-01..04, RR-01..03, CRD-01, CRD-03, WGT-01, RST-01, PERF-01..02"
+    },
+    {
+      "id": "TS-03",
+      "name": "wrr_saturate_test",
+      "type": "Directed + random",
+      "priority": "P1",
+      "requirements_text": "GNT-01..04, RR-01..03, CRD-01, WGT-01, LIVE-01, PERF-01"
+    },
+    {
+      "id": "TS-04",
+      "name": "wrr_backpressure_test",
+      "type": "Directed + random",
+      "priority": "P1",
+      "requirements_text": "GNT-01..04, RR-02..03, CRD-02"
+    },
+    {
+      "id": "TS-05",
+      "name": "wrr_prio_update_test",
+      "type": "Directed + random",
+      "priority": "P1",
+      "requirements_text": "GNT-01..04, RR-02, CRD-01, CRD-03, WGT-01, PRI-01..02, PERF-02"
+    },
+    {
+      "id": "TS-06",
+      "name": "wrr_reset_test",
+      "type": "Directed + random",
+      "priority": "P1",
+      "requirements_text": "GNT-01..04, RR-02, RST-01..02"
+    },
+    {
+      "id": "TS-07",
+      "name": "wrr_corner_test",
+      "type": "Directed",
+      "priority": "P2",
+      "requirements_text": "GNT-01..04, RR-01..02, CRD-02..03, ACK-01"
+    },
+    {
+      "id": "TS-08",
+      "name": "wrr_random_test",
+      "type": "Random (seeded)",
+      "priority": "P2",
+      "requirements_text": "GNT-01..04, RR-01..03, CRD-01..03, WGT-01, LIVE-01, PRI-01..02, RST-01, ACK-01, PERF-01..02, RST-02"
+    },
+    {
+      "id": "TS-08b",
+      "name": "wrr_random_glitch_test",
+      "type": "Random (seeded)",
+      "priority": "P2",
+      "requirements_text": "RST-02 plus every TS-08 REQ"
+    },
+    {
+      "id": "TS-09",
+      "name": "wrr_worst_wait_test",
+      "type": "Directed",
+      "priority": "P1",
+      "requirements_text": "GNT-01..04, RR-02..03, LIVE-01"
+    },
+    {
+      "id": "TS-10",
+      "name": "scripts/run_x4.sh",
+      "type": "Sign-off (directed)",
+      "priority": "P1",
+      "requirements_text": "GNT-01, GNT-02, GNT-04, RR-01, CRD-02, CRD-03, PRI-01, RST-01"
+    },
+    {
+      "id": "TS-11",
+      "name": "scripts/param_neg.sh",
+      "type": "Negative (elaboration)",
+      "priority": "P2",
+      "requirements_text": "CFG-01 (parameter legality)"
+    }
+  ],
+  "untraced_requirements": []
+}

@@ -38,6 +38,13 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
   always @(posedge rst) rst_seen_hi = 1'b1;
   always @(posedge clk) rst_seen_hi <= 1'b0;
   function automatic bit glitch_now(); return rst_seen_hi && !rst; endfunction
+  // Low-going pulse inside an asserted reset: rst_seen_lo is set by any falling edge of rst and
+  // cleared at every clock edge, so rst_seen_lo && rst at an edge means rst dropped and came
+  // back inside the cycle ending at this edge (no edge saw it low; the reset must continue).
+  // Sampled by the monitor as wrr_cycle_item.rst_lo_glitch.
+  bit rst_seen_lo = 1'b0;
+  always @(negedge rst) rst_seen_lo = 1'b1;
+  always @(posedge clk) rst_seen_lo <= 1'b0;
 
   clocking drv_cb @(posedge clk);
     default input #1step output #1;
@@ -47,7 +54,7 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
 
   clocking mon_cb @(posedge clk);
     default input #1step;
-    input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle, rst_seen_hi;
+    input rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle, rst_seen_hi, rst_seen_lo;
   endclocking
 
   // CHK-MON-CB: every mon_cb (#1step) sample must equal the pin values the DUT flops captured at
@@ -62,18 +69,18 @@ interface wrr_if #(parameter int N = 32, parameter int PRIORITY_W = 4,
   typedef struct packed {
     logic rst; logic [N-1:0] req; logic ack; logic [PRIORITY_W-1:0] prio;
     logic [ID_BITS-1:0] prio_id; logic prio_upt; logic [N-1:0] gnt_w; logic [ID_BITS-1:0] gnt_id;
-    logic [31:0] cycle; logic rst_seen_hi;
+    logic [31:0] cycle; logic rst_seen_hi; logic rst_seen_lo;
   } mon_vals_t;
   mon_vals_t edge_pins;
   bit        edge_seen = 1'b0;
   always @(posedge clk) begin
-    edge_pins <= '{rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle, rst_seen_hi};
+    edge_pins <= '{rst, req, ack, prio, prio_id, prio_upt, gnt_w, gnt_id, cycle, rst_seen_hi, rst_seen_lo};
     edge_seen <= 1'b1;
   end
   always @(negedge clk) if (edge_seen) begin
     mon_vals_t cb;
     cb = '{mon_cb.rst, mon_cb.req, mon_cb.ack, mon_cb.prio, mon_cb.prio_id, mon_cb.prio_upt,
-           mon_cb.gnt_w, mon_cb.gnt_id, mon_cb.cycle, mon_cb.rst_seen_hi};
+           mon_cb.gnt_w, mon_cb.gnt_id, mon_cb.cycle, mon_cb.rst_seen_hi, mon_cb.rst_seen_lo};
     if (cb !== edge_pins) begin
       wrr_sva_pkg::sva_fail();
       $error("%m: CHK-MON-CB: mon_cb sample differs from the pins captured at the last rising edge (t=%0t: cb req=%h gnt_w=%h cycle=%0d, pins req=%h gnt_w=%h cycle=%0d)",

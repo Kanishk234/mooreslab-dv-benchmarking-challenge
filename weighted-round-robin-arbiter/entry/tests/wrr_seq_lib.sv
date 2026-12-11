@@ -47,6 +47,12 @@ class wrr_smoke_seq extends wrr_base_seq;
   // floors and CHK-COVER events to the selected scenario, so each one passes on its own.
   string scenario = "all";
   function new(string name = "wrr_smoke_seq"); super.new(name); endfunction
+  // MAS §17 weights are written for PRIORITY_W = 4 (values up to 8). w() maps a table weight
+  // to the configured width by saturating at 2^PW - 1: at PW >= 4 every table value is used
+  // as written; at PW = 2 / 3 the order of the weights is kept (8 > 6 > 4 > 2 > 1 becomes
+  // 3, 3, 3, 2, 1 at PW = 2) instead of truncating the high bits (8 would become 0). CHK-FAIR
+  // and the predictor use the weights actually written, so the checks follow the mapping.
+  function int unsigned w(int unsigned v); return (v > PRIO_MAX) ? PRIO_MAX : v; endfunction
   function bit sel(string nm, string ts);
     if (scenario != "all" && scenario != nm) return 0;
     `uvm_info("SCENARIO", $sformatf("SCENARIO-BEGIN %s (%s)", nm, ts), UVM_LOW)
@@ -59,7 +65,7 @@ class wrr_smoke_seq extends wrr_base_seq;
     // accepted, so the pointer stays 0.
     if (sel("A", "TS-01a")) begin
       do_reset(1);
-      set_prio_held(0, 4); set_prio_held(1, 4); set_prio_held(2, 4);
+      set_prio_held(0, w(4)); set_prio_held(1, w(4)); set_prio_held(2, w(4));
       cyc(4'b0110, ACK_NONE);       // #1 shown, not accepted -> held
       cyc(4'b0110, ACK_IF_GNT, 2);  // #1 accepted, then #2 accepted
       cyc(4'b0110, ACK_NONE);       // #1 and #2 spent their single credit: no eligible requestor -> refill (credits 5)
@@ -68,15 +74,15 @@ class wrr_smoke_seq extends wrr_base_seq;
     // Scenario B: prio 2,2,2 ; req 0101 ; mid-stream update of #2 to 8.
     if (sel("B", "TS-01b")) begin
       do_reset(1);
-      set_prio_held(0, 2); set_prio_held(1, 2); set_prio_held(2, 2);   // credits stay 1
+      set_prio_held(0, w(2)); set_prio_held(1, w(2)); set_prio_held(2, w(2));   // credits stay 1
       cyc(4'b0101, ACK_NONE);
-      cyc(4'b0101, ACK_NONE, 1, 1, 2, 8);
+      cyc(4'b0101, ACK_NONE, 1, 1, 2, w(8));
       cyc(4'b0101, ACK_IF_GNT, 12);
     end
     // Scenario C: priority update during ack.
     if (sel("C", "TS-01c")) begin
       do_reset(1);
-      cyc(4'b0011, ACK_IF_GNT, 1, 1, 1, 6);
+      cyc(4'b0011, ACK_IF_GNT, 1, 1, 1, w(6));
       cyc(4'b0011, ACK_IF_GNT, 12);
     end
     // Scenario D: weighted round robin, prio #0=2, #1=8, #2=1, req=111. The table's cycle 0
@@ -89,7 +95,7 @@ class wrr_smoke_seq extends wrr_base_seq;
     // cycle by cycle.
     if (sel("D", "TS-01d")) begin
       do_reset(1);
-      set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
+      set_prio(0, w(2)); set_prio(1, w(8)); set_prio(2, w(1));
       cyc(4'b0001, ACK_IF_GNT);          // establish pointer = 1 (#0 spends one of its 3 credits)
       cyc(4'b0111, ACK_NONE);            // cycle 0 of the table: #1 wins, not yet accepted
       cyc(4'b0111, ACK_IF_GNT, 2 * 15);  // two weighted rounds: 2 + 9 + 2 grants, refill, then 3 + 9 + 2
@@ -97,10 +103,10 @@ class wrr_smoke_seq extends wrr_base_seq;
     // Scenario E: dynamic weight update under load.
     if (sel("E", "TS-01e")) begin
       do_reset(1);
-      set_prio(0, 2); set_prio(1, 8); set_prio(2, 1);
+      set_prio(0, w(2)); set_prio(1, w(8)); set_prio(2, w(1));
       cyc(4'b0111, ACK_NONE);
-      cyc(4'b0111, ACK_IF_GNT, 1, 1, 0, 8);
-      cyc(4'b0111, ACK_NONE,   1, 1, 1, 1);
+      cyc(4'b0111, ACK_IF_GNT, 1, 1, 0, w(8));
+      cyc(4'b0111, ACK_NONE,   1, 1, 1, w(1));
       cyc(4'b0111, ACK_IF_GNT, 40);
     end
     drain();
@@ -115,12 +121,16 @@ class wrr_weight_sweep_seq extends wrr_base_seq;
   task body();
     bit [N-1:0] r = '0;
     int unsigned ids[4];
+    // full rounds per weight setting: 3 when there are >= 8 settings, more at a narrow
+    // PRIORITY_W (2 settings at PW = 1, 4 at PW = 2), so every configuration runs at least 24
+    // setting-rounds and clears the same CHK-NONVACUOUS fairness floor (64 rounds)
+    int unsigned rounds = (2 ** PRIORITY_W >= 8) ? 3 : 24 / (2 ** PRIORITY_W);
     ids = '{N-2, N-1, 0, 1};
     foreach (ids[i]) r[ids[i]] = 1'b1;
     for (int v = 0; v < 2 ** PRIORITY_W; v++) begin
       do_reset(1);
       foreach (ids[i]) set_prio(ids[i], (v + i) % (2 ** PRIORITY_W));   // four different weights
-      cyc(r, ACK_IF_GNT, 4 * (2 ** PRIORITY_W + 1) * 3);                 // ~3 full rounds
+      cyc(r, ACK_IF_GNT, 4 * (2 ** PRIORITY_W + 1) * rounds);            // `rounds` full rounds
     end
     drain();
   endtask
@@ -277,6 +287,26 @@ class wrr_reset_seq extends wrr_base_seq;
         cyc(r, ACK_IF_GNT, 4);
       end
     end
+    // COV-RST low_pulse: the same four contexts, then a three-cycle reset whose second cycle
+    // carries a low-going rst pulse between edges (rst stays high at every edge). A
+    // synchronous reset must neither end nor restart; the predictor and the SVA see a plain
+    // three-cycle reset.
+    if (with_glitches) begin
+      for (int k = 0; k < 4; k++) begin
+        r = '0; r[0] = 1'b1; r[N-1] = 1'b1;
+        if (k == 3) do_reset(1);
+        case (k)
+          0: cyc('0, ACK_NONE, 2);
+          1: cyc(r, ACK_IF_GNT, 1);
+          2: cyc(r, ACK_NONE, 2);
+          default: cyc(r, ACK_IF_GNT, 3);
+        endcase
+        cyc(r, ACK_FORCE, 1, 0, 0, 0, 1);            // reset, first cycle
+        cyc(r, ACK_FORCE, 1, 0, 0, 0, 1, 1);         // still in reset: low-going pulse between edges
+        cyc(r, ACK_FORCE, 1, 0, 0, 0, 1);            // reset, third cycle
+        cyc(r, ACK_IF_GNT, 4);
+      end
+    end
     if (with_glitches) begin
       repeat (20) begin
         r = {$urandom, $urandom} | 1;
@@ -375,6 +405,10 @@ class wrr_random_seq extends wrr_base_seq;
             k_load == 2 -> $countones(req) inside {[2:4]};
             // k_load == 3: req is left to the solver unconstrained (dense, any pattern)
             cycles inside {[1:6]};
+            // corner-weighted weight writes (TS-08): the extremes 0 and 2^PW - 1 and the end
+            // requestors 0 and N - 1 each get a quarter / a tenth of the updates, the rest is uniform
+            prio dist { 0 := 25, PRIO_MAX := 25, [1:((PRIO_MAX >= 2) ? PRIO_MAX - 1 : 1)] :/ 50 };   // PW = 1: 0 / 1 only
+            prio_id dist { 0 := 10, (N - 1) := 10, [1:N - 2] :/ 80 };
           })
         `uvm_fatal("RAND", "randomize failed")
       finish_item(it);

@@ -1,16 +1,14 @@
 // wrr_coverage.sv - functional coverage model (transaction level)
 //
-// Sampled once per clock. It reads only the observed pins (p.obs, the monitor's item that the
-// predictor forwards); nothing from the predictor's model is used. The round-position context
-// that some bins need (each requestor's credit, the weight it was refilled from, the pointer)
-// comes from the coverage component's own tracker, rebuilt from the pins: it applies the
-// OBSERVED grant, ack, refill (no-grant) cycles and priority writes, so a predictor error can
-// neither hide nor create a coverage hit. COV-* IDs are listed per group in testplan.md §6.
-// The tracker restates the MAS update rules (and reads the same AMB switches as the predictor),
-// so it is cross-checked: CHK-COV-TRACK compares tracker credits, refill weights and pointer
-// with the predictor's model snapshot every cycle in which the DUT has agreed with the model
-// since the last reset. A tracker that drifts from the spec model therefore fails the test
-// instead of silently binning the wrong round position.
+// Sampled once per clock. The event that is binned is always what the pins showed (p.obs, the
+// monitor's item that the predictor forwards): the observed grant, ack, request and update.
+// The round-position context some bins need (the pointer, each requestor's credit, the weight
+// it was refilled from, its stored weight) is read from the predictor's model snapshot for that
+// cycle (wrr_pred_item credit_snap / refill_prio_snap / prio_snap / ptr_before), so the MAS
+// update rules are stated once, in tb/wrr_predictor.sv, and not restated here. A DUT that
+// departs from the model fails the scoreboard (CHK-GNT-W) in that cycle; the illegal bins
+// (e.g. cp_credit.zero: the DUT granted a requestor the model says has no credit) then name the
+// same divergence from the coverage side. COV-* IDs are listed per group in testplan.md TP §6.
 //
 // Design rules for this model:
 //  * Every bin edge derives from N, PRIORITY_W or the package bounds (CREDIT_MAX,
@@ -22,14 +20,14 @@
 //    whose illegal_bins are the impossible ones (cp_load_event, cp_credit_rel). The model
 //    then means the same on every tool. The remaining plain crosses have no impossible cells.
 //  * Every bin is classified from the OBSERVED grant (gnt_w from the pins), looked up in the
-//    pin-derived tracker described above. Illegal bins cover the rules the pins decide
+//    predictor's snapshot of that cycle (header note). Illegal bins cover the rules the pins decide
 //    (multi-hot gnt_w, gnt_id not matching gnt_w, a grant to a non-requestor, a wait beyond
 //    STARVE_BOUND) and the impossible credit states of the granted requestor (a grant with no
-//    tracked credit, credit above CREDIT_MAX or above its refill value: cp_credit.zero/.over,
+//    model credit, credit above CREDIT_MAX or above its refill value: cp_credit.zero/.over,
 //    cp_credit_rel.zero/.over). The scoreboard (CHK-GNT-W) and the white-box SVA (WB_ELIGIBLE,
 //    WB_CREDIT_MAX) own the same rules as checks; the illegal bins make the coverage model say
 //    the same thing on its own.
-//  * Nothing is sampled before the first reset sampled high: the tracker, like the DUT, has
+//  * Nothing is sampled before the first reset sampled high: the model, like the DUT, has
 //    no defined state until then (power-up cycles of a 4-state run).
 //  * Transition bins are written as explicit chains: Verilator 5.049 does not accept the
 //    [*n] repetition form in cover transitions.
@@ -40,16 +38,30 @@ typedef enum {EV_IDLE, EV_GRANT_ACK, EV_GRANT_HOLD, EV_REFILL_REQ, EV_RESET} wrr
 
 // Encodings for the folded coverpoints
 typedef enum {UE_NOUPT, UE_UPT_IDLE, UE_UPT_GRANT_ACK, UE_UPT_GRANT_HOLD, UE_UPT_REFILL, UE_UPT_RESET} wrr_upt_ev_e;
-typedef enum {RK_SINGLE, RK_MULTI, RK_GLITCH} wrr_rst_kind_e;
+typedef enum {RK_SINGLE, RK_MULTI, RK_GLITCH, RK_LOW_PULSE} wrr_rst_kind_e;
 typedef enum {RC_IDLE, RC_GRANT_ACK, RC_GRANT_HOLD, RC_REFILL} wrr_rst_ctx_e;
 typedef enum {CR_FULL, CR_PARTIAL, CR_LAST, CR_SINGLE, CR_ZERO, CR_OVER} wrr_credit_rel_e;
+// Bin edges that need at least four weight values (PRIORITY_W >= 2). At PRIORITY_W = 1 the
+// weights are 0 and 1 (CREDIT_MAX = 2): only the zero and max weight classes and the credit
+// values 1 and 2 exist. The low / high weight bins and the mid credit bin then hold a value the
+// variable cannot take (2^PW for a weight, CREDIT_MAX + 1 for a credit), so they are never hit
+// and cov/fcov_exclusions.txt names them for the PRIORITY_W = 1 build (testplan TP §0,
+// CFG-8-PW1). At PRIORITY_W >= 2 these are the ordinary ranges.
+localparam int PW1_NONE    = 2 ** PRIORITY_W;                                   // unreachable weight
+localparam int PRIO_LOW_LO = (PRIORITY_W > 1) ? 1 : PW1_NONE;
+localparam int PRIO_LOW_HI = (PRIORITY_W > 1) ? PRIO_MAX / 2 : PW1_NONE;
+localparam int PRIO_HI_LO  = (PRIORITY_W > 1) ? PRIO_MAX / 2 + 1 : PW1_NONE;
+localparam int PRIO_HI_HI  = (PRIORITY_W > 1) ? PRIO_MAX - 1 : PW1_NONE;
+localparam int CRED_MID_LO = (PRIORITY_W > 1) ? 3 : CREDIT_MAX + 1;              // unreachable credit at PW = 1
+localparam int CRED_MID_HI = (PRIORITY_W > 1) ? CREDIT_MAX - 1 : CREDIT_MAX + 1;
 
 // ---------------------------------------------------------------------------------------
 // COV-CYC: what happened in each cycle
 // ---------------------------------------------------------------------------------------
 covergroup wrr_cycle_cg with function sample(wrr_event_e ev, int unsigned evi, int unsigned nreq, int unsigned load_ev,
                                              wrr_upt_ev_e upt_ev, bit upt_hits_winner, bit ack_without_gnt,
-                                             int unsigned gnt_shape, bit gnt_id_match);
+                                             int unsigned gnt_shape, bit gnt_id_match,
+                                             bit shape_app, bit id_match_app);
   option.per_instance = 1;
   option.name = "cg_cycle";
   // COV-CYC-EVENT: per-cycle outcome (MAS §6.3 ARBITRATION / REPLENISH)
@@ -110,15 +122,17 @@ covergroup wrr_cycle_cg with function sample(wrr_event_e ev, int unsigned evi, i
   cp_ack_no_gnt: coverpoint ack_without_gnt { bins seen = {1}; }
   // COV-CYC-SHAPE: shape of gnt_w out of reset (MAS §5, §6.3: at most one grant, one-hot).
   // 0 = no grant (refill or idle), 1 = one-hot, 2 = more than one bit set. A multi-hot
-  // vector is a coverage error as well as a CHK-GNT-W / A_GNT_ONEHOT failure.
-  cp_gnt_shape: coverpoint gnt_shape {
+  // vector is a coverage error as well as a CHK-GNT-W / A_GNT_ONEHOT failure. Applicable only
+  // out of reset (shape_app); a reset cycle is not sampled, rather than fed a passing value.
+  cp_gnt_shape: coverpoint gnt_shape iff (shape_app) {
     bins none    = {0};
     bins one_hot = {1};
     illegal_bins multi_hot = {2};
   }
   // COV-CYC-IDMATCH: gnt_id equals the index of the one-hot gnt_w bit (MAS §5). Sampled on
-  // every cycle out of reset with a one-hot grant; a mismatch is illegal.
-  cp_gnt_id_match: coverpoint gnt_id_match {
+  // every cycle out of reset with a one-hot grant (id_match_app); on any other cycle gnt_id is
+  // a don't-care (AMB-04) and the coverpoint is not sampled. A mismatch is illegal.
+  cp_gnt_id_match: coverpoint gnt_id_match iff (id_match_app) {
     bins match = {1};
     illegal_bins mismatch = {0};
   }
@@ -140,19 +154,19 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
     bins far    = {[N/4+1:N-2]};
     bins last   = {N-1};
   }
-  cp_wrap: coverpoint wrapped;                                         // COV-GNT-WRAP: scan wrapped past N-1
+  cp_wrap: coverpoint wrapped { bins no_wrap = {0}; bins wrapped_past_end = {1}; }                                         // COV-GNT-WRAP: scan wrapped past N-1
   cp_credit: coverpoint credit {                                       // COV-GNT-CREDIT: tracked credit of the granted requestor
     bins last_credit = {1};
     bins two         = {2};
-    bins mid         = {[3:CREDIT_MAX-1]};
+    bins mid         = {[CRED_MID_LO:CRED_MID_HI]};   // empty at PW = 1 (see CRED_MID_*)
     bins max         = {CREDIT_MAX};
     illegal_bins zero = {0};                    // grant with no credit (also CHK-GNT-W, WB_ELIGIBLE)
     illegal_bins over = {[CREDIT_MAX+1:$]};     // credit above 2^PW (also WB_CREDIT_MAX)
   }
   cp_prio: coverpoint prio {                                           // COV-GNT-PRIO: weight the credit came from
     bins zero = {0};
-    bins low  = {[1:PRIO_MAX/2]};
-    bins high = {[PRIO_MAX/2+1:PRIO_MAX-1]};
+    bins low  = {[PRIO_LOW_LO:PRIO_LOW_HI]};   // no low / high class at PW = 1 (see PRIO_*)
+    bins high = {[PRIO_HI_LO:PRIO_HI_HI]};
     bins max  = {PRIO_MAX};
   }
   // COV-GNT-REL: credit relative to the weight it was refilled from. This is the pruned
@@ -167,7 +181,7 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
   }
   // COV-GNT-ACK: the grant accepted (credit spent, pointer moves) or held (MAS §6.2).
   // Non-vacuity: sampled on every observed grant; both values needed for x_gid_acked.
-  cp_acked: coverpoint acked;
+  cp_acked: coverpoint acked { bins held = {0}; bins accepted = {1}; }
   // COV-GNT-PRIOxREL: weight class against round position, folded (code = prio_class*8 + rel)
   // so that only reachable cells exist: prio 0 has a single credit, prio > 0 has
   // first/mid/last. mid_round needs prio >= 2. At PRIORITY_W = 2 the low class is prio 1
@@ -199,7 +213,7 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
   cp_moved: coverpoint moved_from_hold { bins moved = {1}; }
   // COV-GNT-SKIP: requestors the scan passed over before reaching the winner although they
   // were requesting, because their credit was 0 (MAS §6.3: eligibility needs req AND credit).
-  // Counted from the tracker's credits between the pointer and the winner in scan order. Both
+  // Counted from the model's credits (p.credit_snap) between the pointer and the winner in scan order. Both
   // a grant with no such requestor and a grant that skipped at least one are goals; the SVA
   // cover WC_SKIPPED[i] counts the same event per requestor.
   cp_skip_dry: coverpoint n_skipped_dry { bins none = {0}; bins skipped = {[1:$]}; }
@@ -216,8 +230,8 @@ covergroup wrr_prio_cg with function sample(int unsigned id, int unsigned value,
   cp_id:    coverpoint id    { bins id[] = {[0:N-1]}; }
   cp_value: coverpoint value { bins v[]  = {[0:PRIO_MAX]}; }
   // COV-PRIO-ACK: an update in the same cycle as an accepted grant (MAS §17 C; REQ-PRI-02)
-  cp_with_ack: coverpoint with_ack;
-  cp_refill:   coverpoint during_refill;                               // update in a cycle where the DUT shows no grant (refill)
+  cp_with_ack: coverpoint with_ack { bins without_ack = {0}; bins with_ack = {1}; }
+  cp_refill:   coverpoint during_refill { bins ordinary_cycle = {0}; bins refill_cycle = {1}; }                               // update in a cycle where the DUT shows no grant (refill)
   // COV-PRIO-REFILL: every weight value written both in an ordinary cycle and in a refill
   // cycle, where the new value must be the one the refill uses (MAS §6.1, §17 E).
   // Folded for the same Verilator reason as x_gid_acked: code = value*2 + during_refill,
@@ -235,6 +249,7 @@ covergroup wrr_reset_cg with function sample(wrr_rst_kind_e kind, wrr_rst_ctx_e 
     bins single_cycle = {RK_SINGLE};
     bins multi_cycle  = {RK_MULTI};
     bins glitch       = {RK_GLITCH};   // pulse covering no edge: must be ignored (REQ-RST-02)
+    bins low_pulse    = {RK_LOW_PULSE}; // rst dropped and returned inside a multi-cycle reset: the reset continues
   }
   cp_ctx: coverpoint ctx {             // what the arbiter was doing when reset arrived
     bins idle       = {RC_IDLE};
@@ -336,15 +351,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
   bit           prev_hold;
   function void hit(string name); if (hits.exists(name)) hits[name]++; else hits[name] = 1; endfunction
 
-  // Pin-derived round-position tracker (header note). Same state-update rules as MAS §6.2/§6.3,
-  // §10.2, applied to what the DUT DID (observed grant and ack), not to a prediction.
-  bit [PRIORITY_W-1:0] tk_prio [N];     // last weight written per requestor (prio_upt)
-  bit [PRIORITY_W-1:0] tk_refw [N];     // weight each credit was last refilled from
-  int unsigned         tk_credit [N];   // credits left this round (saturates at 0)
-  bit [ID_BITS-1:0]    tk_ptr;          // pointer: one past the last accepted grant
-  bit                  tk_valid;        // a reset has been sampled high
-  bit                  trk_sync;        // DUT grant == model grant in every cycle since the last reset
-  int unsigned         n_trk_checks, n_trk_err;   // CHK-COV-TRACK compares and failures
+  bit                  cov_valid;        // a reset has been sampled high
   // temporal trackers
   int unsigned  hold_run;          // consecutive hold cycles on the current grant
   bit [ID_BITS-1:0] hold_id;       // requestor the current hold run belongs to
@@ -354,12 +361,12 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
   int unsigned  rst_run;           // consecutive reset cycles
   wrr_rst_ctx_e last_ctx;
   bit           rst_upt, rst_ack;
+  bit           rst_lp;            // a low-going pulse fell inside the current reset
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     cg_cycle = new(); cg_grant = new(); cg_prio = new(); cg_reset = new();
     cg_hold = new(); cg_wait = new(); cg_refill = new();
-    foreach (tk_prio[i]) begin tk_prio[i] = '0; tk_refw[i] = '0; tk_credit[i] = 1; end
   endfunction
 
   // +SB_ONLY (scripts/mutate.sh scoreboard-alone pass only): no covergroup is sampled. An
@@ -374,8 +381,8 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     wrr_upt_ev_e   ue;
     bit            moved_now;
     int unsigned   load_cls_now;
-    // The grant the DUT actually showed, looked up in the pin-derived tracker (tk_*), not in
-    // the predictor. These are locals: the broadcast item p is read, never written.
+    // The grant the DUT actually showed, with the model's round-position state for this cycle.
+    // These are locals: the broadcast item p is read, never written.
     bit                  obs_found = !$isunknown(t.gnt_w) && $onehot(t.gnt_w);
     bit [ID_BITS-1:0]    obs_id = '0;
     bit [CREDIT_W-1:0]   credit_of_obs = '0;
@@ -384,32 +391,12 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     bit                  upt_hits_obs;
     int unsigned         gshape;
     if (sb_only) return;
-    if (t.rst === 1'b1) tk_valid = 1'b1;
-    if (!tk_valid) return;   // power-up cycles before the first reset: no defined state to bin
-    // CHK-COV-TRACK (header note): while the DUT has shown the model's grant in every cycle
-    // since the last reset, the pin-derived tracker and the predictor have seen the same
-    // grants, acks, refills and updates, so their state must be identical. A difference is a
-    // coverage-model error (the tracker restated a rule wrongly), not a DUT error. Once the DUT
-    // diverges, the scoreboard owns the failure and the compare pauses until the next reset.
-    if (!t.rst && trk_sync && p.model_valid) begin
-      n_trk_checks++;
-      if (tk_ptr != p.ptr_before) begin
-        n_trk_err++;
-        `uvm_error("CHK-COV-TRACK", $sformatf("@%0d tracker pointer %0d != predictor pointer %0d", t.cycle, tk_ptr, p.ptr_before))
-      end
-      for (int j = 0; j < N; j++)
-        if (tk_credit[j] != int'(p.credit_snap[j]) || tk_refw[j] != p.refill_prio_snap[j]) begin
-          n_trk_err++;
-          `uvm_error("CHK-COV-TRACK", $sformatf("@%0d requestor %0d: tracker credit %0d / refill weight %0d != predictor %0d / %0d",
-                                                 t.cycle, j, tk_credit[j], tk_refw[j], p.credit_snap[j], p.refill_prio_snap[j]))
-          break;
-        end
-    end
-    if (!t.rst && t.gnt_w !== p.exp_gnt_w) trk_sync = 1'b0;
+    if (t.rst === 1'b1) cov_valid = 1'b1;
+    if (!cov_valid) return;   // power-up cycles before the first reset: no defined state to bin
     if (obs_found) begin
       for (int k = 0; k < N; k++) if (t.gnt_w[k]) obs_id = k[ID_BITS-1:0];
-      credit_of_obs      = CREDIT_W'(tk_credit[obs_id]);
-      refill_prio_of_obs = tk_refw[obs_id];
+      credit_of_obs      = p.credit_snap[obs_id];
+      refill_prio_of_obs = p.refill_prio_snap[obs_id];
       obs_req            = t.req[obs_id];
     end
     gshape       = $isunknown(t.gnt_w) ? 2 : (t.gnt_w == '0) ? 0 : $onehot(t.gnt_w) ? 1 : 2;
@@ -434,7 +421,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       // (the bins of a reset cycle would describe the reset values, which A_RST_OUT checks).
       cg_cycle.sample(ev, int'(ev), nr, int'(ev) * 5 + nc, ue, upt_hits_obs && !t.rst,
                       t.ack && !obs_found && !t.rst,
-                      t.rst ? 0 : gshape, t.rst || !obs_found || (t.gnt_id == obs_id));
+                      gshape, (t.gnt_id == obs_id), !t.rst, !t.rst && obs_found);
       load_cls_now = nc;
     end
     n_cycle++;
@@ -464,12 +451,14 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     // ---- COV-RST: classify reset events. A real reset is sampled when it ends (so the
     // single/multi length is known). A glitch is sampled in the cycle it occurred in.
     if (t.rst) begin
-      if (rst_run == 0) begin rst_upt = t.prio_upt; rst_ack = t.ack; end
+      if (rst_run == 0) begin rst_upt = t.prio_upt; rst_ack = t.ack; rst_lp = 1'b0; end
+      if (t.rst_lo_glitch && rst_run != 0) rst_lp = 1'b1;   // dropout inside an already sampled reset
       rst_run++;
     end else begin
       if (rst_run != 0) begin
         cg_reset.sample(rst_run == 1 ? RK_SINGLE : RK_MULTI, last_ctx, rst_upt, rst_ack); n_reset++;
         if (rst_run > 1) hit("rst_multi");
+        if (rst_lp) begin cg_reset.sample(RK_LOW_PULSE, last_ctx, rst_upt, rst_ack); n_reset++; hit("rst_low_pulse"); end
         case (last_ctx)   // if/case, not ?: (Verilator pads ?: string literals to equal width)
           RC_IDLE:       hit("rst_ctx_idle");
           RC_GRANT_ACK:  hit("rst_ctx_grant_ack");
@@ -493,7 +482,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
 
     // ---- COV-GNT: the grant the DUT shows, looked up in model state
     if (!t.rst && obs_found) begin
-      int unsigned     d   = (int'(obs_id) + N - int'(tk_ptr)) % N;
+      int unsigned     d   = (int'(obs_id) + N - int'(p.ptr_before)) % N;
       int unsigned     c   = credit_of_obs;
       int unsigned     w   = refill_prio_of_obs;
       wrr_credit_rel_e rel;
@@ -508,13 +497,13 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       pc = (w == 0) ? 0 : (w <= PRIO_MAX/2) ? 1 : (w < PRIO_MAX) ? 2 : 3;
       n_dry = 0;
       for (int unsigned k = 0; k < d; k++) begin
-        int unsigned j = (int'(tk_ptr) + k) % N;
-        if (t.req[j] && tk_credit[j] == 0) n_dry++;
+        int unsigned j = (int'(p.ptr_before) + k) % N;
+        if (t.req[j] && int'(p.credit_snap[j]) == 0) n_dry++;
       end
-      cg_grant.sample(obs_id, d, obs_id < tk_ptr, c, w, rel, pc * 8 + int'(rel), t.ack,
+      cg_grant.sample(obs_id, d, obs_id < p.ptr_before, c, w, rel, pc * 8 + int'(rel), t.ack,
                       obs_req, moved_now, n_dry);
       if (n_dry > 0) hit("skip_dry");
-      if (obs_id < tk_ptr) hit("wrap");
+      if (obs_id < p.ptr_before) hit("wrap");
       if (w == 0)        hit("prio_zero_grant");
       if (w == PRIO_MAX) hit("prio_max_grant");
       if (t.req == '1 && t.ack) hit("all_req_grant");
@@ -545,7 +534,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
         if (obs_found && t.ack && obs_id == i) begin
           if (t.req[i]) begin
             begin
-              int unsigned wv = tk_prio[i];
+              int unsigned wv = p.prio_snap[i];
               cg_wait.sample(i, wait_prog[i], (wv == 0) ? 0 : (wv <= PRIO_MAX/2) ? 1 : (wv < PRIO_MAX) ? 2 : 3);
             end
             n_wait++;
@@ -561,26 +550,6 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
         if (refill_seen) begin cg_refill.sample(since_refill); n_refill++; end
         refill_seen = 1; since_refill = 0;
       end
-    end
-    // ---- tracker update at this edge (after every group has sampled the state of this cycle)
-    if (t.rst !== 1'b0) begin
-      foreach (tk_prio[i]) begin tk_prio[i] = '0; tk_refw[i] = '0; tk_credit[i] = 1; end
-      tk_ptr = '0;
-      trk_sync = 1'b1;   // tracker and predictor both restart from the reset state
-    end else begin
-      if (obs_found && t.ack) begin
-        if (tk_credit[obs_id] != 0) tk_credit[obs_id]--;
-        tk_ptr = ID_BITS'((int'(obs_id) + 1) % N);
-      end else if (obs_found && wrr_sva_pkg::AMB09_PTR_ON_UNACKED) begin
-        tk_ptr = ID_BITS'((int'(obs_id) + 1) % N);
-      end else if (!obs_found) begin   // observed refill cycle
-        foreach (tk_refw[j]) begin
-          tk_refw[j]   = PRIORITY_W'(wrr_sva_pkg::refill_weight(t.prio_upt, t.prio_id, t.prio, j, tk_prio[j]));
-          tk_credit[j] = int'(tk_refw[j]) + 1;
-        end
-        if (wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL) tk_ptr = ID_BITS'((int'(tk_ptr) + 1) % N);
-      end
-      if (t.prio_upt) tk_prio[t.prio_id] = t.prio;
     end
     // context for the next reset classification
     case (ev)
@@ -607,17 +576,26 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     inst = this;
   endfunction
 
-  // Same FCOV lines as report_phase, printed with $display from tb_top's final block when the
-  // report phase did not run (a $fatal or a timeout ends the run before it).
+  // One FCOV line format for both paths: "FCOV <group> samples=<n> pct=<p> src=<where>".
+  // report_phase prints it with $display and src=report; tb_top's final block prints the same lines with
+  // src=final:<where> when the report phase did not run (a $fatal or a timeout ends the run
+  // before it). Parsers (collect_evidence.sh, the README) match "FCOV <group> samples=".
+  localparam int N_FCOV = 7;
+  function string fcov_line(int g, string src);
+    case (g)
+      0: return $sformatf("FCOV cg_cycle samples=%0d pct=%0.1f src=%s",  n_cycle,  cg_cycle.get_inst_coverage(),  src);
+      1: return $sformatf("FCOV cg_grant samples=%0d pct=%0.1f src=%s",  n_grant,  cg_grant.get_inst_coverage(),  src);
+      2: return $sformatf("FCOV cg_prio samples=%0d pct=%0.1f src=%s",   n_prio,   cg_prio.get_inst_coverage(),   src);
+      3: return $sformatf("FCOV cg_reset samples=%0d pct=%0.1f src=%s",  n_reset,  cg_reset.get_inst_coverage(),  src);
+      4: return $sformatf("FCOV cg_hold samples=%0d pct=%0.1f src=%s",   n_hold,   cg_hold.get_inst_coverage(),   src);
+      5: return $sformatf("FCOV cg_wait samples=%0d pct=%0.1f src=%s",   n_wait,   cg_wait.get_inst_coverage(),   src);
+      default: return $sformatf("FCOV cg_refill samples=%0d pct=%0.1f src=%s", n_refill, cg_refill.get_inst_coverage(), src);
+    endcase
+  endfunction
+
   function void dump_fcov(string where);
     if (dumped) return;
-    $display("FCOV[%s] cg_cycle samples=%0d pct=%0.1f",  where, n_cycle,  cg_cycle.get_inst_coverage());
-    $display("FCOV[%s] cg_grant samples=%0d pct=%0.1f",  where, n_grant,  cg_grant.get_inst_coverage());
-    $display("FCOV[%s] cg_prio samples=%0d pct=%0.1f",   where, n_prio,   cg_prio.get_inst_coverage());
-    $display("FCOV[%s] cg_reset samples=%0d pct=%0.1f",  where, n_reset,  cg_reset.get_inst_coverage());
-    $display("FCOV[%s] cg_hold samples=%0d pct=%0.1f",   where, n_hold,   cg_hold.get_inst_coverage());
-    $display("FCOV[%s] cg_wait samples=%0d pct=%0.1f",   where, n_wait,   cg_wait.get_inst_coverage());
-    $display("FCOV[%s] cg_refill samples=%0d pct=%0.1f", where, n_refill, cg_refill.get_inst_coverage());
+    for (int g = 0; g < N_FCOV; g++) $display("%s", fcov_line(g, {"final:", where}));
   endfunction
 
   function void report_phase(uvm_phase phase);
@@ -625,13 +603,8 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
     dumped = 1;   // report_phase printed the FCOV lines; the final block stays quiet
     foreach (hits[k]) ev_list = {ev_list, $sformatf(" %s=%0d", k, hits[k])};
     `uvm_info("COV", {"EVENTS", ev_list}, UVM_NONE)
-    `uvm_info("COV", $sformatf("CHK-COV-TRACK tracker-vs-predictor compares=%0d errors=%0d", n_trk_checks, n_trk_err), UVM_NONE)
-    `uvm_info("COV", $sformatf("FCOV cg_cycle samples=%0d pct=%0.1f",  n_cycle,  cg_cycle.get_inst_coverage()),  UVM_NONE)
-    `uvm_info("COV", $sformatf("FCOV cg_grant samples=%0d pct=%0.1f",  n_grant,  cg_grant.get_inst_coverage()),  UVM_NONE)
-    `uvm_info("COV", $sformatf("FCOV cg_prio samples=%0d pct=%0.1f",   n_prio,   cg_prio.get_inst_coverage()),   UVM_NONE)
-    `uvm_info("COV", $sformatf("FCOV cg_reset samples=%0d pct=%0.1f",  n_reset,  cg_reset.get_inst_coverage()),  UVM_NONE)
-    `uvm_info("COV", $sformatf("FCOV cg_hold samples=%0d pct=%0.1f",   n_hold,   cg_hold.get_inst_coverage()),   UVM_NONE)
-    `uvm_info("COV", $sformatf("FCOV cg_wait samples=%0d pct=%0.1f",   n_wait,   cg_wait.get_inst_coverage()),   UVM_NONE)
-    `uvm_info("COV", $sformatf("FCOV cg_refill samples=%0d pct=%0.1f", n_refill, cg_refill.get_inst_coverage()), UVM_NONE)
+    // plain $display (not uvm_info), so the line is identical on both paths and needs no
+    // UVM prefix stripping by a parser
+    for (int g = 0; g < N_FCOV; g++) $display("%s", fcov_line(g, "report"));
   endfunction
 endclass

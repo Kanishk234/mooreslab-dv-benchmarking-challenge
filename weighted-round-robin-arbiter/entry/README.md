@@ -1,12 +1,14 @@
 # Weighted Round-Robin Arbiter (`weighted_round_robin`): UVM verification entry
 
+**Feature model:** `feature_model/feature_model.json` (machine-readable features → requirements → tests, checks, coverage) and `feature_model/feature_model.md` (the same model as tables), generated from `testplan.md`.
+
 A self-checking SystemVerilog/UVM environment for the Moores Lab "weighted-round-robin-arbiter" sample (WRR-MAS-001 v1.2).
 It contains:
 - a cycle-accurate credit/pointer/priority predictor with a per-cycle grant scoreboard;
 - fairness and starvation checkers that work from the pins only, independent of the predictor;
 - port-level SVA (work conservation, per-requestor bounded liveness, X checks), plus white-box SVA bound to the debug-visible state the MAS names (§14.1): first-eligible selection, no grant-free cycle while eligible, a live synchronous-reset check;
-- functional coverage in nine covergroups: seven class-based groups in `cov/wrr_coverage.sv` (binned from a pin-derived tracker that CHK-COV-TRACK cross-checks against the predictor) and two white-box groups, `cg_wb_state` and `cg_wb_req`, in `cov/wrr_wb_cov.sv`, bound into the DUT. Bins derive from N/PRIORITY_W, and the model includes transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage. Every illegal credit change (white-box `cp_credit_step`) and impossible granted-credit state is an illegal bin;
-- 10 tests, run in ten DUT configurations (N = 4, 8, 16, 32, 64 at PRIORITY_W = 4; PRIORITY_W = 2 and 5 at N = 8; N = 32 / PRIORITY_W = 2; and the CREDIT_W corners N = 8 / CREDIT_W = 5 and N = 64 / PRIORITY_W = 5 / CREDIT_W = 16);
+- functional coverage in nine covergroups: seven class-based groups in `cov/wrr_coverage.sv` (observed pins binned in the predictor's per-cycle model state, so the update rules are written once) and two white-box groups, `cg_wb_state` and `cg_wb_req`, in `cov/wrr_wb_cov.sv`, bound into the DUT. Bins derive from N/PRIORITY_W, and the model includes transition, reset-glitch and temporal (hold, wait, refill-spacing) coverage. Every illegal credit change (white-box `cp_credit_step`) and impossible granted-credit state is an illegal bin;
+- 10 tests, run in twelve DUT configurations (N = 4, 8, 16, 32, 64 at PRIORITY_W = 4; PRIORITY_W = 1, 2, 3 and 5 at N = 8; N = 32 / PRIORITY_W = 2; and the CREDIT_W corners N = 8 / CREDIT_W = 5 and N = 64 / PRIORITY_W = 5 / CREDIT_W = 16);
 - one confirmed RTL bug.
 
 Document map: `testplan.md` holds the requirement → test → check → coverage traceability and the spec ambiguities. `dut_bugs/` holds the bug report and a reference-fixed RTL copy.
@@ -19,13 +21,13 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `testplan.md` | Requirements (REQ-*), ambiguities, environment, checks (CHK-*/A_*/WB_*), tests (TS-*), traceability, coverage, failure-mode table |
 | `tb/wrr_if.sv` | Pin interface, cycle counter, pin-level reset-glitch detector |
 | `tb/wrr_items.sv` | Stimulus item (requests, ack mode, priority update, reset, reset glitch) and per-cycle observation |
-| `tb/wrr_agent.sv` | Driver (with a reactive same-cycle ack responder; idle-cycle ack policy `+IDLE_ACK=none\|if_gnt\|random`, default none), monitor, agent |
+| `tb/wrr_agent.sv` | Requestor driver (`req`, priority sideband, reset; idle-cycle ack policy `+IDLE_ACK=none\|if_gnt\|random`, default none), ack responder `wrr_ack_responder` (the grant consumer, same-cycle ack at `+ACK_DLY_NS`, default 4 ns; buildable in a passive agent with `has_ack_responder`), monitor, agent |
 | `tb/wrr_predictor.sv` | Reference model, written from the MAS only |
 | `tb/wrr_scoreboard.sv` | Per-cycle grant compare (CHK-GNT-W/ID), X check (CHK-GNT-X), pin-only fairness (CHK-FAIR), starvation against the derived bound (CHK-STARVE), worst-case wait (CHK-WORST-WAIT), non-vacuity floors |
 | `tb/wrr_env.sv`, `wrr_env_cfg.sv`, `wrr_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config, package (N, PRIORITY_W, CREDIT_W from `WRR_N` / `WRR_PRIORITY_W` / `WRR_CREDIT_W`; STARVE_BOUND), top, filelist |
 | `sva/wrr_if_sva.sv` | Port assertions plus antecedent covers, `bind weighted_round_robin` (black-box, port names only) |
 | `sva/wrr_wb_sva.sv` | Credit/pointer/priority bookkeeping assertions and their antecedent covers, `bind weighted_round_robin` (no covergroups) |
-| `cov/wrr_coverage.sv` | Cycle, grant, priority, reset, hold, wait and refill covergroups; one `FCOV` line per group; CHK-COV-TRACK (tracker vs predictor snapshot) |
+| `cov/wrr_coverage.sv` | Cycle, grant, priority, reset, hold, wait and refill covergroups; one `FCOV` line per group |
 | `cov/wrr_wb_cov.sv` | White-box covergroups `cg_wb_state` (pointer, wrap-neighbour credits, pointer transitions) and `cg_wb_req` (every requestor's credit level, weight class, legal/illegal credit transitions and transition × weight), `bind weighted_round_robin`; one `FCOV-WB` line per group |
 | `cov/fcov_exclusions.txt` | Coverage-union exclusions (two lines, one per PRIORITY_W = 2 configuration: a parameter-dependent `ignore_bins` Verilator does not record), read by `scripts/fcov_union.py` |
 | `tests/wrr_seq_lib.sv`, `tests/wrr_tests.sv` | Sequences and tests (TS-01..TS-09) |
@@ -34,7 +36,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tests/directed.list`, `random.list` | Regression lists (every list runs at every N) |
 | `dut_bugs/BUG-001_asynchronous_reset.md` | Confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (one line changed, marked `[FIX BUG-001]`). It shows the environment passes on a spec-correct DUT. **Not** the shipped DUT. |
-| `scripts/gen_feature_model.py`, `reports/extract-verification-features-report/moore-report.json` (+ `moore-report.md`) | Machine-readable feature model generated from the testplan: features (requirement families) -> requirements -> tests, checks and coverage; the Markdown twin shows the same model as tables. `scripts/check_docs.sh` fails if it is out of date |
+| `scripts/gen_feature_model.py`, **`feature_model/feature_model.json`** (+ **`feature_model/feature_model.md`**; byte-identical mirror in `reports/extract-verification-features-report/moore-report.json` / `.md`) | Machine-readable feature model generated from the testplan: features (requirement families) -> requirements -> tests, checks and coverage; the Markdown twin shows the same model as tables. `scripts/check_docs.sh` fails if it is out of date |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing on copies of `fixed_rtl` |
 | `scripts/param_neg.sh` | TS-11: illegal parameter sets must be rejected by CHK-PARAM |
 | `scripts/amb_switch.sh` | Spec-decision switches (testplan §1.5): each flipped switch must fail the fixed RTL on its documented checks only |
@@ -83,7 +85,7 @@ RUN_NAME=wrr_smoke_test_D bash scripts/run.sh wrr_smoke_test 1 fixed +SCENARIO=D
 bash scripts/run.sh wrr_corner_test 1 fixed +CORNER=wrap                          # one TS-07 corner alone
 RUN_NAME=wrr_worst_wait_test_c bash scripts/run.sh wrr_worst_wait_test 1 fixed +WORST=c   # one TS-09 sub-scenario alone
 bash scripts/formal.sh && bash scripts/formal.sh ../sample/rtl shipped              # WB_SYNC_RST_F proof (SymbiYosys)
-bash scripts/regress.sh [RTL_DIR] [TAG]                # ten configs: directed + random x SEEDS (hybrid x SEEDS and 12 sub-scenario runs at N=32/4), then TS-10, TS-11
+bash scripts/regress.sh [RTL_DIR] [TAG]                # twelve configs: directed + random x SEEDS (hybrid x SEEDS and 16 sub-scenario runs at N=32/4), then TS-10, TS-11, AMB-SWITCH
 SEEDS="1 2 3 4 5 6" bash scripts/regress.sh            # more seeds
 bash scripts/mutate.sh                                # fault injection on copies of dut_bugs/fixed_rtl
 bash scripts/run_x4.sh [RTL_DIR]                      # TS-10 4-state X/reset sign-off (Icarus Verilog 14)
@@ -99,10 +101,10 @@ Runs are reproducible: the same TEST + SEED + RTL + configuration gives the same
 
 ## Results (local, Verilator 5.049)
 
-`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` runs ten configurations, then the non-UVM checks:
+`bash scripts/regress.sh <RTL_DIR> <TAG>` with the default `SEEDS="1 2 3"` runs twelve configurations, then the non-UVM checks:
 - N=32 (default) and N=4: 8 directed tests (seed 1), the four hybrid tests of `tests/hybrid.list` (randomised weights, loads and ack patterns) at seeds 2 and 3, and 2 random tests × 3 seeds;
-- N=8, N=16, N=64, PRIORITY_W=2 and 5 at N=8, N=32 PW=2 (CW=8), and the CREDIT_W corners (N=8 CW=5, N=64 PW=5 CW=16): eight configurations, each with 8 directed tests (seed 1) plus 2 random tests × 3 seeds (14 runs each);
-- TS-10 (4-state X/reset bench on Icarus) and its negative control, and TS-11 (illegal parameters rejected, `scripts/param_neg.sh`).
+- N=8, N=16, N=64, PRIORITY_W=1, 2, 3 and 5 at N=8, N=32 PW=2 (CW=8), and the CREDIT_W corners (N=8 CW=5, N=64 PW=5 CW=16): ten configurations, each with 8 directed tests (seed 1) plus 2 random tests × 3 seeds (14 runs each);
+- TS-10 (4-state X/reset bench on Icarus, at N = 4, 8 and 32) and its negative control, TS-11 (illegal parameters rejected, `scripts/param_neg.sh`), and AMB-SWITCH (`scripts/amb_switch.sh`: each executable spec-decision switch must fail the RTL only on its documented checks; run on both RTLs, so the shipped RTL is reported under both readings, `results/evidence/amb_switch.txt`).
 
 | DUT | Result | Notes |
 |---|---|---|
@@ -157,5 +159,5 @@ Run evidence: `results/evidence/` holds the per-run verdicts (fixed and shipped 
 - **Cross pruning:** the model avoids `binsof` cross selects (Verilator 5.049 ignores them): pruned crosses are written as single coverpoints whose bins are only the legal cells (for example `cp_prio_rel`). An `ignore_bins` whose value is a parameter expression is also not written to the coverage file, so the union script applies the matching line of `cov/fcov_exclusions.txt` (one line per PRIORITY_W = 2 configuration).
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN`, `A_KNOWN_IN`, `A_KNOWN_UPT`, CHK-RST-X and CHK-IN-X cannot fire in the UVM regression. TS-10 (`bash scripts/run_x4.sh`) runs the X/reset rules on Icarus Verilog 14 (4-state) as a directed bench, in three phases: X inputs into the first reset, X on `rst` mid-run, and X on `req`, `ack` and the priority-update payload out of reset (exactly 3 detections required). Fixed RTL passes and the negative control is caught. Icarus lacks `break` and whole-array assignment, so the script runs a temporary copy of the RTL with those two constructs rewritten (semantics-preserving; the source is untouched). Running the full UVM flow 4-state needs a commercial simulator.
 - **Clocking blocks:** Verilator 5.049 builds a clocking block's sampling logic only when code inside the interface's own scope refers to it. Read only from a class in a package (the UVM monitor), `mon_cb` inputs come back as 0; a stand-alone reproduction is a 15-line interface plus a package class. `wrr_if` now contains that reference, the CHK-MON-CB check, which compares every `mon_cb` sample with the pins at the same edge and fails the run on any difference. The monitor samples through `mon_cb` (`#1step` inputs); `+define+WRR_MON_PINS` switches it back to direct pin reads at the edge, which give the same values under TIMING_OK and CHK-MON-RACE.
-- **Configurations:** ten configurations are in the regression: every legal N (4, 8, 16, 32, 64) at PRIORITY_W = 4, PRIORITY_W = 2 and 5 at N = 8, PRIORITY_W = 2 at N = 32, and the CREDIT_W corners N = 8 / CW = 5 and N = 64 / PW = 5 / CW = 16 (`scripts/regress.sh`). Other PRIORITY_W/CREDIT_W pairs compile through the same defines; illegal pairs are rejected by CHK-PARAM (TS-11).
+- **Configurations:** twelve configurations are in the regression: every legal N (4, 8, 16, 32, 64) at PRIORITY_W = 4, PRIORITY_W = 1, 2, 3 and 5 at N = 8, PRIORITY_W = 2 at N = 32, and the CREDIT_W corners N = 8 / CW = 5 and N = 64 / PW = 5 / CW = 16 (`scripts/regress.sh`). Other PRIORITY_W/CREDIT_W pairs compile through the same defines; illegal pairs are rejected by CHK-PARAM (TS-11).
 - **Coverage percentages** are printed for information only. The deliverable is the coverage model itself.

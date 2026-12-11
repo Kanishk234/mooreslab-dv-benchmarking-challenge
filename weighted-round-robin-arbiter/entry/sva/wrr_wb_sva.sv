@@ -117,7 +117,7 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   //   How:    !rst && grant && ack |=> pointer_r == past(gnt_id)+1 mod N
   //   Fail:   wrong pointer after an acked grant
   //   Cover:  WC_GNT_ACK[i], WC_PTR_WRAP
-  WB_PTR_ADVANCE: assert property (@(posedge clk) !rst && gnt_w != '0 && ack |=> pointer_r == ID_BITS'(($past(gnt_id) + 1) % N))
+  WB_PTR_ADVANCE: assert property (@(posedge clk) !rst && gnt_w != '0 && ack |=> int'(pointer_r) == wrr_sva_pkg::exp_next_ptr(N, $past(pointer_r), 1'b1, $past(gnt_id), 1'b1))
     else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_ADVANCE: exp pointer_r=%0d act=%0d", ($past(gnt_id) + 1) % N, $sampled(pointer_r)); end
 
   // WB_PTR_HOLD
@@ -131,11 +131,11 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   //   AMB-09 (switch wrr_sva_pkg::AMB09_PTR_ON_UNACKED): under the override the pointer moves
   //   to past(gnt_id)+1 on an unaccepted grant as well, and that is what is checked instead.
   WB_PTR_HOLD: assert property (@(posedge clk) !rst && gnt_w != '0 && !ack |=>
-                                pointer_r == (wrr_sva_pkg::AMB09_PTR_ON_UNACKED ? ID_BITS'(($past(gnt_id) + 1) % N) : $past(pointer_r)))
+                                int'(pointer_r) == wrr_sva_pkg::exp_next_ptr(N, $past(pointer_r), 1'b1, $past(gnt_id), 1'b0))
     else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_HOLD: pointer %0d -> %0d on an unaccepted grant (AMB-09 switch = %0b)",
                 $past(pointer_r), $sampled(pointer_r), wrr_sva_pkg::AMB09_PTR_ON_UNACKED); end
   WB_PTR_REFILL: assert property (@(posedge clk) !rst && gnt_w == '0 |=>
-                                  pointer_r == ID_BITS'((int'($past(pointer_r)) + int'(wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL)) % N))
+                                  int'(pointer_r) == wrr_sva_pkg::exp_next_ptr(N, $past(pointer_r), 1'b0, 0, 1'b0))
     else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_PTR_REFILL: pointer %0d -> %0d across a refill (AMB-02 switch = %0b)",
                 $past(pointer_r), $sampled(pointer_r), wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL); end
 
@@ -157,6 +157,10 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // asynchronous reset (BUG-001) or a reset glitch that covers no edge both fail here. The
   // check stays live while rst is high: there is no disable iff and no !rst gate.
   // ------------------------------------------------------------------------------------
+  // The RTL's intra-assignment delay on credit_r / pointer_r (`<= #2`, weighted_round_robin.sv
+  // lines 169 and 173): the settle point of WB_SYNC_RST_CYC. Formal WB_SYNC_RST_F (formal/) is
+  // the sign-off proof of REQ-RST-02; these two simulation forms run in every test.
+  localparam int         RTL_UPD_DLY_NS = 2;
   realtime               t_last_edge = -1.0;
   int unsigned           n_rst_midcycle = 0;      // WC_RST_MIDCYCLE antecedent counter
   always @(posedge clk) t_last_edge = $realtime;
@@ -190,6 +194,35 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
       WB_SYNC_RST: assert (same)
         else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_SYNC_RST: rst=%b changed between clock edges and the state changed (pointer_r %0d -> %0d)",
                     rst, pre_ptr, pointer_r); end
+      // Second observation, to the next rising edge (forked, so a later rst change in the same
+      // cycle, e.g. the falling edge of a glitch, is still checked by the 1 ps form above).
+      // The reference point is the state once the previous edge's update has settled: the RTL
+      // writes credit_r / pointer_r with a #RTL_UPD_DLY_NS intra-assignment delay, so a rst
+      // change at edge + 1 ns precedes that legitimate update. From the later of (rst change,
+      // settle point) to the next rising edge nothing may change; it is compared in the active
+      // region of that edge, before the edge's own update lands.
+      fork begin
+        logic [ID_BITS-1:0]    e_ptr;
+        logic [CREDIT_W-1:0]   e_credit [N];
+        logic [PRIORITY_W-1:0] e_prio   [N];
+        bit                    same2;
+        realtime               t_settle = t_last_edge + RTL_UPD_DLY_NS * 1ns + 1ps;
+        if ($realtime < t_settle) #(t_settle - $realtime);
+        e_ptr = pointer_r;
+        for (int i = 0; i < N; i++) begin e_credit[i] = credit_r[i]; e_prio[i] = prio_reg[i]; end
+        @(posedge clk);
+        same2 = (pointer_r == e_ptr);
+        for (int i = 0; i < N; i++) same2 &= (credit_r[i] == e_credit[i]) && (prio_reg[i] == e_prio[i]);
+        // WB_SYNC_RST_CYC
+        //   Intent: after a mid-cycle rst change the state stays put until the next rising edge
+        //   Spec:   MAS §5 synchronous reset, §10.2, §18.1; REQ-RST-02
+        //   How:    snapshot at max(rst change, previous edge + RTL_UPD_DLY_NS + 1 ps); compare at the next posedge (pre-NBA)
+        //   Fail:   a state change between clock edges that the 1 ps form missed (delayed reaction to rst)
+        //   Cover:  WC_RST_MIDCYCLE
+        WB_SYNC_RST_CYC: assert (same2)
+          else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_SYNC_RST_CYC: state changed between a mid-cycle rst change and the next clock edge (pointer_r %0d -> %0d)",
+                      e_ptr, pointer_r); end
+      end join_none
     end
   end
   // Scheduling assumptions of WB_SYNC_RST (simulation form): the RTL updates state only from
@@ -234,7 +267,7 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     //   How:    !rst && gnt_w[i] && ack |=> credit_r[i] == past-1
     //   Fail:   credit unchanged or changed by more than one
     //   Cover:  WC_GNT_ACK[i], WC_LAST_CRED[i]
-    WB_CREDIT_DEC: assert property (@(posedge clk) !rst && gnt_w[i] && ack |=> credit_r[i] == $past(credit_r[i]) - 1'b1)
+    WB_CREDIT_DEC: assert property (@(posedge clk) !rst && gnt_w[i] && ack |=> int'(credit_r[i]) == wrr_sva_pkg::exp_next_credit($past(credit_r[i]), 1'b1, 1'b1, 0))
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_CREDIT_DEC[%0d]: exp %0d act %0d", i, $past(credit_r[i]) - 1, $sampled(credit_r[i])); end
 
     // WB_CREDIT_KEEP
@@ -243,7 +276,7 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     //   How:    !rst && gnt_w!=0 && !(gnt_w[i] && ack) |=> credit_r[i] == past
     //   Fail:   credit of a non-winner (or unaccepted winner) changed
     //   Cover:  WC_GNT_HOLD[i]
-    WB_CREDIT_KEEP: assert property (@(posedge clk) !rst && gnt_w != '0 && !(gnt_w[i] && ack) |=> credit_r[i] == $past(credit_r[i]))
+    WB_CREDIT_KEEP: assert property (@(posedge clk) !rst && gnt_w != '0 && !(gnt_w[i] && ack) |=> int'(credit_r[i]) == wrr_sva_pkg::exp_next_credit($past(credit_r[i]), 1'b1, 1'b0, 0))
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_CREDIT_KEEP[%0d]: exp %0d act %0d", i, $past(credit_r[i]), $sampled(credit_r[i])); end
 
     // WB_REFILL
@@ -253,7 +286,8 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     //   Fail:   wrong refill value or stale priority
     //   Cover:  WC_REFILL_UPT[i], WC_NO_ELIG_REQ
     WB_REFILL: assert property (@(posedge clk) !rst && gnt_w == '0 |=>
-                                int'(credit_r[i]) == wrr_sva_pkg::refill_weight($past(prio_upt), $past(prio_id), $past(prio), i, $past(prio_reg[i])) + 1)
+                                int'(credit_r[i]) == wrr_sva_pkg::exp_next_credit(0, 1'b0, 1'b0,
+                                    wrr_sva_pkg::refill_weight($past(prio_upt), $past(prio_id), $past(prio), i, $past(prio_reg[i]))))
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_REFILL[%0d]: exp %0d act %0d", i,
                   wrr_sva_pkg::refill_weight($past(prio_upt), $past(prio_id), $past(prio), i, $past(prio_reg[i])) + 1, $sampled(credit_r[i])); end
 

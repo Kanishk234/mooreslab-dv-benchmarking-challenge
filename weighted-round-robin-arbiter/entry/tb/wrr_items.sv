@@ -19,7 +19,8 @@ class wrr_item extends uvm_sequence_item;
   rand bit [ID_BITS-1:0]    prio_id;
   rand bit [PRIORITY_W-1:0] prio;
   rand bit                  rst;          // synchronous reset in this cycle
-  rand bit                  rst_glitch;   // rst pulse strictly between two edges (MAS §10.2: must do nothing)
+  rand bit                  rst_glitch;   // rst pulse strictly between two edges (MAS §10.2: must do nothing):
+                                          // high-going when rst = 0, low-going inside a reset when rst = 1
   rand int unsigned         cycles;       // hold these inputs for this many cycles (prio_upt only in the first)
 
   constraint c_cycles  { cycles inside {[1:8]}; }
@@ -56,6 +57,7 @@ class wrr_cycle_item extends uvm_object;
   // inputs at the SVA level; CHK-GNT-X checks the outputs here).
   logic                  rst;
   bit                    rst_glitch;   // rst rose and fell inside the cycle ending at this edge (wrr_if detector)
+  bit                    rst_lo_glitch; // rst fell and rose inside a reset cycle ending at this edge (wrr_if detector)
   logic [N-1:0]          req;
   logic                  ack;
   logic                  prio_upt;
@@ -86,6 +88,7 @@ class wrr_pred_item extends uvm_object;
   // Model state during this cycle (input-only predictor; no DUT output is read)
   bit [CREDIT_W-1:0]     credit_snap      [N];
   bit [PRIORITY_W-1:0]   refill_prio_snap [N];
+  bit [PRIORITY_W-1:0]   prio_snap        [N];   // stored weights (prio_reg) during this cycle
   // The observed grant is not stored here: wrr_coverage derives it from obs.gnt_w into its
   // own locals, so this item stays read-only for every subscriber (scoreboard and coverage).
   `uvm_object_utils(wrr_pred_item)

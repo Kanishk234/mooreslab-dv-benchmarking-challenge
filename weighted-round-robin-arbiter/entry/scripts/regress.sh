@@ -29,7 +29,7 @@
 # JOBS (default 1): number of UVM test runs executed in parallel once every configuration is
 # built (builds stay sequential: each Verilator build already uses every core, and parallel
 # builds can exhaust memory). Results and logs are the same as a JOBS=1 run.
-# PW_CONFIGS (default "2 5", N=8), CW_CONFIGS (default "8:4:5 64:5:16 32:2:8" as N:PW:CW) to run a
+# PW_CONFIGS (default "1 2 3 5", N=8), CW_CONFIGS (default "8:4:5 64:5:16 32:2:8" as N:PW:CW) to run a
 # subset; PW_CONFIGS="" / CW_CONFIGS="" skip them.
 # Exit status is non-zero if any build or test fails.
 set -uo pipefail
@@ -37,8 +37,8 @@ ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 RTL_DIR="${1:-${RTL_DIR:-$ENTRY/../sample/rtl}}"
 TAG="${2:-${TAG:-baseline}}"
 SEEDS="${SEEDS:-1 2 3}"
-CONFIGS="${CONFIGS:-32 4 8 16 64}"
-PW_CONFIGS="${PW_CONFIGS-2 5}"
+CONFIGS="${CONFIGS-32 4 8 16 64}"
+PW_CONFIGS="${PW_CONFIGS-1 2 3 5}"
 CW_CONFIGS="${CW_CONFIGS-8:4:5 64:5:16 32:2:8}"
 cw_tag() { local n pw cw; IFS=: read -r n pw cw <<< "$1"; echo "${TAG}_n${n}_pw${pw}_cw${cw}"; }
 list() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$ENTRY/tests/$1"; }
@@ -102,7 +102,10 @@ if [[ $JOBS -gt 1 ]]; then   # parallel pass: every queued run, JOBS at a time; 
   [[ $(( $(grep -c '^PASS ' "$RES") + nf )) -eq $(wc -l < "$QUEUE") ]] || { fail=$((fail+1)); failed+=("parallel pass: result count != queued runs"); }
   rm -f "$RES"
 fi
-if command -v iverilog > /dev/null; then
+# X4=0 skips TS-10 (used by the CI shards other than N=32, so TS-10 runs once per regression)
+if [[ "${X4:-1}" != 1 ]]; then
+  :
+elif command -v iverilog > /dev/null; then
   X4LOG="$ENTRY/build/$TAG/logs"; mkdir -p "$X4LOG"
   if bash "$ENTRY/scripts/run_x4.sh" "$RTL_DIR" > "$X4LOG/ts10_x4state.log" 2>&1; then
     pass=$((pass+1)); echo "PASS  ts10_x4state (Icarus 4-state) [$TAG]"
@@ -124,7 +127,18 @@ fi
 if [[ "${NEGATIVES:-1}" == 1 ]]; then
   if bash "$ENTRY/scripts/param_neg.sh" "$RTL_DIR"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("TS-11:param_neg"); fi
 fi
+# Spec-reading switches (testplan §1.5 W-01..W-03): each switch builds the other answer to an
+# ambiguous MAS clause and must fail this RTL only on its documented checks. Run on both RTLs so
+# the shipped RTL is reported under both readings (results/evidence/amb_switch.txt).
+if [[ "${AMB_SWITCH:-1}" == 1 ]]; then
+  mkdir -p "$ENTRY/build/$TAG"
+  if bash "$ENTRY/scripts/amb_switch.sh" "$RTL_DIR" > "$ENTRY/build/$TAG/amb_switch.out" 2>&1; then
+    pass=$((pass+1)); echo "PASS  amb_switch (3 spec-reading switches) [$TAG]"
+  else
+    fail=$((fail+1)); failed+=("AMB-SWITCH"); echo "FAIL  amb_switch [$TAG]  log=$ENTRY/build/$TAG/amb_switch.out"
+  fi
+fi
 echo "=================================================="
-echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 CW{$CW_CONFIGS} +TS-10(+neg) +TS-11 : $pass passed, $fail failed"
+echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 CW{$CW_CONFIGS} +TS-10(+neg) +TS-11 +AMB-SWITCH : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
 [[ $fail -eq 0 ]]

@@ -66,6 +66,8 @@ done
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 [[ -f build/param_neg.out ]] && { echo "# scripts/param_neg.sh output (TS-11, build/param_neg.out)"; cat build/param_neg.out; } | trim > "$E/param_neg.txt"
+{ echo "# scripts/amb_switch.sh output, run by scripts/regress.sh on each RTL (testplan §1.5 W-01..W-03)"
+  for tag in fixed baseline; do [[ -f build/$tag/amb_switch.out ]] && { echo "## RTL tag: $tag"; cat build/$tag/amb_switch.out; }; done; } | trim > "$E/amb_switch.txt"
 [[ -f build/formal.out ]] && { echo "# scripts/formal.sh output (WB_SYNC_RST_F, fixed then shipped RTL; build/formal.out)"; cat build/formal.out; } | trim > "$E/formal.txt"
 
 ls -l "$E"
