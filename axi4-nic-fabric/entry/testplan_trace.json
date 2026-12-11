@@ -181,6 +181,7 @@
    "statement": "Write data reaches the target byte-exact (strobed bytes only); bytes with WSTRB low are not modified. Read data returns byte-exact on the correct lanes. This includes the up-sized ports 2/3/4 (aligned and unaligned addresses, partial strobes, narrow sizes). The W data forwarded to the manager is byte-exact for every write, including writes the target answers with SLVERR / DECERR or refuses (exclusive), which never reach memory.",
    "spec": "MAS §1, §9, AXI A3.4.3",
    "tests": [
+    "TS-01",
     "TS-03",
     "TS-04",
     "TS-09"
@@ -202,7 +203,8 @@
    "spec": "MAS §8.4, AXI A3.4.4",
    "tests": [
     "TS-06",
-    "TS-09"
+    "TS-09",
+    "TS-10"
    ],
    "checks": [
     "CHK-NOWRITE",
@@ -422,7 +424,8 @@
    "priority": "P0",
    "reqs": [
     "REQ-DATA-01",
-    "REQ-RT-01"
+    "REQ-RT-01",
+    "REQ-RT-03"
    ],
    "spec": "MAS §6, §12.1"
   },
@@ -435,6 +438,8 @@
    "type": "directed",
    "priority": "P0",
    "reqs": [
+    "REQ-ATTR-01",
+    "REQ-HS-02",
     "REQ-RT-01",
     "REQ-RT-02"
    ],
@@ -481,6 +486,7 @@
     "REQ-ID-01",
     "REQ-ID-02",
     "REQ-ORD-01",
+    "REQ-ORD-02",
     "REQ-OUT-01"
    ],
    "spec": "MAS §8.3, §10"
@@ -541,6 +547,9 @@
    "priority": "P1",
    "reqs": [
     "REQ-ARB-01",
+    "REQ-BURST-01",
+    "REQ-HS-01",
+    "REQ-HS-04",
     "REQ-OUT-01",
     "REQ-PERF-01",
     "REQ-RT-03"

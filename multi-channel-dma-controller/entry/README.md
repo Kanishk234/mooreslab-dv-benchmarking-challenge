@@ -1,5 +1,7 @@
 # Multi-Channel AXI4 DMA Controller (`dma`): UVM verification entry
 
+**Feature model:** `feature_model/feature_model.json` (machine-readable features → requirements → tests, checks, coverage) and `feature_model/feature_model.md` (the same model as tables), generated from `testplan.md`.
+
 A self-checking SystemVerilog/UVM environment for the Moores Lab "multi-channel-dma-controller" sample (DMA-MAS-001 v1.2 plus the v1.3 addendum on AXI IDs).
 It contains:
 - an APB3 host agent, plus external-start and reset control;
@@ -32,7 +34,7 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/README.md`, `dut_bugs/BUG-00*.md` | Bug index and hypotheses H-01..H-06 (spec-ambiguous observations, not claimed as bugs); one report per confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (edits marked `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
-| `scripts/gen_feature_model.py`, `reports/extract-verification-features-report/moore-report.json` (+ `moore-report.md`) | Machine-readable feature model generated from the testplan: features (requirement families) -> requirements -> tests, checks and coverage; the Markdown twin shows the same model as tables. `scripts/check_docs.sh` fails if it is out of date |
+| `scripts/gen_feature_model.py`, **`feature_model/feature_model.json`** (+ **`feature_model/feature_model.md`**; byte-identical mirror in `reports/extract-verification-features-report/moore-report.json` / `.md`) | Machine-readable feature model generated from the testplan: features (requirement families) -> requirements -> tests, checks and coverage; the Markdown twin shows the same model as tables. `scripts/check_docs.sh` fails if it is out of date |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
 
 ## Simulator and setup

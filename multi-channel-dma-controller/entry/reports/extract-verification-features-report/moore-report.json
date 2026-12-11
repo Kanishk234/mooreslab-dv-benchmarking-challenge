@@ -162,6 +162,7 @@
           "statement": "Block mode transfers LENGTH_BYTES bytes (saturated). Packet mode transfers one data-bus word (4 bytes).",
           "mas_sections": "MAS §7.2, AMB-03",
           "tests": [
+            "TS-03",
             "TS-08",
             "TS-12",
             "TS-14"
@@ -204,6 +205,7 @@
         }
       ],
       "tests": [
+        "TS-03",
         "TS-08",
         "TS-12",
         "TS-14",
@@ -300,6 +302,8 @@
           "tests": [
             "TS-03",
             "TS-04",
+            "TS-12",
+            "TS-18",
             "TS-23"
           ],
           "checks": "CHK-BURST, A_*_INCR, A_*_4KB, A_NO_ADDR_WRAP",
@@ -338,7 +342,8 @@
           "mas_sections": "Addendum §23.3",
           "tests": [
             "TS-05",
-            "TS-12"
+            "TS-12",
+            "TS-19"
           ],
           "checks": "CHK-ID, CHK-ONE-DESC, A_SAME_ID, A_ID_RANGE_*",
           "coverage": "xfer_cg.x_ch_out, cp_conc, C_SAME_ID"
@@ -649,7 +654,8 @@
           "statement": "During reset, the AXI master VALIDs and the interrupts are low. After reset all registers and pending interrupts read their reset values and new transfers work. This includes resets that hit an APB access (the write is lost) or pending completions.",
           "mas_sections": "MAS §10; AXI4 §A3.1.2",
           "tests": [
-            "TS-10"
+            "TS-10",
+            "TS-12"
           ],
           "checks": "A_RST_VALID, A_RST_IRQ, A_APB_RST, CHK-REG after reset, CHK-AXI-UNEXPECTED",
           "coverage": "rst_cg.cp_phase, cp_dur, cp_apb, cp_pend"
@@ -657,7 +663,8 @@
       ],
       "tests": [
         "TS-10",
-        "TS-11"
+        "TS-11",
+        "TS-12"
       ]
     }
   ],
@@ -667,140 +674,140 @@
       "name": "dma_smoke_test",
       "type": "D/S",
       "priority": "P1",
-      "requirements_text": "XFER-01, CMP-01, IRQ-01"
+      "requirements_text": "XFER-01, CMP-01, IRQ-01, AXI-01, AXI-04, STA-01"
     },
     {
       "id": "TS-02",
       "name": "dma_reg_test",
       "type": "D/S",
       "priority": "P1",
-      "requirements_text": "REG-01..06, STA-02"
+      "requirements_text": "REG-01..06, STA-02, APB-01"
     },
     {
       "id": "TS-03",
       "name": "dma_len_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "XFER-01..03, START-02"
+      "requirements_text": "XFER-01..03, START-02, AXI-01, AXI-02, AXI-03, AXI-04, CMP-01, STA-01"
     },
     {
       "id": "TS-04",
       "name": "dma_4k_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "AXI-02"
+      "requirements_text": "AXI-02, AXI-01, AXI-03, AXI-04, AXI-07, STA-01, XFER-01"
     },
     {
       "id": "TS-05",
       "name": "dma_multi_test",
       "type": "D+R",
       "priority": "P1",
-      "requirements_text": "AXI-05, ARB-01"
+      "requirements_text": "AXI-05, ARB-01, AXI-01, AXI-03, AXI-06, CMP-01, IRQ-01, STA-01, XFER-01"
     },
     {
       "id": "TS-06",
       "name": "dma_err_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "ERR-01, ERR-03, STA-01"
+      "requirements_text": "ERR-01, ERR-03, STA-01, AXI-01, XFER-01"
     },
     {
       "id": "TS-07",
       "name": "dma_zero_test",
       "type": "D/N",
       "priority": "P1",
-      "requirements_text": "ERR-02"
+      "requirements_text": "ERR-02, AXI-01, ERR-03, STA-01, STA-03"
     },
     {
       "id": "TS-08",
       "name": "dma_sync_test",
       "type": "D/N",
       "priority": "P1",
-      "requirements_text": "START-01, START-02"
+      "requirements_text": "START-01, START-02, ARB-01, AXI-01, STA-01, STA-02, START-04, XFER-01"
     },
     {
       "id": "TS-09",
       "name": "dma_irq_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "IRQ-01..03"
+      "requirements_text": "IRQ-01..03, AXI-01, ERR-01, IRQ-04, REG-04, STA-01, XFER-01"
     },
     {
       "id": "TS-10",
       "name": "dma_reset_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "RST-02, IRQ-03"
+      "requirements_text": "RST-02, IRQ-03, APB-01, AXI-01, REG-06, STA-01"
     },
     {
       "id": "TS-11",
       "name": "dma_glitch_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "RST-01"
+      "requirements_text": "RST-01, AXI-01, STA-01, XFER-01"
     },
     {
       "id": "TS-12",
       "name": "dma_random_test",
       "type": "R",
       "priority": "P2",
-      "requirements_text": "START-01/02/03, XFER-01/02, AXI-02/03/05, ERR-01/02, IRQ-01/02, ARB-01, RST-02"
+      "requirements_text": "START-01/02/03, XFER-01/02, AXI-02/03/05, ERR-01/02, IRQ-01/02, ARB-01, RST-02, AXI-01, AXI-07, BUF-01, STA-01"
     },
     {
       "id": "TS-13",
       "name": "dma_fifo_test",
       "type": "D+R",
       "priority": "P1",
-      "requirements_text": "BUF-01"
+      "requirements_text": "BUF-01, AXI-01, AXI-04, AXI-06, AXI-07, CMP-01, STA-01, XFER-01"
     },
     {
       "id": "TS-14",
       "name": "dma_max_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "REG-03, START-02, XFER-01/02, PERF-01"
+      "requirements_text": "REG-03, START-02, XFER-01/02, PERF-01, AXI-01, AXI-04, CMP-01, STA-01"
     },
     {
       "id": "TS-15",
       "name": "dma_busy_test",
       "type": "D/N",
       "priority": "P1",
-      "requirements_text": "START-03, STA-01"
+      "requirements_text": "START-03, STA-01, AXI-01, XFER-01"
     },
     {
       "id": "TS-16",
       "name": "dma_errpos_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "ERR-01, ERR-03"
+      "requirements_text": "ERR-01, ERR-03, AXI-01, AXI-06, CMP-01, STA-01, STA-03, XFER-01"
     },
     {
       "id": "TS-17",
       "name": "dma_arb_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "ARB-01"
+      "requirements_text": "ARB-01, AXI-01, STA-01, START-01, XFER-01"
     },
     {
       "id": "TS-18",
       "name": "dma_outs_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "AXI-07, AXI-02"
+      "requirements_text": "AXI-07, AXI-02, STA-01"
     },
     {
       "id": "TS-19",
       "name": "dma_idfault_test",
       "type": "N",
       "priority": "P1",
-      "requirements_text": "AXI-08, AXI-05"
+      "requirements_text": "AXI-08, AXI-05, STA-01"
     },
     {
       "id": "TS-20",
       "name": "dma_dqfull_test",
       "type": "D/N",
       "priority": "P1",
-      "requirements_text": "DQ-01, STA-02, START-03"
+      "requirements_text": "DQ-01, STA-02, START-03, BUF-01, STA-01, START-05"
     },
     {
       "id": "TS-21",
@@ -821,14 +828,14 @@
       "name": "dma_top_test",
       "type": "D",
       "priority": "P1",
-      "requirements_text": "CHK-COPY, CHK-WDATA, CHK-WR-RANGE (33-bit end), CHK-RD-RANGE, A_NO_ADDR_WRAP, A_AR_4KB / A_AW_4KB"
+      "requirements_text": "CHK-COPY, CHK-WDATA, CHK-WR-RANGE (33-bit end), CHK-RD-RANGE, A_NO_ADDR_WRAP, A_AR_4KB / A_AW_4KB, AXI-02, XFER-01, XFER-02"
     },
     {
       "id": "TS-24",
       "name": "dma_unaligned_test",
       "type": "D/N",
       "priority": "P1",
-      "requirements_text": "A_W_STRB_UNALIGNED, CHK-WR-RANGE, CHK-WDATA, CHK-COPY, CHK-COMPLETE, CHK-RD-RANGE"
+      "requirements_text": "A_W_STRB_UNALIGNED, CHK-WR-RANGE, CHK-WDATA, CHK-COPY, CHK-COMPLETE, CHK-RD-RANGE, XFER-01, XFER-02"
     },
     {
       "id": "TS-25",

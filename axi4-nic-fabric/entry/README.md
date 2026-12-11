@@ -1,5 +1,7 @@
 # AXI4 NIC Fabric (`axi_nic_fabric_top`): UVM verification entry
 
+**Feature model:** `feature_model/feature_model.json` (machine-readable features → requirements → tests, checks, coverage) and `feature_model/feature_model.md` (the same model as tables), generated from `testplan.md`.
+
 A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4-nic-fabric" sample, a 6-subordinate × 3-manager AXI4 interconnect (axi_nic_fabric MAS Rev 1.0). It contains:
 - six AXI4 initiator agents, one per subordinate port, sized to each port's data width;
 - three reactive AXI4 target agents on a shared memory model, with random back-pressure, latency, reordering across IDs (or strictly in order), R-beat interleaving across IDs, an exclusive-access monitor (EXOKAY), and SLVERR / per-beat SLVERR / target-DECERR regions, plus an option to return non-zero BID/RID bits above bit 6 (the fabric must route on the low 7 bits);
@@ -15,7 +17,7 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 |---|---|
 | `spec/` | The sample's own specification, copied unchanged from the benchmark bundle (`axi_nic_fabric_MAS.pdf`, `axi_nic_fabric_RM.md`, `axi_nic_fabric_registers.xml`), plus `axi_nic_fabric_MAS.txt`, a plain-text rendering of the PDF (pdftotext -layout) for text tools; every MAS § reference in this entry points here |
 | `testplan.md` | Requirements (REQ-*), ambiguities (AMB-*), checks (CHK-*/A_*), tests (TS-*), traceability, coverage, failure-mode table |
-| `testplan_trace.json`, `reports/extract-verification-features-report/moore-report.json` (+ `moore-report.md`), `scripts/gen_trace.py` | Machine-readable feature model generated from `testplan.md`: one record per requirement (feature id, statement, spec reference, tests, checks, coverage) and per test; `scripts/check_docs.sh` fails if it is stale |
+| `testplan_trace.json`, **`feature_model/feature_model.json`** (+ **`feature_model/feature_model.md`**; byte-identical mirror in `reports/extract-verification-features-report/moore-report.json` / `.md`), `scripts/gen_trace.py` | Machine-readable feature model generated from `testplan.md`: one record per requirement (feature id, statement, spec reference, tests, checks, coverage) and per test; `scripts/check_docs.sh` fails if it is stale |
 | `tb/nic_axi_if.sv` | One AXI4 interface at the maximum widths (512-bit data, 18-bit ID); unused upper bits are tied off in `tb_top` |
 | `tb/nic_ctl_if.sv` | Clock, synchronous active-high reset, cycle counter |
 | `tb/nic_items.sv` | Transaction item (constraint blocks `c_*` for `randomize() with`, per-beat data/strobes, scoreboard bookkeeping) and per-handshake observation item |

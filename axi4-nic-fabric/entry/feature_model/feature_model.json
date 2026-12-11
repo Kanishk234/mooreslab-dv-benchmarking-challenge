@@ -1,0 +1,749 @@
+{
+  "schema": "moore-feature-model/1",
+  "dut": "axi4-nic-fabric (axi_nic top)",
+  "generated_by": "scripts/gen_trace.py from testplan.md",
+  "features": [
+    {
+      "id": "FEAT-RT",
+      "requirements": [
+        {
+          "id": "REQ-RT-01",
+          "statement": "A request is forwarded to the manager whose window contains its address: M0 0x00_0000_0000–0x3F_FFFF_FFFF, M1 0x40_…–0x7F_…, M2 0x80_…–0xBF_…. Every subordinate port reaches every manager.",
+          "mas_sections": "MAS §6, §2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-09"
+          ],
+          "checks": [
+            "A_IN_WINDOW_AW",
+            "CHK-ROUTE"
+          ],
+          "coverage": "nic_route_cg.x_route_dir, x_mgr_edge"
+        },
+        {
+          "id": "REQ-RT-02",
+          "statement": "A request to 0xC0_0000_0000–0xFF_FFFF_FFFF reaches no manager. The fabric answers it with DECERR (B for writes; R with DECERR on every beat and the right beat count for reads).",
+          "mas_sections": "MAS §6, §8.4",
+          "tests": [
+            "TS-02",
+            "TS-06",
+            "TS-09"
+          ],
+          "checks": [
+            "A_RLAST_FRAME",
+            "CHK-DECERR-FWD",
+            "CHK-RESP",
+            "CHK-RLAST"
+          ],
+          "coverage": "nic_route_cg.cp_mgr unmapped, x_mgr_edge; nic_err_cg.x_class_dir, x_class_beats; C_DECERR_B/R"
+        },
+        {
+          "id": "REQ-RT-03",
+          "statement": "Nothing is dropped, duplicated or invented: every request is forwarded exactly once and answered exactly once.",
+          "mas_sections": "MAS §1",
+          "tests": [
+            "TS-01",
+            "TS-07",
+            "TS-07b",
+            "TS-09"
+          ],
+          "checks": [
+            "CHK-B",
+            "CHK-DRAIN",
+            "CHK-R",
+            "CHK-ROUTE"
+          ],
+          "coverage": "nic_route_cg.x_route_dir"
+        },
+        {
+          "id": "REQ-RT-04",
+          "statement": "A request to an unmapped address does not disturb later traffic on the same port: mapped requests issued after a DECERR are still accepted, forwarded and answered.",
+          "mas_sections": "MAS §6 (\"an errant access never hangs\")",
+          "tests": [
+            "TS-06",
+            "TS-09"
+          ],
+          "checks": [
+            "A_B_LIVE",
+            "A_R_LIVE",
+            "A_XB_CNT_UNDERFLOW",
+            "CHK-DRAIN",
+            "SEQ-TIMEOUT"
+          ],
+          "coverage": "nic_err_cg.x_class_port; nic_resp_cg.x_port_resp"
+        },
+        {
+          "id": "REQ-RT-05",
+          "statement": "The fabric's own DECERR response keeps AXI same-ID ordering: it is not returned while an older transaction with the same ID from the same port is still outstanding at a manager.",
+          "mas_sections": "AXI A5.3, A6.2; MAS §6, §8.3, §11",
+          "tests": [
+            "TS-06",
+            "TS-09"
+          ],
+          "checks": [
+            "CHK-DECERR-ORDER"
+          ],
+          "coverage": "nic_resp_cg.cp_decerr_same (behind_older); nic_err_cg.x_class_port"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-06",
+        "TS-07",
+        "TS-07b",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-ATTR",
+      "requirements": [
+        {
+          "id": "REQ-ATTR-01",
+          "statement": "AxADDR, AxBURST, AxLOCK, AxCACHE, AxPROT and AxQOS are forwarded unchanged. AxLEN/AxSIZE are unchanged except for a modifiable full-width INCR burst on an up-sized port, which may be merged.",
+          "mas_sections": "MAS §8, §9, App. A",
+          "tests": [
+            "TS-02",
+            "TS-04",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": [
+            "A_CACHE_RSVD_AW",
+            "CHK-ATTR",
+            "CHK-MERGE"
+          ],
+          "coverage": "nic_attr_cg (cp_lock, cp_prot, cp_qos, cp_cache); nic_burst_cg.x_port_mod; nic_upsize_cg.x_port_merge, x_merge_dir (merged vs passed through, AMB-01)"
+        }
+      ],
+      "tests": [
+        "TS-02",
+        "TS-04",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-ID",
+      "requirements": [
+        {
+          "id": "REQ-ID-01",
+          "statement": "Manager-side ID = {zeros, port index[2:0], subordinate ID[3:0]}, zero-extended to the port width (14/18 bits).",
+          "mas_sections": "MAS §10, RM",
+          "tests": [
+            "TS-05",
+            "TS-09"
+          ],
+          "checks": [
+            "A_ID_EXT_AW",
+            "CHK-ID-EXT",
+            "CHK-MGR-RSP"
+          ],
+          "coverage": "nic_resp_cg.cp_port, C_MULTI_SRC, nic_resp_cg.cp_xport_id; C_RSP_ID_UPPER"
+        },
+        {
+          "id": "REQ-ID-02",
+          "statement": "B/R responses return to the subordinate port named in ID[6:4], carrying the original 4-bit ID.",
+          "mas_sections": "MAS §10",
+          "tests": [
+            "TS-05",
+            "TS-05b",
+            "TS-09"
+          ],
+          "checks": [
+            "A_B_ID_ELIG",
+            "A_R_ID_ELIG",
+            "CHK-B",
+            "CHK-R",
+            "CHK-RDATA"
+          ],
+          "coverage": "nic_resp_cg.x_same_diff"
+        }
+      ],
+      "tests": [
+        "TS-05",
+        "TS-05b",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-ORD",
+      "requirements": [
+        {
+          "id": "REQ-ORD-01",
+          "statement": "Transactions with the same ID to the same manager complete in order. Different IDs or managers may complete out of order.",
+          "mas_sections": "MAS §8.3",
+          "tests": [
+            "TS-05",
+            "TS-05c",
+            "TS-09"
+          ],
+          "checks": [
+            "A_B_ORDER",
+            "A_R_ORDER",
+            "CHK-ORDER",
+            "CHK-RDATA"
+          ],
+          "coverage": "nic_resp_cg.cp_same; nic_time_cg.cp_ooo, x_dir_ooo; nic_out_cg.x_dir_xdir (a read overtaking an older write and vice versa), x_dir_opp"
+        },
+        {
+          "id": "REQ-ORD-02",
+          "statement": "R beats of different IDs that a target interleaves are each routed to the right port with the right ID; beats of one burst stay in order and RLAST closes the right burst.",
+          "mas_sections": "AXI A5.3, MAS §8.3, §11",
+          "tests": [
+            "TS-05b",
+            "TS-09"
+          ],
+          "checks": [
+            "A_RLAST_FRAME",
+            "CHK-ORDER",
+            "CHK-RDATA",
+            "CHK-RLAST"
+          ],
+          "coverage": "nic_time_cg.cp_ilv; C_R_ILV (both sides)"
+        }
+      ],
+      "tests": [
+        "TS-05",
+        "TS-05b",
+        "TS-05c",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-DATA",
+      "requirements": [
+        {
+          "id": "REQ-DATA-01",
+          "statement": "Write data reaches the target byte-exact (strobed bytes only); bytes with WSTRB low are not modified. Read data returns byte-exact on the correct lanes. This includes the up-sized ports 2/3/4 (aligned and unaligned addresses, partial strobes, narrow sizes). The W data forwarded to the manager is byte-exact for every write, including writes the target answers with SLVERR / DECERR or refuses (exclusive), which never reach memory.",
+          "mas_sections": "MAS §1, §9, AXI A3.4.3",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-04",
+            "TS-09"
+          ],
+          "checks": [
+            "A_WSTRB_LANE_W",
+            "CHK-M-WSTRB",
+            "CHK-RDATA",
+            "CHK-WDATA",
+            "CHK-WDATA-FWD",
+            "CHK-WSTRB-KEEP"
+          ],
+          "coverage": "nic_wstrb_cg.x_port_worst (every port), nic_width_cg (all crosses), nic_strb_cg.x_port_shape, nic_burst_cg.x_port_size"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-03",
+        "TS-04",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-RESP",
+      "requirements": [
+        {
+          "id": "REQ-RESP-01",
+          "statement": "Target responses pass through unchanged: OKAY, SLVERR (whole burst and per R beat), a target-generated DECERR, and EXOKAY.",
+          "mas_sections": "MAS §8.4, AXI A3.4.4",
+          "tests": [
+            "TS-06",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": [
+            "CHK-NOWRITE",
+            "CHK-RESP"
+          ],
+          "coverage": "nic_resp_cg.x_port_resp, x_dir_resp; nic_err_cg.cp_class, cp_mixed (illegal: unmapped answered ≠ DECERR); C_SLVERR_B/R, C_TDECERR_B, nic_err_cg.cp_class_mgr"
+        }
+      ],
+      "tests": [
+        "TS-06",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-EXCL",
+      "requirements": [
+        {
+          "id": "REQ-EXCL-01",
+          "statement": "Exclusive accesses: AxLOCK is forwarded, the target's EXOKAY (granted) or OKAY (refused) is returned unchanged, and the fabric never produces EXOKAY for a normal access. A refused exclusive write leaves memory unchanged.",
+          "mas_sections": "MAS §8, AXI A7.2",
+          "tests": [
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": [
+            "A_EXCL_SHAPE_AW",
+            "A_EXOKAY_B",
+            "CHK-EXOKAY",
+            "CHK-NOWRITE",
+            "CHK-RESP"
+          ],
+          "coverage": "nic_err_cg.cp_class exokay; nic_attr_cg.x_lock_dir, x_port_lock; C_XW_REFUSED_RETIRED, C_EXOKAY_B/R, C_EXCL_AR"
+        }
+      ],
+      "tests": [
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-BURST",
+      "requirements": [
+        {
+          "id": "REQ-BURST-01",
+          "statement": "INCR 1–256, WRAP 2/4/8/16 and FIXED 1–16 bursts with any legal AxSIZE are carried. WLAST/RLAST mark the last beat. Bursts presented to a manager are legal (INCR within 4 KB, legal WRAP/FIXED lengths, WRAP aligned, AxSIZE ≤ 64 bytes).",
+          "mas_sections": "MAS §8.2, AXI A3.4",
+          "tests": [
+            "TS-03",
+            "TS-07",
+            "TS-09"
+          ],
+          "checks": [
+            "A_4KB_",
+            "A_FIXED_LEN_",
+            "A_RLAST_FRAME",
+            "A_SIZE_",
+            "A_WLAST_FRAME",
+            "A_WLEN_EARLY",
+            "A_WRAP_ALIGN_",
+            "A_WRAP_LEN_",
+            "CHK-M-WLAST",
+            "CHK-RLAST"
+          ],
+          "coverage": "nic_burst_cg.cp_incr_beats, cp_wrap_len, cp_fixed_len, cp_4kb, x_port_4kb"
+        }
+      ],
+      "tests": [
+        "TS-03",
+        "TS-07",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-HS",
+      "requirements": [
+        {
+          "id": "REQ-HS-01",
+          "statement": "Every channel follows the VALID/READY rules. Fabric outputs hold their payload while VALID is high and READY is low; payload is never X while VALID is high.",
+          "mas_sections": "MAS §8.1, AXI A3.2",
+          "tests": [
+            "TS-07b",
+            "TS-09"
+          ],
+          "checks": [
+            "A_AR_ACC_LIVE",
+            "A_AW_ACC_LIVE",
+            "A_KNOWN_",
+            "A_W_ACC_LIVE",
+            "A_X_"
+          ],
+          "coverage": "nic_time_cg.x_dir_rsp_stall; C_<ch>_HS, C_<ch>_STALL (both sides); nic_time_cg.cp_stall"
+        },
+        {
+          "id": "REQ-HS-02",
+          "statement": "A write response (BVALID) is raised only after the AW handshake and the WLAST handshake of its write, including the fabric's own DECERR responses, and only for an ID that has such a write. Read data (RVALID) is raised only after the AR handshake of a read with that ID.",
+          "mas_sections": "AXI A3.3.1, MAS §6, §8.1",
+          "tests": [
+            "TS-02",
+            "TS-06",
+            "TS-09"
+          ],
+          "checks": [
+            "A_B_AFTER_AW",
+            "A_B_AFTER_WLAST",
+            "A_B_ID_ELIG",
+            "A_R_AFTER_AR",
+            "A_R_ID_ELIG",
+            "CHK-B",
+            "CHK-B-EARLY"
+          ],
+          "coverage": "C_DECERR_B"
+        },
+        {
+          "id": "REQ-HS-03",
+          "statement": "W data may precede or coincide with its AW at either side of the fabric; the write is still delivered intact.",
+          "mas_sections": "AXI A3.3.1",
+          "tests": [
+            "TS-06",
+            "TS-09"
+          ],
+          "checks": [
+            "A_WLEN_EARLY",
+            "CHK-DRAIN",
+            "CHK-M-W-ORPHAN",
+            "CHK-WDATA"
+          ],
+          "coverage": "nic_time_cg.cp_w_order; nic_mgr_w_cg.x_mgr_order (manager side); C_W_BEFORE_AW (both sides)"
+        },
+        {
+          "id": "REQ-HS-04",
+          "statement": "The fabric never waits for READY before asserting VALID on the channels it drives (AW/W/AR at a manager port, B/R at a subordinate port), so it makes progress against agents that raise READY only after seeing VALID.",
+          "mas_sections": "MAS §8.1 (\"never waits on READY to assert VALID\"), AXI A3.2.1",
+          "tests": [
+            "TS-07b",
+            "TS-09"
+          ],
+          "checks": [
+            "A_B_LIVE",
+            "A_MB_LIVE",
+            "A_MR_LIVE",
+            "A_R_LIVE",
+            "CHK-DRAIN",
+            "SEQ-TIMEOUT"
+          ],
+          "coverage": "C_AW_VFIRST_FABRIC, C_W_VFIRST_FABRIC, C_AR_VFIRST_FABRIC (manager ports), C_B_VFIRST_FABRIC, C_R_VFIRST_FABRIC (subordinate ports)"
+        }
+      ],
+      "tests": [
+        "TS-02",
+        "TS-06",
+        "TS-07",
+        "TS-07b",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-OUT",
+      "requirements": [
+        {
+          "id": "REQ-OUT-01",
+          "statement": "Outstanding depth per port (MAS §8.3): the direct 512-bit ports 0/1/5 accept multiple outstanding transactions (crossbar defaults: 2 ID threads, up to 16 accepted per subordinate port, 4 issued per manager). The width-adapted ports 2/3/4 are limited to one outstanding write and one outstanding read at a time (AW held until BRESP, AR held until RLAST); a further request is held off by deasserting READY, never dropped.",
+          "mas_sections": "MAS §8.3, §12.2",
+          "tests": [
+            "TS-05",
+            "TS-05c",
+            "TS-07"
+          ],
+          "checks": [
+            "A_ONE_RD_OUT",
+            "A_ONE_WR_OUT",
+            "A_XB_CNT_OVERFLOW",
+            "A_XB_THR_EQ",
+            "A_XB_THR_OVF",
+            "A_XB_THR_SUM",
+            "CHK-DRAIN",
+            "CHK-ORDER"
+          ],
+          "coverage": "nic_out_cg.cp_depth_direct (rd/wr up to eff_limit), cp_depth_adapted (depth 0; illegal over_limit from depth 1); C_ONE_WR_HELD, C_ONE_RD_HELD, C_ONE_WR_BPEND, C_ONE_RD_RPEND, C_XB_CNT_EFF_LIMIT; C_XB_CNT_FULL (waived, AMB-13)"
+        }
+      ],
+      "tests": [
+        "TS-05",
+        "TS-05c",
+        "TS-07"
+      ]
+    },
+    {
+      "id": "FEAT-RST",
+      "requirements": [
+        {
+          "id": "REQ-RST-01",
+          "statement": "`rst` is synchronous and active-high. While asserted, all VALID outputs are low and no transaction is in flight. After release, traffic works with no orphan responses, and memory outside the interrupted writes is undisturbed.",
+          "mas_sections": "MAS §5.4, §12.3",
+          "tests": [
+            "TS-08",
+            "TS-09"
+          ],
+          "checks": [
+            "A_ARB_RST",
+            "A_RST_BR",
+            "A_RST_REQ",
+            "A_XB_RST",
+            "CHK-B",
+            "CHK-DRAIN",
+            "CHK-R",
+            "CHK-RDATA",
+            "CHK-RST-RESYNC"
+          ],
+          "coverage": "nic_reset_cg (x_wr_rd, cp_wmid, cp_rmid, x_wmid_err, x_rmid_err); C_RST_HELD, C_RST_W_MID, AC_ARB_RST_BUSY, AC_XB_RST_BUSY, nic_reset_cg.cp_cls, x_wmid_rmid"
+        }
+      ],
+      "tests": [
+        "TS-08",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-PERF",
+      "requirements": [
+        {
+          "id": "REQ-PERF-01",
+          "statement": "Back-to-back maximum-length bursts (256 beats) with zero idle cycles are carried on every port without loss or corruption.",
+          "mas_sections": "MAS §12.3, §12.5",
+          "tests": [
+            "TS-07",
+            "TS-07b"
+          ],
+          "checks": [
+            "A_WLAST_FRAME",
+            "CHK-DRAIN",
+            "CHK-RDATA",
+            "CHK-RLAST",
+            "CHK-WDATA"
+          ],
+          "coverage": "C_LEN256; nic_burst_cg.cp_incr_beats max_len; nic_time_cg.x_len_stall (long_len × none), x_len_gap (long_len × back_to_back), nic_mgr_time_cg; nic_time_cg.x_burst_stall; C_W_STREAM"
+        }
+      ],
+      "tests": [
+        "TS-07",
+        "TS-07b"
+      ]
+    },
+    {
+      "id": "FEAT-ARB",
+      "requirements": [
+        {
+          "id": "REQ-ARB-01",
+          "statement": "Arbitration is per manager (requests) and per subordinate port (responses), round robin (MAS §11). With several sources contending, each is granted within a bounded number of other grants (no starvation), one grant at a time, and a grant is held until its transfer is acknowledged.",
+          "mas_sections": "MAS §11, §12.2",
+          "tests": [
+            "TS-05",
+            "TS-07",
+            "TS-07b",
+            "TS-07c"
+          ],
+          "checks": [
+            "A_ARB_HOLD",
+            "A_ARB_NEW_REQ",
+            "A_ARB_ONEHOT0",
+            "A_ARB_RR_BOUND",
+            "A_ARB_RR_ORDER",
+            "CHK-DRAIN"
+          ],
+          "coverage": "C_ARB_CONTEND, C_ARB_CONTEND3, C_ARB_ALL, C_ARB_RR_PASS, C_ARB_WAITED; nic_resp_cg.cp_act"
+        }
+      ],
+      "tests": [
+        "TS-05",
+        "TS-07",
+        "TS-07b",
+        "TS-07c"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "TS-01",
+      "name": "nic_smoke_test",
+      "uvm_testnames": [
+        "nic_smoke_test"
+      ],
+      "type": "directed (smoke / bring-up)",
+      "priority": "P0",
+      "requirements": [
+        "REQ-DATA-01",
+        "REQ-RT-01",
+        "REQ-RT-03"
+      ]
+    },
+    {
+      "id": "TS-02",
+      "name": "nic_route_test",
+      "uvm_testnames": [
+        "nic_route_test"
+      ],
+      "type": "directed",
+      "priority": "P0",
+      "requirements": [
+        "REQ-ATTR-01",
+        "REQ-HS-02",
+        "REQ-RT-01",
+        "REQ-RT-02"
+      ]
+    },
+    {
+      "id": "TS-03",
+      "name": "nic_burst_test",
+      "uvm_testnames": [
+        "nic_burst_test"
+      ],
+      "type": "directed",
+      "priority": "P0",
+      "requirements": [
+        "REQ-BURST-01",
+        "REQ-DATA-01"
+      ]
+    },
+    {
+      "id": "TS-04",
+      "name": "nic_width_test",
+      "uvm_testnames": [
+        "nic_width_test"
+      ],
+      "type": "directed + seeded",
+      "priority": "P0",
+      "requirements": [
+        "REQ-ATTR-01",
+        "REQ-DATA-01"
+      ]
+    },
+    {
+      "id": "TS-05",
+      "name": "nic_id_test",
+      "uvm_testnames": [
+        "nic_id_test"
+      ],
+      "type": "directed + seeded",
+      "priority": "P0",
+      "requirements": [
+        "REQ-ARB-01",
+        "REQ-ID-01",
+        "REQ-ID-02",
+        "REQ-ORD-01",
+        "REQ-ORD-02",
+        "REQ-OUT-01"
+      ]
+    },
+    {
+      "id": "TS-05b",
+      "name": "nic_ilv_test",
+      "uvm_testnames": [
+        "nic_ilv_test"
+      ],
+      "type": "directed",
+      "priority": "P1",
+      "requirements": [
+        "REQ-ID-02",
+        "REQ-ORD-02"
+      ]
+    },
+    {
+      "id": "TS-05c",
+      "name": "nic_out_test",
+      "uvm_testnames": [
+        "nic_out_test"
+      ],
+      "type": "directed",
+      "priority": "P0",
+      "requirements": [
+        "REQ-ORD-01",
+        "REQ-OUT-01"
+      ]
+    },
+    {
+      "id": "TS-06",
+      "name": "nic_err_test",
+      "uvm_testnames": [
+        "nic_err_test"
+      ],
+      "type": "directed",
+      "priority": "P0",
+      "requirements": [
+        "REQ-HS-02",
+        "REQ-HS-03",
+        "REQ-RESP-01",
+        "REQ-RT-02",
+        "REQ-RT-04",
+        "REQ-RT-05"
+      ]
+    },
+    {
+      "id": "TS-07",
+      "name": "nic_stress_test",
+      "uvm_testnames": [
+        "nic_stress_test"
+      ],
+      "type": "directed",
+      "priority": "P1",
+      "requirements": [
+        "REQ-ARB-01",
+        "REQ-BURST-01",
+        "REQ-HS-01",
+        "REQ-HS-04",
+        "REQ-OUT-01",
+        "REQ-PERF-01",
+        "REQ-RT-03"
+      ]
+    },
+    {
+      "id": "TS-07b",
+      "name": "nic_bp_test",
+      "uvm_testnames": [
+        "nic_bp_test"
+      ],
+      "type": "directed",
+      "priority": "P1",
+      "requirements": [
+        "REQ-ARB-01",
+        "REQ-HS-01",
+        "REQ-HS-04",
+        "REQ-PERF-01",
+        "REQ-RT-03"
+      ]
+    },
+    {
+      "id": "TS-07c",
+      "name": "nic_arb_test",
+      "uvm_testnames": [
+        "nic_arb_test"
+      ],
+      "type": "directed",
+      "priority": "P1",
+      "requirements": [
+        "REQ-ARB-01"
+      ]
+    },
+    {
+      "id": "TS-08",
+      "name": "nic_reset_test",
+      "uvm_testnames": [
+        "nic_reset_test"
+      ],
+      "type": "directed",
+      "priority": "P0",
+      "requirements": [
+        "REQ-RST-01"
+      ]
+    },
+    {
+      "id": "TS-09",
+      "name": "nic_random_test",
+      "uvm_testnames": [
+        "nic_random_test"
+      ],
+      "type": "constrained random",
+      "priority": "P0",
+      "requirements": [
+        "REQ-ATTR-01",
+        "REQ-BURST-01",
+        "REQ-DATA-01",
+        "REQ-EXCL-01",
+        "REQ-HS-01",
+        "REQ-HS-02",
+        "REQ-HS-03",
+        "REQ-HS-04",
+        "REQ-ID-01",
+        "REQ-ORD-01",
+        "REQ-RESP-01",
+        "REQ-RST-01",
+        "REQ-RT-01",
+        "REQ-RT-02",
+        "REQ-RT-03",
+        "REQ-RT-04",
+        "REQ-RT-05"
+      ]
+    },
+    {
+      "id": "TS-10",
+      "name": "nic_excl_test",
+      "uvm_testnames": [
+        "nic_excl_test"
+      ],
+      "type": "directed",
+      "priority": "P1",
+      "requirements": [
+        "REQ-ATTR-01",
+        "REQ-EXCL-01",
+        "REQ-RESP-01"
+      ]
+    }
+  ],
+  "untraced_requirements": []
+}

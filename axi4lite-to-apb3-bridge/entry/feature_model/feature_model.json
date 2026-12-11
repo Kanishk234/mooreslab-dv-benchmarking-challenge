@@ -1,0 +1,728 @@
+{
+  "schema": "moore-feature-model/1",
+  "dut": "axi2apb_bridge (AXI4-Lite to APB3 bridge)",
+  "generated_by": "scripts/gen_feature_model.py from testplan.md sections 1, 5 and 6",
+  "features": [
+    {
+      "id": "FEAT-RST",
+      "requirements": [
+        {
+          "id": "REQ-RST-01",
+          "statement": "After reset: FSM idle, no APB select, no AXI response valid, registers at their reset values (ID 0xA2B3_0001, CTRL 0x1, TIMEOUT 0x1000, STATUS/ERR_ADDR/ERR_INFO 0).",
+          "mas_sections": "§4.1, §9.2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-08"
+          ],
+          "checks": "CHK-RDATA (register reset values), A_RST_OUTPUTS",
+          "coverage": "COV-CSR"
+        },
+        {
+          "id": "REQ-RST-02",
+          "statement": "While ARESETn = 0: AWREADY = WREADY = ARREADY = 0, BVALID = RVALID = 0, PSEL = PENABLE = 0, and the APB payload outputs at their reset values PWRITE = 0, PADDR = 0, PWDATA = 0.",
+          "mas_sections": "§4.1 (\"APB outputs: PSEL = 0, PENABLE = 0, PWRITE = 0, PADDR = 0, PWDATA = 0\")",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_RST_OUTPUTS, A_RST_ASYNC (incl. PADDR/PWRITE/PWDATA = 0), A_APB_RESET_EQ",
+          "coverage": "COV-RST"
+        },
+        {
+          "id": "REQ-RST-03",
+          "statement": "Reset assertion is asynchronous: the outputs reach their reset values without waiting for a clock edge.",
+          "mas_sections": "§4.1, §8.2",
+          "tests": [
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "A_RST_ASYNC",
+          "coverage": "COV-RST x_phase_mid"
+        },
+        {
+          "id": "REQ-RST-04",
+          "statement": "Reset during a transaction discards it (no response afterwards), and the bridge recovers to normal operation.",
+          "mas_sections": "§8.2",
+          "tests": [
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "CHK-RESP-UNEXPECTED, CHK-APB-UNEXPECTED, A_APB_NEEDS_REQ, CHK-DRAIN, recovery reads, M_NO_VALID_IN_RESET",
+          "coverage": "COV-RST x_phase_kind (incl. rmw_writeback × wr_part); need_cov rst_in_armed_wait (reset during a timeout-armed wait)"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-AXI",
+      "requirements": [
+        {
+          "id": "REQ-AXI-01",
+          "statement": "AW and W are accepted independently and in either order; the APB transfer starts only after both are captured.",
+          "mas_sections": "§4.2, §7.3, §8.2",
+          "tests": [
+            "TS-03",
+            "TS-07",
+            "TS-10"
+          ],
+          "checks": "CHK-APB-TIMING (from the later handshake), CHK-APB-WDATA",
+          "coverage": "COV-TXN cp_order, x_kind_order"
+        },
+        {
+          "id": "REQ-AXI-02",
+          "statement": "BVALID/RVALID stay asserted with stable BRESP/RRESP/RDATA until the handshake.",
+          "mas_sections": "§11, AXI",
+          "tests": [
+            "TS-03",
+            "TS-07"
+          ],
+          "checks": "A_BVALID_HOLD, A_RVALID_HOLD",
+          "coverage": "COV-TXN cp_bp, x_kind_bp"
+        },
+        {
+          "id": "REQ-AXI-03",
+          "statement": "Single outstanding transaction: no request READY, APB transfer or second response while a transaction is in progress.",
+          "mas_sections": "§2, §7.3, §11",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_ONE_RESP, A_RESP_NO_APB, A_READY_IDLE, A_APB_NEEDS_REQ, CHK-RESP-UNEXPECTED, CHK-APB-UNEXPECTED",
+          "coverage": "COV-TXN cp_queued; C_APB_NEEDS_REQ"
+        },
+        {
+          "id": "REQ-AXI-04",
+          "statement": "A write response follows both its AW and W handshakes, a read response follows its AR handshake, and every accepted request gets exactly one response.",
+          "mas_sections": "AXI A3.3.1, §2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_B_AFTER_AW_W, A_R_AFTER_AR, A_NO_DUP_B, A_NO_DUP_R, CHK-RESP-UNEXPECTED",
+          "coverage": "C_B_DEP, C_R_DEP, C_B_HS, C_R_HS"
+        },
+        {
+          "id": "REQ-AXI-05",
+          "statement": "Every accepted request is answered: within the APB service time when TO_EN = 0 and the slave is ready, and within the timeout bound when TO_EN = 1. EXOKAY is never returned.",
+          "mas_sections": "§7.4, §8.1",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_RESP_LIVENESS, A_NO_EXOKAY_*, CHK-DRAIN",
+          "coverage": "COV-TXN cp_resp (illegal exokay), C_LONG_SERVICE"
+        },
+        {
+          "id": "REQ-AXI-06",
+          "statement": "Requests arriving while a transaction is in service (from a master with several requests in flight) are held off with READY low and served in order.",
+          "mas_sections": "§2, §7.3",
+          "tests": [
+            "TS-07",
+            "TS-10"
+          ],
+          "checks": "A_READY_IDLE, scoreboard acceptance order, M_*VALID_HOLD",
+          "coverage": "COV-REQ x_ch_stall, C_AW_STALL, C_W_STALL, C_AR_STALL"
+        },
+        {
+          "id": "REQ-AXI-07",
+          "statement": "READY pre-assertion: in IDLE (after the reset-release synchronizer, nothing captured or outstanding) AWREADY and WREADY are already 1 before AWVALID/WVALID rise, and ARREADY is 1 unless a write (AWVALID or WVALID) is presented in the same cycle. A presented request is therefore accepted in its first VALID cycle when the bridge is idle, and within a bound otherwise.",
+          "mas_sections": "Fig. 2a (\"AWREADY/WREADY are pre-asserted before the master drives VALID\"), Fig. 3a (\"ARREADY is pre-asserted and blocked while a write is pending\"), §7.3 IDLE, §7.4 IDLE row, §8.2",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_READY_PREASSERT, A_REQ_ACCEPT_LIVENESS, A_WRITE_FIRST, CHK-RESP-TIMING (§10 4-cycle best case from the VALID cycle)",
+          "coverage": "COV-REQ x_ch_stall (stall none), COV-TXN cp_gap b2b; C_IDLE_READY_NOVALID, C_IDLE_READY_WR, C_IDLE_READY_RD"
+        },
+        {
+          "id": "REQ-AXI-08",
+          "statement": "Partial write acceptance: after only AW (only W) of a write is captured, AWREADY (WREADY) drops, the other write channel's READY stays 1, and ARREADY stays 0 until the write completes.",
+          "mas_sections": "§7.3 IDLE (\"deasserting that channel's READY as each is accepted\"), §7.4 IDLE rows (\"deassert AWREADY; keep WREADY asserted\" and the converse), §8.2",
+          "tests": [
+            "TS-07",
+            "TS-08",
+            "TS-10"
+          ],
+          "checks": "A_PARTIAL_READY, A_ACCEPT_IDLE, CHK-APB-TIMING (from the later handshake)",
+          "coverage": "COV-TXN cp_order; C_AW_ONLY_HELD, C_W_ONLY_HELD, C_AW_BEFORE_W, C_W_BEFORE_AW"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-ORD",
+      "requirements": [
+        {
+          "id": "REQ-ORD-01",
+          "statement": "Responses are returned in acceptance order.",
+          "mas_sections": "§2",
+          "tests": [
+            "TS-07",
+            "TS-10"
+          ],
+          "checks": "A_RESP_ORDER; scoreboard acceptance-order queue (CHK-RESP, CHK-RDATA)",
+          "coverage": "COV-TXN cp_queued; C_ORDER_WR_THEN_RD, C_ORDER_RD_THEN_WR, C_ORDER_SAME_EDGE"
+        },
+        {
+          "id": "REQ-ORD-03",
+          "statement": "Single outstanding: no request (AW, W or AR) is accepted while an earlier accepted request is unanswered; a request presented meanwhile is held off with READY low.",
+          "mas_sections": "§2, §5.1, §11",
+          "tests": [
+            "TS-07",
+            "TS-10"
+          ],
+          "checks": "A_ACCEPT_IDLE, CHK-ACCEPT-BUSY (incl. a read accepted while a write is half-captured), A_RESP_ORDER (queue depth 1)",
+          "coverage": "COV-TXN cp_queued (presented while busy); C_WR_WAITS_FOR_RD, C_RD_WAITS_FOR_WR, C_ACCEPT_AFTER_RESP"
+        },
+        {
+          "id": "REQ-ORD-02",
+          "statement": "Write-first: when a write (AW or W) and a read are presented in the same cycle, the write is accepted and the read is held off (no AR handshake).",
+          "mas_sections": "§7.3, §7.4, §8.2",
+          "tests": [
+            "TS-07",
+            "TS-10"
+          ],
+          "checks": "A_WRITE_FIRST, CHK-WRITE-FIRST",
+          "coverage": "C_RACE, C_AR_WAITS_FOR_WRITE, COV-REQ ar × stall"
+        }
+      ],
+      "tests": [
+        "TS-07",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-APB",
+      "requirements": [
+        {
+          "id": "REQ-APB-01",
+          "statement": "Every APB transfer is one SETUP cycle (PSEL = 1, PENABLE = 0) followed by ACCESS (PENABLE = 1); PENABLE implies PSEL.",
+          "mas_sections": "§6, §7.3, §11",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_PENABLE_PSEL, A_ACCESS_AFTER_SETUP, A_SETUP_ACCESS, A_WAIT_HOLD, A_ACCESS_END",
+          "coverage": "COV-TXN cp_waits, C_SETUP, C_ACCESS, C_ACCESS_DONE, C_WAIT_STATE, C_LONG_WAIT"
+        },
+        {
+          "id": "REQ-APB-02",
+          "statement": "PADDR, PWRITE and PWDATA are stable from SETUP through the end of ACCESS, including wait states.",
+          "mas_sections": "§6, §8.2, §11",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_PENABLE_PSEL, A_ACCESS_AFTER_SETUP, A_SETUP_ACCESS, A_WAIT_HOLD, A_ACCESS_END",
+          "coverage": "COV-TXN cp_waits, C_SETUP, C_ACCESS, C_ACCESS_DONE, C_WAIT_STATE, C_LONG_WAIT"
+        },
+        {
+          "id": "REQ-APB-03",
+          "statement": "PRDATA and PSLVERR are used only from the ACCESS cycle in which PREADY = 1.",
+          "mas_sections": "§6.2, §11",
+          "tests": [
+            "TS-03",
+            "TS-04",
+            "TS-10"
+          ],
+          "checks": "CHK-RDATA, CHK-APB-WDATA (RMW merge), CHK-RESP",
+          "coverage": "COV-TXN x_kind_waits"
+        },
+        {
+          "id": "REQ-APB-04",
+          "statement": "The transfer ends in the cycle PREADY is sampled high (PENABLE drops).",
+          "mas_sections": "§6, APB",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_PENABLE_PSEL, A_ACCESS_AFTER_SETUP, A_SETUP_ACCESS, A_WAIT_HOLD, A_ACCESS_END",
+          "coverage": "COV-TXN cp_waits, C_SETUP, C_ACCESS, C_ACCESS_DONE, C_WAIT_STATE, C_LONG_WAIT"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-WR",
+      "requirements": [
+        {
+          "id": "REQ-WR-01",
+          "statement": "A full-word write (all WSTRB set) issues exactly one APB write of WDATA.",
+          "mas_sections": "§5.1, §6.1",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-04",
+            "TS-07"
+          ],
+          "checks": "CHK-APB-DIR/ADDR/WDATA, CHK-APB-UNEXPECTED, A_PWRITE_MAP, A_PWDATA_MAP",
+          "coverage": "COV-STRB full; COV-DATA x_lane_class_dir (write), x_lane_walk"
+        },
+        {
+          "id": "REQ-WR-02",
+          "statement": "A partial write (one or more WSTRB bits clear, including WSTRB = 0) issues an APB read of the word, merges WDATA into the byte lanes whose WSTRB bit is set, and writes the merged word back.",
+          "mas_sections": "§5.1",
+          "tests": [
+            "TS-01",
+            "TS-04",
+            "TS-07",
+            "TS-10"
+          ],
+          "checks": "CHK-APB-DIR (read then write), CHK-APB-WDATA (merge), CHK-APB-TIMING (write leg), A_PWRITE_MAP, A_PWDATA_MAP",
+          "coverage": "COV-STRB all bins, C_RMW"
+        },
+        {
+          "id": "REQ-WR-03",
+          "statement": "PSLVERR or a timeout in the RMW read phase aborts the write-back and returns SLVERR: no further APB transfer is issued for that transaction. Every transaction issues exactly its planned APB transfers (read 1, full write 1, partial write 2, register / DECERR 0).",
+          "mas_sections": "§5.1, §7.4",
+          "tests": [
+            "TS-04",
+            "TS-05",
+            "TS-06"
+          ],
+          "checks": "CHK-APB-UNEXPECTED (no write-back), A_APB_XFER_COUNT (no SETUP after a failed leg; transfer count per kind), CHK-RESP",
+          "coverage": "COV-ERR x_src_leg rmw_read; C_RMW_RD_ERR"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-RD",
+      "requirements": [
+        {
+          "id": "REQ-RD-01",
+          "statement": "A read issues one APB read and returns RDATA = PRDATA with OKAY.",
+          "mas_sections": "§6.2",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-04",
+            "TS-10"
+          ],
+          "checks": "CHK-RDATA, CHK-RESP, A_RDATA_MAP",
+          "coverage": "COV-TXN apb_rd; COV-DATA x_lane_class_dir (read)"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-03",
+        "TS-04",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-ADDR",
+      "requirements": [
+        {
+          "id": "REQ-ADDR-01",
+          "statement": "0x0000_0000-0x0000_0FFF is the internal control block (no APB transfer); every other address is forwarded with PADDR = AXI address.",
+          "mas_sections": "§9, §9.1",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-10"
+          ],
+          "checks": "CHK-APB-UNEXPECTED, CHK-APB-ADDR, A_PADDR_WINDOW, A_PADDR_MAP, A_APB_NEEDS_REQ",
+          "coverage": "COV-TXN cp_kind; COV-APB cp_region"
+        },
+        {
+          "id": "REQ-ADDR-02",
+          "statement": "The low log2(DATA_W/8) address bits are ignored (treated as 0) when forming PADDR.",
+          "mas_sections": "§5",
+          "tests": [
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "A_PADDR_ALIGNED, CHK-APB-ADDR, A_PADDR_MAP",
+          "coverage": "COV-TXN cp_low, x_kind_low, x_region_low"
+        },
+        {
+          "id": "REQ-ADDR-03",
+          "statement": "All accesses are naturally aligned, including control-block accesses (AMB-07).",
+          "mas_sections": "§5",
+          "tests": [
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "CHK-RDATA",
+          "coverage": "COV-TXN x_kind_low, x_region_low"
+        },
+        {
+          "id": "REQ-ADDR-04",
+          "statement": "Decode boundaries: 0x0000_0FFC is the last control-block word (OKAY, no APB, enabled or disabled); 0x0000_1000 and 0xFFFF_FFFC are APB-window words (forwarded when enabled, DECERR when disabled).",
+          "mas_sections": "§9.1, §8.1",
+          "tests": [
+            "TS-02",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "CHK-APB-UNEXPECTED, CHK-APB-ADDR, CHK-RESP, A_PADDR_WINDOW",
+          "coverage": "COV-TXN cp_region, x_region_en, x_region_low"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-ERR",
+      "requirements": [
+        {
+          "id": "REQ-ERR-01",
+          "statement": "PSLVERR maps to SLVERR (2'b10).",
+          "mas_sections": "§2, §8.1",
+          "tests": [
+            "TS-04",
+            "TS-05",
+            "TS-10"
+          ],
+          "checks": "CHK-RESP, A_RESP_MAP",
+          "coverage": "COV-ERR pslverr, COV-STRB x_strb_resp, COV-APB x_region_err"
+        },
+        {
+          "id": "REQ-ERR-02",
+          "statement": "An APB-window access with CTRL.ENABLE = 0 returns DECERR (2'b11) and issues no APB transfer.",
+          "mas_sections": "§8.1, §9.3, §7.4",
+          "tests": [
+            "TS-05",
+            "TS-10"
+          ],
+          "checks": "CHK-RESP, CHK-APB-UNEXPECTED, CHK-RESP-TIMING, A_RESP_MAP, A_DECERR_LATENCY",
+          "coverage": "COV-ERR decerr, COV-TXN dec_*"
+        },
+        {
+          "id": "REQ-ERR-03",
+          "statement": "The control block answers OKAY even while disabled; reserved offsets read as zero and ignore writes; writes to RO registers are ignored with OKAY.",
+          "mas_sections": "§8.1, §9.2",
+          "tests": [
+            "TS-02",
+            "TS-05"
+          ],
+          "checks": "CHK-RESP, CHK-RDATA, A_RESP_MAP",
+          "coverage": "COV-CSR x_reg_en"
+        }
+      ],
+      "tests": [
+        "TS-02",
+        "TS-04",
+        "TS-05",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-TO",
+      "requirements": [
+        {
+          "id": "REQ-TO-01",
+          "statement": "With CTRL.TO_EN = 1, an APB transfer still not ready after TIMEOUT.TO_CYCLES wait states is abandoned and answered with SLVERR (AMB-03).",
+          "mas_sections": "§7.4, §9.3, §9.4",
+          "tests": [
+            "TS-06",
+            "TS-10"
+          ],
+          "checks": "CHK-TO, CHK-RESP, CHK-RESP-TIMING, A_ABORT_ONLY_ON_TIMEOUT, A_ABORT_DEADLINE, A_ABORT_SLVERR, A_RESP_LATENCY",
+          "coverage": "COV-TO x_thr_out, C_TIMEOUT_ABORT"
+        },
+        {
+          "id": "REQ-TO-02",
+          "statement": "With CTRL.TO_EN = 0 the bridge waits for PREADY indefinitely.",
+          "mas_sections": "§9.3",
+          "tests": [
+            "TS-06"
+          ],
+          "checks": "CHK-TO, A_WAIT_HOLD, A_ABORT_ONLY_ON_TIMEOUT (abort with TO_EN = 0 is an error)",
+          "coverage": "COV-TO-OFF x_thr_waits, illegal timeout_while_disabled"
+        },
+        {
+          "id": "REQ-TO-03",
+          "statement": "The timeout covers the RMW read phase and the write phase.",
+          "mas_sections": "§5.1, §9.3",
+          "tests": [
+            "TS-06"
+          ],
+          "checks": "CHK-TO (counted per leg, AMB-14), CHK-APB-UNEXPECTED",
+          "coverage": "COV-ERR timeout × rmw_read / write; need_cov timeout_rmw_write_after_wait (TS-06b)"
+        }
+      ],
+      "tests": [
+        "TS-06",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-CSR",
+      "requirements": [
+        {
+          "id": "REQ-CSR-01",
+          "statement": "Registers reset to the §9.2 values.",
+          "mas_sections": "§9.2",
+          "tests": [
+            "TS-02",
+            "TS-08"
+          ],
+          "checks": "CHK-RDATA",
+          "coverage": "COV-CSR x_reg_dir, x_reg_wstrb, cp_wr_lanes (per-lane partial strobes into CTRL / TIMEOUT); COV-CTRL cp_tr (enable/disable, timeout arm/disarm)"
+        },
+        {
+          "id": "REQ-CSR-02",
+          "statement": "CTRL[1:0] and TIMEOUT[15:0] are RW with byte strobes; reserved bits read 0.",
+          "mas_sections": "§9.3, §9.4",
+          "tests": [
+            "TS-02",
+            "TS-08"
+          ],
+          "checks": "CHK-RDATA",
+          "coverage": "COV-CSR x_reg_dir, x_reg_wstrb, cp_wr_lanes (per-lane partial strobes into CTRL / TIMEOUT); COV-CTRL cp_tr (enable/disable, timeout arm/disarm)"
+        },
+        {
+          "id": "REQ-CSR-03",
+          "statement": "On every error response: STATUS.LAST_ERR_VALID = 1 and LAST_ERR_CODE (01 PSLVERR, 10 DECERR, 11 TIMEOUT), ERR_ADDR = failing address, ERR_INFO = {TIMEOUT, DECODE_ERR, APB_PSLVERR, IS_WRITE}.",
+          "mas_sections": "§9.5, §9.6",
+          "tests": [
+            "TS-05",
+            "TS-06",
+            "TS-10"
+          ],
+          "checks": "CHK-RDATA on STATUS/ERR_ADDR/ERR_INFO after each error (persistence: AMB-12), A_RESP_MAP",
+          "coverage": "COV-ERR, COV-ERRREC cp_status, cp_info, cp_status_tr (first error / overwrite / persist / reset clears)"
+        }
+      ],
+      "tests": [
+        "TS-02",
+        "TS-05",
+        "TS-06",
+        "TS-08",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-PERF",
+      "requirements": [
+        {
+          "id": "REQ-PERF-01",
+          "statement": "With zero wait states and no back-pressure, the response VALID is asserted 4 cycles after acceptance (CAPTURE_AXI, APB_SETUP, APB_ACCESS, RETURN_RESP); a partial write adds 2 cycles; each wait state and each back-pressure cycle adds 1.",
+          "mas_sections": "§10, §7.4",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "CHK-APB-TIMING, CHK-RESP-TIMING, A_SETUP_LATENCY (SETUP at acceptance + 2), A_RESP_LATENCY (VALID on the edge after the final leg)",
+          "coverage": "COV-TXN cp_waits, cp_bp; COV-LAT x_akind_extra (latency beyond the §10 best case per APB kind); C_SETUP_LATENCY, C_FINAL_LEG"
+        },
+        {
+          "id": "REQ-PERF-02",
+          "statement": "A DECERR response is valid in the cycle after CAPTURE_AXI (no APB phase).",
+          "mas_sections": "§7.4",
+          "tests": [
+            "TS-05",
+            "TS-10"
+          ],
+          "checks": "CHK-RESP-TIMING, A_DECERR_LATENCY (VALID at acceptance + 2)",
+          "coverage": "COV-TXN dec_*; C_DECERR_LATENCY"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "TS-01",
+      "name": "br_smoke_test",
+      "type": "Smoke (D)",
+      "priority": "P1",
+      "requirements_text": "RST-01/02, AXI-03/04/05/07, APB-01/02/04, WR-01/02, RD-01, ADDR-01, PERF-01"
+    },
+    {
+      "id": "TS-02",
+      "name": "br_csr_test",
+      "type": "D+R",
+      "priority": "P1",
+      "requirements_text": "RST-01/02, AXI-03/04/05/07, APB-01/02/04, ADDR-01/04, ERR-03, CSR-01/02, PERF-01"
+    },
+    {
+      "id": "TS-03",
+      "name": "br_apb_rw_test",
+      "type": "R",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-01/02/03/04/05/07, APB-01/02/03/04, WR-01, RD-01, PERF-01"
+    },
+    {
+      "id": "TS-04",
+      "name": "br_strobe_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/03/04, WR-01/02/03, RD-01, ERR-01, PERF-01"
+    },
+    {
+      "id": "TS-05",
+      "name": "br_error_test",
+      "type": "D+R",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, WR-03, ERR-01/02/03, CSR-03, PERF-01/02"
+    },
+    {
+      "id": "TS-06",
+      "name": "br_timeout_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, WR-03, TO-01/02/03, CSR-03, PERF-01"
+    },
+    {
+      "id": "TS-07",
+      "name": "br_ordering_test",
+      "type": "D+R",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-01/02/03/04/05/06/07/08, ORD-01/02/03, APB-01/02/04, WR-01/02, PERF-01"
+    },
+    {
+      "id": "TS-08",
+      "name": "br_reset_test",
+      "type": "D+R",
+      "priority": "P1",
+      "requirements_text": "RST-01/02/03/04, AXI-03/04/05/07/08, APB-01/02/04, CSR-01/02, PERF-01"
+    },
+    {
+      "id": "TS-09",
+      "name": "br_unaligned_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, AXI-03/04/05/07, APB-01/02/04, ADDR-02/03/04, PERF-01"
+    },
+    {
+      "id": "TS-10",
+      "name": "br_random_test",
+      "type": "R",
+      "priority": "P2",
+      "requirements_text": "RST-02/03/04, AXI-01/03/04/05/06/07/08, ORD-01/02/03, APB-01/02/03/04, WR-02, RD-01, ADDR-01/02/03/04, ERR-01/02, TO-01, CSR-03, PERF-01/02"
+    }
+  ],
+  "untraced_requirements": []
+}

@@ -1,5 +1,7 @@
 # AXI4-Lite to APB3 bridge (`axi2apb_bridge`): UVM verification entry
 
+**Feature model:** `feature_model/feature_model.json` (machine-readable features → requirements → tests, checks, coverage) and `feature_model/feature_model.md` (the same model as tables), generated from `testplan.md`.
+
 A self-checking SystemVerilog/UVM environment for the Moores Lab "axi4lite-to-apb3-bridge" sample (MAS AXI to APB Bridge v1.0a).
 It includes:
 
@@ -37,7 +39,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (each change tagged `[FIX BUG-00n]`; the DW = 64 register lane layout of AMB-11 is tagged `[DV-INTERIM AMB-11]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test (fails on any `%Error`, UVM error, illegal coverage bin hit or missing per-covergroup percentage), regression (writes a machine-readable per-test status file `build/TAG/status.jsonl`, exported to `results/evidence/status_TAG.jsonl`), mutation testing |
-| `scripts/gen_feature_model.py`, `reports/extract-verification-features-report/moore-report.json` (+ `moore-report.md`) | Machine-readable feature model generated from the testplan: features (requirement families) -> requirements -> tests, checks and coverage; the Markdown twin shows the same model as tables. `check_docs.sh` fails if it is out of date |
+| `scripts/gen_feature_model.py`, **`feature_model/feature_model.json`** (+ **`feature_model/feature_model.md`**; byte-identical mirror in `reports/extract-verification-features-report/moore-report.json` / `.md`) | Machine-readable feature model generated from the testplan: features (requirement families) -> requirements -> tests, checks and coverage; the Markdown twin shows the same model as tables. `check_docs.sh` fails if it is out of date |
 | `scripts/check_docs.sh`, `scripts/gen_trace.py` | Document lint: every check / assertion / coverage name in the documents exists in the source, and the testplan section 5 REQ column is the exact inverse of the section 6 traceability table (`gen_trace.py` regenerates it) |
 | `scripts/collect_evidence.sh`, `results/evidence/` | Lines copied from the last local runs' logs: per-run verdicts (32-bit, 64-bit and shipped RTL, with the first failing checks on the shipped RTL), SVA cover hit counts, FCOV lines per log, the mutation output and the scoreboard-only mutation output (`mutation_sb_only.txt`); `sb_checks.txt` = scoreboard comparisons per check over the regression |
 

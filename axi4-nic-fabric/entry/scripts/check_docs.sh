@@ -31,4 +31,7 @@ for id in $ids; do
 done
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
 python3 "$(dirname "$0")/gen_trace.py" --check || missing=$((missing+1))
+# Traceability: every (requirement, test) pair claimed in the traceability table is in that
+# test's REQ cell of the test table, and vice versa (scripts/check_trace.py).
+python3 "$(dirname "$0")/check_trace.py" "$(dirname "$0")/.." || missing=$((missing+1))
 [[ $missing -eq 0 ]]

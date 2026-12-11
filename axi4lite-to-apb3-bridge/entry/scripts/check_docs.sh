@@ -34,4 +34,7 @@ echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found
 # testplan section 5 REQ column must be the exact inverse of the section 6 traceability table
 python3 scripts/gen_trace.py --check || missing=$((missing+1))
 python3 scripts/gen_feature_model.py --check || missing=$((missing+1))   # feature model in step with the plan
+# Traceability: every (requirement, test) pair claimed in the traceability table is in that
+# test's REQ cell of the test table, and vice versa (scripts/check_trace.py).
+python3 "$(dirname "$0")/check_trace.py" "$(dirname "$0")/.." || missing=$((missing+1))
 [[ $missing -eq 0 ]]

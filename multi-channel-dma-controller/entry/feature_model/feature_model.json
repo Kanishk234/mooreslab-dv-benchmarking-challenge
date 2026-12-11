@@ -1,0 +1,863 @@
+{
+  "schema": "moore-feature-model/1",
+  "dut": "dma (multi-channel DMA controller)",
+  "generated_by": "scripts/gen_feature_model.py from testplan.md sections 1, 4 and 5",
+  "features": [
+    {
+      "id": "FEAT-REG",
+      "requirements": [
+        {
+          "id": "REQ-REG-01",
+          "statement": "Per-channel register window at `ch*0x100`: CHANNEL_CONTROL 0x00 {ENABLE[0], IRQ_ENABLE[1], MODE[2] (1 = block), SYNC_ENABLE[3]}, LENGTH_BYTES 0x04, SOURCE 0x08, DESTINATION 0x0C, CHANNEL_STATUS 0x10, SYNC_LATCH 0x14. Fields read back as written.",
+          "mas_sections": "MAS §11, XML",
+          "tests": [
+            "TS-02",
+            "TS-08",
+            "TS-15"
+          ],
+          "checks": "CHK-REG",
+          "coverage": "reg_cg.x_off_dir, cp_ctrl_*"
+        },
+        {
+          "id": "REQ-REG-02",
+          "statement": "START (CHANNEL_CONTROL[4]) is a write-one pulse and reads 0.",
+          "mas_sections": "XML",
+          "tests": [
+            "TS-02",
+            "TS-08",
+            "TS-15"
+          ],
+          "checks": "CHK-REG",
+          "coverage": "reg_cg.x_off_dir, cp_ctrl_*"
+        },
+        {
+          "id": "REQ-REG-03",
+          "statement": "LENGTH_BYTES saturates on write: a value above 1048576 is stored and read back as 1048576, any value up to 1048576 reads back as written. A block-mode transfer therefore never exceeds 1 MiB.",
+          "mas_sections": "Register XML, LENGTH_BYTES description (\\\"Writes above 1048576 are saturated to the RTL max block size\\\"); MAS §6.1, §11.2, §15",
+          "tests": [
+            "TS-02",
+            "TS-14",
+            "TS-27"
+          ],
+          "checks": "CHK-REG (LENGTH read-back saturated at 1048576), CHK-COPY of 1 MiB (cap on the transfer)",
+          "coverage": "reg_cg.cp_len_wr, xfer_cg.cp_len.max_1MiB"
+        },
+        {
+          "id": "REQ-REG-04",
+          "statement": "Global window at 0xF00: IRQ_STATUS 0x00 (per-channel pending, read-to-clear), IRQ_ENABLE_MASK 0x04 [N_CH-1:0].",
+          "mas_sections": "MAS §8.1, XML",
+          "tests": [
+            "TS-02",
+            "TS-09"
+          ],
+          "checks": "CHK-REG (IRQ_STATUS, mask)",
+          "coverage": "reg_cg.x_goff_dir, cp_mask_wr, cp_irqst_rd"
+        },
+        {
+          "id": "REQ-REG-05",
+          "statement": "Reserved offsets, unmapped channel windows and read-only registers ignore writes. Reserved and unmapped reads return 0.",
+          "mas_sections": "XML (reserved), AMB-07",
+          "tests": [
+            "TS-02"
+          ],
+          "checks": "CHK-REG",
+          "coverage": "reg_cg reserved, cp_ch unmapped"
+        },
+        {
+          "id": "REQ-REG-06",
+          "statement": "All registers reset to 0, including ERR_CODE, which stays 0 until the channel's first error.",
+          "mas_sections": "XML reset values, MAS §10",
+          "tests": [
+            "TS-02",
+            "TS-10"
+          ],
+          "checks": "CHK-REG, CHK-ERRCODE (reset value)",
+          "coverage": "reg_cg.cp_errcode, rst_cg"
+        }
+      ],
+      "tests": [
+        "TS-02",
+        "TS-08",
+        "TS-09",
+        "TS-10",
+        "TS-14",
+        "TS-15",
+        "TS-27"
+      ]
+    },
+    {
+      "id": "FEAT-STA",
+      "requirements": [
+        {
+          "id": "REQ-STA-01",
+          "statement": "CHANNEL_STATUS: BUSY[0] while the channel's transfer is in progress. DONE[1] and ERROR[2] are sticky until read (read-to-clear), and the bit set reflects the outcome (DONE for a clean transfer, ERROR for a failed one). ERR_CODE[11:4] is non-zero after an error.",
+          "mas_sections": "MAS §8, §11, XML",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-06",
+            "TS-07",
+            "TS-16",
+            "TS-20",
+            "TS-21"
+          ],
+          "checks": "CHK-REG (BUSY/DONE/ERROR, including BUSY during a re-triggered transfer: TS-15, BUG-008), CHK-STATUS-OUTCOME, CHK-STATUS-LATE, CHK-ERRCODE",
+          "coverage": "reg_cg.cp_status_rd, xfer_cg.cp_out"
+        },
+        {
+          "id": "REQ-STA-03",
+          "statement": "CHANNEL_STATUS.ERR_CODE holds the code of the last error completion until the next error (a later clean transfer or a new start does not clear it); 0 from reset until the first error (BUG-011).",
+          "mas_sections": "XML ERR_CODE \"Last error code captured\", MAS §8.1 \"last failure cause\"",
+          "tests": [
+            "TS-07",
+            "TS-16",
+            "TS-25"
+          ],
+          "checks": "CHK-ERRCODE (non-zero after any error since reset)",
+          "coverage": "err_cg"
+        },
+        {
+          "id": "REQ-STA-02",
+          "statement": "SYNC_LATCH.LATCHED (bit 0) reads 1 from an accepted start until the descriptor queue accepts the request, and 0 when idle or once the request is queued. Bits 31:1 read 0.",
+          "mas_sections": "XML SYNC_LATCH, AMB-11",
+          "tests": [
+            "TS-02",
+            "TS-08",
+            "TS-20"
+          ],
+          "checks": "CHK-REG (LATCHED)",
+          "coverage": "reg_cg SYNC_LATCH read/write points"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-16",
+        "TS-20",
+        "TS-21",
+        "TS-25"
+      ]
+    },
+    {
+      "id": "FEAT-START",
+      "requirements": [
+        {
+          "id": "REQ-START-01",
+          "statement": "A transfer starts on a START write or a SYNC_LATCH write of 1 while ENABLE = 1, or on an external start pulse (`ch_sync_i[c]`) while ENABLE = 1 and SYNC_ENABLE = 1. Any other start request is ignored. An external start is judged on the register state before a same-edge APB write.",
+          "mas_sections": "MAS §7.1, §11.4",
+          "tests": [
+            "TS-08",
+            "TS-12",
+            "TS-17"
+          ],
+          "checks": "CHK-AXI-UNEXPECTED (ignored starts), CHK-DRAIN",
+          "coverage": "xfer_cg.cp_start, x_start_mode, x_start_ch, reg_cg.x_en_start"
+        },
+        {
+          "id": "REQ-START-02",
+          "statement": "Block mode transfers LENGTH_BYTES bytes (saturated). Packet mode transfers one data-bus word (4 bytes).",
+          "mas_sections": "MAS §7.2, AMB-03",
+          "tests": [
+            "TS-03",
+            "TS-08",
+            "TS-12",
+            "TS-14"
+          ],
+          "checks": "CHK-COMPLETE, CHK-WR-RANGE",
+          "coverage": "xfer_cg.cp_mode, x_len_mode"
+        },
+        {
+          "id": "REQ-START-03",
+          "statement": "The transfer uses the LENGTH/SOURCE/DESTINATION values latched at its start. Reprogramming them while the channel is busy affects only the next transfer. A start request while busy runs once, after the current transfer (AMB-06).",
+          "mas_sections": "MAS §7.1, §11",
+          "tests": [
+            "TS-12",
+            "TS-15",
+            "TS-20"
+          ],
+          "checks": "CHK-AW-ADDR, CHK-WDATA, CHK-COPY, CHK-RETRIGGER",
+          "coverage": "xfer_cg.cp_retrig, cp_dq_full, reg_cg.cp_status_rd"
+        },
+        {
+          "id": "REQ-START-04",
+          "statement": "An external start is an event: the rising edge of `ch_sync_i[c]` starts at most one transfer. An input held high over many cycles starts one transfer, not one per cycle and not a new one each time the previous completes.",
+          "mas_sections": "MAS §6.1 (\"captures start conditions\"), §7.1, XML SYNC_LATCH (\"an external start **event** was latched\")",
+          "tests": [
+            "TS-08"
+          ],
+          "checks": "CHK-AXI-UNEXPECTED, CHK-IRQ (a relaunched transfer has no start), CHK-DRAIN",
+          "coverage": "xfer_cg.cp_start (S_EXT)"
+        },
+        {
+          "id": "REQ-START-05",
+          "statement": "SYNC_LATCH.LATCHED reads 1 only for an external start event whose request is not yet accepted; a software start (CTRL.START or a SYNC_LATCH write) does not set it (BUG-012).",
+          "mas_sections": "XML SYNC_LATCH.LATCHED, MAS §11.2",
+          "tests": [
+            "TS-20",
+            "TS-26"
+          ],
+          "checks": "CHK-REG (LATCHED)",
+          "coverage": "xfer_cg.cp_start × cp_dq_full"
+        }
+      ],
+      "tests": [
+        "TS-03",
+        "TS-08",
+        "TS-12",
+        "TS-14",
+        "TS-15",
+        "TS-17",
+        "TS-20",
+        "TS-26"
+      ]
+    },
+    {
+      "id": "FEAT-XFER",
+      "requirements": [
+        {
+          "id": "REQ-XFER-01",
+          "statement": "Destination bytes `[DST, DST+len)` equal source bytes `[SRC, SRC+len)` as they were when the transfer started.",
+          "mas_sections": "MAS §6, §7",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-08",
+            "TS-09",
+            "TS-11",
+            "TS-17",
+            "TS-23",
+            "TS-24"
+          ],
+          "checks": "CHK-WDATA, CHK-COPY",
+          "coverage": "xfer_cg.cp_len, x_len_out"
+        },
+        {
+          "id": "REQ-XFER-02",
+          "statement": "No byte outside `[DST, DST+len)` is written: partial last words use WSTRB.",
+          "mas_sections": "MAS §7.2 (strobe semantics), §6.4",
+          "tests": [
+            "TS-03",
+            "TS-12",
+            "TS-14",
+            "TS-23",
+            "TS-24"
+          ],
+          "checks": "CHK-WR-RANGE, A_W_STRB_UNALIGNED",
+          "coverage": "xfer_cg.x_len_tail, wbeat_cg.cp_strb, x_strb_last"
+        },
+        {
+          "id": "REQ-XFER-03",
+          "statement": "Reads stay within the words that contain `[SRC, SRC+len)`.",
+          "mas_sections": "MAS §6.4",
+          "tests": [
+            "TS-03"
+          ],
+          "checks": "CHK-RD-RANGE",
+          "coverage": "burst_cg.x_dir_beats"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-08",
+        "TS-09",
+        "TS-11",
+        "TS-12",
+        "TS-14",
+        "TS-17",
+        "TS-23",
+        "TS-24"
+      ]
+    },
+    {
+      "id": "FEAT-AXI",
+      "requirements": [
+        {
+          "id": "REQ-AXI-01",
+          "statement": "AR/AW/W hold their payload until accepted (AXI4 handshake).",
+          "mas_sections": "AXI4 §A3.2",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-13",
+            "TS-17"
+          ],
+          "checks": "A_AR_HOLD, A_AW_HOLD, A_W_HOLD",
+          "coverage": "C_AR_STALL, C_AW_STALL, C_W_STALL, burst_cg.x_dir_stall, wbeat_cg.cp_stall"
+        },
+        {
+          "id": "REQ-AXI-02",
+          "statement": "Bursts are INCR with AxSIZE = bus width (4 bytes) and at most MAX_BURST_BEATS beats (16 in the verified configuration). No burst crosses a 4 KB boundary.",
+          "mas_sections": "Configured MAX_BURST_BEATS (MAS §15 parameter table, value 16; RTL `BURST_MAX`), MAS §6.4, §17.2; 4 KB rule AXI4 §A3.4.1",
+          "tests": [
+            "TS-03",
+            "TS-04",
+            "TS-12",
+            "TS-18",
+            "TS-23"
+          ],
+          "checks": "CHK-BURST, A_*_INCR, A_*_4KB, A_NO_ADDR_WRAP",
+          "coverage": "burst_cg.x_dir_4k, cp_beats (illegal over_16), xfer_cg.x_len_split, C_AR_4K_END, C_AW_4K_END"
+        },
+        {
+          "id": "REQ-AXI-03",
+          "statement": "Read bursts walk the source contiguously. Each write burst starts where the previous one ended, including while earlier write bursts are still waiting for their B response.",
+          "mas_sections": "MAS §6.4; addendum §24.2",
+          "tests": [
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-12"
+          ],
+          "checks": "CHK-RD-ADDR, CHK-AW-ADDR",
+          "coverage": "burst_cg.x_beats_out, x_dir_other, C_AW_WHILE_B, C_WR_OUT_3"
+        },
+        {
+          "id": "REQ-AXI-04",
+          "statement": "WLAST on exactly the last beat of each burst, and beat counts match AxLEN. W never precedes its AW.",
+          "mas_sections": "AXI4 §A3.4, addendum §24.2",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-04",
+            "TS-13",
+            "TS-14"
+          ],
+          "checks": "CHK-WLAST, A_WLAST, A_W_HAS_AW",
+          "coverage": "wbeat_cg.cp_pos, C_WLAST_HS, C_W_MULTI"
+        },
+        {
+          "id": "REQ-AXI-05",
+          "statement": "ARID = AWID = channel index. All outstanding transactions belong to one descriptor at a time.",
+          "mas_sections": "Addendum §23.3",
+          "tests": [
+            "TS-05",
+            "TS-12",
+            "TS-19"
+          ],
+          "checks": "CHK-ID, CHK-ONE-DESC, A_SAME_ID, A_ID_RANGE_*",
+          "coverage": "xfer_cg.x_ch_out, cp_conc, C_SAME_ID"
+        },
+        {
+          "id": "REQ-AXI-07",
+          "statement": "At most MAX_OUTSTANDING_TXNS (4, the DUT default) read transactions and at most 4 write transactions are outstanding at any time; a transaction is outstanding from its AR/AW handshake until its RLAST / B handshake.",
+          "mas_sections": "MAS §15 (MAX_OUTSTANDING_TXNS \"Limit on concurrently outstanding transactions\"), §9.1, §6.4",
+          "tests": [
+            "TS-04",
+            "TS-12",
+            "TS-13",
+            "TS-18"
+          ],
+          "checks": "CHK-OUTS, A_OUTS_RD, A_OUTS_WR",
+          "coverage": "burst_cg.cp_rd_out / cp_wr_out (`at_limit`; illegal `over_limit`), x_beats_out, C_OUTS_RD_AT_LIMIT, C_OUTS_WR_AT_LIMIT, C_OUTS_RD_3, C_OUTS_WR_3"
+        },
+        {
+          "id": "REQ-AXI-06",
+          "statement": "A B response is consumed only on BVALID && BREADY. BREADY and RREADY are not withheld indefinitely.",
+          "mas_sections": "Addendum §24.1",
+          "tests": [
+            "TS-05",
+            "TS-13",
+            "TS-16"
+          ],
+          "checks": "CHK-AXI-UNEXPECTED (B), CHK-COMPLETE, A_B_LIVE, A_R_LIVE",
+          "coverage": "resp_cg.cp_blat, cp_rbp (cp_bstall.stalled and C_B_STALL are unreachable: the engine holds BREADY high; ignore bin)"
+        },
+        {
+          "id": "REQ-AXI-08",
+          "statement": "An unexpected RID or BID (not the ID of the outstanding descriptor) is flagged by the RTL's ID assertions: one message per wrong beat or response.",
+          "mas_sections": "MAS addendum §24.3",
+          "tests": [
+            "TS-19"
+          ],
+          "checks": "CHK-ID-FAULT, run.sh NEG-CHECK (one RTL `AXI RID/BID mismatch` message per injected fault)",
+          "coverage": "resp_cg.x_resp_ch"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-12",
+        "TS-13",
+        "TS-14",
+        "TS-16",
+        "TS-17",
+        "TS-18",
+        "TS-19",
+        "TS-23"
+      ]
+    },
+    {
+      "id": "FEAT-APB",
+      "requirements": [
+        {
+          "id": "REQ-APB-01",
+          "statement": "The register port follows APB3: SETUP then ACCESS, stable address/data, PREADY known and bounded, PRDATA known on a completed read.",
+          "mas_sections": "APB3 §3, MAS §5.2",
+          "tests": [
+            "TS-02",
+            "TS-10"
+          ],
+          "checks": "A_APB_*, APB-TIMEOUT",
+          "coverage": "apb_wait_cg.x_wait_dir; apb_phase_cg.cp_trans (IDLE/SETUP/ACCESS transitions; illegal SETUP→IDLE, IDLE→ACCESS, SETUP→SETUP), cp_access_end, reg_cg.cp_gap, x_gap_dir, C_APB_B2B, C_APB_B2B_WR_RD, C_APB_WAIT"
+        }
+      ],
+      "tests": [
+        "TS-02",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-CMP",
+      "requirements": [
+        {
+          "id": "REQ-CMP-01",
+          "statement": "DONE is reported only after every byte has been written and every write response received.",
+          "mas_sections": "MAS §6.4, §8",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-05",
+            "TS-13",
+            "TS-14",
+            "TS-16"
+          ],
+          "checks": "CHK-COMPLETE, CHK-IRQ-LATE",
+          "coverage": "xfer_cg.cp_out done, cp_lat"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-03",
+        "TS-05",
+        "TS-13",
+        "TS-14",
+        "TS-16"
+      ]
+    },
+    {
+      "id": "FEAT-ERR",
+      "requirements": [
+        {
+          "id": "REQ-ERR-01",
+          "statement": "An AXI read or write error response (SLVERR/DECERR) ends the transfer with ERROR, after all outstanding responses are drained. This also holds when the error arrives after partial progress (burst k > 0, with several writes outstanding).",
+          "mas_sections": "MAS §8.3",
+          "tests": [
+            "TS-06",
+            "TS-09",
+            "TS-12",
+            "TS-16"
+          ],
+          "checks": "CHK-COMPLETE (drain), CHK-STATUS-OUTCOME, SEQ-ERR",
+          "coverage": "xfer_cg.cp_out, err_cg.x_wr_burst_out, cp_rd_prog, resp_cg.x_rd_err_pos, C_R_ERR, C_B_ERR"
+        },
+        {
+          "id": "REQ-ERR-02",
+          "statement": "A start with zero effective length moves no data and reports ERROR.",
+          "mas_sections": "MAS §6.1",
+          "tests": [
+            "TS-07",
+            "TS-12"
+          ],
+          "checks": "CHK-AXI-UNEXPECTED, CHK-IRQ (second completion), SEQ-ZERO",
+          "coverage": "xfer_cg.cp_zero_rule"
+        },
+        {
+          "id": "REQ-ERR-03",
+          "statement": "A channel recovers after an error: its next transfer completes normally.",
+          "mas_sections": "MAS §8.3",
+          "tests": [
+            "TS-06",
+            "TS-07",
+            "TS-16"
+          ],
+          "checks": "CHK-COPY on the recovery transfer",
+          "coverage": "xfer_cg.x_ch_out"
+        }
+      ],
+      "tests": [
+        "TS-06",
+        "TS-07",
+        "TS-09",
+        "TS-12",
+        "TS-16"
+      ]
+    },
+    {
+      "id": "FEAT-IRQ",
+      "requirements": [
+        {
+          "id": "REQ-IRQ-01",
+          "statement": "`ch_irq[c]` is raised on completion (done or error) when IRQ_ENABLE = 1, and never otherwise.",
+          "mas_sections": "MAS §8.1",
+          "tests": [
+            "TS-01",
+            "TS-05",
+            "TS-09",
+            "TS-12"
+          ],
+          "checks": "CHK-IRQ, CHK-IRQ-LATE",
+          "coverage": "irq_cg.x_all, x_ch_en, irqpin_cg.cp_ch"
+        },
+        {
+          "id": "REQ-IRQ-02",
+          "statement": "`dma_irq` = OR over channels of completion events masked by IRQ_ENABLE_MASK.",
+          "mas_sections": "MAS §8.1",
+          "tests": [
+            "TS-09",
+            "TS-12"
+          ],
+          "checks": "CHK-IRQ (model-predicted `dma_irq`)",
+          "coverage": "irq_cg.x_all, irqpin_cg.x_n_dma, C_DMA_IRQ, C_MULTI_IRQ"
+        },
+        {
+          "id": "REQ-IRQ-04",
+          "statement": "`dma_irq` is the level OR(IRQ_STATUS & IRQ_ENABLE_MASK): high while a masked-in bit is pending, including a bit that was pending before its mask bit was set, until IRQ_STATUS is read (BUG-010).",
+          "mas_sections": "XML IRQ_STATUS \"sticky pending\", IRQ_ENABLE_MASK \"contribution to the global IRQ\", MAS §8.1, §11.3, §11.4",
+          "tests": [
+            "TS-09",
+            "TS-22"
+          ],
+          "checks": "CHK-IRQ-LEVEL (every cycle: `dma_irq` = OR of predicted IRQ_STATUS & mask)",
+          "coverage": "irqpin_cg.cp_dma, reg_cg.cp_mask_wr, cp_irqst_rd"
+        },
+        {
+          "id": "REQ-IRQ-03",
+          "statement": "Reading IRQ_STATUS \"clears sticky bits back to the current live IRQ state\" (XML): a bit whose channel has no completion event at the read is cleared, and stays 0 until the next completion; a bit whose completion event is live at the read stays set and shows on the next read. Reset clears all bits.",
+          "mas_sections": "MAS §8.1, §10, XML",
+          "tests": [
+            "TS-09",
+            "TS-10"
+          ],
+          "checks": "CHK-REG (IRQ_STATUS after read, after a read meeting a live completion, and after reset)",
+          "coverage": "reg_cg.cp_irqst_rd, rst_cg.x_phase_pend, `irqst_live` (required event, TS-09)"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-05",
+        "TS-09",
+        "TS-10",
+        "TS-12",
+        "TS-22"
+      ]
+    },
+    {
+      "id": "FEAT-DQ",
+      "requirements": [
+        {
+          "id": "REQ-DQ-01",
+          "statement": "When the descriptor queue is full, a start request is held pending (not lost, not duplicated) and is accepted once the engine frees a slot. SYNC_LATCH.LATCHED reads 1 while the request waits. The queued transfers drain in grant order.",
+          "mas_sections": "MAS §6.2, §7.3; XML SYNC_LATCH; AMB-11",
+          "tests": [
+            "TS-20"
+          ],
+          "checks": "CHK-REG (LATCHED = 1 while the queue is provably full), CHK-COPY, CHK-RETRIGGER, CHK-DRAIN, A_BUF_NO_OVERFLOW (descriptor queue)",
+          "coverage": "xfer_cg.cp_dq_full, C_BUF_FULL desc_queue"
+        }
+      ],
+      "tests": [
+        "TS-20"
+      ]
+    },
+    {
+      "id": "FEAT-PERF",
+      "requirements": [
+        {
+          "id": "REQ-PERF-01",
+          "statement": "With a full-rate slave, a long block transfer streams at one data beat per cycle once streaming, on the read and the write side: no idle cycle inside a burst, no read data held back by RREADY, and only the address handshake between bursts.",
+          "mas_sections": "MAS §12.1",
+          "tests": [
+            "TS-14"
+          ],
+          "checks": "CHK-THROUGHPUT (W and R: in-burst idle 0, RREADY stalls 0, ≤ 2 idle per burst boundary; H-01)",
+          "coverage": "timing_cg.cp_wgap (illegal `underrun_gap`), cp_wlag"
+        }
+      ],
+      "tests": [
+        "TS-14"
+      ]
+    },
+    {
+      "id": "FEAT-BUF",
+      "requirements": [
+        {
+          "id": "REQ-BUF-01",
+          "statement": "The data buffer never overflows or underflows. Read issue and RREADY respect buffer headroom, so every accepted R beat is written exactly once, in order, even when the write side is slow.",
+          "mas_sections": "MAS §6.4, §7.3, §9.3",
+          "tests": [
+            "TS-12",
+            "TS-13",
+            "TS-20"
+          ],
+          "checks": "CHK-WDATA, CHK-COPY, CHK-RD-RANGE, A_R_LIVE, A_BUF_NO_OVERFLOW, A_BUF_NO_UNDERFLOW, A_BUF_COUNT, A_BUF_COUNT_STEP, A_BUF_RST (data buffer and descriptor queue)",
+          "coverage": "C_BUF_FULL, C_BUF_PUSH_POP (both buffers); resp_cg.cp_rbp (waits are `ignore_bins`: MAS §6.4/§9.3 headroom means a correct engine never back-pressures R; C_RREADY_LOW is expected to stay at 0 on the fixed RTL)"
+        }
+      ],
+      "tests": [
+        "TS-12",
+        "TS-13",
+        "TS-20"
+      ]
+    },
+    {
+      "id": "FEAT-ARB",
+      "requirements": [
+        {
+          "id": "REQ-ARB-01",
+          "statement": "Channels are served round-robin. While a channel waits, no other channel is served twice (bounded wait). Each channel's transfers complete in order.",
+          "mas_sections": "MAS §9.3, §12.2",
+          "tests": [
+            "TS-05",
+            "TS-08",
+            "TS-12",
+            "TS-17"
+          ],
+          "checks": "CHK-ARB-WAIT, A_ARB_RR_ORDER, A_ARB_ONEHOT, A_ARB_WORK_CONSERVING, CHK-DRAIN, SEQ-TIMEOUT, CHK-ONE-DESC",
+          "coverage": "arb_cg.x_waiters_wait, cp_served (illegal passed_twice), C_ARB_CONTEND, C_ARB_PASS, C_ARB_WRAP"
+        }
+      ],
+      "tests": [
+        "TS-05",
+        "TS-08",
+        "TS-12",
+        "TS-17"
+      ]
+    },
+    {
+      "id": "FEAT-RST",
+      "requirements": [
+        {
+          "id": "REQ-RST-01",
+          "statement": "Reset is active-low and **synchronous**: sampled at the rising edge. A pulse that covers no rising edge has no effect.",
+          "mas_sections": "MAS §5.3, §10",
+          "tests": [
+            "TS-11"
+          ],
+          "checks": "CHK-DRAIN, SEQ-TIMEOUT, CHK-REG (registers survive the glitch)",
+          "coverage": "— (directed)"
+        },
+        {
+          "id": "REQ-RST-02",
+          "statement": "During reset, the AXI master VALIDs and the interrupts are low. After reset all registers and pending interrupts read their reset values and new transfers work. This includes resets that hit an APB access (the write is lost) or pending completions.",
+          "mas_sections": "MAS §10; AXI4 §A3.1.2",
+          "tests": [
+            "TS-10",
+            "TS-12"
+          ],
+          "checks": "A_RST_VALID, A_RST_IRQ, A_APB_RST, CHK-REG after reset, CHK-AXI-UNEXPECTED",
+          "coverage": "rst_cg.cp_phase, cp_dur, cp_apb, cp_pend"
+        }
+      ],
+      "tests": [
+        "TS-10",
+        "TS-11",
+        "TS-12"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "TS-01",
+      "name": "dma_smoke_test",
+      "type": "D/S",
+      "priority": "P1",
+      "requirements_text": "XFER-01, CMP-01, IRQ-01, AXI-01, AXI-04, STA-01"
+    },
+    {
+      "id": "TS-02",
+      "name": "dma_reg_test",
+      "type": "D/S",
+      "priority": "P1",
+      "requirements_text": "REG-01..06, STA-02, APB-01"
+    },
+    {
+      "id": "TS-03",
+      "name": "dma_len_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "XFER-01..03, START-02, AXI-01, AXI-02, AXI-03, AXI-04, CMP-01, STA-01"
+    },
+    {
+      "id": "TS-04",
+      "name": "dma_4k_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "AXI-02, AXI-01, AXI-03, AXI-04, AXI-07, STA-01, XFER-01"
+    },
+    {
+      "id": "TS-05",
+      "name": "dma_multi_test",
+      "type": "D+R",
+      "priority": "P1",
+      "requirements_text": "AXI-05, ARB-01, AXI-01, AXI-03, AXI-06, CMP-01, IRQ-01, STA-01, XFER-01"
+    },
+    {
+      "id": "TS-06",
+      "name": "dma_err_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "ERR-01, ERR-03, STA-01, AXI-01, XFER-01"
+    },
+    {
+      "id": "TS-07",
+      "name": "dma_zero_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "ERR-02, AXI-01, ERR-03, STA-01, STA-03"
+    },
+    {
+      "id": "TS-08",
+      "name": "dma_sync_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "START-01, START-02, ARB-01, AXI-01, STA-01, STA-02, START-04, XFER-01"
+    },
+    {
+      "id": "TS-09",
+      "name": "dma_irq_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "IRQ-01..03, AXI-01, ERR-01, IRQ-04, REG-04, STA-01, XFER-01"
+    },
+    {
+      "id": "TS-10",
+      "name": "dma_reset_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-02, IRQ-03, APB-01, AXI-01, REG-06, STA-01"
+    },
+    {
+      "id": "TS-11",
+      "name": "dma_glitch_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "RST-01, AXI-01, STA-01, XFER-01"
+    },
+    {
+      "id": "TS-12",
+      "name": "dma_random_test",
+      "type": "R",
+      "priority": "P2",
+      "requirements_text": "START-01/02/03, XFER-01/02, AXI-02/03/05, ERR-01/02, IRQ-01/02, ARB-01, RST-02, AXI-01, AXI-07, BUF-01, STA-01"
+    },
+    {
+      "id": "TS-13",
+      "name": "dma_fifo_test",
+      "type": "D+R",
+      "priority": "P1",
+      "requirements_text": "BUF-01, AXI-01, AXI-04, AXI-06, AXI-07, CMP-01, STA-01, XFER-01"
+    },
+    {
+      "id": "TS-14",
+      "name": "dma_max_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "REG-03, START-02, XFER-01/02, PERF-01, AXI-01, AXI-04, CMP-01, STA-01"
+    },
+    {
+      "id": "TS-15",
+      "name": "dma_busy_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "START-03, STA-01, AXI-01, XFER-01"
+    },
+    {
+      "id": "TS-16",
+      "name": "dma_errpos_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "ERR-01, ERR-03, AXI-01, AXI-06, CMP-01, STA-01, STA-03, XFER-01"
+    },
+    {
+      "id": "TS-17",
+      "name": "dma_arb_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "ARB-01, AXI-01, STA-01, START-01, XFER-01"
+    },
+    {
+      "id": "TS-18",
+      "name": "dma_outs_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "AXI-07, AXI-02, STA-01"
+    },
+    {
+      "id": "TS-19",
+      "name": "dma_idfault_test",
+      "type": "N",
+      "priority": "P1",
+      "requirements_text": "AXI-08, AXI-05, STA-01"
+    },
+    {
+      "id": "TS-20",
+      "name": "dma_dqfull_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "DQ-01, STA-02, START-03, BUF-01, STA-01, START-05"
+    },
+    {
+      "id": "TS-21",
+      "name": "dma_sticky_test",
+      "type": "D/S",
+      "priority": "P1",
+      "requirements_text": "STA-01"
+    },
+    {
+      "id": "TS-22",
+      "name": "dma_irqhold_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "IRQ-04"
+    },
+    {
+      "id": "TS-23",
+      "name": "dma_top_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "CHK-COPY, CHK-WDATA, CHK-WR-RANGE (33-bit end), CHK-RD-RANGE, A_NO_ADDR_WRAP, A_AR_4KB / A_AW_4KB, AXI-02, XFER-01, XFER-02"
+    },
+    {
+      "id": "TS-24",
+      "name": "dma_unaligned_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "A_W_STRB_UNALIGNED, CHK-WR-RANGE, CHK-WDATA, CHK-COPY, CHK-COMPLETE, CHK-RD-RANGE, XFER-01, XFER-02"
+    },
+    {
+      "id": "TS-25",
+      "name": "dma_errcode_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "STA-03"
+    },
+    {
+      "id": "TS-26",
+      "name": "dma_latched_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "START-05"
+    },
+    {
+      "id": "TS-27",
+      "name": "dma_lencap_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "REG-03"
+    }
+  ],
+  "untraced_requirements": []
+}
