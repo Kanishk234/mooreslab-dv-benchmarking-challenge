@@ -1,0 +1,22 @@
+# TS-09 seed sweep: scripts/sweep.sh dut_bugs/fixed_rtl (build/sweep.out)
+SWEEP nic_random_test seed 6: PASS 
+SWEEP nic_random_test seed 7: PASS 
+SWEEP nic_random_test seed 8: PASS 
+SWEEP nic_random_test seed 9: PASS 
+SWEEP nic_random_test seed 10: PASS 
+SWEEP nic_random_test seed 11: PASS 
+SWEEP nic_random_test seed 12: PASS 
+SWEEP nic_random_test seed 13: PASS 
+SWEEP nic_random_test seed 14: PASS 
+SWEEP nic_random_test seed 15: PASS 
+SWEEP nic_random_test seed 16: PASS 
+SWEEP nic_random_test seed 17: PASS 
+SWEEP nic_random_test seed 18: PASS 
+SWEEP nic_random_test seed 19: PASS 
+SWEEP nic_random_test seed 20: PASS 
+SWEEP nic_random_test seed 21: PASS 
+SWEEP nic_random_test seed 22: PASS 
+SWEEP nic_random_test seed 23: PASS 
+SWEEP nic_random_test seed 24: PASS 
+SWEEP nic_random_test seed 25: PASS 
+SWEEP [sweep] RTL=dut_bugs/fixed_rtl : 20 passed, 0 failed (20 seeds x 1 tests)

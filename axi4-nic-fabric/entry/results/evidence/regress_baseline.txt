@@ -1,30 +1,30 @@
 # scripts/regress.sh, tag 'baseline': per-run verdicts (copied from build/reg_base.out)
-FAIL  nic_smoke_test seed=1 rc=1 sva_errors=6  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_smoke_test_s1.log
-FAIL  nic_route_test seed=1 rc=0 sva_errors=206  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_route_test_s1.log
-FAIL  nic_burst_test seed=1 rc=1 sva_errors=3  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_burst_test_s1.log
-FAIL  nic_width_test seed=1 rc=1 sva_errors=4  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s1.log
-FAIL  nic_id_test seed=1 rc=1 sva_errors=7  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s1.log
-FAIL  nic_err_test seed=1 rc=0 sva_errors=203  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_err_test_s1.log
-FAIL  nic_stress_test seed=1 rc=1 sva_errors=4  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_stress_test_s1.log
-FAIL  nic_bp_test seed=1 rc=1 sva_errors=7  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_bp_test_s1.log
-FAIL  nic_arb_test seed=1 rc=1 sva_errors=5  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_arb_test_s1.log
-FAIL  nic_reset_test seed=1 rc=1 sva_errors=191  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_reset_test_s1.log
-FAIL  nic_random_test seed=1 rc=1 sva_errors=10  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s1.log
-FAIL  nic_excl_test seed=1 rc=0 sva_errors=203  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_excl_test_s1.log
-FAIL  nic_ilv_test seed=1 rc=0 sva_errors=40  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_ilv_test_s1.log
-FAIL  nic_out_test seed=1 rc=1 sva_errors=4  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_out_test_s1.log
-FAIL  nic_random_test seed=2 rc=0 sva_errors=203  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s2.log
-FAIL  nic_random_test seed=3 rc=0 sva_errors=86  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s3.log
-FAIL  nic_random_test seed=4 rc=0 sva_errors=69  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s4.log
-FAIL  nic_random_test seed=5 rc=1 sva_errors=7  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s5.log
-FAIL  nic_width_test seed=2 rc=1 sva_errors=3  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s2.log
-FAIL  nic_width_test seed=3 rc=1 sva_errors=3  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s3.log
-FAIL  nic_width_test seed=4 rc=1 sva_errors=3  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s4.log
-FAIL  nic_width_test seed=5 rc=1 sva_errors=3  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s5.log
-FAIL  nic_id_test seed=2 rc=1 sva_errors=7  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s2.log
-FAIL  nic_id_test seed=3 rc=1 sva_errors=8  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s3.log
-FAIL  nic_id_test seed=4 rc=1 sva_errors=6  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s4.log
-FAIL  nic_id_test seed=5 rc=1 sva_errors=8  log=~/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s5.log
+FAIL  nic_smoke_test seed=1 rc=1 sva_errors=6  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_smoke_test_s1.log
+FAIL  nic_route_test seed=1 rc=0 sva_errors=206  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_route_test_s1.log
+FAIL  nic_burst_test seed=1 rc=1 sva_errors=3  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_burst_test_s1.log
+FAIL  nic_width_test seed=1 rc=1 sva_errors=4  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s1.log
+FAIL  nic_id_test seed=1 rc=1 sva_errors=7  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s1.log
+FAIL  nic_err_test seed=1 rc=0 sva_errors=203  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_err_test_s1.log
+FAIL  nic_stress_test seed=1 rc=1 sva_errors=4  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_stress_test_s1.log
+FAIL  nic_bp_test seed=1 rc=1 sva_errors=7  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_bp_test_s1.log
+FAIL  nic_arb_test seed=1 rc=1 sva_errors=5  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_arb_test_s1.log
+FAIL  nic_reset_test seed=1 rc=1 sva_errors=191  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_reset_test_s1.log
+FAIL  nic_random_test seed=1 rc=1 sva_errors=10  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s1.log
+FAIL  nic_excl_test seed=1 rc=0 sva_errors=203  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_excl_test_s1.log
+FAIL  nic_ilv_test seed=1 rc=0 sva_errors=59  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_ilv_test_s1.log
+FAIL  nic_out_test seed=1 rc=1 sva_errors=4  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_out_test_s1.log
+FAIL  nic_random_test seed=2 rc=0 sva_errors=203  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s2.log
+FAIL  nic_random_test seed=3 rc=0 sva_errors=111  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s3.log
+FAIL  nic_random_test seed=4 rc=0 sva_errors=69  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s4.log
+FAIL  nic_random_test seed=5 rc=1 sva_errors=6  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_random_test_s5.log
+FAIL  nic_width_test seed=2 rc=1 sva_errors=3  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s2.log
+FAIL  nic_width_test seed=3 rc=1 sva_errors=3  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s3.log
+FAIL  nic_width_test seed=4 rc=1 sva_errors=3  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s4.log
+FAIL  nic_width_test seed=5 rc=1 sva_errors=3  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_width_test_s5.log
+FAIL  nic_id_test seed=2 rc=1 sva_errors=7  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s2.log
+FAIL  nic_id_test seed=3 rc=1 sva_errors=8  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s3.log
+FAIL  nic_id_test seed=4 rc=1 sva_errors=6  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s4.log
+FAIL  nic_id_test seed=5 rc=1 sva_errors=8  log=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/build/baseline/logs/nic_id_test_s5.log
 REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 26 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
@@ -87,8 +87,8 @@ UVM_ERROR @ 305000: uvm_test_top [A_ONE_WR_OUT] tb_top.dut.u_sva_s2.u_sva.g_sub.
 [335000] %Error: nic_port_sva.sv:383: Assertion failed in tb_top.dut.u_sva_s2.u_sva.g_sub.g_one_out.A_ONE_WR_OUT: [A_ONE_WR_OUT] tb_top.dut.u_sva_s2.u_sva.g_sub.g_one_out.A_ONE_WR_OUT: [S2] AW accepted with 1 writes outstanding (BVALID=1)
 UVM_ERROR @ 345000: uvm_test_top [A_ONE_WR_OUT] tb_top.dut.u_sva_s2.u_sva.g_sub.g_one_out.A_ONE_WR_OUT: [S2] AW accepted with 1 writes outstanding (BVALID=1)
 ## nic_ilv_test_s1
-[265000] %Error: nic_port_sva.sv:335: Assertion failed in tb_top.dut.u_sva_s0.u_sva.g_sub.A_RLAST_FRAME: [A_RLAST_FRAME] tb_top.dut.u_sva_s0.u_sva.g_sub.A_RLAST_FRAME: [S0] id 0 RLAST=0 on beat 10; longest outstanding burst 11 beats
-UVM_ERROR @ 275000: uvm_test_top [A_RLAST_FRAME] tb_top.dut.u_sva_s0.u_sva.g_sub.A_RLAST_FRAME: [S0] id 0 RLAST=0 on beat 10; longest outstanding burst 11 beats
+[245000] %Error: nic_xbar_sva.sv:329: Assertion failed in tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord2_sva.g_r.A_XB_R_LEN: [A_XB_R_LEN] tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord2_sva.g_r.A_XB_R_LEN: [xbar S2] R id 0 from dest 0: RLAST=0 on beat 1 of the oldest read there (2
+UVM_ERROR @ 255000: uvm_test_top [A_XB_R_LEN] tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord2_sva.g_r.A_XB_R_LEN: [xbar S2] R id 0 from dest 0: RLAST=0 on beat 1 of the oldest read there (2 beats)
 ## nic_out_test_s1
 [11785000] %Error: nic_port_sva.sv:383: Assertion failed in tb_top.dut.u_sva_s2.u_sva.g_sub.g_one_out.A_ONE_WR_OUT: [A_ONE_WR_OUT] tb_top.dut.u_sva_s2.u_sva.g_sub.g_one_out.A_ONE_WR_OUT: [S2] AW accepted with 1 writes outstanding (BVALID=1)
 UVM_ERROR @ 11795000: uvm_test_top [A_ONE_WR_OUT] tb_top.dut.u_sva_s2.u_sva.g_sub.g_one_out.A_ONE_WR_OUT: [S2] AW accepted with 1 writes outstanding (BVALID=1)

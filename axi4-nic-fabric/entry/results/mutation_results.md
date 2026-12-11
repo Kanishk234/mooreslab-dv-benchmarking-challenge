@@ -9,7 +9,7 @@ Reference: `dut_bugs/fixed_rtl` (passes the full regression). Kill tests: `nic_s
 | M3 | decode-error reads answer SLVERR instead of DECERR | KILLED | nic_route_test | [CHK-RESP](4) sample(1)  |
 | M4 | decode-error writes answer OKAY instead of DECERR | KILLED | nic_route_test | sample(1) [CHK-RESP](1)  |
 | M5 | round robin degraded to fixed priority | KILLED | nic_arb_test | [A_ARB_RR_BOUND](327) A_ARB_RR_BOUND(164) [A_ARB_RR_ORDER](77)  |
-| M6 | R skid buffer returns the wrong RID after a stall | KILLED | nic_route_test | [SEQ-TIMEOUT](24) [CHK-RDATA](20) [A_R_ID_ELIG](14)  |
+| M6 | R skid buffer returns the wrong RID after a stall | KILLED | nic_route_test | [CHK-RDATA](48) [SEQ-TIMEOUT](24) [A_R_ID_ELIG](14)  |
 | M7 | up-sizer merge path ignores WSTRB (writes every byte lane) | KILLED | nic_width_test | [CHK-RDATA](104) [CHK-M-WSTRB](38) [CHK-WSTRB-KEEP](29)  |
 | M8 | up-sizer (EXPAND branch) inverts AWPROT | KILLED | nic_smoke_test | [CHK-ATTR](9)  |
 | M9 | BUG-001 isolated: FIXED write beats step the lane address | KILLED | nic_err_test | [CHK-M-WSTRB](149) [A_WSTRB_LANE_W](58) A_WSTRB_LANE_W(29)  |
@@ -24,5 +24,7 @@ Reference: `dut_bugs/fixed_rtl` (passes the full regression). Kill tests: `nic_s
 | M18 | BUG-010 isolated: R arbiter holds a manager until it is acknowledged again (stale grant; cross-port interleaving deadlocks) | KILLED | nic_smoke_test | [A_R_LIVE](219) A_R_LIVE(112) [A_MR_LIVE](109)  |
 | M19 | BUG-011 isolated (write): AWREADY re-opens while the previous BRESP is still pending at the port | KILLED | nic_smoke_test | [A_ONE_WR_OUT](8) A_ONE_WR_OUT(4) sample(1)  |
 | M20 | BUG-011 isolated (read): ARREADY re-opens while the previous read's RLAST is still buffered at the port | KILLED | nic_smoke_test | [A_ONE_RD_OUT](4) A_ONE_RD_OUT(2) sample(1)  |
+| M21 | BUG-006 isolated: the W-drop flag of a decode-error write survives reset | KILLED | nic_reset_test | [A_B_LIVE](284) A_B_LIVE(142) [CHK-M-WSTRB](23)  |
+| M22 | write up-sizer FSM state not cleared by reset | KILLED | nic_reset_test | [A_AW_ACC_LIVE](214) [A_W_ACC_LIVE](192) A_AW_ACC_LIVE(108)  |
 
-**20 / 20 mutants killed.**
+**22 / 22 mutants killed.**

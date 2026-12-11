@@ -1,0 +1,22 @@
+# TS-11 4-state X run: scripts/run_x4.sh dut_bugs/fixed_rtl (gating), then ../sample/rtl (informational) (build/x4.out)
+X4: 235 register initializers in ~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/entry/dut_bugs/fixed_rtl, 0 left in the stripped copy
+X4 strict: expected PASS, got it -- PASS: 7110 X checks over 145 cycles, 0 with X/Z; 6 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 0 of 4); READY X (reported, not failed): 0 port-cycles with VALID high, 0 with VALID low
+X4 as_shipped: expected PASS, got it -- PASS: 3726 X checks over 145 cycles, 0 with X/Z; 6 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 0 of 4); READY X (reported, not failed): 11 port-cycles with VALID high, 750 with VALID low
+X4 reset_only: expected PASS, got it -- PASS: 3726 X checks over 145 cycles, 0 with X/Z; 6 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 0 of 4); READY X (reported, not failed): 11 port-cycles with VALID high, 750 with VALID low
+X4 no_reset: expected FAIL, got it -- FAIL: 111 of 777 X checks saw X/Z; 0 of 6 ports completed their traffic by cycle 41; READY X: 204 port-cycles with VALID high, 351 with VALID low
+    X4-XERR cycle 5: AXI_MASTER_IFM_NIC_FEBM_AXI4_WVALID has X/Z
+    X4-XERR cycle 5: AXI_MASTER_IFM_NIC_CPUSS_R82_ACELS_TCM_LLRAM_WVALID has X/Z
+    X4-XERR cycle 5: AXI_MASTER_IFM_NIC_DPS_ASLV1_WVALID has X/Z
+X4 contain: expected PASS, got it -- PASS: 3739 X checks over 147 cycles, 0 with X/Z; 5 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 4 of 4); READY X (reported, not failed): 12 port-cycles with VALID high, 763 with VALID low
+X4 [fixed_rtl] all five verdicts as expected
+
+X4: 233 register initializers in ~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4-nic-fabric/sample/rtl, 0 left in the stripped copy
+X4 strict: expected PASS, got it -- PASS: 6885 X checks over 140 cycles, 0 with X/Z; 6 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 0 of 4); READY X (reported, not failed): 0 port-cycles with VALID high, 0 with VALID low
+X4 as_shipped: expected PASS, got it -- PASS: 3621 X checks over 140 cycles, 0 with X/Z; 6 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 0 of 4); READY X (reported, not failed): 11 port-cycles with VALID high, 720 with VALID low
+X4 reset_only: expected PASS, got it -- PASS: 3621 X checks over 140 cycles, 0 with X/Z; 6 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 0 of 4); READY X (reported, not failed): 11 port-cycles with VALID high, 720 with VALID low
+X4 no_reset: expected FAIL, got it -- FAIL: 111 of 777 X checks saw X/Z; 0 of 6 ports completed their traffic by cycle 41; READY X: 204 port-cycles with VALID high, 351 with VALID low
+    X4-XERR cycle 5: AXI_MASTER_IFM_NIC_FEBM_AXI4_WVALID has X/Z
+    X4-XERR cycle 5: AXI_MASTER_IFM_NIC_CPUSS_R82_ACELS_TCM_LLRAM_WVALID has X/Z
+    X4-XERR cycle 5: AXI_MASTER_IFM_NIC_DPS_ASLV1_WVALID has X/Z
+X4 contain: expected PASS, got it -- PASS: 3634 X checks over 142 cycles, 0 with X/Z; 5 ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: 4 of 4); READY X (reported, not failed): 14 port-cycles with VALID high, 729 with VALID low
+X4 [shipped] all five verdicts as expected

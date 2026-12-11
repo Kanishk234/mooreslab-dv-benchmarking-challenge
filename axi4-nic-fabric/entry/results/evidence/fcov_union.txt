@@ -1,20 +1,20 @@
 # Functional coverage, union over all runs of each fixed-RTL configuration (bin level)
 # scripts/fcov_union.py build/fixed ; legal bins = all bins except illegal_bins / ignore_bins
-# 1 exclusion patterns from cov/fcov_exclusions.txt
+# 2 exclusion patterns from cov/fcov_exclusions.txt
 ## configuration build/fixed: 26 runs merged
 FCOV-UNION fixed nic_attr_cg      bins_hit=57/57 pct=100.0 (excluded illegal/ignore: 1)
-FCOV-UNION fixed nic_burst_cg     bins_hit=132/132 pct=100.0 (excluded illegal/ignore: 6)
+FCOV-UNION fixed nic_burst_cg     bins_hit=243/243 pct=100.0 (excluded illegal/ignore: 6)
 FCOV-UNION fixed nic_err_cg       bins_hit=99/99 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed nic_mgr_time_cg  bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed nic_mgr_w_cg     bins_hit=11/11 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed nic_out_cg       bins_hit=29/29 pct=100.0 (excluded illegal/ignore: 2)
 FCOV-UNION fixed nic_reset_cg     bins_hit=37/37 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed nic_resp_cg      bins_hit=71/71 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed nic_resp_cg      bins_hit=110/110 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed nic_route_cg     bins_hit=75/75 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed nic_strb_cg      bins_hit=47/47 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed nic_time_cg      bins_hit=87/87 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed nic_upsize_cg    bins_hit=17/17 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed nic_width_cg     bins_hit=72/72 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed nic_wstrb_cg     bins_hit=42/42 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed ALL              bins_hit=811/811 pct=100.0 (excluded illegal/ignore: 12)
+FCOV-UNION fixed ALL              bins_hit=961/961 pct=100.0 (excluded illegal/ignore: 13)
 FCOV-ARRAY fixed 1 array bin declarations checked, 0 collapsed or mismatched

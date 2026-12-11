@@ -97,13 +97,13 @@ On the shipped RTL, every failure maps to one of the eleven confirmed bugs. BUG-
 
 ### Functional coverage (bin-level union)
 
-`python3 scripts/fcov_union.py build/fixed` sums every covergroup bin over the 26 fixed-RTL runs (`results/evidence/fcov_union.txt`): **811 / 811 goal bins hit (100 %)**. Illegal and ignore bins are not goals; the 12 cells Verilator records as ordinary bins are excluded by `cov/fcov_exclusions.txt`, each with its reason. Per-run `FCOV` lines are in `results/evidence/fcov.txt`.
+`python3 scripts/fcov_union.py build/fixed` sums every covergroup bin over the 26 fixed-RTL runs (`results/evidence/fcov_union.txt`): **961 / 961 goal bins hit (100 %)**. Illegal and ignore bins are not goals; the 13 cells Verilator records as ordinary bins are excluded by `cov/fcov_exclusions.txt`, each with its reason. Per-run `FCOV` lines are in `results/evidence/fcov.txt`.
 
 ### Checker efficacy (mutation testing)
 
 `bash scripts/sweep.sh` runs `nic_random_test` (TS-09) on 20 further seeds, 6–25, against `dut_bugs/fixed_rtl` (`SWEEP_SEEDS` / `SWEEP_TESTS` override; CI stage `nic:sweep`, evidence `results/evidence/sweep.txt`).
 
-`bash scripts/mutate.sh` applies one fault at a time to a copy of `dut_bugs/fixed_rtl` and runs the test list against it (`results/evidence/mutation.txt`, local run of 2026-12-10): **20 / 20 killed**. M9–M13 and M18–M20 each restore one reported bug (BUG-001, 007, 002, 008, 009, 010, and BUG-011 write / read) on top of the otherwise fixed RTL, so each of those bugs is shown to be caught on its own. M14–M17 target the single-outstanding up-sizer rule and the reset of the arbiter and ID-thread state; each is killed first by the assertion written for it.
+`bash scripts/mutate.sh` applies one fault at a time to a copy of `dut_bugs/fixed_rtl` and runs the test list against it (`results/evidence/mutation.txt`, CI run of 2026-12-11): **22 / 22 killed**. M9–M13 and M18–M20 each restore one reported bug (BUG-001, 007, 002, 008, 009, 010, and BUG-011 write / read) on top of the otherwise fixed RTL, so each of those bugs is shown to be caught on its own. M14–M17 target the single-outstanding up-sizer rule and the reset of the arbiter and ID-thread state; each is killed first by the assertion written for it. M21 restores BUG-006 alone (the W-drop flag of a decode-error write survives reset) and M22 leaves the write up-sizer FSM state uncleared by reset; both are caught by `nic_reset_test`.
 
 | Mutant | Fault | Killed by | Checks that fired (count) |
 |---|---|---|---|
@@ -112,7 +112,7 @@ On the shipped RTL, every failure maps to one of the eleven confirmed bugs. BUG-
 | M3 | decode-error reads answer SLVERR instead of DECERR | `nic_route_test` | CHK-RESP (4), illegal coverage bin (1) |
 | M4 | decode-error writes answer OKAY instead of DECERR | `nic_route_test` | CHK-RESP (1), illegal coverage bin (1) |
 | M5 | round robin degraded to fixed priority | `nic_arb_test` | A_ARB_RR_BOUND (327), A_ARB_RR_ORDER (77) |
-| M6 | R skid buffer returns the wrong RID after a stall | `nic_route_test` | SEQ-TIMEOUT (24), CHK-RDATA (20), A_R_ID_ELIG (14) |
+| M6 | R skid buffer returns the wrong RID after a stall | `nic_route_test` | CHK-RDATA (48), SEQ-TIMEOUT (24), A_R_ID_ELIG (14) |
 | M7 | up-sizer merge path ignores WSTRB | `nic_width_test` | CHK-RDATA (104), CHK-M-WSTRB (38), CHK-WSTRB-KEEP (29) |
 | M8 | up-sizer EXPAND branch inverts AWPROT | `nic_smoke_test` | CHK-ATTR (9) |
 | M9 | BUG-001 restored: FIXED write beats step the lane address | `nic_err_test` | CHK-M-WSTRB (149), A_WSTRB_LANE_W (58) |
@@ -127,6 +127,8 @@ On the shipped RTL, every failure maps to one of the eleven confirmed bugs. BUG-
 | M18 | BUG-010 restored: R arbiter holds a manager's grant until acknowledged (cross-port interleave deadlock) | `nic_smoke_test` | A_R_LIVE (219), A_MR_LIVE (109) |
 | M19 | BUG-011 restored (write): AWREADY re-opens while the previous BRESP still waits for BREADY | `nic_smoke_test` | A_ONE_WR_OUT (8), illegal coverage bin (1) |
 | M20 | BUG-011 restored (read): ARREADY re-opens while the previous read's last beat is still buffered | `nic_smoke_test` | A_ONE_RD_OUT (4), illegal coverage bin (1) |
+| M21 | BUG-006 restored: the W-drop flag of a decode-error write survives reset | `nic_reset_test` | A_B_LIVE (284), CHK-M-WSTRB (23) |
+| M22 | write up-sizer FSM state not cleared by reset | `nic_reset_test` | A_AW_ACC_LIVE (214), A_W_ACC_LIVE (192) |
 
 Every mutant is killed by a functional check: a scoreboard `CHK-*`, a sequence `SEQ-*` or an `A_*` assertion (counts are as the script prints them; an assertion's count includes its UVM report). M5 is an arbitration-fairness fault, which the plan assigns to the arbiter assertions (arbitration order is not predicted by the scoreboard).
 

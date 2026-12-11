@@ -1,5 +1,6 @@
 # SVA cover hits: union over build/fixed/logs/*.log (max hits per label, summed over bound instances)
 AC_4KB_END                   max_hits=61
+AC_ADP_RST_BUSY              max_hits=48
 AC_ARB_HOLD                  max_hits=23027
 AC_ARB_NEW                   max_hits=7129
 AC_ARB_RST                   max_hits=612
@@ -36,6 +37,8 @@ AC_XB_RST                    max_hits=408
 AC_XB_RST_BUSY               max_hits=94
 AC_XB_THR_BOTH               max_hits=40962
 AC_XB_THR_UNBOOKED           max_hits=811
+AC_XB_WDROP_RST_BUSY         max_hits=1
+AC_XB_WDROP_SET              max_hits=280
 AC_X_B                       max_hits=1626
 AC_X_R                       max_hits=41382
 C_ARB_ALL                    max_hits=36
@@ -90,9 +93,11 @@ C_W_BEFORE_AW                max_hits=39
 C_W_HS                       max_hits=21855
 C_W_STALL                    max_hits=87353
 C_W_STREAM                   max_hits=414
-C_W_VFIRST                   max_hits=154
+C_W_VFIRST                   max_hits=142
 C_W_VFIRST_FABRIC            max_hits=144
 C_W_WITH_AW                  max_hits=268
+C_XB_B_BEHIND                max_hits=77
+C_XB_B_DECERR                max_hits=30
 C_XB_CNT_BUSY                max_hits=1676
 C_XB_CNT_EFF_LIMIT           max_hits=396
 C_XB_CNT_LVL_01              max_hits=488
@@ -104,15 +109,25 @@ C_XB_CNT_LVL_06              max_hits=25
 C_XB_CNT_LVL_07              max_hits=31
 C_XB_CNT_LVL_08              max_hits=22
 C_XB_CNT_LVL_09              max_hits=19
+C_XB_R_BEHIND                max_hits=63
+C_XB_R_DECERR                max_hits=30
 C_XW_REFUSED_RETIRED         max_hits=36
 
 # Declared covers never hit in any fixed-RTL log
+C_XB_B_XDEST
 C_XB_CNT_FULL
+C_XB_R_XDEST
 
 # Per instance (SVA-COVER-AT: label, instance S<n>/M<n> or crossbar checker path; max hits over the logs)
 AC_4KB_END                   M0                                       max_hits=10
 AC_4KB_END                   M1                                       max_hits=12
 AC_4KB_END                   M2                                       max_hits=39
+AC_ADP_RST_BUSY              tb_top.dut.adapter_s2.axi_adapter_rd_inst.u_adp_rst_sva.hit max_hits=7
+AC_ADP_RST_BUSY              tb_top.dut.adapter_s2.axi_adapter_wr_inst.u_adp_rst_sva.hit max_hits=8
+AC_ADP_RST_BUSY              tb_top.dut.adapter_s3.axi_adapter_rd_inst.u_adp_rst_sva.hit max_hits=9
+AC_ADP_RST_BUSY              tb_top.dut.adapter_s3.axi_adapter_wr_inst.u_adp_rst_sva.hit max_hits=8
+AC_ADP_RST_BUSY              tb_top.dut.adapter_s4.axi_adapter_rd_inst.u_adp_rst_sva.hit max_hits=9
+AC_ADP_RST_BUSY              tb_top.dut.adapter_s4.axi_adapter_wr_inst.u_adp_rst_sva.hit max_hits=7
 AC_ARB_HOLD                  tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.m_ifaces[0].a_arb_inst.u_arb_sva.hit max_hits=43
 AC_ARB_HOLD                  tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.m_ifaces[1].a_arb_inst.u_arb_sva.hit max_hits=214
 AC_ARB_HOLD                  tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.m_ifaces[2].a_arb_inst.u_arb_sva.hit max_hits=91
@@ -256,6 +271,7 @@ AC_R_ORDER                   S0                                       max_hits=2
 AC_R_ORDER                   S1                                       max_hits=21
 AC_R_ORDER                   S5                                       max_hits=21
 AC_R_XMGR                    S0                                       max_hits=1
+AC_R_XMGR                    S1                                       max_hits=1
 AC_R_XMGR                    S5                                       max_hits=2
 AC_SIZE64                    M0                                       max_hits=191
 AC_SIZE64                    M1                                       max_hits=208
@@ -267,14 +283,14 @@ AC_SIZE_FULL                 S3                                       max_hits=6
 AC_SIZE_FULL                 S4                                       max_hits=59
 AC_SIZE_FULL                 S5                                       max_hits=46
 AC_WBEAT_OVF                 M0                                       max_hits=8
-AC_WBEAT_OVF                 M1                                       max_hits=6
-AC_WBEAT_OVF                 M2                                       max_hits=5
+AC_WBEAT_OVF                 M1                                       max_hits=7
+AC_WBEAT_OVF                 M2                                       max_hits=6
 AC_WLAST_FRAME               M0                                       max_hits=110
 AC_WLAST_FRAME               M1                                       max_hits=110
 AC_WLAST_FRAME               M2                                       max_hits=98
 AC_WLEN_EARLY                M0                                       max_hits=5
 AC_WLEN_EARLY                M1                                       max_hits=10
-AC_WLEN_EARLY                M2                                       max_hits=2
+AC_WLEN_EARLY                M2                                       max_hits=3
 AC_WRAP_AR                   M0                                       max_hits=52
 AC_WRAP_AR                   M1                                       max_hits=52
 AC_WRAP_AR                   M2                                       max_hits=48
@@ -353,6 +369,8 @@ AC_XB_THR_UNBOOKED           tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.s_ifa
 AC_XB_THR_UNBOOKED           tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.s_ifaces[0].addr_inst.u_xaddr_sva.hit max_hits=131
 AC_XB_THR_UNBOOKED           tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.s_ifaces[1].addr_inst.u_xaddr_sva.hit max_hits=116
 AC_XB_THR_UNBOOKED           tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.s_ifaces[5].addr_inst.u_xaddr_sva.hit max_hits=100
+AC_XB_WDROP_RST_BUSY         tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_wdrop_rst_sva.hit max_hits=1
+AC_XB_WDROP_SET              tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_wdrop_rst_sva.hit max_hits=280
 AC_X_B                       S0                                       max_hits=506
 AC_X_B                       S1                                       max_hits=405
 AC_X_B                       S2                                       max_hits=153
@@ -646,7 +664,7 @@ C_TDECERR_R                  M1                                       max_hits=6
 C_TDECERR_R                  M2                                       max_hits=42
 C_W_BEFORE_AW                M0                                       max_hits=13
 C_W_BEFORE_AW                M1                                       max_hits=14
-C_W_BEFORE_AW                M2                                       max_hits=6
+C_W_BEFORE_AW                M2                                       max_hits=8
 C_W_BEFORE_AW                S0                                       max_hits=10
 C_W_BEFORE_AW                S1                                       max_hits=10
 C_W_BEFORE_AW                S5                                       max_hits=10
@@ -680,8 +698,8 @@ C_W_STREAM                   S5                                       max_hits=5
 C_W_VFIRST                   S0                                       max_hits=43
 C_W_VFIRST                   S1                                       max_hits=43
 C_W_VFIRST                   S2                                       max_hits=21
-C_W_VFIRST                   S3                                       max_hits=13
-C_W_VFIRST                   S4                                       max_hits=50
+C_W_VFIRST                   S3                                       max_hits=11
+C_W_VFIRST                   S4                                       max_hits=47
 C_W_VFIRST                   S5                                       max_hits=43
 C_W_VFIRST_FABRIC            M0                                       max_hits=57
 C_W_VFIRST_FABRIC            M1                                       max_hits=64
@@ -692,6 +710,15 @@ C_W_WITH_AW                  M2                                       max_hits=1
 C_W_WITH_AW                  S0                                       max_hits=72
 C_W_WITH_AW                  S1                                       max_hits=72
 C_W_WITH_AW                  S5                                       max_hits=73
+C_XB_B_BEHIND                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word0_sva.hit max_hits=25
+C_XB_B_BEHIND                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word1_sva.hit max_hits=26
+C_XB_B_BEHIND                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word5_sva.hit max_hits=26
+C_XB_B_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word0_sva.hit max_hits=10
+C_XB_B_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word1_sva.hit max_hits=10
+C_XB_B_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word2_sva.hit max_hits=6
+C_XB_B_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word3_sva.hit max_hits=6
+C_XB_B_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word4_sva.hit max_hits=4
+C_XB_B_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.u_xb_word5_sva.hit max_hits=10
 C_XB_CNT_BUSY                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.s_ifaces[0].addr_inst.u_xaddr_sva.hit max_hits=207
 C_XB_CNT_BUSY                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.s_ifaces[1].addr_inst.u_xaddr_sva.hit max_hits=231
 C_XB_CNT_BUSY                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.s_ifaces[5].addr_inst.u_xaddr_sva.hit max_hits=337
@@ -763,6 +790,15 @@ C_XB_CNT_LVL_09              tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.s_ifa
 C_XB_CNT_LVL_09              tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.s_ifaces[0].addr_inst.u_xaddr_sva.hit max_hits=1
 C_XB_CNT_LVL_09              tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.s_ifaces[1].addr_inst.u_xaddr_sva.hit max_hits=5
 C_XB_CNT_LVL_09              tb_top.dut.crossbar_inst.axi_crossbar_wr_inst.s_ifaces[5].addr_inst.u_xaddr_sva.hit max_hits=8
+C_XB_R_BEHIND                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord0_sva.hit max_hits=22
+C_XB_R_BEHIND                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord1_sva.hit max_hits=21
+C_XB_R_BEHIND                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord5_sva.hit max_hits=20
+C_XB_R_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord0_sva.hit max_hits=10
+C_XB_R_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord1_sva.hit max_hits=10
+C_XB_R_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord2_sva.hit max_hits=4
+C_XB_R_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord3_sva.hit max_hits=4
+C_XB_R_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord4_sva.hit max_hits=6
+C_XB_R_DECERR                tb_top.dut.crossbar_inst.axi_crossbar_rd_inst.u_xb_rord5_sva.hit max_hits=10
 C_XW_REFUSED_RETIRED         S0                                       max_hits=6
 C_XW_REFUSED_RETIRED         S1                                       max_hits=6
 C_XW_REFUSED_RETIRED         S2                                       max_hits=6
@@ -771,7 +807,8 @@ C_XW_REFUSED_RETIRED         S4                                       max_hits=6
 C_XW_REFUSED_RETIRED         S5                                       max_hits=6
 
 # Cover properties declared in sva/*.sv (antecedent and stall covers)
-AC_4KB_END AC_ARB_HOLD AC_ARB_NEW AC_ARB_RST AC_ARB_RST_BUSY AC_ARB_VALID AC_AR_ACC_LIVE AC_AW_ACC_LIVE AC_B_LIVE AC_B_ORDER AC_CACHE_NONMOD AC_EXCL_FWD AC_FIXED_AR AC_FIXED_AW AC_MB_STALL AC_MR_STALL AC_RLAST_FRAME AC_RST_BR AC_RST_REQ AC_R_LIVE AC_R_ORDER AC_R_XMGR AC_SIZE64 
-AC_SIZE_FULL AC_WBEAT_OVF AC_WLAST_FRAME AC_WLEN_EARLY AC_WRAP_AR AC_WRAP_AW AC_WSTRB_NARROW AC_WSTRB_UNALIGNED AC_W_ACC_LIVE AC_XB_CPL AC_XB_RST AC_XB_RST_BUSY AC_XB_THR_BOTH AC_XB_THR_UNBOOKED AC_X_B AC_X_R C_ARB_ALL C_ARB_CONTEND C_ARB_CONTEND3 C_ARB_RR_PASS C_ARB_WAITED 
-C_AR_HS C_AR_STALL C_AR_VFIRST C_AW_B2B C_AW_HS C_AW_STALL C_AW_VFIRST C_B_HS C_B_STALL C_B_VFIRST C_DECERR_B C_DECERR_R C_EXCL_AR C_EXCL_AW C_EXOKAY_B C_EXOKAY_R C_LEN256 C_MULTI_SRC C_ONE_RD_HELD C_ONE_RD_RPEND C_ONE_WR_BPEND C_ONE_WR_HELD C_RSP_ID_UPPER C_RST_HELD C_RST_W_MID 
-C_R_HS C_R_ILV C_R_STALL C_R_VFIRST C_SLVERR_B C_SLVERR_R C_TDECERR_B C_TDECERR_R C_W_BEFORE_AW C_W_HS C_W_STALL C_W_STREAM C_W_VFIRST C_W_WITH_AW C_XB_CNT_BUSY C_XB_CNT_EFF_LIMIT C_XB_CNT_FULL C_XW_REFUSED_RETIRED
+AC_4KB_END AC_ADP_RST_BUSY AC_ARB_HOLD AC_ARB_NEW AC_ARB_RST AC_ARB_RST_BUSY AC_ARB_VALID AC_AR_ACC_LIVE AC_AW_ACC_LIVE AC_B_LIVE AC_B_ORDER AC_CACHE_NONMOD AC_EXCL_FWD AC_FIXED_AR AC_FIXED_AW AC_MB_STALL AC_MR_STALL AC_RLAST_FRAME AC_RST_BR AC_RST_REQ AC_R_LIVE AC_R_ORDER 
+AC_R_XMGR AC_SIZE64 AC_SIZE_FULL AC_WBEAT_OVF AC_WLAST_FRAME AC_WLEN_EARLY AC_WRAP_AR AC_WRAP_AW AC_WSTRB_NARROW AC_WSTRB_UNALIGNED AC_W_ACC_LIVE AC_XB_CPL AC_XB_RST AC_XB_RST_BUSY AC_XB_THR_BOTH AC_XB_THR_UNBOOKED AC_XB_WDROP_RST_BUSY AC_XB_WDROP_SET AC_X_B AC_X_R C_ARB_ALL 
+C_ARB_CONTEND C_ARB_CONTEND3 C_ARB_RR_PASS C_ARB_WAITED C_AR_HS C_AR_STALL C_AR_VFIRST C_AW_B2B C_AW_HS C_AW_STALL C_AW_VFIRST C_B_HS C_B_STALL C_B_VFIRST C_DECERR_B C_DECERR_R C_EXCL_AR C_EXCL_AW C_EXOKAY_B C_EXOKAY_R C_LEN256 C_MULTI_SRC C_ONE_RD_HELD C_ONE_RD_RPEND 
+C_ONE_WR_BPEND C_ONE_WR_HELD C_RSP_ID_UPPER C_RST_HELD C_RST_W_MID C_R_HS C_R_ILV C_R_STALL C_R_VFIRST C_SLVERR_B C_SLVERR_R C_TDECERR_B C_TDECERR_R C_W_BEFORE_AW C_W_HS C_W_STALL C_W_STREAM C_W_VFIRST C_W_WITH_AW C_XB_B_BEHIND C_XB_B_DECERR C_XB_B_XDEST C_XB_CNT_BUSY 
+C_XB_CNT_EFF_LIMIT C_XB_CNT_FULL C_XB_R_BEHIND C_XB_R_DECERR C_XB_R_XDEST C_XW_REFUSED_RETIRED
