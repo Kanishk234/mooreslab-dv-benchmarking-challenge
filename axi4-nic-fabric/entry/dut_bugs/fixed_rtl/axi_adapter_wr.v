@@ -644,6 +644,14 @@ always @* begin
             end
         endcase
     end
+
+    // [FIX BUG-011] MAS §8.3: an adapted port has one outstanding write, "AW held until BRESP".
+    // AWREADY stays low while a write response is pending at the port (it used to re-open in the
+    // cycle BVALID was raised, so a second AW could be accepted before the B handshake); it re-opens
+    // the cycle after the B handshake.
+    if (s_axi_bvalid_next) begin
+        s_axi_awready_next = 1'b0;
+    end
 end
 
 always @(posedge clk) begin

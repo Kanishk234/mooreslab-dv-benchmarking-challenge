@@ -3,6 +3,7 @@
 **Status:** confirmed in simulation; fixed in `dut_bugs/fixed_rtl` (`[FIX BUG-003]`).
 **Severity:** critical. After a DECERR access, a subordinate port can stop forwarding mapped requests permanently, and only reset clears it.
 **Ports affected:** all six, on both the write and the read crossbar, which share `axi_crossbar_addr`.
+**Provenance:** inherited unchanged from upstream verilog-axi (`axi_crossbar_addr.v` is identical to upstream commit 516bd5d). The same counter imbalance is reported upstream as alexforencich/verilog-axi issue #84 (a decode error ends a transaction that was never counted, so `trans_count_reg` wraps and the port stalls); the proposed fix there, PR #85, also counts the decode-error transaction, as `[FIX BUG-003]` does.
 
 ## Specification
 - MAS §6: unmapped accesses *"are completed by the fabric's internal decode-error responder with DECERR ... so an errant access never hangs."*

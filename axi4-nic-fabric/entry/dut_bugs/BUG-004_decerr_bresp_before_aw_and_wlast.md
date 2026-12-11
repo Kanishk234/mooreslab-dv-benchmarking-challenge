@@ -3,6 +3,7 @@
 **Status:** confirmed in simulation; fixed in `dut_bugs/fixed_rtl` (`[FIX BUG-004]`).
 **Severity:** high. This is an AXI4 protocol violation at the subordinate port. An initiator receives a B for a write it has not yet issued from its own point of view (AWREADY not seen, data not sent). An initiator that matches B to its accepted writes either drops the response or completes the wrong transaction.
 **Ports affected:** all six. The subordinate AW channel has no register slice (`S_AW_REG_TYPE = 0`), so the internal ordering shows up directly at the port.
+**Provenance:** inherited unchanged from upstream verilog-axi (`axi_crossbar_wr.v` is identical to upstream commit 516bd5d). Reported upstream as alexforencich/verilog-axi issue #95 (DECERR BVALID before WLAST on a multi-beat burst), acknowledged by the maintainer and still open.
 
 ## Specification
 - AMBA AXI4 A3.3.1 (dependencies between channel handshake signals): *the slave must wait for AWVALID, AWREADY, WVALID and WREADY to be asserted before asserting BVALID*. BVALID must follow the WLAST handshake and the AW handshake of its write.

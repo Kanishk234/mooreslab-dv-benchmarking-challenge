@@ -224,6 +224,8 @@ assign m_axi_aruser = ARUSER_ENABLE ? m_axi_aruser_reg : {ARUSER_WIDTH{1'b0}};
 assign m_axi_arvalid = m_axi_arvalid_reg;
 assign m_axi_rready = m_axi_rready_reg;
 
+reg rlast_pend_reg = 1'b0, rlast_pend_next;              // [FIX BUG-011] RLAST in the output buffer, not yet accepted
+
 always @* begin
     state_next = STATE_IDLE;
 
@@ -554,10 +556,20 @@ always @* begin
             end
         endcase
     end
+
+    // [FIX BUG-011] MAS §8.3: an adapted port has one outstanding read, "AR held until RLAST".
+    // The FSM finishes a read when its last beat enters the R output buffer, which may hold it for
+    // cycles while RREADY is low; ARREADY used to re-open at that point, so a second AR could be
+    // accepted before the first read's RLAST handshake. rlast_pend covers that window.
+    rlast_pend_next = (rlast_pend_reg || (s_axi_rvalid_int && s_axi_rlast_int)) && !(s_axi_rvalid && s_axi_rready && s_axi_rlast);
+    if (rlast_pend_next) begin
+        s_axi_arready_next = 1'b0;
+    end
 end
 
 always @(posedge clk) begin
     state_reg <= state_next;
+    rlast_pend_reg <= rlast_pend_next;                       // [FIX BUG-011]
 
     id_reg <= id_next;
     addr_reg <= addr_next;
@@ -589,6 +601,7 @@ always @(posedge clk) begin
         state_reg <= STATE_IDLE;
 
         s_axi_arready_reg <= 1'b0;
+        rlast_pend_reg <= 1'b0;                              // [FIX BUG-011]
 
         m_axi_arvalid_reg <= 1'b0;
         m_axi_rready_reg <= 1'b0;

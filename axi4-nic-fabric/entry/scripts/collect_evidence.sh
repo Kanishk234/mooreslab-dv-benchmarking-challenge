@@ -59,6 +59,11 @@ done
   comm -23 <(grep -h -o -E '^ *A?C_[A-Za-z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Za-z0-9_]+):.*/\1/' | sort -u) \
            <(grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[1-9]' build/fixed/logs/*.log 2>/dev/null | awk '{print $2}' | sort -u)
   echo
+  echo "# Per instance (SVA-COVER-AT: label, instance S<n>/M<n> or crossbar checker path; max hits over the logs)"
+  grep -a -h -o -E 'SVA-COVER-AT [A-Za-z0-9_]+ [^ ]+ hits=[0-9]+' build/fixed/logs/*.log 2>/dev/null |
+    awk '{split($4,h,"="); k=$2" "$3; if (h[2] > m[k]) m[k] = h[2]; seen[k] = 1}
+         END {for (k in seen) {split(k,a," "); printf "%-28s %-40s max_hits=%d\n", a[1], a[2], m[k]}}' | sort
+  echo
   echo "# Cover properties declared in sva/*.sv (antecedent and stall covers)"
   grep -h -o -E '^ *A?C_[A-Za-z0-9_]+: *cover property' sva/*.sv | sed -E 's/^ *([A-Za-z0-9_]+):.*/\1/' | sort -u | paste -sd' ' - | fold -s -w 280
 } | trim > "$E/sva_covers.txt"

@@ -17,6 +17,8 @@ class nic_env_cfg extends uvm_object;
   int unsigned m_gap_max   = 1;    // idle cycles between R beats (0..m_gap_max)
   bit          m_reorder   = 1;    // responders may answer different IDs out of order
   bit          m_r_ilv     = 0;    // responders interleave R beats of different IDs (AXI A5.3)
+  bit          m_id_upper_noise = 0;  // responders drive non-zero BID/RID above bit 6 (RM "ID management": the fabric
+                                      // routes responses on the low 7 bits only); an off-echo robustness knob, TS-05
   bit          m_r_ilv_xport = 1;  // ... also across bursts to different subordinate ports (AXI A5.3; BUG-010). 0 (+NIC_R_ILV_SAME_PORT):
                                    // a part-way burst interleaves only with bursts to the same port, so the rest of the
                                    // environment can run on the shipped RTL past BUG-010

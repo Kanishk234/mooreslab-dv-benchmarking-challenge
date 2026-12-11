@@ -41,7 +41,10 @@ class nic_base_vseq extends uvm_sequence #(nic_txn);
     t.cache[1] = modifiable;
     // Width-converted ports: WRAP / FIXED must be non-modifiable (MAS §9 constraint)
     if (S_BYTES[p] != M_BYTES && burst != B_INCR) t.cache[1] = 0;
-    t.prot = $urandom; t.qos = $urandom; t.lock = ($urandom_range(0, 15) == 0);
+    if (!t.cache[1]) t.cache[3:2] = 2'b00;                 // AXI A4.4: no reserved AxCACHE encodings
+    t.prot = $urandom; t.qos = $urandom;
+    t.lock = ($urandom_range(0, 15) == 0) && t.excl_ok();  // exclusives only in a legal A7.2.4 shape
+    if (t.lock && S_BYTES[p] != M_BYTES) t.cache = {2'b00, 1'b0, t.cache[0]};   // unmerged (see nic_txn::post_randomize)
     t.aw_delay = 0; t.w_gap_max = 0;
     if (w) fill_w(t, partial);
     return t;
@@ -375,13 +378,17 @@ class nic_stress_vseq extends nic_base_vseq;
   function new(string name = "nic_stress_vseq"); super.new(name); endfunction
   task body();
     repeat (rounds) begin
+      // MAS §7 burst patterns: flows 1/2 "512-byte bursts following a 64-byte transfer" and flow 6
+      // "4096-byte bursts following a 64-byte transfer": k = 0 is the leading 64-byte transfer,
+      // k = 1..7 the 512-byte (8 x 64 B) / 4096-byte (64 x 64 B) bursts. Flow 3 alternates write
+      // and read ("interleaved read/write"), flows 4/5 are 64-byte writes / reads at 256 bits.
       for (int k = 0; k < 8; k++) begin
-        send(mk(0, 1, rgn(0, 0) + 32'h0040_0000 + k * 32'h1000, 0, 6, B_INCR));                  // flow 1: S0 -> M0, 64 B writes
-        send(mk(1, 1, rgn(0, 1) + 32'h0040_0000 + k * 32'h1000, 0, 6, B_INCR));                  // flow 2: S1 -> M0
-        send(mk(2, $urandom_range(0, 1), rgn(1, 2) + 32'h0040_0000 + k * 64, 3, 4, B_INCR));      // flow 3: S2 <-> M1, 64 B
+        send(mk(0, 1, rgn(0, 0) + 32'h0040_0000 + k * 32'h1000, (k == 0) ? 0 : 7, 6, B_INCR));    // flow 1: S0 -> M0
+        send(mk(1, 1, rgn(0, 1) + 32'h0040_0000 + k * 32'h1000, (k == 0) ? 0 : 7, 6, B_INCR));    // flow 2: S1 -> M0
+        send(mk(2, k % 2 == 0, rgn(1, 2) + 32'h0040_0000 + k * 64, 3, 4, B_INCR));                // flow 3: S2 <-> M1, 64 B
         send(mk(3, 1, rgn(1, 3) + 32'h0040_0000 + k * 64, 1, 5, B_INCR));                         // flow 4: S3 -> M1
         send(mk(4, 0, rgn(1, 4) + 32'h0040_0000 + k * 64, 1, 5, B_INCR));                         // flow 5: S4 <- M1
-        send(mk(5, 0, rgn(2, 5) + 32'h0040_0000 + k * 32'h1000, 63, 6, B_INCR));                  // flow 6: S5 <- M2, 4 KB
+        send(mk(5, 0, rgn(2, 5) + 32'h0040_0000 + k * 32'h1000, (k == 0) ? 0 : 63, 6, B_INCR));   // flow 6: S5 <- M2
       end
       for (int p = 0; p < S_COUNT; p++) repeat (6) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
       wait_idle();
@@ -435,6 +442,7 @@ class nic_reset_vseq extends nic_base_vseq;
         end
         send(mk(p, 1, rgn(p % M_COUNT, p) | (40'(RGN_SLVERR) << 32), 7, max_size(p), B_INCR));   // error responses in flight
         send(mk(p, 0, 40'hC0_0000_0000 + (40'(p) << 20), 3, max_size(p), B_INCR));
+        send(mk(p, 1, 40'hC0_0008_0000 + (40'(p) << 20), 5, max_size(p), B_INCR));   // DECERR write: W beats dropped in flight (BUG-006)
       end
       clk($urandom_range(3, 60));
       do_reset($urandom_range(1, 4));
@@ -583,7 +591,8 @@ endclass
 //  b) adapted ports 2/3/4: back-to-back pairs per direction, so the second request is held off by
 //     the one-write / one-read limit (A_ONE_WR_OUT / A_ONE_RD_OUT, C_ONE_*_HELD, COV-OUT at_limit);
 //  c) every port: writes and reads to one manager interleaved, so reads are accepted under
-//     outstanding writes and complete ahead of them and vice versa (COV-OUT x_dir_opp, x_dir_xdir).
+//     outstanding writes and complete ahead of them and vice versa (COV-OUT x_dir_opp, x_dir_xdir);
+//  e) ports 0/1/5: eight writes against held BREADY, then four reads (x_dir_opp rd_x_many).
 class nic_out_vseq extends nic_base_vseq;
   `uvm_object_utils(nic_out_vseq)
   function new(string name = "nic_out_vseq"); super.new(name); endfunction
@@ -602,6 +611,29 @@ class nic_out_vseq extends nic_base_vseq;
     end
     for (int p = 0; p < S_COUNT; p++) begin
       for (int k = 0; k < 8; k++) send(mk(p, k % 2, rgn(p % M_COUNT, p) + 32'h0062_0000 + k * 32'h100, 3, max_size(p), B_INCR));
+      wait_idle();
+    end
+    // (d) the S_ACCEPT = 16 accept limit (AMB-13): mapped requests fill both ID threads to the
+    // effective limit of 8 (IDs 1/2 to managers 0/1), and decode-error requests with other IDs
+    // (unmapped window, no thread booked: AC_XB_THR_UNBOOKED) stack on top, against slow targets
+    // and held B/R READY. Attempts C_XB_CNT_FULL; the single DECERR response register serialises the
+    // decode errors, so the counter peaks at 9 (C_XB_CNT_LVL_09, AMB-13), exercising A_XB_THR_EQ with
+    // unbooked starts and A_XB_CNT_OVERFLOW at the deepest reachable level.
+    foreach (dp[i]) for (int w = 1; w >= 0; w--) begin
+      for (int k = 0; k < 8; k++)
+        send(mk(dp[i], w, rgn(k % 2, dp[i]) + 32'h0063_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
+      for (int k = 0; k < 10; k++)
+        send(mk(dp[i], w, 40'hC0_0000_0000 + 32'h0063_0000 + k * 64, 0, 6, B_INCR, 1, 0, 3 + k % 12));
+      wait_idle();
+    end
+    // (e) reads under a deep write backlog (COV-OUT x_dir_opp rd_x_many): on ports 0/1/5, eight
+    // single-beat writes (IDs 1/2 to managers 0/1, both ID threads) against held BREADY, then four
+    // reads to other addresses, so each read is accepted with four or more writes still outstanding.
+    foreach (dp[i]) begin
+      for (int k = 0; k < 8; k++)
+        send(mk(dp[i], 1, rgn(k % 2, dp[i]) + 32'h0064_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
+      for (int k = 0; k < 4; k++)
+        send(mk(dp[i], 0, rgn(k % 2, dp[i]) + 32'h0065_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
       wait_idle();
     end
   endtask

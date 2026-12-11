@@ -3,6 +3,7 @@
 **Status:** confirmed in simulation; fixed in `dut_bugs/fixed_rtl` (`[FIX BUG-010]`), and isolated by mutant M18 (only this fix undone).
 **Severity:** high. The fabric hangs for good. Every read in flight on the affected ports stops, and later reads behind them never complete. Only reset recovers it.
 **Ports affected:** every subordinate port that receives read data from more than one manager (read crossbar, per-subordinate-port R arbiter).
+**Provenance:** inherited unchanged from upstream verilog-axi (`axi_crossbar_rd.v` is identical to upstream commit 516bd5d). The upstream maintainer acknowledges in alexforencich/verilog-axi issue #70 that read-data interleaving between bursts is not supported by the crossbar; the MAS (§7, §8.3) nevertheless promises interleaving by ID, so for this fabric it is a defect against its specification.
 
 ## Specification
 - AXI A5.3 (IHI0022): a target may interleave read data of transactions with different IDs, and the interconnect must accept it. Ordering is only required within one ID.

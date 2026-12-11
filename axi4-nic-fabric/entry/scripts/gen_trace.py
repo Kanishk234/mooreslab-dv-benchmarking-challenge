@@ -34,12 +34,29 @@ for c in rows(section('1. Requirements'), 'REQ-'):
 for c in rows(section('5. Traceability'), 'REQ-'):
     r = reqs.setdefault(c[0], {'feature_id': 'F-' + c[0][4:], 'req': c[0], 'statement': '', 'spec': ''})
     r['tests'] = ids(c[1], r'TS-\d+[a-z]?')
+    r['tests'] = sorted(set(r['tests']))
     r['checks'] = ids(c[2], r'\b(?:CHK-[A-Z0-9-]+|A_[A-Z0-9_]+|SEQ-[A-Z]+)')
     r['coverage'] = c[3] if len(c) > 3 else ''
 tests = []
+def expand_reqs(cell):
+    # REQ-XX-01..03 -> REQ-XX-01, REQ-XX-02, REQ-XX-03 (same zero padding); single IDs unchanged.
+    out = set()
+    for fam, lo, hi in re.findall(r'REQ-([A-Z]+)-(\d+)(?:\.\.(\d+))?', cell):
+        for n in range(int(lo), int(hi or lo) + 1):
+            out.add('REQ-%s-%0*d' % (fam, len(lo), n))
+    return sorted(out)
+
+def test_names(cell):
+    # exact UVM test class names in the cell (+UVM_TESTNAME values), in order of appearance
+    return list(dict.fromkeys(re.findall(r'\bnic_[a-z0-9_]+_test\b', cell)))
+
 for c in [c for c in rows(section("4. Tests"), "TS-") if len(c) >= 6]:
-    tests.append({'ts': c[0], 'test': c[1].strip('`'), 'type': c[2], 'priority': c[3],
-                  'reqs': ids(c[4], r'REQ-[A-Z]+-\d+(?:\.\.\d+)?'), 'spec': c[5]})
+    names = test_names(c[1])
+    tests.append({'ts': c[0], 'test': names[0] if names else c[1].strip('`'), 'uvm_testnames': names,
+                  'type': c[2], 'priority': c[3], 'reqs': expand_reqs(c[4]), 'spec': c[5]})
+unknown = sorted({q for t in tests for q in t['reqs'] if q not in reqs})
+if unknown:
+    print('gen_trace: test table names requirements not in section 1: %s' % ', '.join(unknown)); sys.exit(1)
 missing = [r for r, v in reqs.items() if not v.get('tests')]
 out = {'source': 'testplan.md', 'generator': 'scripts/gen_trace.py',
        'requirements': list(reqs.values()), 'tests': tests,
@@ -67,7 +84,7 @@ for f, rs in fam.items():
                      'tests': sorted(ts, key=lambda s: (int(re.sub(r'\D', '', s) or 0), s))})
 model = {'schema': 'moore-feature-model/1', 'dut': 'axi4-nic-fabric (axi_nic top)',
          'generated_by': 'scripts/gen_trace.py from testplan.md', 'features': features,
-         'tests': [{'id': t['ts'], 'name': t['test'], 'type': t['type'], 'priority': t['priority'],
+         'tests': [{'id': t['ts'], 'name': t['test'], 'uvm_testnames': t['uvm_testnames'], 'type': t['type'], 'priority': t['priority'],
                     'requirements': t['reqs']} for t in tests],
          'untraced_requirements': missing}
 mpath = os.path.join(root, 'reports', 'extract-verification-features-report', 'moore-report.json')

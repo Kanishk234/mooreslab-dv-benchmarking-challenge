@@ -48,6 +48,9 @@ class nic_txn extends uvm_sequence_item;
   // timing and concurrency facts gathered by the scoreboard for coverage
   int unsigned      done_cycle;   // B, or the last R beat, at the subordinate port
   int unsigned      req_stall;    // cycles AxVALID waited for AxREADY at the subordinate port
+  int unsigned      mgr_req_stall;   // cycles the forwarded AxVALID waited for the target's AxREADY (manager port)
+  int unsigned      fwd_cycle;       // cycle of the forwarded AW/AR handshake at the manager port
+  int unsigned      tgt_rsp_cycle;   // cycle of the target's first B / R beat at the manager port (0: none yet)
   int unsigned      max_beat_gap; // largest gap (cycles) between consecutive W or R beats of this burst
   int unsigned      last_beat_cyc;
   int               w_order;      // 0: first W after AW, 1: same cycle, 2: before AW (subordinate port)
@@ -55,6 +58,7 @@ class nic_txn extends uvm_sequence_item;
   int               last_r_owner; // scoreboard bookkeeping for ilv_depth
   bit               ooo;          // completed while an older transaction on the same port was outstanding
   int unsigned      n_same_out, n_diff_out, n_active;  // outstanding same-ID / other-ID on the port, busy ports
+  int unsigned      n_xport_same;  // outstanding on OTHER ports with the same 4-bit ID to the same manager (MAS §10)
   int unsigned      depth;        // same-direction transactions outstanding on the port when this one was accepted
   int unsigned      opp_out;      // opposite-direction transactions outstanding on the port at acceptance
   bit               xdir_pass;    // completed while an older opposite-direction transaction on the port was outstanding
@@ -82,9 +86,25 @@ class nic_txn extends uvm_sequence_item;
   constraint c_4kb        { burst == B_INCR -> ((16'(addr[11:0]) & ~((16'd1 << size) - 16'd1)) + ((16'(len) + 16'd1) << size)) <= 16'd4096; }
   constraint c_lock       { lock dist {1'b0 := 15, 1'b1 := 1}; }                                // 1 in 16 exclusive
   constraint c_mod        { (adapted && burst != B_INCR) -> cache[1] == 1'b0; }                // MAS §9: WRAP/FIXED non-modifiable on 2/3/4
+  constraint c_cache_rsvd { cache[1] == 1'b0 -> cache[3:2] == 2'b00; }                          // AXI A4.4: non-modifiable with allocate bits is reserved
 
   `uvm_object_utils(nic_txn)
   function new(string name = "nic_txn"); super.new(name); endfunction
+
+  // AXI A7.2.4 exclusive shape: at most 16 beats, a power-of-two total of at most 128 bytes, and
+  // the start address aligned to that total. Asserted on the forwarded request (A_EXCL_SHAPE_*).
+  function bit excl_ok();
+    int unsigned bytes = (int'(len) + 1) << size;
+    return len < 16 && bytes <= 128 && (bytes & (bytes - 1)) == 0 && (addr % bytes) == 0;
+  endfunction
+  // An exclusive the constraints drew in an illegal shape is sent as a normal access instead
+  // (the shape rule needs a variable modulus, kept out of the solver).
+  function void post_randomize();
+    if (lock && !excl_ok()) lock = 0;
+    // An exclusive on an up-sized port is issued non-modifiable: a merge would change its burst
+    // shape at the manager port, and A_EXCL_SHAPE_* checks the shape there.
+    if (lock && adapted) cache = {2'b00, 1'b0, cache[0]};
+  endfunction
 
   function string convert2string();
     return $sformatf("S%0d %s id=%0h addr=%010h len=%0d size=%0d %s cache=%0h -> %s", port, is_write ? "WR" : "RD",

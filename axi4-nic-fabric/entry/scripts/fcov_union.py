@@ -72,6 +72,72 @@ def load_exclusions():
     return excl
 
 
+ARR_DECL = re.compile(r"bins\s+(\w+)\s*\[\]\s*=\s*\{([^{}]*)\}")
+
+
+def decl_count(values):
+    """Number of bins an array declaration creates, or None when it is not all literals:
+    {[lo:hi]} gives hi - lo + 1, a list {a, b, c} gives one bin per value."""
+    vals = [v.strip() for v in values.split(",") if v.strip()]
+    n = 0
+    for v in vals:
+        m = re.fullmatch(r"\[\s*(\d+)\s*:\s*(\d+)\s*\]", v)
+        if m:
+            n += int(m.group(2)) - int(m.group(1)) + 1
+        elif v.isdigit():
+            n += 1
+        else:
+            return None
+    return n
+
+
+def array_decls():
+    """(covergroup, coverpoint, bin, count) for every `bins x[] = {...}` in cov/*.sv and in the
+    covergroups of tb/*.sv (the reset group lives in tb/nic_scoreboard.sv)."""
+    out = []
+    for src in sorted(glob.glob(os.path.join("cov", "*.sv")) + glob.glob(os.path.join("tb", "*.sv"))):
+        text = open(src, encoding="utf-8").read()
+        for cg in re.finditer(r"covergroup\s+(\w+).*?endgroup", text, re.S):
+            body = cg.group(0)
+            for cp in re.finditer(r"(\w+)\s*:\s*coverpoint\b", body):
+                i = body.find("{", cp.end())
+                depth, j = 0, i
+                while 0 <= j < len(body):
+                    depth += {"{": 1, "}": -1}.get(body[j], 0)
+                    if depth == 0:
+                        break
+                    j += 1
+                block = body[i:j + 1] if i >= 0 else ""
+                for m in ARR_DECL.finditer(block):
+                    out.append((cg.group(1), cp.group(1), m.group(1), decl_count(m.group(2))))
+    return out
+
+
+def check_arrays(tag, hits, decls):
+    """FCOV-ARRAY: every array bin must be recorded as one bin per value (Verilator 5.049
+    records an array bin of a coverpoint used in a cross as a single bin). Returns failures."""
+    bad = 0
+    for cg, cp, b, count in decls:
+        prefix = f"{cg}.{cp}.{b}"
+        idx = sorted(int(n[len(prefix) + 1:-1]) for n in hits
+                     if n.startswith(prefix + "[") and n.endswith("]") and n[len(prefix) + 1:-1].isdigit())
+        if not idx:
+            if prefix in hits:
+                print(f"FCOV-ARRAY {tag} {prefix}[] COLLAPSED: recorded as one bin, not one bin per value")
+                bad += 1
+            continue
+        msg = ""
+        if idx != list(range(idx[0], idx[-1] + 1)):
+            msg = "indices not contiguous"
+        elif count is not None and len(idx) != count:
+            msg = f"{len(idx)} bins recorded, {count} declared"
+        if msg:
+            print(f"FCOV-ARRAY {tag} {prefix}[] MISMATCH: {msg}")
+            bad += 1
+    print(f"FCOV-ARRAY {tag} {len(decls)} array bin declarations checked, {bad} collapsed or mismatched")
+    return bad
+
+
 def union(build_dir):
     files = sorted(glob.glob(os.path.join(build_dir, "logs", "*.fcov")))
     hits = defaultdict(int)          # bin name -> summed count
@@ -84,13 +150,13 @@ def union(build_dir):
     return files, hits, kind
 
 
-def report(build_dir, excl):
+def report(build_dir, excl, decls):
     files, hits, kind = union(build_dir)
     tag = os.path.basename(os.path.normpath(build_dir))
     print(f"## configuration build/{tag}: {len(files)} runs merged")
     if not files:
         print("   (no .fcov files)")
-        return
+        return 0
     # apply cov/fcov_exclusions.txt to bins Verilator recorded as goals
     for name in hits:
         if kind[name]:
@@ -121,6 +187,7 @@ def report(build_dir, excl):
             print(f"   ILLEGAL BIN HIT: {n} ({hits[n]})")
     pct = 100.0 * tot_hit / tot_all if tot_all else 100.0
     print(f"FCOV-UNION {tag} {'ALL':<16} bins_hit={tot_hit}/{tot_all} pct={pct:.1f} (excluded illegal/ignore: {tot_ex})")
+    return check_arrays(tag, hits, decls)
 
 
 def main(argv):
@@ -130,13 +197,19 @@ def main(argv):
     excl = load_exclusions()
     if excl:
         print(f"# {len(excl)} exclusion patterns from {EXCL_FILE}")
+    decls = array_decls()
+    bad = 0
     for d in argv[1:]:
         if os.path.isdir(d):
-            report(d, excl)
+            bad += report(d, excl, decls)
+    unmatched = 0
     for e in excl:
         if e[3] == 0:
             print(f"   EXCLUSION MATCHED NO BIN: {e[0]} {e[1].pattern}")
-    return 0
+            unmatched += 1
+    # A collapsed array bin overstates closure, and an exclusion that matches nothing is stale:
+    # either fails the union.
+    return 1 if bad or unmatched else 0
 
 
 if __name__ == "__main__":

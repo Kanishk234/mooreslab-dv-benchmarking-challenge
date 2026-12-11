@@ -48,6 +48,10 @@ MUTANTS=(
 "M17|axi_crossbar_addr.v|thread_count_reg[n] <= 0;|thread_count_reg[n] <= thread_count_reg[n];|ID-thread counters not cleared by reset|2"
 # M18 isolates BUG-010: the subordinate-port R arbiter again holds a manager until RLAST.
 "M18|axi_crossbar_rd.v|.ARB_BLOCK_ACK(0),   // [FIX BUG-010]|.ARB_BLOCK_ACK(1),   // [FIX BUG-010]|BUG-010 isolated: R arbiter holds a manager until it is acknowledged again (stale grant; cross-port interleaving deadlocks)"
+# M19/M20 isolate BUG-011: the up-sizer again re-opens AWREADY while BVALID waits for BREADY
+# (ARREADY while the last read beat waits in its R output buffer for RREADY).
+"M19|axi_adapter_wr.v|if (s_axi_bvalid_next) begin|if (1'b0) begin|BUG-011 isolated (write): AWREADY re-opens while the previous BRESP is still pending at the port"
+"M20|axi_adapter_rd.v|if (rlast_pend_next) begin|if (1'b0) begin|BUG-011 isolated (read): ARREADY re-opens while the previous read's RLAST is still buffered at the port"
 )
 
 sel=("$@")

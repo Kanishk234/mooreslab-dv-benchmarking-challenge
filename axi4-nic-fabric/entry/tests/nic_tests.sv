@@ -16,6 +16,7 @@ package nic_test_pkg;
     nic_env     env;
     nic_env_cfg cfg;
     bit         failed;
+    int unsigned sva_reported;   // SVA failures already reported as UVM_ERROR (bridge in run_phase)
 
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -41,6 +42,17 @@ package nic_test_pkg;
       `uvm_info("TEST", $sformatf("running %s (bready=%0d%% rready=%0d%% m_ready=%0d%% m_lat<=%0d reorder=%0b r_interleave=%0b w_early=%0d%% ready_after_valid=%0b)",
                 seq.get_type_name(), cfg.bready_pct, cfg.rready_pct, cfg.m_ready_pct, cfg.m_lat_max, cfg.m_reorder, cfg.m_r_ilv, cfg.w_early_pct,
                 cfg.rdy_after_valid), UVM_NONE)
+      // SVA -> UVM bridge: every assertion failure recorded by the checkers (nic_sva_cov_pkg) is
+      // reported as a UVM_ERROR with the assertion name as its ID, in the cycle it is recorded.
+      fork
+        forever begin
+          @(posedge env.ctl.clk);
+          while (sva_reported < nic_sva_cov_pkg::sva_fail_name.size()) begin
+            uvm_report_error(nic_sva_cov_pkg::sva_fail_name[sva_reported], nic_sva_cov_pkg::sva_fail_msg[sva_reported], UVM_NONE);
+            sva_reported++;
+          end
+        end
+      join_none
       repeat (5) @(posedge env.ctl.clk);
       #1 env.ctl.rst = 0;                                  // release power-on reset (synchronous)
       repeat (2) @(posedge env.ctl.clk);
@@ -51,10 +63,18 @@ package nic_test_pkg;
     endtask
 
     function void report_phase(uvm_phase phase);
-      uvm_report_server rs = uvm_report_server::get_server();
-      int n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
+      uvm_report_server rs;
+      int n_err;
+      // failures recorded after the last clock edge of the run
+      while (sva_reported < nic_sva_cov_pkg::sva_fail_name.size()) begin
+        uvm_report_error(nic_sva_cov_pkg::sva_fail_name[sva_reported], nic_sva_cov_pkg::sva_fail_msg[sva_reported], UVM_NONE);
+        sva_reported++;
+      end
+      rs = uvm_report_server::get_server();
+      n_err = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
       failed = (n_err != 0);
       foreach (nic_sva_cov_pkg::sva_hits[k]) `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", k, nic_sva_cov_pkg::sva_hits[k]), UVM_NONE)
+      foreach (nic_sva_cov_pkg::sva_hits_at[k]) `uvm_info("SVA-COVER", $sformatf("SVA-COVER-AT %s hits=%0d", k, nic_sva_cov_pkg::sva_hits_at[k]), UVM_NONE)
       `uvm_info("TEST", $sformatf("%s: %s (uvm errors=%0d)", get_type_name(),
                 failed ? "TEST FAILED" : "TEST PASSED", n_err), UVM_NONE)
     endfunction
@@ -76,14 +96,16 @@ package nic_test_pkg;
   `NIC_TEST(nic_route_test,  nic_route_vseq,  c.min_wr = 48; c.min_rd = 66; c.min_decerr = 24; c.min_bytes = 5000; c.cov_goal["route"] = 90;)
   `NIC_TEST(nic_burst_test,  nic_burst_vseq,  c.min_wr = 200; c.min_rd = 200; c.min_bytes = 20000; c.cov_goal["burst"] = 75;)
   `NIC_TEST(nic_width_test,  nic_width_vseq,  c.min_wr = 200; c.min_rd = 400; c.min_bytes = 10000; c.cov_goal["width"] = 65; c.cov_goal["strb"] = 60;)
-  `NIC_TEST(nic_id_test,     nic_id_vseq,     c.min_wr = 150; c.min_rd = 150; c.m_reorder = 1; c.cov_goal["resp"] = 40;)
+  `NIC_TEST(nic_id_test,     nic_id_vseq,     c.min_wr = 150; c.min_rd = 150; c.m_reorder = 1; c.cov_goal["resp"] = 40;
+                                              c.m_id_upper_noise = 1;)   // responses carry non-zero ID bits above bit 6
   `NIC_TEST(nic_err_test,    nic_err_vseq,    c.min_wr = 40; c.min_rd = 40; c.min_decerr = 30; c.min_slverr = 40; c.min_tdecerr = 20;
-                                              c.w_early_pct = 40; c.cov_goal["err"] = 70;)
+                                              c.w_early_pct = 40; c.min_w_early = 5; c.cov_goal["err"] = 70;)   // 19 W-before-AW at seed 1
   // Stress / bp floors = the transactions nic_stress_vseq always issues (4 rounds x 8: flows 1, 2, 4
-  // write = 96, flows 5, 6 read = 64); flow 3 and the random tail add to these.
-  `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 96; c.min_rd = 64; c.bready_pct = 100; c.rready_pct = 100;
+  // write + flow 3's 4 writes = 112, flows 5, 6 read + flow 3's 4 reads = 80); the random tail and
+  // TS-07d add to these.
+  `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 112; c.min_rd = 80; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0; c.cov_goal["resp"] = 30;)
-  `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 96; c.min_rd = 64; c.bready_pct = 30; c.rready_pct = 30;
+  `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 112; c.min_rd = 80; c.bready_pct = 30; c.rready_pct = 30;
                                               c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.rdy_after_valid = 1; c.cov_goal["time"] = 40;)
   `NIC_TEST(nic_arb_test,    nic_arb_vseq,    c.min_wr = 100; c.min_rd = 100; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0;)

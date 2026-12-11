@@ -157,23 +157,30 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
   endtask
 
   // Write data in AW order, optional gaps between beats. A reset during a gap or a handshake
-  // drops the rest of the burst.
+  // drops the rest of the burst. Bursts stream back to back: when the next burst is ready (its AW
+  // presented, or it is a W-before-AW burst) as the previous WLAST is taken, its first beat is
+  // driven in the next cycle with WVALID held high (zero idle cycles between bursts, AXI A3.2.1).
+  function bit w_ready_next();
+    return w_q.size() != 0 && (w_q[0].w_early || w_q[0].aw_sent);
+  endfunction
+
   task w_thread();
     forever begin
-      nic_txn t;
       bit rst_hit;
       @(posedge vif.clk);
-      if (vif.rst || w_q.size() == 0) continue;
-      if (!w_q[0].w_early && !w_q[0].aw_sent) continue;     // wait for its AW to be presented
-      t = w_q.pop_front();
-      for (int b = 0; b <= t.len; b++) begin
-        int g = (b == 0 || t.w_gap_max == 0) ? 0 : $urandom_range(0, t.w_gap_max);
-        if (g) begin #1 vif.wvalid = 0; wait_cycles(g, rst_hit); if (rst_hit) break; end
-        #1;
-        if (vif.rst) break;
-        vif.wdata = t.wdata[b]; vif.wstrb = t.wstrb[b]; vif.wlast = (b == t.len); vif.wvalid = 1;
-        wait_hs(1, rst_hit);
-        if (rst_hit) break;
+      if (vif.rst || !w_ready_next()) continue;
+      rst_hit = 0;
+      while (!rst_hit && !vif.rst && w_ready_next()) begin
+        nic_txn t = w_q.pop_front();
+        for (int b = 0; b <= t.len; b++) begin
+          int g = (b == 0 || t.w_gap_max == 0) ? 0 : $urandom_range(0, t.w_gap_max);
+          if (g) begin #1 vif.wvalid = 0; wait_cycles(g, rst_hit); if (rst_hit) break; end
+          #1;
+          if (vif.rst) begin rst_hit = 1; break; end
+          vif.wdata = t.wdata[b]; vif.wstrb = t.wstrb[b]; vif.wlast = (b == t.len); vif.wvalid = 1;
+          wait_hs(1, rst_hit);
+          if (rst_hit) break;
+        end
       end
       #1 vif.wvalid = 0; vif.wlast = 0;
     end
@@ -289,7 +296,8 @@ class nic_responder extends uvm_component;
   int          port;
 
   typedef struct { bit [17:0] id; bit [39:0] addr; bit [7:0] len; bit [2:0] size; bit [1:0] burst; bit lock;
-                   int unsigned due; int beat; bit xok; bit [1:0] resp; } req_t;
+                   int unsigned due; int beat; bit xok; bit [1:0] resp;
+                   bit [10:0] up; } req_t;   // up: BID/RID[17:7] driven back (cfg.m_id_upper_noise)
   req_t aw_q[$];          // accepted AW waiting for W beats
   req_t b_q[$];           // complete writes waiting for B
   req_t r_q[$];           // reads waiting for / in R
@@ -358,6 +366,7 @@ class nic_responder extends uvm_component;
     if (aw_q[0].beat == aw_q[0].len) begin
       req_t r = aw_q.pop_front();
       r.due = vif.cycle + $urandom_range(0, cfg.m_lat_max);
+      r.up  = cfg.m_id_upper_noise ? 11'($urandom_range(1, 2047)) : 11'd0;
       b_q.push_back(r);
     end else aw_q[0].beat++;
   endfunction
@@ -420,15 +429,16 @@ class nic_responder extends uvm_component;
       // ---- handshakes at this edge ----
       if (aw_hs)
         aw_q.push_back('{id: s_awid, addr: s_awaddr, len: s_awlen, size: s_awsize, burst: s_awburst, lock: s_awlock,
-                         due: 0, beat: 0, xok: 0, resp: 0});
+                         due: 0, beat: 0, xok: 0, resp: 0, up: 0});
       if (ar_hs) begin
         req_t r = '{id: s_arid, addr: s_araddr, len: s_arlen, size: s_arsize, burst: s_arburst, lock: s_arlock,
-                    due: vif.cycle + $urandom_range(0, cfg.m_lat_max), beat: 0, xok: 0, resp: 0};
+                    due: vif.cycle + $urandom_range(0, cfg.m_lat_max), beat: 0, xok: 0, resp: 0, up: 0};
         if (s_arlock && tgt_b_resp(s_araddr) == 2'b00 && excl_shape(s_araddr, s_arlen, s_arsize)) begin
           longint unsigned tot = (longint'(s_arlen) + 1) << s_arsize;
           resv[s_arid] = '{lo: s_araddr, hi: s_araddr + tot, len: s_arlen, size: s_arsize};
           r.xok = 1; n_exokay_r++;
         end
+        r.up = cfg.m_id_upper_noise ? 11'($urandom_range(1, 2047)) : 11'd0;
         r_q.push_back(r);
       end
       // AXI4 (A3.3.1) lets a manager send write data before its address, and the crossbar
@@ -452,7 +462,7 @@ class nic_responder extends uvm_component;
       vif.arready = coin() && (!cfg.rdy_after_valid || (ar_wait && vif.arvalid));
       if (b_cur < 0) b_cur = pick(b_q);
       vif.bvalid = (b_cur >= 0);
-      if (b_cur >= 0) begin vif.bid = b_q[b_cur].id; vif.bresp = b_q[b_cur].resp; end
+      if (b_cur >= 0) begin vif.bid = {b_q[b_cur].up, b_q[b_cur].id[6:0]}; vif.bresp = b_q[b_cur].resp; end
       if (r_hold) ;                            // hold the current beat
       else if (r_gap > 0) begin r_gap--; vif.rvalid = 0; end
       else begin
@@ -471,7 +481,7 @@ class nic_responder extends uvm_component;
           beat_bytes(r.addr, r.len, r.size, r.burst, r.beat, first, cnt);
           rr = tgt_r_resp(r.addr, first);
           if (rr == 2'b00 && r.xok) rr = 2'b01;
-          vif.rid = r.id; vif.rlast = (r.beat == r.len); vif.rresp = rr;
+          vif.rid = {r.up, r.id[6:0]}; vif.rlast = (r.beat == r.len); vif.rresp = rr;
           vif.rdata = {16{$urandom}};
           for (int k = 0; k < cnt; k++) begin
             bit [39:0] a = first + k;

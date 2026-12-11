@@ -9,9 +9,16 @@
 // COV-ROUTE: every subordinate port to every manager and to the unmapped region, both
 // directions, including the first and last byte of each manager window and of the unmapped
 // region (MAS §6).
+// Port and AxPROT bins are written out one by one, not as `bins s[] = {[0:5]}`: Verilator 5.049
+// records an array bin on a coverpoint that takes part in a cross as ONE bin (and the crosses
+// then see one port), which would make the 6-port matrices unmeasured. Named scalar bins expand
+// normally; scripts/fcov_union.py (FCOV-ARRAY) fails the union if any array bin collapses.
+`define NIC_PORT_BINS bins s0 = {0}; bins s1 = {1}; bins s2 = {2}; bins s3 = {3}; bins s4 = {4}; bins s5 = {5};
+`define NIC_PROT_BINS bins p0 = {0}; bins p1 = {1}; bins p2 = {2}; bins p3 = {3}; bins p4 = {4}; bins p5 = {5}; bins p6 = {6}; bins p7 = {7};
+
 covergroup nic_route_cg with function sample(int port, int mgr, bit is_write, bit edge_lo, bit edge_hi);
   option.per_instance = 1;
-  cp_port : coverpoint port { bins s[] = {[0:5]}; }
+  cp_port : coverpoint port { `NIC_PORT_BINS }
   cp_mgr  : coverpoint mgr  { bins m0 = {0}; bins m1 = {1}; bins m2 = {2}; bins unmapped = {-1}; }
   cp_dir  : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_edge : coverpoint {edge_hi, edge_lo} { bins interior = {2'b00}; bins region_min = {2'b01}; bins region_max = {2'b10}; }
@@ -31,7 +38,7 @@ endgroup
 covergroup nic_burst_cg with function sample(int port, bit [1:0] burst, int beats, int size_rel, bit modifiable, int pos_4kb,
                                              bit crosses_4kb, bit wrap_unaligned);
   option.per_instance = 1;
-  cp_port  : coverpoint port { bins s[] = {[0:5]}; }
+  cp_port  : coverpoint port { `NIC_PORT_BINS }
   cp_burst : coverpoint burst { bins fixed = {0}; bins incr = {1}; bins wrap = {2}; illegal_bins reserved = {3}; }
   cp_beats : coverpoint beats { bins one = {1}; bins two = {2}; bins four = {4}; bins eight = {8}; bins sixteen = {16};
                                 bins mid = {3, [5:7], [9:15]}; bins long_burst = {[17:255]}; bins max_len = {256}; }
@@ -93,12 +100,13 @@ endgroup
 // COV-ATTR: AxLOCK / AxPROT / AxQOS / AxCACHE pass-through (MAS §8, §9).
 covergroup nic_attr_cg with function sample(int port, bit is_write, bit lock, bit [2:0] prot, bit [3:0] qos, bit [3:0] cache);
   option.per_instance = 1;
-  cp_port  : coverpoint port { bins s[] = {[0:5]}; }
+  cp_port  : coverpoint port { `NIC_PORT_BINS }
   cp_dir   : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_lock  : coverpoint lock { bins normal = {0}; bins exclusive = {1}; }
-  cp_prot  : coverpoint prot { bins p[] = {[0:7]}; }
+  cp_prot  : coverpoint prot { `NIC_PROT_BINS }
   cp_qos   : coverpoint qos { bins zero = {0}; bins low = {[1:7]}; bins high = {[8:14]}; bins max_qos = {15}; }
-  cp_cache : coverpoint cache { bins device = {[0:1]}; bins normal_nc = {[2:3]}; bins cacheable = {[4:15]}; }
+  cp_cache : coverpoint cache { bins device = {[0:1]}; bins normal_nc = {[2:3]}; bins cacheable = {6, 7, 10, 11, 14, 15};
+                                illegal_bins reserved = {4, 5, 8, 9, 12, 13}; }   // AXI A4.4 reserved (also A_CACHE_RSVD_*)
   x_lock_dir  : cross cp_lock, cp_dir;
   x_port_lock : cross cp_port, cp_lock;
   x_prot_dir  : cross cp_prot, cp_dir;
@@ -107,9 +115,10 @@ endgroup
 // COV-RESP / COV-ID: response codes per port and direction; transactions issued while other
 // transactions with the same or a different ID were outstanding on the port, and while other
 // ports were busy (counts taken when the subordinate port accepted the request).
-covergroup nic_resp_cg with function sample(int port, bit is_write, bit [1:0] resp, int same_id_out, int other_id_out, int active_ports);
+covergroup nic_resp_cg with function sample(int port, bit is_write, bit [1:0] resp, int same_id_out, int other_id_out, int active_ports,
+                                            int mgr, int xport_same);
   option.per_instance = 1;
-  cp_port : coverpoint port { bins s[] = {[0:5]}; }
+  cp_port : coverpoint port { `NIC_PORT_BINS }
   cp_dir  : coverpoint is_write;
   cp_resp : coverpoint resp { bins okay = {0}; bins exokay = {1}; bins slverr = {2}; bins decerr = {3}; }
   cp_same : coverpoint same_id_out  { bins none = {0}; bins one = {1}; bins several = {[2:$]}; }
@@ -122,6 +131,13 @@ covergroup nic_resp_cg with function sample(int port, bit is_write, bit [1:0] re
   // older same-ID transaction from the port was outstanding. behind_older is the ordering case that
   // CHK-DECERR-ORDER guards (TS-06 same-ID mapped + unmapped pairs).
   cp_decerr_same : coverpoint same_id_out iff (resp == 2'b11) { bins alone = {0}; bins behind_older = {[1:$]}; }
+  // COV-ID-XPORT (MAS §10, §12.2): per manager, a transaction issued while the same 4-bit ID was
+  // already outstanding from ANOTHER port to that manager (shared), or not (alone). Folded as
+  // mgr*2 + shared with named bins (an array bin in a cross would collapse in Verilator).
+  // Unmapped requests (mgr = -1) never reach a manager and are not sampled.
+  cp_xport_id : coverpoint (mgr * 2 + (xport_same > 0)) iff (mgr >= 0) {
+    bins m0_alone = {0}; bins m0_shared = {1}; bins m1_alone = {2}; bins m1_shared = {3};
+    bins m2_alone = {4}; bins m2_shared = {5}; }
 endgroup
 
 // COV-ERR: response classes as observed at the subordinate port (MAS §6, §8.4, §12.3; AXI A3.4.4,
@@ -130,7 +146,7 @@ endgroup
 // target-generated DECERR are all legal for a mapped address. The one combination the spec
 // rules out is an unmapped address answered with anything but DECERR (illegal bin).
 // mixed = a read whose beats carried different responses (per-beat SLVERR).
-covergroup nic_err_cg with function sample(bit unmapped, bit [1:0] resp, bit mixed, bit is_write, int beats, int port);
+covergroup nic_err_cg with function sample(bit unmapped, bit [1:0] resp, bit mixed, bit is_write, int beats, int port, int mgr);
   option.per_instance = 1;
   cp_class : coverpoint {unmapped, resp} {
     bins okay            = {3'b000};
@@ -143,7 +159,7 @@ covergroup nic_err_cg with function sample(bit unmapped, bit [1:0] resp, bit mix
   cp_mixed : coverpoint mixed iff (!is_write) { bins uniform = {0}; bins per_beat = {1}; }
   cp_dir   : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_beats : coverpoint beats { bins single = {1}; bins multi = {[2:16]}; bins long_burst = {[17:256]}; }
-  cp_port  : coverpoint port { bins s[] = {[0:5]}; }
+  cp_port  : coverpoint port { `NIC_PORT_BINS }
   x_class_dir   : cross cp_class, cp_dir;            // every class on both B and R
   // single / multi / long bursts, both directions. EXOKAY needs an exclusive access, and an
   // exclusive burst is at most 16 beats and 128 bytes (AXI A7.2.4), so EXOKAY on a 17+ beat
@@ -152,6 +168,15 @@ covergroup nic_err_cg with function sample(bit unmapped, bit [1:0] resp, bit mix
     ignore_bins excl_long = binsof(cp_class.exokay) && binsof(cp_beats.long_burst);
   }
   x_class_port  : cross cp_class, cp_port;           // every port sees each class
+  // COV-ERR-MGR: response class per manager (each target answers OKAY, EXOKAY, SLVERR and DECERR
+  // through the fabric) and the fabric's own DECERR for the unmapped region. Folded as
+  // mgr*4 + resp for a mapped address (named bins: an array bin in a cross collapses in Verilator);
+  // an unmapped address can only be DECERR (12 = unmapped_decerr; the others are illegal in cp_class).
+  cp_class_mgr : coverpoint (unmapped ? 12 : mgr * 4 + int'(resp)) {
+    bins m0_okay = {0}; bins m0_exokay = {1}; bins m0_slverr = {2}; bins m0_decerr = {3};
+    bins m1_okay = {4}; bins m1_exokay = {5}; bins m1_slverr = {6}; bins m1_decerr = {7};
+    bins m2_okay = {8}; bins m2_exokay = {9}; bins m2_slverr = {10}; bins m2_decerr = {11};
+    bins unmapped_decerr = {12}; }
 endgroup
 
 // COV-TIME: temporal behaviour of each transaction at its subordinate port.
@@ -163,7 +188,7 @@ endgroup
 //   ilv       : reads only: R beats interleaved with another read (AXI A5.3)
 //   resp_stall: cycles BVALID (largest over the R beats: RVALID) waited for the initiator's READY
 covergroup nic_time_cg with function sample(bit is_write, int latency, int req_stall, int beat_gap, bit ooo, int w_order,
-                                            int ilv, int beats, int resp_stall);
+                                            int ilv, int beats, int resp_stall, bit [1:0] burst);
   option.per_instance = 1;
   cp_dir     : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_latency : coverpoint latency { bins fast = {[0:4]}; bins short_lat = {[5:16]}; bins mid_lat = {[17:64]};
@@ -190,6 +215,24 @@ covergroup nic_time_cg with function sample(bit is_write, int latency, int req_s
   // Intent: the initiator stalling BREADY / RREADY (MAS §12.3): the response held at the port.
   cp_rsp_stall : coverpoint resp_stall { bins taken_at_once = {0}; bins short_hold = {[1:3]}; bins long_hold = {[4:$]}; }
   x_dir_rsp_stall : cross cp_dir, cp_rsp_stall;
+  // Intent: every burst type accepted at once, after a short hold-off and after a long one.
+  cp_btype      : coverpoint burst { bins fixed_b = {2'b00}; bins incr_b = {2'b01}; bins wrap_b = {2'b10}; }
+  x_burst_stall : cross cp_btype, cp_stall;
+endgroup
+
+// COV-MTIME (MAS §12.3): the manager side of each forwarded transaction, sampled at completion:
+// how long the forwarded AxVALID waited for the target's AxREADY, and how long the target took
+// from the forwarded request to its first B / R beat, per manager. Unmapped transactions never
+// reach a manager and are not sampled.
+covergroup nic_mgr_time_cg with function sample(int mgr, bit is_write, int tgt_stall, int tgt_lat);
+  option.per_instance = 1;
+  cp_mgr   : coverpoint mgr { bins m0 = {0}; bins m1 = {1}; bins m2 = {2}; }
+  cp_dir   : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
+  cp_stall : coverpoint tgt_stall { bins ready_at_once = {0}; bins short_hold = {[1:3]}; bins long_hold = {[4:$]}; }
+  cp_lat   : coverpoint tgt_lat { bins fast = {[0:2]}; bins mid_lat = {[3:16]}; bins slow = {[17:$]}; }
+  x_mgr_stall : cross cp_mgr, cp_stall;
+  x_mgr_lat   : cross cp_mgr, cp_lat;
+  x_dir_stall : cross cp_dir, cp_stall;
 endgroup
 
 // COV-WSTRB: WSTRB of every W beat on every subordinate port, per 4-lane chunk of the beat's
@@ -198,7 +241,7 @@ endgroup
 //   0 every chunk full, 1 full and empty chunks only (holes), 2 a partial chunk, 3 no lane strobed
 covergroup nic_wstrb_cg with function sample(int port, int worst, bit has_full, bit has_partial, bit has_none);
   option.per_instance = 1;
-  cp_port  : coverpoint port { bins s[] = {[0:5]}; }
+  cp_port  : coverpoint port { `NIC_PORT_BINS }
   cp_worst : coverpoint worst { bins all_full = {0}; bins with_holes = {1}; bins partial_chunk = {2}; bins all_none = {3}; }
   cp_full    : coverpoint has_full;
   cp_partial : coverpoint has_partial;
@@ -232,8 +275,8 @@ endgroup
 //   depth  : same-direction transactions outstanding on the port when this one was accepted
 //   Direct 512-bit ports 0/1/5: buckets up to the effective limit S_THREADS x M_ISSUE = 8
 //   (AMB-13; the S_ACCEPT = 16 counter limit is not reachable). Width-adapted ports 2/3/4: one
-//   write and one read (MAS §8.3) - depth 1 is the at-limit case (accepted while the previous
-//   response is presented); more is an illegal bin (A_ONE_WR_OUT / A_ONE_RD_OUT also fire).
+//   write and one read (MAS §8.3: AW held until BRESP, AR held until RLAST) - only depth 0 is
+//   legal; any depth >= 1 is an illegal bin (A_ONE_WR_OUT / A_ONE_RD_OUT also fire; BUG-011).
 //   Encoding of the depth points: reads 0.., writes 100.. (one point per port class).
 //   opp_out: opposite-direction transactions outstanding at acceptance; xdir_pass: completed
 //   while an older opposite-direction transaction of the port was still outstanding.
@@ -245,8 +288,11 @@ covergroup nic_out_cg with function sample(int port, bit is_write, int depth, in
     illegal_bins over_accept = {[17:99], [117:$]};          // more than S_ACCEPT = 16 in flight
   }
   cp_depth_adapted : coverpoint (is_write ? 100 : 0) + depth iff (port inside {2, 3, 4}) {
-    bins rd_none = {0}; bins rd_at_limit = {1}; bins wr_none = {100}; bins wr_at_limit = {101};
-    illegal_bins over_limit = {[2:99], [102:$]};            // a second outstanding read / write (MAS §8.3)
+    bins rd_none = {0}; bins wr_none = {100};
+    // Any earlier same-direction transaction still open at acceptance breaks "one outstanding
+    // write / read" (MAS §8.3: AW held until BRESP, AR held until RLAST; BUG-011). The limit being
+    // applied is covered by the SVA covers C_ONE_*_HELD and C_ONE_WR_BPEND / C_ONE_RD_RPEND.
+    illegal_bins over_limit = {[1:99], [101:$]};
   }
   cp_dir  : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_opp  : coverpoint opp_out { bins none = {0}; bins some = {[1:3]}; bins many = {[4:$]}; }
@@ -271,13 +317,14 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
   nic_upsize_cg upsize_cg;
   nic_mgr_w_cg  mgrw_cg;
   nic_out_cg    out_cg;
-  int unsigned n_route, n_burst, n_width, n_strb, n_attr, n_resp, n_err, n_time, n_wstrb, n_upsize, n_mgrw, n_out;
+  nic_mgr_time_cg mtime_cg;
+  int unsigned n_route, n_burst, n_width, n_strb, n_attr, n_resp, n_err, n_time, n_wstrb, n_upsize, n_mgrw, n_out, n_mtime;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     route_cg = new(); burst_cg = new(); width_cg = new(); strb_cg = new();
     attr_cg = new(); resp_cg = new(); err_cg = new(); time_cg = new();
-    wstrb_cg = new(); upsize_cg = new(); mgrw_cg = new(); out_cg = new();
+    wstrb_cg = new(); upsize_cg = new(); mgrw_cg = new(); out_cg = new(); mtime_cg = new();
   endfunction
 
   // Per-4-lane-chunk class of one W beat over its valid lanes [lo, lo + cnt) (see nic_wstrb_cg).
@@ -340,10 +387,13 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
       end
     end
     attr_cg.sample(t.port, t.is_write, t.lock, t.prot, t.qos, t.cache); n_attr++;
-    resp_cg.sample(t.port, t.is_write, t.obs_resp, t.n_same_out, t.n_diff_out, t.n_active); n_resp++;
-    err_cg.sample(t.mgr < 0, t.obs_resp, t.mixed_resp, t.is_write, t.len + 1, t.port); n_err++;
+    resp_cg.sample(t.port, t.is_write, t.obs_resp, t.n_same_out, t.n_diff_out, t.n_active, t.mgr, t.n_xport_same); n_resp++;
+    err_cg.sample(t.mgr < 0, t.obs_resp, t.mixed_resp, t.is_write, t.len + 1, t.port, t.mgr); n_err++;
     time_cg.sample(t.is_write, t.done_cycle - t.accept_cycle, t.req_stall, t.max_beat_gap, t.ooo, t.w_order,
-                   t.ilv_depth, t.len + 1, t.resp_stall); n_time++;
+                   t.ilv_depth, t.len + 1, t.resp_stall, 2'(t.burst)); n_time++;
+    if (t.mgr >= 0 && t.fwd_seen && t.tgt_rsp_cycle != 0) begin
+      mtime_cg.sample(t.mgr, t.is_write, t.mgr_req_stall, t.tgt_rsp_cycle - t.fwd_cycle); n_mtime++;
+    end
   endfunction
 
   function void line(string name, int unsigned n, real pct);
@@ -359,6 +409,7 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
       "reset": return sb.rst_cg.get_inst_coverage();
       "wstrb": return wstrb_cg.get_inst_coverage();  "upsize": return upsize_cg.get_inst_coverage();
       "mgrw":  return mgrw_cg.get_inst_coverage();   "out":   return out_cg.get_inst_coverage();
+      "mtime": return mtime_cg.get_inst_coverage();
       default: begin `uvm_error("CHK-COV-GOAL", $sformatf("unknown covergroup '%s'", g)) return 0; end
     endcase
   endfunction
@@ -386,5 +437,6 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
     line("upsize", n_upsize, upsize_cg.get_inst_coverage());
     line("mgrw",  n_mgrw,  mgrw_cg.get_inst_coverage());
     line("out",   n_out,   out_cg.get_inst_coverage());
+    line("mtime", n_mtime, mtime_cg.get_inst_coverage());
   endfunction
 endclass

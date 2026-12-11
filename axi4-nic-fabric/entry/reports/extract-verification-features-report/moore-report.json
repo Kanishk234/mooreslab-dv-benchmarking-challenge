@@ -110,7 +110,9 @@
             "TS-10"
           ],
           "checks": [
-            "CHK-ATTR"
+            "A_CACHE_RSVD_AW",
+            "CHK-ATTR",
+            "CHK-MERGE"
           ],
           "coverage": "nic_attr_cg (cp_lock, cp_prot, cp_qos, cp_cache); nic_burst_cg.x_port_mod; nic_upsize_cg.x_port_merge, x_merge_dir (merged vs passed through, AMB-01)"
         }
@@ -135,9 +137,10 @@
           ],
           "checks": [
             "A_ID_EXT_AW",
-            "CHK-ID-EXT"
+            "CHK-ID-EXT",
+            "CHK-MGR-RSP"
           ],
-          "coverage": "nic_resp_cg.cp_port, C_MULTI_SRC"
+          "coverage": "nic_resp_cg.cp_port, C_MULTI_SRC, nic_resp_cg.cp_xport_id; C_RSP_ID_UPPER"
         },
         {
           "id": "REQ-ID-02",
@@ -177,6 +180,8 @@
             "TS-09"
           ],
           "checks": [
+            "A_B_ORDER",
+            "A_R_ORDER",
             "CHK-ORDER",
             "CHK-RDATA"
           ],
@@ -251,7 +256,7 @@
             "CHK-NOWRITE",
             "CHK-RESP"
           ],
-          "coverage": "nic_resp_cg.x_port_resp, x_dir_resp; nic_err_cg.cp_class, cp_mixed (illegal: unmapped answered ≠ DECERR); C_SLVERR_B/R, C_TDECERR_B"
+          "coverage": "nic_resp_cg.x_port_resp, x_dir_resp; nic_err_cg.cp_class, cp_mixed (illegal: unmapped answered ≠ DECERR); C_SLVERR_B/R, C_TDECERR_B, nic_err_cg.cp_class_mgr"
         }
       ],
       "tests": [
@@ -272,6 +277,7 @@
             "TS-10"
           ],
           "checks": [
+            "A_EXCL_SHAPE_AW",
             "A_EXOKAY_B",
             "CHK-EXOKAY",
             "CHK-NOWRITE",
@@ -330,7 +336,10 @@
             "TS-09"
           ],
           "checks": [
+            "A_AR_ACC_LIVE",
+            "A_AW_ACC_LIVE",
             "A_KNOWN_",
+            "A_W_ACC_LIVE",
             "A_X_"
           ],
           "coverage": "nic_time_cg.x_dir_rsp_stall; C_<ch>_HS, C_<ch>_STALL (both sides); nic_time_cg.cp_stall"
@@ -413,12 +422,13 @@
             "A_ONE_RD_OUT",
             "A_ONE_WR_OUT",
             "A_XB_CNT_OVERFLOW",
+            "A_XB_THR_EQ",
             "A_XB_THR_OVF",
             "A_XB_THR_SUM",
             "CHK-DRAIN",
             "CHK-ORDER"
           ],
-          "coverage": "nic_out_cg.cp_depth_direct (rd/wr up to eff_limit), cp_depth_adapted (at_limit; illegal over_limit); C_ONE_WR_HELD, C_ONE_RD_HELD, C_ONE_*_TAIL, C_XB_CNT_EFF_LIMIT; C_XB_CNT_FULL (waived, AMB-13)"
+          "coverage": "nic_out_cg.cp_depth_direct (rd/wr up to eff_limit), cp_depth_adapted (depth 0; illegal over_limit from depth 1); C_ONE_WR_HELD, C_ONE_RD_HELD, C_ONE_WR_BPEND, C_ONE_RD_RPEND, C_XB_CNT_EFF_LIMIT; C_XB_CNT_FULL (waived, AMB-13)"
         }
       ],
       "tests": [
@@ -449,7 +459,7 @@
             "CHK-RDATA",
             "CHK-RST-RESYNC"
           ],
-          "coverage": "nic_reset_cg (x_wr_rd, cp_wmid, cp_rmid, x_wmid_err, x_rmid_err); C_RST_HELD, C_RST_W_MID, AC_ARB_RST_BUSY, AC_XB_RST_BUSY"
+          "coverage": "nic_reset_cg (x_wr_rd, cp_wmid, cp_rmid, x_wmid_err, x_rmid_err); C_RST_HELD, C_RST_W_MID, AC_ARB_RST_BUSY, AC_XB_RST_BUSY, nic_reset_cg.cp_cls, x_wmid_rmid"
         }
       ],
       "tests": [
@@ -475,7 +485,7 @@
             "CHK-RLAST",
             "CHK-WDATA"
           ],
-          "coverage": "C_LEN256; nic_burst_cg.cp_incr_beats max_len; nic_time_cg.x_len_stall (long_len × none), x_len_gap (long_len × back_to_back)"
+          "coverage": "C_LEN256; nic_burst_cg.cp_incr_beats max_len; nic_time_cg.x_len_stall (long_len × none), x_len_gap (long_len × back_to_back), nic_mgr_time_cg; nic_time_cg.x_burst_stall; C_W_STREAM"
         }
       ],
       "tests": [
@@ -519,6 +529,9 @@
     {
       "id": "TS-01",
       "name": "nic_smoke_test",
+      "uvm_testnames": [
+        "nic_smoke_test"
+      ],
       "type": "directed (smoke / bring-up)",
       "priority": "P0",
       "requirements": [
@@ -529,6 +542,9 @@
     {
       "id": "TS-02",
       "name": "nic_route_test",
+      "uvm_testnames": [
+        "nic_route_test"
+      ],
       "type": "directed",
       "priority": "P0",
       "requirements": [
@@ -539,6 +555,9 @@
     {
       "id": "TS-03",
       "name": "nic_burst_test",
+      "uvm_testnames": [
+        "nic_burst_test"
+      ],
       "type": "directed",
       "priority": "P0",
       "requirements": [
@@ -548,7 +567,10 @@
     },
     {
       "id": "TS-04",
-      "name": "nic_width_test` (+ seeds)",
+      "name": "nic_width_test",
+      "uvm_testnames": [
+        "nic_width_test"
+      ],
       "type": "directed + seeded",
       "priority": "P0",
       "requirements": [
@@ -558,7 +580,10 @@
     },
     {
       "id": "TS-05",
-      "name": "nic_id_test` (+ seeds)",
+      "name": "nic_id_test",
+      "uvm_testnames": [
+        "nic_id_test"
+      ],
       "type": "directed + seeded",
       "priority": "P0",
       "requirements": [
@@ -572,6 +597,9 @@
     {
       "id": "TS-05b",
       "name": "nic_ilv_test",
+      "uvm_testnames": [
+        "nic_ilv_test"
+      ],
       "type": "directed",
       "priority": "P1",
       "requirements": [
@@ -582,6 +610,9 @@
     {
       "id": "TS-05c",
       "name": "nic_out_test",
+      "uvm_testnames": [
+        "nic_out_test"
+      ],
       "type": "directed",
       "priority": "P0",
       "requirements": [
@@ -592,6 +623,9 @@
     {
       "id": "TS-06",
       "name": "nic_err_test",
+      "uvm_testnames": [
+        "nic_err_test"
+      ],
       "type": "directed",
       "priority": "P0",
       "requirements": [
@@ -606,6 +640,9 @@
     {
       "id": "TS-07",
       "name": "nic_stress_test",
+      "uvm_testnames": [
+        "nic_stress_test"
+      ],
       "type": "directed",
       "priority": "P1",
       "requirements": [
@@ -618,6 +655,9 @@
     {
       "id": "TS-07b",
       "name": "nic_bp_test",
+      "uvm_testnames": [
+        "nic_bp_test"
+      ],
       "type": "directed",
       "priority": "P1",
       "requirements": [
@@ -631,6 +671,9 @@
     {
       "id": "TS-07c",
       "name": "nic_arb_test",
+      "uvm_testnames": [
+        "nic_arb_test"
+      ],
       "type": "directed",
       "priority": "P1",
       "requirements": [
@@ -640,6 +683,9 @@
     {
       "id": "TS-08",
       "name": "nic_reset_test",
+      "uvm_testnames": [
+        "nic_reset_test"
+      ],
       "type": "directed",
       "priority": "P0",
       "requirements": [
@@ -648,7 +694,10 @@
     },
     {
       "id": "TS-09",
-      "name": "nic_random_test` (seeds 1–5)",
+      "name": "nic_random_test",
+      "uvm_testnames": [
+        "nic_random_test"
+      ],
       "type": "constrained random",
       "priority": "P0",
       "requirements": [
@@ -656,17 +705,27 @@
         "REQ-BURST-01",
         "REQ-DATA-01",
         "REQ-EXCL-01",
-        "REQ-HS-01..04",
+        "REQ-HS-01",
+        "REQ-HS-02",
+        "REQ-HS-03",
+        "REQ-HS-04",
         "REQ-ID-01",
         "REQ-ORD-01",
         "REQ-RESP-01",
         "REQ-RST-01",
-        "REQ-RT-01..05"
+        "REQ-RT-01",
+        "REQ-RT-02",
+        "REQ-RT-03",
+        "REQ-RT-04",
+        "REQ-RT-05"
       ]
     },
     {
       "id": "TS-10",
       "name": "nic_excl_test",
+      "uvm_testnames": [
+        "nic_excl_test"
+      ],
       "type": "directed",
       "priority": "P1",
       "requirements": [
