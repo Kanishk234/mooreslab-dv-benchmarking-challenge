@@ -129,7 +129,8 @@ endgroup
 // ---------------------------------------------------------------------------------------
 covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist_from_ptr, bit wrapped,
                                              int unsigned credit, int unsigned prio, wrr_credit_rel_e rel,
-                                             int unsigned prio_rel, bit acked, bit req_of_winner, bit moved_from_hold);
+                                             int unsigned prio_rel, bit acked, bit req_of_winner, bit moved_from_hold,
+                                             int unsigned n_skipped_dry);
   option.per_instance = 1;
   option.name = "cg_grant";
   cp_gid: coverpoint gid { bins id[] = {[0:N-1]}; }                    // COV-GNT-ID: every requestor wins
@@ -179,7 +180,13 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
     bins max_first    = {3*8 + CR_FULL};  bins max_mid  = {3*8 + CR_PARTIAL}; bins max_last  = {3*8 + CR_LAST};
     ignore_bins low_mid_pw2 = {(PRIORITY_W < 3) ? 1*8 + CR_PARTIAL : 1023};
   }
-  x_gid_acked: cross cp_gid, cp_acked;        // every requestor both accepted and held
+  // COV-GNT-IDxACK: every requestor both accepted and held. Written as one folded coverpoint
+  // (code = gid*2 + acked; bin ga[2g] = requestor g held, ga[2g+1] = requestor g accepted), not
+  // as `cross cp_gid, cp_acked`: Verilator 5.049 records the array bins of a coverpoint that
+  // takes part in a cross as one bin (cp_gid.id and the cross collapsed to 3 bins at N = 32 in
+  // v8), which hid N-1 goals. A folded coverpoint keeps all 2*N cells as separate bins, and
+  // scripts/fcov_union.py now fails the union when any `bins x[]` array is recorded unexpanded.
+  x_gid_acked: coverpoint gid * 2 + acked { bins ga[] = {[0:2*N-1]}; }
   // COV-GNT-REQ: the requestor the DUT granted was requesting (MAS §6.3, REQ-GNT-03).
   // Sampled on the observed grant, so a grant to a non-requestor is a coverage error.
   cp_obs_req: coverpoint req_of_winner {
@@ -190,6 +197,12 @@ covergroup wrr_grant_cg with function sample(int unsigned gid, int unsigned dist
   // grantee withdrew (MAS §6.2: the hold rule applies only while the winner requests).
   // Same event as the CHK-COVER label hold_to_other, now also a covergroup bin.
   cp_moved: coverpoint moved_from_hold { bins moved = {1}; }
+  // COV-GNT-SKIP: requestors the scan passed over before reaching the winner although they
+  // were requesting, because their credit was 0 (MAS §6.3: eligibility needs req AND credit).
+  // Counted from the tracker's credits between the pointer and the winner in scan order. Both
+  // a grant with no such requestor and a grant that skipped at least one are goals; the SVA
+  // cover WC_SKIPPED[i] counts the same event per requestor.
+  cp_skip_dry: coverpoint n_skipped_dry { bins none = {0}; bins skipped = {[1:$]}; }
 endgroup
 
 // ---------------------------------------------------------------------------------------
@@ -207,7 +220,9 @@ covergroup wrr_prio_cg with function sample(int unsigned id, int unsigned value,
   cp_refill:   coverpoint during_refill;                               // update in a cycle where the DUT shows no grant (refill)
   // COV-PRIO-REFILL: every weight value written both in an ordinary cycle and in a refill
   // cycle, where the new value must be the one the refill uses (MAS §6.1, §17 E).
-  x_value_refill: cross cp_value, cp_refill;
+  // Folded for the same Verilator reason as x_gid_acked: code = value*2 + during_refill,
+  // bin vr[2v] = weight v written in an ordinary cycle, vr[2v+1] = in a refill cycle.
+  x_value_refill: coverpoint value * 2 + during_refill { bins vr[] = {[0:2*PRIO_MAX+1]}; }
 endgroup
 
 // ---------------------------------------------------------------------------------------
@@ -483,6 +498,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       int unsigned     w   = refill_prio_of_obs;
       wrr_credit_rel_e rel;
       int unsigned     pc;
+      int unsigned     n_dry;
       if (c == 0)               rel = CR_ZERO;
       else if (c > w + 1)       rel = CR_OVER;
       else if (w == 0)          rel = CR_SINGLE;
@@ -490,8 +506,14 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
       else if (c == 1)          rel = CR_LAST;
       else                      rel = CR_PARTIAL;
       pc = (w == 0) ? 0 : (w <= PRIO_MAX/2) ? 1 : (w < PRIO_MAX) ? 2 : 3;
+      n_dry = 0;
+      for (int unsigned k = 0; k < d; k++) begin
+        int unsigned j = (int'(tk_ptr) + k) % N;
+        if (t.req[j] && tk_credit[j] == 0) n_dry++;
+      end
       cg_grant.sample(obs_id, d, obs_id < tk_ptr, c, w, rel, pc * 8 + int'(rel), t.ack,
-                      obs_req, moved_now);
+                      obs_req, moved_now, n_dry);
+      if (n_dry > 0) hit("skip_dry");
       if (obs_id < tk_ptr) hit("wrap");
       if (w == 0)        hit("prio_zero_grant");
       if (w == PRIO_MAX) hit("prio_max_grant");
@@ -553,7 +575,7 @@ class wrr_coverage extends uvm_subscriber #(wrr_pred_item);
         tk_ptr = ID_BITS'((int'(obs_id) + 1) % N);
       end else if (!obs_found) begin   // observed refill cycle
         foreach (tk_refw[j]) begin
-          tk_refw[j]   = (wrr_sva_pkg::UPT_REFILL_USES_NEW && t.prio_upt && t.prio_id == j) ? t.prio : tk_prio[j];
+          tk_refw[j]   = PRIORITY_W'(wrr_sva_pkg::refill_weight(t.prio_upt, t.prio_id, t.prio, j, tk_prio[j]));
           tk_credit[j] = int'(tk_refw[j]) + 1;
         end
         if (wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL) tk_ptr = ID_BITS'((int'(tk_ptr) + 1) % N);

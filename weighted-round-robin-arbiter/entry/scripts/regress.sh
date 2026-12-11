@@ -71,7 +71,7 @@ for n in $CONFIGS; do
   done
   for t in $(list random.list);   do for s in $SEEDS; do runone "$t" "$s" "$T"; done; done
 done
-# Single-scenario runs (TS-01a..e, TS-07 corners) on N=32 and N=4
+# Single-scenario runs (TS-01a..e, TS-07 corners, TS-09a..d) on N=32 and N=4
 runscn() {
   if [[ $JOBS -gt 1 ]]; then echo "RUN_NAME=$1_$3 bash '$ENTRY/scripts/run.sh' $1 1 $2 $4" >> "$QUEUE"; return; fi
   if RUN_NAME="$1_$3" bash "$ENTRY/scripts/run.sh" "$1" 1 "$2" "$4"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$2:$1:$3"); fi; }
@@ -80,6 +80,7 @@ for n in $CONFIGS; do
   T="$(tag_of "$n")"
   for s in A B C D E; do runscn wrr_smoke_test "$T" "$s" "+SCENARIO=$s"; done
   for c in idle_ack single wrap all_req long_idle held load_classes; do runscn wrr_corner_test "$T" "$c" "+CORNER=$c"; done
+  for w in a b c d; do runscn wrr_worst_wait_test "$T" "$w" "+WORST=$w"; done
 done
 for pw in $PW_CONFIGS; do
   T="${TAG}_n8_pw$pw"

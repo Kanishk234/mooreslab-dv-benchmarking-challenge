@@ -31,6 +31,16 @@ package wrr_sva_pkg;
   localparam bit AMB02_PTR_ADV_ON_REFILL = `WRR_AMB02_PTR_ADV_ON_REFILL;
   localparam bit UPT_REFILL_USES_NEW     = `WRR_UPT_REFILL_USES_NEW;
   localparam bit AMB09_PTR_ON_UNACKED    = `WRR_AMB09_PTR_ON_UNACKED;
+  // The weight a refill of requestor k uses (MAS §6.2, AMB-08 / REQ-PRI-02): the value of a
+  // prio_upt to k in the refill cycle itself under the default decision, else k's stored
+  // weight. One definition shared by WB_REFILL (sva/wrr_wb_sva.sv) and the coverage models
+  // (cov/wrr_coverage.sv tracker, cov/wrr_wb_cov.sv credit_step), so they cannot drift apart.
+  // The predictor (tb/wrr_predictor.sv) keeps its own statement of the rule on purpose: it is
+  // the independent reference model the SVA and coverage are compared against.
+  function automatic int unsigned refill_weight(bit upt, int unsigned upt_id, int unsigned upt_val,
+                                                int unsigned k, int unsigned stored);
+    return (UPT_REFILL_USES_NEW && upt && upt_id == k) ? upt_val : stored;
+  endfunction
   int unsigned n_sva_fail = 0;
   int unsigned sva_hits[string];
   function automatic void sva_fail(); n_sva_fail++; endfunction

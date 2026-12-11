@@ -58,21 +58,30 @@ module wrr_wb_cov #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // CREDIT_MAX (illegal, WB_CREDIT_MAX).
   function automatic int unsigned credit_step(int k, int unsigned c);
     int unsigned prev = cred_q[k];
-    int unsigned refw = (wrr_sva_pkg::UPT_REFILL_USES_NEW && upt_q && int'(pid_q) == k) ? pval_q : prio_q[k];
+    int unsigned refw = wrr_sva_pkg::refill_weight(upt_q, pid_q, pval_q, k, prio_q[k]);
     if (c > CREDIT_MAX)                         return 5;
     if (!ptr_q_valid)                           return 0;   // first cycle out of reset: no previous cycle
     if (gnt_q == '0)                            return (c != refw + 1) ? 4 : (prev == 0) ? 2 : 3;
     if (ack_q && int'(gid_q) == k)              return (prev != 0 && c + 1 == prev) ? 1 : 4;
     return (c == prev) ? 0 : 4;
   endfunction
-  // pointer transition, previous cycle -> this cycle: 0 hold, 1 step (+1), 2 wrap (N-1 -> 0),
-  // 3 jump forward (+2 or more), 4 jump that crosses N-1 (any other move to a lower index)
+  // pointer_r transition, previous cycle -> this cycle, judged against what the previous cycle
+  // did (MAS §6.3, same rules and AMB switches as WB_PTR_ADVANCE / WB_PTR_HOLD / WB_PTR_REFILL):
+  //   0 no grant (refill or idle): pointer held (+1 under the AMB-02 switch)
+  //   1 grant not accepted: pointer held (moves to winner + 1 under the AMB-09 switch)
+  //   2 accepted grant to the requestor at the pointer: pointer -> winner + 1
+  //   3 accepted grant to a requestor after the pointer (the scan skipped others): -> winner + 1
+  //   4 accepted grant to requestor N-1: pointer wraps to 0
+  //   5 any move these rules do not explain (illegal)
   function automatic int unsigned ptr_step(logic [ID_BITS-1:0] prev, logic [ID_BITS-1:0] cur);
-    if (cur == prev)                                     return 0;
-    if (int'(prev) == N-1 && cur == '0)                  return 2;
-    if (int'(cur) == int'(prev) + 1)                     return 1;
-    if (cur > prev)                                      return 3;
-    return 4;
+    int unsigned adv = (int'(gid_q) + 1) % N;
+    if (gnt_q == '0)
+      return (int'(cur) == (int'(prev) + int'(wrr_sva_pkg::AMB02_PTR_ADV_ON_REFILL)) % N) ? 0 : 5;
+    if (!ack_q)
+      return (int'(cur) == (wrr_sva_pkg::AMB09_PTR_ON_UNACKED ? adv : int'(prev))) ? 1 : 5;
+    if (int'(cur) != adv)        return 5;
+    if (int'(gid_q) == N - 1)    return 4;
+    return (gid_q == prev) ? 2 : 3;
   endfunction
 
   covergroup wb_state_cg;
@@ -98,9 +107,13 @@ module wrr_wb_cov #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     x_ptr_move:          cross cp_ptr_cls, cp_ptr_move;
     x_credit_first_move: cross cp_credit_first, cp_ptr_move;
     x_credit_last_move:  cross cp_credit_last, cp_ptr_move;
-    // COV-WB-STEP: register transition of pointer_r between consecutive cycles out of reset
+    // COV-WB-STEP: register transition of pointer_r between consecutive cycles out of reset,
+    // classified by its cause in the previous cycle (ptr_step above); an unexplained move is an
+    // illegal bin, so this coverpoint also checks the pointer rule independently of the SVA.
     cp_ptr_step: coverpoint ptr_step(ptr_q, pointer_r) iff (!rst && ptr_q_valid) {
-      bins hold = {0}; bins step = {1}; bins wrap_last_to_first = {2}; bins jump = {3}; bins jump_wrap = {4};
+      bins held_no_grant = {0}; bins held_unaccepted = {1}; bins past_winner_at_ptr = {2};
+      bins past_winner_skipped = {3}; bins wrap_after_last = {4};
+      illegal_bins unexplained_move = {5};
     }
   endgroup
 
@@ -150,7 +163,7 @@ module wrr_wb_cov #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
         // weight class: the weight the transition was decided with (previous cycle's prio_reg,
         // or the same-cycle update a refill used); the current value on the first cycle
         pv = !ptr_q_valid ? int'(prio_reg[k]) :
-             (gnt_q == '0 && wrr_sva_pkg::UPT_REFILL_USES_NEW && upt_q && int'(pid_q) == k) ? int'(pval_q) : int'(prio_q[k]);
+             (gnt_q == '0) ? int'(wrr_sva_pkg::refill_weight(upt_q, pid_q, pval_q, k, prio_q[k])) : int'(prio_q[k]);
         cg_wb_r.sample(k, (c == 0) ? 0 : (c == 1) ? 1 : 2,
                        (pv == 0) ? 0 : (pv <= PRIO_MAX/2) ? 1 : (pv < PRIO_MAX) ? 2 : 3, st);
         n_wb_req++;

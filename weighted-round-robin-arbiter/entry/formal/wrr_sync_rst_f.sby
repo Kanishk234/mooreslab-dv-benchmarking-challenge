@@ -1,0 +1,29 @@
+# SymbiYosys job for WB_SYNC_RST_F (see wrr_sync_rst_f.sv). Run through scripts/formal.sh,
+# which copies the RTL under test to rtl/weighted_round_robin.sv in the job directory.
+#   prove: k-induction proof that the state never changes away from a rising clk edge
+#   cover: the mid-cycle rst change the property is about is reachable (non-vacuity)
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 20
+cover: mode cover
+cover: depth 20
+multiclock on
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal wrr_sync_rst_chk.sv
+plugin -i slang
+read_slang --ignore-timing --ignore-unknown-modules --top wrr_sync_rst_f weighted_round_robin.sv wrr_sync_rst_f.sv
+prep -top wrr_sync_rst_f
+flatten
+
+[files]
+rtl/weighted_round_robin.sv
+wrr_sync_rst_f.sv
+wrr_sync_rst_chk.sv

@@ -117,10 +117,20 @@ package wrr_test_pkg;
   class wrr_worst_wait_test extends wrr_base_test;
     `uvm_component_utils(wrr_worst_wait_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    // +WORST=<a..d> runs one sub-scenario (TS-09a..d) alone, with its own pass criterion:
+    // a, b and c each reach STARVE_BOUND exactly (CHK-WORST-WAIT); d waits past every other
+    // requestor's credits but stays short of the bound (worst_wait event; CHK-STARVE still
+    // bounds it), so it has no exact-bound check. Only b stalls, so only b requires "hold".
     function void configure(wrr_env_cfg c);
-      c.min_grants      = 2 * (N - 1) * CREDIT_MAX;
-      c.expect_max_wait = STARVE_BOUND;
-      c.set_covers("worst_wait hold");
+      string sel = "all";
+      void'($value$plusargs("WORST=%s", sel));
+      case (sel)
+        "a", "c": begin c.min_grants = (N - 1) * CREDIT_MAX; c.expect_max_wait = STARVE_BOUND; c.set_covers("worst_wait"); end
+        "b":      begin c.min_grants = (N - 1) * CREDIT_MAX; c.expect_max_wait = STARVE_BOUND; c.set_covers("worst_wait hold"); end
+        "d":      begin c.min_grants = (N - 1) * CREDIT_MAX; c.expect_max_wait = 0;            c.set_covers("worst_wait"); end
+        default:  begin c.min_grants = 2 * (N - 1) * CREDIT_MAX; c.expect_max_wait = STARVE_BOUND; c.set_covers("worst_wait hold"); end
+      endcase
+      if (sel != "all") `uvm_info("SCOPE", $sformatf("+WORST=%s: floors and CHK-COVER events scoped to this sub-scenario", sel), UVM_NONE)
     endfunction
     function wrr_base_seq make_seq(); return wrr_worst_wait_seq::type_id::create("seq"); endfunction
   endclass

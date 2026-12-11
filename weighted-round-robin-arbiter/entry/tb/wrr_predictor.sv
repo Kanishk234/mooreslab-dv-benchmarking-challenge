@@ -49,8 +49,12 @@ class wrr_predictor extends uvm_subscriber #(wrr_cycle_item);
     int unsigned  idx;
     p.obs        = t;
     p.ptr_before = ptr_m;
-    if (t.rst === 1'b1) model_valid = 1'b1;
+    // The grant shown in the first sampled reset cycle comes from the state before any reset,
+    // which the spec leaves undefined, so that cycle is not compared: the model becomes valid
+    // from the cycle after the first rst = 1 edge (later reset cycles are compared as usual,
+    // their pre-reset state being known).
     p.model_valid = model_valid;
+    if (t.rst === 1'b1) model_valid = 1'b1;
     p.exp_found  = 0;
     // 0. Input legality (MAS §5). The model cannot predict from an unknown reset or an
     // unknown handshake, so the cycle is flagged here rather than read as 0. An unknown rst

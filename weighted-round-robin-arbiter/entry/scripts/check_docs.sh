@@ -18,7 +18,7 @@ set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ENTRY"
 DOCS=$(ls testplan.md testplan_tests.csv README.md dut_bugs/*.md results/*.md 2>/dev/null)
-SRC_DIRS=$(ls -d tb sva cov tests scripts 2>/dev/null)
+SRC_DIRS=$(ls -d tb sva cov tests scripts formal 2>/dev/null)
 ids=$(grep -h -o -E '\b(cp_[a-z0-9_]+|x_[a-z0-9_]+|cg_[a-z0-9_]+|(A|C|WB|WC|X4)_[A-Z0-9_]*[A-Z0-9]|(CHK|SEQ)-[A-Z0-9-]*[A-Z0-9])\b' $DOCS |
       sort -u)
 missing=0; n=0

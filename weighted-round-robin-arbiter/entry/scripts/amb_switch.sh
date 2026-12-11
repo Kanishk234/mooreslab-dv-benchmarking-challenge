@@ -38,8 +38,8 @@ check() {   # $1 tag, $2 define, $3 test, $4 regex of allowed failing checks
     echo "AMB-SWITCH $1 ($2, $3): UNEXPECTED rc=$rc fired: ${fired:-none} outside the expected set: ${other:-none}"; bad=$((bad+1))
   fi
 }
-check amb02 "+define+WRR_AMB02_PTR_ADV_ON_REFILL=1" wrr_smoke_test        "WB_PTR_REFILL|illegal:cp_credit.zero|illegal:cp_credit_rel.zero|illegal:cp_credit_step.bad_change|illegal:cp_cstep_prio.bad|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-STARVE|CHK-COVER|A_LIVE"
-check amb09 "+define+WRR_AMB09_PTR_ON_UNACKED=1"    wrr_backpressure_test "WB_PTR_HOLD|illegal:cp_credit.zero|illegal:cp_credit_rel.zero|illegal:cp_credit_step.bad_change|illegal:cp_cstep_prio.bad|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-COVER"
+check amb02 "+define+WRR_AMB02_PTR_ADV_ON_REFILL=1" wrr_smoke_test        "WB_PTR_REFILL|illegal:cp_ptr_step.unexplained_move|illegal:cp_credit.zero|illegal:cp_credit_rel.zero|illegal:cp_credit_step.bad_change|illegal:cp_cstep_prio.bad|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-STARVE|CHK-COVER|A_LIVE"
+check amb09 "+define+WRR_AMB09_PTR_ON_UNACKED=1"    wrr_backpressure_test "WB_PTR_HOLD|illegal:cp_ptr_step.unexplained_move|illegal:cp_credit.zero|illegal:cp_credit_rel.zero|illegal:cp_credit_step.bad_change|illegal:cp_cstep_prio.bad|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-COVER"
 check amb08 "+define+WRR_UPT_REFILL_USES_NEW=0"     wrr_prio_update_test  "WB_REFILL|illegal:cp_credit.zero|illegal:cp_credit_rel.zero|illegal:cp_credit_step.bad_change|illegal:cp_cstep_prio.bad|CHK-GNT-W|CHK-GNT-ID|CHK-FAIR|CHK-COVER"
 echo "AMB-SWITCH: $ok switches fail the fixed RTL only on their documented checks, $bad unexpected"
 [[ $bad -eq 0 ]]

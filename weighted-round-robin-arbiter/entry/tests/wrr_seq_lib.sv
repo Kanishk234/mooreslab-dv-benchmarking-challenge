@@ -425,13 +425,23 @@ class wrr_worst_wait_seq extends wrr_base_seq;
     end
     drain();
   endtask
+  // Sub-scenarios TS-09a..TS-09d (testplan §4): each prints a SCENARIO-BEGIN marker, so a
+  // failing check is attributed to the sub-scenario running at that cycle. +WORST=<a..d> runs
+  // one alone; wrr_worst_wait_test then scopes its floors and CHK-COVER events to it.
+  string worst = "all";
+  function bit sel(string nm, string ts);
+    if (worst != "all" && worst != nm) return 0;
+    `uvm_info("SCENARIO", $sformatf("SCENARIO-BEGIN %s (%s)", nm, ts), UVM_LOW)
+    return 1;
+  endfunction
   task body();
+    void'($value$plusargs("WORST=%s", worst));
     // victim 0 (low half) with and without stalls, then a high-half victim at the bound
     // (COV-WAIT-WHO at_bound x hi), then waits just short of the bound in each half
-    scenario(0, 0);
-    scenario(0, 1);
-    scenario(N - 2, 0);
-    if (N >= 4) foreach (k_set[i]) begin
+    if (sel("a", "TS-09a")) scenario(0, 0);
+    if (sel("b", "TS-09b")) scenario(0, 1);
+    if (sel("c", "TS-09c")) scenario(N - 2, 0);
+    if (N >= 4 && sel("d", "TS-09d")) foreach (k_set[i]) begin
       scenario(0, 0, k_set[i]);
       scenario(N - 2, 0, k_set[i]);
     end

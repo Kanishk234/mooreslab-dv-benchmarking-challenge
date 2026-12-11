@@ -1,4 +1,6 @@
 # scripts/param_neg.sh output (TS-11, build/param_neg.out)
 PARAM-NEG neg_n12: rejected by CHK-PARAM before any stimulus (rc=1, expected)
 PARAM-NEG neg_pw8: rejected by CHK-PARAM before any stimulus (rc=1, expected)
-PARAM-NEG: 2 rejected as expected, 0 not
+PARAM-NEG neg_id4: rejected by CHK-PARAM before any stimulus (rc=1, expected)
+PARAM-NEG neg_pw1: rejected by CHK-PARAM before any stimulus (rc=1, expected)
+PARAM-NEG: 4 rejected as expected, 0 not

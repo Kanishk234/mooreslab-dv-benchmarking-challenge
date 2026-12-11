@@ -2,7 +2,8 @@
 # collect_evidence.sh - (WRR; configurations are build/<tag>*/) extract the run evidence behind results/regression_summary.md from
 # the simulator logs under build/ into small text files in results/evidence/ (shipped).
 # Run after:  scripts/regress.sh (fixed + baseline), scripts/mutate.sh,
-#             scripts/param_neg.sh > build/param_neg.out
+#             scripts/param_neg.sh > build/param_neg.out,
+#             { scripts/formal.sh; scripts/formal.sh ../sample/rtl shipped; } > build/formal.out
 # Every line is copied from a log; nothing is computed or edited beyond trimming and
 # replacing the home directory with "~". The one exception is fcov_union.txt: the bin-level
 # union of every run's covergroup bins per configuration (scripts/fcov_union.py sums the
@@ -65,5 +66,6 @@ done
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 [[ -f build/param_neg.out ]] && { echo "# scripts/param_neg.sh output (TS-11, build/param_neg.out)"; cat build/param_neg.out; } | trim > "$E/param_neg.txt"
+[[ -f build/formal.out ]] && { echo "# scripts/formal.sh output (WB_SYNC_RST_F, fixed then shipped RTL; build/formal.out)"; cat build/formal.out; } | trim > "$E/formal.txt"
 
 ls -l "$E"

@@ -94,7 +94,10 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
 
   // WB_PTR_RANGE (MAS §16.1 pointer_r < N). It is generated only when N is not a power of
   // two. Otherwise pointer_r is exactly ID_BITS wide, so the property could not fail and a
-  // boundary cover takes its place.
+  // boundary cover takes its place. Waiver (testplan §3.2): every legal N is a power of two
+  // (MAS §15), so this assertion is compiled out in every regression configuration; the wrap
+  // it guards is checked by WB_PTR_ADVANCE ((gnt_id + 1) mod N, including N-1 -> 0) and
+  // CHK-PARAM rejects the parameter sets where pointer_r could exceed N-1 (TS-11 neg_id4).
   if (N != (1 << ID_BITS)) begin : g_ptr_range
     // WB_PTR_RANGE
     //   Intent: pointer stays below N
@@ -196,21 +199,11 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
   // TIMING_OK (wrr_pkg) guarantees those windows sit strictly inside the cycle, so a state
   // change seen 1 ps after a rst change can only be caused by rst.
   //
-  // WB_SYNC_RST_F: the same property in a clocked, formal-friendly form. A formal tool with
-  // a global clock (SymbiYosys/Jasper/VC Formal: multiclock / $global_clock) proves "state
-  // changes only on a rising clk edge", whatever rst does. It needs $global_clock, which this
-  // entry's 5.049 simulation flow does not provide, so it is compiled only with +define+WRR_FORMAL;
-  // it has not been run in this entry (README "Not validated").
-`ifdef WRR_FORMAL
-  logic [N*(CREDIT_W+PRIORITY_W)+ID_BITS-1:0] state_vec;
-  always_comb begin
-    state_vec[ID_BITS-1:0] = pointer_r;
-    for (int i = 0; i < N; i++)
-      state_vec[ID_BITS + i*(CREDIT_W+PRIORITY_W) +: CREDIT_W+PRIORITY_W] = {credit_r[i], prio_reg[i]};
-  end
-  WB_SYNC_RST_F: assert property (@($global_clock) !$rising_gclk(clk) |-> $steady_gclk(state_vec))
-    else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_SYNC_RST_F: state changed away from a rising clk edge"); end
-`endif
+  // WB_SYNC_RST_F: the same rule without a sampling window, proven formally. The checker
+  // formal/wrr_sync_rst_chk.sv (bound into the DUT by formal/wrr_sync_rst_f.sv) asserts on
+  // yosys's $global_clock that the state never changes in a step without a rising clk edge;
+  // scripts/formal.sh proves it with SymbiYosys (k-induction, N = 4) on the fixed RTL and gets
+  // a counterexample on the shipped RTL (BUG-001). Evidence: results/evidence/formal.txt.
   // Antecedent of WB_SYNC_RST: rst changed mid-cycle while the state was not already the
   // reset state, so an asynchronous reset would visibly change it.
   WC_RST_MIDCYCLE: cover property (@(posedge clk) n_rst_midcycle != $past(n_rst_midcycle)) wrr_sva_pkg::sva_hit("WC_RST_MIDCYCLE");
@@ -260,9 +253,9 @@ module wrr_wb_sva #(parameter int N = 32, parameter int PRIORITY_W = 4, paramete
     //   Fail:   wrong refill value or stale priority
     //   Cover:  WC_REFILL_UPT[i], WC_NO_ELIG_REQ
     WB_REFILL: assert property (@(posedge clk) !rst && gnt_w == '0 |=>
-                                credit_r[i] == CREDIT_W'(((wrr_sva_pkg::UPT_REFILL_USES_NEW && $past(prio_upt) && $past(prio_id) == i) ? $past(prio) : $past(prio_reg[i]))) + 1'b1)
+                                int'(credit_r[i]) == wrr_sva_pkg::refill_weight($past(prio_upt), $past(prio_id), $past(prio), i, $past(prio_reg[i])) + 1)
       else begin wrr_sva_pkg::sva_fail(); $error("%m: WB_REFILL[%0d]: exp %0d act %0d", i,
-                  (((wrr_sva_pkg::UPT_REFILL_USES_NEW && $past(prio_upt) && $past(prio_id) == i) ? $past(prio) : $past(prio_reg[i])) + 1), $sampled(credit_r[i])); end
+                  wrr_sva_pkg::refill_weight($past(prio_upt), $past(prio_id), $past(prio), i, $past(prio_reg[i])) + 1, $sampled(credit_r[i])); end
 
     // WB_PRIO_WRITE
     //   Intent: an update lands in prio_reg[prio_id] only

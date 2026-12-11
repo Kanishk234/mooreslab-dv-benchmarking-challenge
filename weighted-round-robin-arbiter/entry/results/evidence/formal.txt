@@ -1,0 +1,5 @@
+# scripts/formal.sh output (WB_SYNC_RST_F, fixed then shipped RTL; build/formal.out)
+FORMAL fixed prove: PASS (log build/formal_fixed/sby_prove.log)
+FORMAL fixed cover: PASS (log build/formal_fixed/sby_cover.log)
+FORMAL shipped prove: FAIL (log build/formal_shipped/sby_prove.log) counterexample: Assert failed in wrr_sync_rst_f: dut.u_sync_rst_chk.WB_SYNC_RST_F
+FORMAL shipped cover: PASS (log build/formal_shipped/sby_cover.log)
