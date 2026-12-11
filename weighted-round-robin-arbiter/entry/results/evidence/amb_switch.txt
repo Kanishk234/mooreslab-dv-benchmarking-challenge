@@ -1,0 +1,11 @@
+# scripts/amb_switch.sh output, run by scripts/regress.sh on each RTL (testplan §1.5 W-01..W-03)
+## RTL tag: fixed
+AMB-SWITCH amb02 [fixed RTL] (+define+WRR_AMB02_PTR_ADV_ON_REFILL=1, wrr_smoke_test): fails as expected on: WB_PTR_REFILL(1) illegal:cp_ptr_step.unexplained_move(1) 
+AMB-SWITCH amb09 [fixed RTL] (+define+WRR_AMB09_PTR_ON_UNACKED=1, wrr_backpressure_test): fails as expected on: WB_PTR_HOLD(1) illegal:cp_ptr_step.unexplained_move(1) 
+AMB-SWITCH amb08 [fixed RTL] (+define+WRR_UPT_REFILL_USES_NEW=0, wrr_prio_update_test): fails as expected on: WB_REFILL(1) illegal:cp_credit_step.bad_change(1) 
+AMB-SWITCH [fixed RTL]: 3 switches fail the fixed RTL only on their documented checks, 0 unexpected
+## RTL tag: baseline
+AMB-SWITCH amb02_shipped [shipped RTL] (+define+WRR_AMB02_PTR_ADV_ON_REFILL=1, wrr_saturate_test): fails as expected on: WB_PTR_REFILL(1) illegal:cp_ptr_step.unexplained_move(1) 
+AMB-SWITCH amb09_shipped [shipped RTL] (+define+WRR_AMB09_PTR_ON_UNACKED=1, wrr_backpressure_test): fails as expected on: WB_PTR_HOLD(1) illegal:cp_ptr_step.unexplained_move(1) 
+AMB-SWITCH amb08_shipped [shipped RTL] (+define+WRR_UPT_REFILL_USES_NEW=0, wrr_saturate_test): fails as expected on: WB_REFILL(1) illegal:cp_credit_step.bad_change(1) 
+AMB-SWITCH [shipped RTL]: 3 switches fail the shipped RTL only on their documented checks, 0 unexpected

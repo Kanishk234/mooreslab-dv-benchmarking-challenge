@@ -139,6 +139,7 @@ if [[ "${AMB_SWITCH:-1}" == 1 ]]; then
   fi
 fi
 echo "=================================================="
-echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 CW{$CW_CONFIGS} +TS-10(+neg) +TS-11 +AMB-SWITCH : $pass passed, $fail failed"
+extras=""; [[ "${X4:-1}" == 1 ]] && extras+=" +TS-10(+neg)"; [[ "${NEGATIVES:-1}" == 1 ]] && extras+=" +TS-11"; [[ "${AMB_SWITCH:-1}" == 1 ]] && extras+=" +AMB-SWITCH"
+echo "REGRESSION [$TAG] RTL=$RTL_DIR configs=N{$CONFIGS} PW{$PW_CONFIGS}@N8 CW{$CW_CONFIGS}${extras} : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
 [[ $fail -eq 0 ]]

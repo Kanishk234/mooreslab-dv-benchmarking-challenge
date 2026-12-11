@@ -1,6 +1,6 @@
 # Functional coverage, union over all runs of each fixed-RTL configuration (bin level)
 # scripts/fcov_union.py build/fixed*/ ; legal bins = all bins except illegal_bins / ignore_bins
-# 2 exclusion patterns from cov/fcov_exclusions.txt
+# 13 exclusion patterns from cov/fcov_exclusions.txt
 ## configuration build/fixed: 38 runs merged
 FCOV-UNION fixed wb_req_cg        bins_hit=120/120 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed wb_state_cg      bins_hit=84/84 pct=100.0 (excluded illegal/ignore: 1)
@@ -9,10 +9,10 @@ FCOV-UNION fixed wrr_grant_cg     bins_hit=130/130 pct=100.0 (excluded illegal/i
 FCOV-UNION fixed wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed wrr_prio_cg      bins_hit=84/84 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed ALL              bins_hit=551/551 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed ALL              bins_hit=556/556 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n16: 14 runs merged
 FCOV-UNION fixed_n16 wb_req_cg        bins_hit=72/72 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n16 wb_state_cg      bins_hit=68/68 pct=100.0 (excluded illegal/ignore: 1)
@@ -21,10 +21,10 @@ FCOV-UNION fixed_n16 wrr_grant_cg     bins_hit=82/82 pct=100.0 (excluded illegal
 FCOV-UNION fixed_n16 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n16 wrr_prio_cg      bins_hit=68/68 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n16 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n16 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n16 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n16 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n16 ALL              bins_hit=423/423 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed_n16 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n16 ALL              bins_hit=428/428 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n16 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n32_pw2_cw8: 14 runs merged
 FCOV-UNION fixed_n32_pw2_cw8 wb_req_cg        bins_hit=120/120 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n32_pw2_cw8 wb_state_cg      bins_hit=84/84 pct=100.0 (excluded illegal/ignore: 1)
@@ -33,10 +33,10 @@ FCOV-UNION fixed_n32_pw2_cw8 wrr_grant_cg     bins_hit=129/129 pct=100.0 (exclud
 FCOV-UNION fixed_n32_pw2_cw8 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n32_pw2_cw8 wrr_prio_cg      bins_hit=48/48 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n32_pw2_cw8 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n32_pw2_cw8 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n32_pw2_cw8 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n32_pw2_cw8 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n32_pw2_cw8 ALL              bins_hit=514/514 pct=100.0 (excluded illegal/ignore: 15)
-FCOV-ARRAY fixed_n32_pw2_cw8 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n32_pw2_cw8 ALL              bins_hit=519/519 pct=100.0 (excluded illegal/ignore: 15)
+FCOV-ARRAY fixed_n32_pw2_cw8 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n4: 38 runs merged
 FCOV-UNION fixed_n4 wb_req_cg        bins_hit=36/36 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n4 wb_state_cg      bins_hit=56/56 pct=100.0 (excluded illegal/ignore: 1)
@@ -45,10 +45,10 @@ FCOV-UNION fixed_n4 wrr_grant_cg     bins_hit=46/46 pct=100.0 (excluded illegal/
 FCOV-UNION fixed_n4 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n4 wrr_prio_cg      bins_hit=56/56 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n4 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n4 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n4 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n4 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n4 ALL              bins_hit=327/327 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed_n4 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n4 ALL              bins_hit=332/332 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n4 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n64: 14 runs merged
 FCOV-UNION fixed_n64 wb_req_cg        bins_hit=216/216 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n64 wb_state_cg      bins_hit=116/116 pct=100.0 (excluded illegal/ignore: 1)
@@ -57,10 +57,10 @@ FCOV-UNION fixed_n64 wrr_grant_cg     bins_hit=226/226 pct=100.0 (excluded illeg
 FCOV-UNION fixed_n64 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n64 wrr_prio_cg      bins_hit=116/116 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n64 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n64 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n64 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n64 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n64 ALL              bins_hit=807/807 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed_n64 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n64 ALL              bins_hit=812/812 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n64 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n64_pw5_cw16: 14 runs merged
 FCOV-UNION fixed_n64_pw5_cw16 wb_req_cg        bins_hit=216/216 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n64_pw5_cw16 wb_state_cg      bins_hit=116/116 pct=100.0 (excluded illegal/ignore: 1)
@@ -69,10 +69,10 @@ FCOV-UNION fixed_n64_pw5_cw16 wrr_grant_cg     bins_hit=226/226 pct=100.0 (exclu
 FCOV-UNION fixed_n64_pw5_cw16 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n64_pw5_cw16 wrr_prio_cg      bins_hit=164/164 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n64_pw5_cw16 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n64_pw5_cw16 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n64_pw5_cw16 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n64_pw5_cw16 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n64_pw5_cw16 ALL              bins_hit=855/855 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed_n64_pw5_cw16 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n64_pw5_cw16 ALL              bins_hit=860/860 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n64_pw5_cw16 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n8: 14 runs merged
 FCOV-UNION fixed_n8 wb_req_cg        bins_hit=48/48 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n8 wb_state_cg      bins_hit=60/60 pct=100.0 (excluded illegal/ignore: 1)
@@ -81,10 +81,22 @@ FCOV-UNION fixed_n8 wrr_grant_cg     bins_hit=58/58 pct=100.0 (excluded illegal/
 FCOV-UNION fixed_n8 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8 wrr_prio_cg      bins_hit=60/60 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n8 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n8 ALL              bins_hit=359/359 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed_n8 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n8 ALL              bins_hit=364/364 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n8 18 array bin declarations checked, 0 collapsed or mismatched
+## configuration build/fixed_n8_pw1: 14 runs merged
+FCOV-UNION fixed_n8_pw1 wb_req_cg        bins_hit=38/38 pct=100.0 (excluded illegal/ignore: 13)
+FCOV-UNION fixed_n8_pw1 wb_state_cg      bins_hit=52/52 pct=100.0 (excluded illegal/ignore: 9)
+FCOV-UNION fixed_n8_pw1 wrr_cycle_cg     bins_hit=49/49 pct=100.0 (excluded illegal/ignore: 2)
+FCOV-UNION fixed_n8_pw1 wrr_grant_cg     bins_hit=47/47 pct=100.0 (excluded illegal/ignore: 17)
+FCOV-UNION fixed_n8_pw1 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw1 wrr_prio_cg      bins_hit=18/18 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw1 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw1 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw1 wrr_wait_cg      bins_hit=27/27 pct=100.0 (excluded illegal/ignore: 10)
+FCOV-UNION fixed_n8_pw1 ALL              bins_hit=285/285 pct=100.0 (excluded illegal/ignore: 51)
+FCOV-ARRAY fixed_n8_pw1 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n8_pw2: 14 runs merged
 FCOV-UNION fixed_n8_pw2 wb_req_cg        bins_hit=48/48 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n8_pw2 wb_state_cg      bins_hit=60/60 pct=100.0 (excluded illegal/ignore: 1)
@@ -93,10 +105,22 @@ FCOV-UNION fixed_n8_pw2 wrr_grant_cg     bins_hit=57/57 pct=100.0 (excluded ille
 FCOV-UNION fixed_n8_pw2 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw2 wrr_prio_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw2 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n8_pw2 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw2 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw2 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n8_pw2 ALL              bins_hit=322/322 pct=100.0 (excluded illegal/ignore: 15)
-FCOV-ARRAY fixed_n8_pw2 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n8_pw2 ALL              bins_hit=327/327 pct=100.0 (excluded illegal/ignore: 15)
+FCOV-ARRAY fixed_n8_pw2 18 array bin declarations checked, 0 collapsed or mismatched
+## configuration build/fixed_n8_pw3: 14 runs merged
+FCOV-UNION fixed_n8_pw3 wb_req_cg        bins_hit=48/48 pct=100.0 (excluded illegal/ignore: 3)
+FCOV-UNION fixed_n8_pw3 wb_state_cg      bins_hit=60/60 pct=100.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed_n8_pw3 wrr_cycle_cg     bins_hit=49/49 pct=100.0 (excluded illegal/ignore: 2)
+FCOV-UNION fixed_n8_pw3 wrr_grant_cg     bins_hit=58/58 pct=100.0 (excluded illegal/ignore: 6)
+FCOV-UNION fixed_n8_pw3 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw3 wrr_prio_cg      bins_hit=36/36 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw3 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw3 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw3 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
+FCOV-UNION fixed_n8_pw3 ALL              bins_hit=340/340 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n8_pw3 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n8_pw4_cw5: 14 runs merged
 FCOV-UNION fixed_n8_pw4_cw5 wb_req_cg        bins_hit=48/48 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n8_pw4_cw5 wb_state_cg      bins_hit=60/60 pct=100.0 (excluded illegal/ignore: 1)
@@ -105,10 +129,10 @@ FCOV-UNION fixed_n8_pw4_cw5 wrr_grant_cg     bins_hit=58/58 pct=100.0 (excluded 
 FCOV-UNION fixed_n8_pw4_cw5 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw4_cw5 wrr_prio_cg      bins_hit=60/60 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw4_cw5 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n8_pw4_cw5 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw4_cw5 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw4_cw5 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n8_pw4_cw5 ALL              bins_hit=359/359 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed_n8_pw4_cw5 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n8_pw4_cw5 ALL              bins_hit=364/364 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n8_pw4_cw5 18 array bin declarations checked, 0 collapsed or mismatched
 ## configuration build/fixed_n8_pw5: 14 runs merged
 FCOV-UNION fixed_n8_pw5 wb_req_cg        bins_hit=48/48 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed_n8_pw5 wb_state_cg      bins_hit=60/60 pct=100.0 (excluded illegal/ignore: 1)
@@ -117,7 +141,7 @@ FCOV-UNION fixed_n8_pw5 wrr_grant_cg     bins_hit=58/58 pct=100.0 (excluded ille
 FCOV-UNION fixed_n8_pw5 wrr_hold_cg      bins_hit=24/24 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw5 wrr_prio_cg      bins_hit=108/108 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw5 wrr_refill_cg    bins_hit=4/4 pct=100.0 (excluded illegal/ignore: 0)
-FCOV-UNION fixed_n8_pw5 wrr_reset_cg     bins_hit=21/21 pct=100.0 (excluded illegal/ignore: 0)
+FCOV-UNION fixed_n8_pw5 wrr_reset_cg     bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed_n8_pw5 wrr_wait_cg      bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed_n8_pw5 ALL              bins_hit=407/407 pct=100.0 (excluded illegal/ignore: 14)
-FCOV-ARRAY fixed_n8_pw5 20 array bin declarations checked, 0 collapsed or mismatched
+FCOV-UNION fixed_n8_pw5 ALL              bins_hit=412/412 pct=100.0 (excluded illegal/ignore: 14)
+FCOV-ARRAY fixed_n8_pw5 18 array bin declarations checked, 0 collapsed or mismatched

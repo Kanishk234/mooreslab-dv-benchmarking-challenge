@@ -35,7 +35,9 @@ case "$SAMPLE:$STAGE" in
                    case "$sh" in n32) C=32; X=1; A=1 ;; n[0-9]*) C="${sh#n}" ;; pw) P="1 2 3 5" ;; cw) W="8:4:5 64:5:16 32:2:8" ;; esac
                    CONFIGS="$C" PW_CONFIGS="$P" CW_CONFIGS="$W" X4=$X AMB_SWITCH=$A NEGATIVES=0 \
                      bash scripts/regress.sh dut_bugs/fixed_rtl fixed > "build/reg_fixed_$sh.out" 2>&1 || rc=$? ;;
-  wrr:formal)      { bash scripts/formal.sh; bash scripts/formal.sh ../sample/rtl shipped; } > build/formal.out 2>&1 || rc=$? ;;
+  # pass = proof holds on the fixed RTL and fails (counterexample, BUG-001) on the shipped RTL
+  wrr:formal)      bash scripts/formal.sh > build/formal.out 2>&1 || rc=1
+                   bash scripts/formal.sh ../sample/rtl shipped >> build/formal.out 2>&1 && rc=1 ;;
   wrr:param_neg)   bash scripts/param_neg.sh dut_bugs/fixed_rtl > build/param_neg.out 2>&1 || rc=$? ;;
   wrr:shipped)     CONFIGS=32 PW_CONFIGS="" CW_CONFIGS="" NEGATIVES=0 bash scripts/regress.sh ../sample/rtl baseline > build/reg_base.out 2>&1 || rc=$? ;;
   wrr:mutate)      bash scripts/mutate.sh > build/mutate.out 2>&1 || rc=$? ;;

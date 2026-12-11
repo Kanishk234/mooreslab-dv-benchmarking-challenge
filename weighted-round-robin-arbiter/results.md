@@ -11,6 +11,7 @@
 | 2026-12-09 22:37 CST | (see git log) | `dist/weighted-round-robin-arbiter-entry-v7.zip` | 6cc24409-c9d9-40fc-a41e-042f167a01f5 | 97.6 | v7: pin-derived coverage tracker, wait/hold crosses, three random seeds per config |
 | 2026-12-10 10:59 CST | (see git log) | `dist/weighted-round-robin-arbiter-entry-v8.zip` | 1eb8099b-68bb-4432-b38d-01649a99522a | 96.1 | v8: ten-configuration regression, feature model |
 | 2026-12-10 22:38 CST | eb04f23 | `dist/weighted-round-robin-arbiter-entry-v9.zip` | 4250568c-287b-4fb3-a7dc-733092ab09fe | 98.0 | v9: formal reset proof, tighter coverage. Pass 1 rated 97.1; re-grade (stale README counts and evidence misread) raised it to 98.0, best on this sample. Findings from both passes drive v10 (ledger: shipped RTL under both spec readings, PW=1/PW=3 configs, multi-N 4-state bench, coverage context from the predictor) |
+| (not yet submitted) | 4571812 + packaging commit | `dist/weighted-round-robin-arbiter-entry-v10.zip` (437,689 B) | - | - | v10 for every v9 finding: coverage context from the predictor snapshot (tracker removed), PW=1 and PW=3 configurations with full exclusions, 4-state bench at N = 4, 8, 32, feature model moved to feature_model/, trace cross-check. GitHub Actions run 48737767352 (fixed RTL split into 7 jobs): fixed 219/219, shipped 22/41, mutation 12/12, formal as expected, TS-11 4/4, coverage 100 % in all 12 configurations. |
 
 ## Scorecard feedback
 (paste rater findings here and map each to a code/test change)
