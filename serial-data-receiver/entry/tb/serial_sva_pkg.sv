@@ -14,8 +14,8 @@ package serial_sva_pkg;
   // scoreboard-only rerun (scripts/mutate.sh): SVA failures are not reported or counted
   bit          sb_only = $test$plusargs("SB_ONLY");
   // STOP-state decisions the DUT's own FSM took (serial_fsm_cov, white box), indexed by
-  // {stop bit, odd parity}: 3 valid, 2 parity error, 1 stop error, 0 both. serial_coverage
-  // compares them with the frame outcomes the input monitor reconstructed (CHK-COV-XCHK).
+  // {stop bit, odd parity}: 3 valid, 2 parity error, 1 stop error, 0 both. serial_scoreboard
+  // compares them with the frame outcomes the input monitor reconstructed (CHK-SB-FRAMING).
   int unsigned fsm_stop_dec[4] = '{0, 0, 0, 0};
 
   function automatic void fail(string name);

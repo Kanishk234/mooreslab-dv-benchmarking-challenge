@@ -158,14 +158,15 @@ package serial_test_pkg;
     `uvm_component_utils(serial_reset_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "C_RST_IN_WAIT", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST"}; endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 19 + 11; endfunction   // + the 11 glitched frames (REQ-RST-01)
+    function void configure(serial_env_cfg c); c.min_matches = 19 + 12; endfunction   // + the 11 glitched frames and the frame after the idle glitch (REQ-RST-01)
     function serial_base_seq make_seq(); return serial_reset_seq::type_id::create("seq"); endfunction
-    // CHK-GLITCH-STIM: the sub-cycle reset pulses were really driven (one per frame bit), so
+    // CHK-GLITCH-STIM: the sub-cycle reset pulses were really driven (one per frame bit, plus one
+    // in the idle line before a frame), so
     // REQ-RST-01 (synchronous) is not passed vacuously; that each glitched frame was decoded is CHK-SB-*'s job.
     function void check_phase(uvm_phase phase);
       super.check_phase(phase);
-      if (env.agent.drv.n_glitch != 11)
-        `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 11 sub-cycle reset glitches, driver drove %0d", env.agent.drv.n_glitch))
+      if (env.agent.drv.n_glitch != 12)
+        `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 12 sub-cycle reset glitches (11 frame bits + 1 idle), driver drove %0d", env.agent.drv.n_glitch))
       // CHK-GLITCH-OBS: the input monitor saw every one of them on the pins (serial_if
       // rst_hi_seen), so cg_glitch is sampled from observation, not from the driver's intent.
       if (env.agent.in_mon.n_glitch_obs != env.agent.drv.n_glitch)

@@ -1,12 +1,180 @@
 {
   "schema": "moore-feature-model/1",
   "dut": "serial_dp (MAS-SERIAL-RX-001)",
-  "generated_by": "scripts/gen_feature_model.py from testplan.md and testplan_tests.csv",
+  "generated_by": "scripts/gen_feature_model.py from testplan.md, testplan_tests.csv and feature_model/mas_index.txt",
+  "mas_sections": [
+    {
+      "section": 1,
+      "title": "Document Control",
+      "features": [],
+      "scope_out_reason": "Administrative: title, ID, version, owners, approvals; no behaviour"
+    },
+    {
+      "section": 2,
+      "title": "Introduction",
+      "features": [
+        "FEAT-FRM",
+        "FEAT-PAR"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 3,
+      "title": "Contents Overview",
+      "features": [
+        "FEAT-FRM",
+        "FEAT-OUT"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 4,
+      "title": "High-Level IP Overview",
+      "features": [
+        "FEAT-FRM",
+        "FEAT-PAR"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 5,
+      "title": "IP Input/Output Ports",
+      "features": [
+        "FEAT-FRM",
+        "FEAT-OUT",
+        "FEAT-RST",
+        "FEAT-TIM"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 6,
+      "title": "Internal Sub-Block Descriptions",
+      "features": [
+        "FEAT-ERR",
+        "FEAT-FRM",
+        "FEAT-PAR"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 7,
+      "title": "Data Path Details",
+      "features": [
+        "FEAT-FRM",
+        "FEAT-OUT"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 8,
+      "title": "Control Path Details",
+      "features": [
+        "FEAT-ERR",
+        "FEAT-RST"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 9,
+      "title": "Pipeline & Timing",
+      "features": [
+        "FEAT-TIM"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 10,
+      "title": "Clocking & Reset",
+      "features": [
+        "FEAT-RST"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 11,
+      "title": "Registers & Configuration",
+      "features": [],
+      "scope_out_reason": "The block has no registers (MAS §11), so there is no register map to verify"
+    },
+    {
+      "section": 12,
+      "title": "Performance",
+      "features": [
+        "FEAT-TIM"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 13,
+      "title": "Error Correction / Security / Safety",
+      "features": [
+        "FEAT-ERR",
+        "FEAT-PAR"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 14,
+      "title": "Advanced Debug & QoS",
+      "features": [],
+      "scope_out_reason": "§14.1 FSM state is not a port: it is observed white-box (sva/serial_dp_wb_sva.sv, cov/serial_fsm_cov.sv; AMB-06). §14.2 QoS is not applicable to a single-stream receiver (MAS §14.2)"
+    },
+    {
+      "section": 15,
+      "title": "Parameterization & Configurability",
+      "features": [],
+      "scope_out_reason": "DATA_WIDTH = 8 and PARITY_TYPE = odd are fixed in this RTL (MAS §15, §19); there is no parameter to vary (testplan §2)"
+    },
+    {
+      "section": 16,
+      "title": "Error Handling & Debug Hooks",
+      "features": [],
+      "scope_out_reason": "§16.1 FSM transitions are covered white-box (cg_fsm, testplan §6). §16.2 internal error flags are not implemented in the RTL: MAS erratum dut_bugs/ISSUE-001; the error behaviour itself is FEAT-ERR. §16.3 system debug integration is outside the block"
+    },
+    {
+      "section": 17,
+      "title": "Example Scenarios & Waveforms",
+      "features": [
+        "FEAT-ERR",
+        "FEAT-OUT",
+        "FEAT-TIM"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 18,
+      "title": "Implementation & RTL Notes",
+      "features": [
+        "FEAT-OUT"
+      ],
+      "scope_out_reason": ""
+    },
+    {
+      "section": 19,
+      "title": "Limitations & Future Extensions",
+      "features": [],
+      "scope_out_reason": "Lists features the block does not have (FIFO, parity selection, 9-bit frames, interrupts); nothing to verify"
+    },
+    {
+      "section": 20,
+      "title": "Revision History",
+      "features": [],
+      "scope_out_reason": "Administrative"
+    },
+    {
+      "section": 21,
+      "title": "Errata",
+      "features": [],
+      "scope_out_reason": "The MAS lists none; the errata this entry found are dut_bugs/ISSUE-001 and ISSUE-002"
+    }
+  ],
   "features": [
     {
       "id": "FEAT-FRM",
       "description": "Serial frame reception: start bit, 8 data bits LSB first, parity bit, stop bit",
       "mas_sections": "§2.1, §3.2, §4.4, §5.4, §6, §7.1",
+      "priority": "P1",
       "requirements": [
         {
           "id": "REQ-FRM-01",
@@ -90,6 +258,7 @@
       "id": "FEAT-PAR",
       "description": "Odd parity check over D0..D7 and the parity bit",
       "mas_sections": "§2.1, §4.4, §6.3, §13.1",
+      "priority": "P1",
       "requirements": [
         {
           "id": "REQ-PAR-01",
@@ -115,6 +284,7 @@
       "id": "FEAT-OUT",
       "description": "Parallel output: `out_byte` latched with a one-clock `done`, never unknown after reset",
       "mas_sections": "§3.2, §5.2, §5.4, §7.1, §17, §18.1",
+      "priority": "P1",
       "requirements": [
         {
           "id": "REQ-OUT-01",
@@ -196,6 +366,7 @@
       "id": "FEAT-TIM",
       "description": "Fixed latency and back-to-back throughput",
       "mas_sections": "§5.4, §9.2, §12.1, §12.2, §17",
+      "priority": "P2",
       "requirements": [
         {
           "id": "REQ-TIM-01",
@@ -246,6 +417,7 @@
       "id": "FEAT-ERR",
       "description": "Error handling: parity and stop errors discard the byte, WAIT_STOP recovery",
       "mas_sections": "§6, §6.1, §8.3, §13.3, §17",
+      "priority": "P1",
       "requirements": [
         {
           "id": "REQ-ERR-01",
@@ -320,6 +492,7 @@
       "id": "FEAT-RST",
       "description": "Synchronous active-high reset from any state",
       "mas_sections": "§5.2, §8.3, §10.2, §10.3",
+      "priority": "P1",
       "requirements": [
         {
           "id": "REQ-RST-01",
@@ -332,8 +505,8 @@
             "TS-10"
           ],
           "tests_text": "TS-07, TS-08, TS-09, every test (power-on); also TS-10",
-          "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07's 11 sub-cycle reset glitches must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
-          "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit)"
+          "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07's 12 sub-cycle reset glitches (11 inside frames, 1 on the idle line) must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
+          "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit and outside a frame)"
         },
         {
           "id": "REQ-RST-02",
@@ -726,7 +899,7 @@
       "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
       "type": "Sign-off (directed)",
       "seeds": "n/a (deterministic)",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (X4_DATA, BUG-001)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL on X4_DATA only (4/8 bytes, BUG-001/BUG-002), as in §4.1",
       "features": [
         {
           "feature": "FEAT-FRM",

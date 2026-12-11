@@ -32,8 +32,11 @@ interface serial_if (input logic clk);
   always @(posedge reset) rst_hi_seen = 1'b1;
   always @(posedge clk)   rst_hi_seen <= 1'b0;
 
+  // Output skew of drv_cb, in ns (the `timescale unit). The driver's off-edge reset glitch
+  // (serial_driver::drive_cycle_glitch) keeps clear of it by reading this parameter.
+  localparam realtime DRV_SKEW_NS = 1.0;
   clocking drv_cb @(posedge clk);
-    default input #1step output #1;
+    default input #1step output #(DRV_SKEW_NS);
     output reset, in;
   endclocking
 

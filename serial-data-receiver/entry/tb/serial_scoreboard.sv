@@ -21,6 +21,7 @@
 `uvm_analysis_imp_decl(_act)
 `uvm_analysis_imp_decl(_tick)
 `uvm_analysis_imp_decl(_obyte)
+`uvm_analysis_imp_decl(_frame_sb)
 
 class serial_scoreboard extends uvm_component;
   `uvm_component_utils(serial_scoreboard)
@@ -29,6 +30,9 @@ class serial_scoreboard extends uvm_component;
   uvm_analysis_imp_act  #(serial_out_item,  serial_scoreboard) act_imp;
   uvm_analysis_imp_tick #(serial_line_item, serial_scoreboard) tick_imp;
   uvm_analysis_imp_obyte #(serial_obyte_item, serial_scoreboard) obyte_imp;
+  uvm_analysis_imp_frame_sb #(serial_frame_obs, serial_scoreboard) frame_imp;   // CHK-SB-FRAMING
+  int unsigned n_frame_by_outcome[5];   // input-monitor frames by serial_outcome_e
+  bit          sb_only_run = $test$plusargs("SB_ONLY");   // the FSM STOP counter is off under +SB_ONLY
 
   serial_env_cfg  cfg;
   serial_out_item exp_q[$];
@@ -37,20 +41,23 @@ class serial_scoreboard extends uvm_component;
   int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed, n_resets;
   bit          in_rst;
   // CHK-SB-HOLD state. hold_ref is the value out_byte must show between done pulses: the
-  // predictor's byte of the last matched done; after an unexpected done, the byte the DUT
-  // emitted (already reported as CHK-SB-UNEXPECTED); after reset, the first out-of-reset
-  // value (the reset value is not specified, AMB-05).
+  // predictor's byte of the last matched done, kept across an unexpected done (reported as
+  // CHK-SB-UNEXPECTED) and across a hold error; after reset, the first out-of-reset value (the
+  // reset value is not specified, AMB-05).
   logic [7:0]  hold_ref;
   bit          hold_valid;
+  bit          spacing_resync;   // next CHK-SB-SPACING skipped: the previous done was missed or unexpected
+  logic [7:0]  bad_val;     // CHK-SB-HOLD: wrong value already reported (one error per change)
+  bit          bad_valid;
   bit          pred_done_valid;     // write_act matched a prediction at pred_done_cycle
   int unsigned pred_done_cycle;
   logic [7:0]  pred_done_byte;
   int unsigned n_hold_err, n_hold_checked, n_xdone;
-  // Re-seeds of the hold reference, counted so each is visible in the SB summary line:
+  // Counted so each is visible in the SB summary line:
   //   n_hold_seed_rst  first out-of-reset sample after a reset, before any done. The reset value
   //                    of out_byte is not specified (AMB-05), so it is adopted, not checked.
-  //   n_hold_seed_err  after a CHK-SB-HOLD error the observed value becomes the reference, so one
-  //                    wrong change gives one error rather than one per cycle.
+  //   n_hold_seed_err  cycles that repeat a wrong out_byte already reported by CHK-SB-HOLD (the
+  //                    reference is not re-seeded from the DUT; one error per wrong change).
   int unsigned n_hold_seed_rst, n_hold_seed_err;
   bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
   // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
@@ -72,6 +79,7 @@ class serial_scoreboard extends uvm_component;
     act_imp  = new("act_imp", this);
     tick_imp = new("tick_imp", this);
     obyte_imp = new("obyte_imp", this);
+    frame_imp = new("frame_imp", this);
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -97,21 +105,31 @@ class serial_scoreboard extends uvm_component;
       n_xdone++;
       `uvm_error("CHK-SB-XDONE", $sformatf("cycle %0d: done=%b out of reset", s.cycle, s.done))
     end
-    if (s.reset !== 1'b0) begin hold_valid = 0; return; end
+    if (s.reset !== 1'b0) begin hold_valid = 0; bad_valid = 0; return; end
     if (s.done === 1'b1) begin
-      hold_ref   = (pred_done_valid && pred_done_cycle == s.cycle) ? pred_done_byte : s.data;
-      hold_valid = 1;
+      // A predicted done: its byte becomes the reference. An unexpected done (no prediction,
+      // already reported by CHK-SB-UNEXPECTED) leaves the reference at the predictor's last
+      // accepted byte, so a byte the spec model never accepted is never adopted as "held".
+      if (pred_done_valid && pred_done_cycle == s.cycle) begin
+        hold_ref = pred_done_byte; hold_valid = 1;
+      end
+      bad_valid = 0;
       return;
     end
+    // After reset: REQ-OUT-04 leaves the reset value of out_byte unspecified (AMB-05), so the
+    // first out-of-reset sample is the only legal reference until the next predicted done.
     if (!hold_valid) begin hold_ref = s.data; hold_valid = 1; n_hold_seed_rst++; return; end
     n_hold_checked++;
     if (s.data !== hold_ref && !amb05_dontcare) begin
-      n_hold_err++;
-      `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte=%02h without done; it must hold %02h, the predictor's last accepted byte (MAS §7.1)",
-                                          s.cycle, s.data, hold_ref))
-      hold_ref = s.data;
-      n_hold_seed_err++;
-    end
+      // The reference is not re-seeded from the DUT: it stays the predictor's byte. A wrong
+      // value that persists is reported once (bad_val), a further change is reported again.
+      if (!bad_valid || s.data !== bad_val) begin
+        n_hold_err++;
+        `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte=%02h without done; it must hold %02h, the predictor's last accepted byte (MAS §7.1)",
+                                            s.cycle, s.data, hold_ref))
+      end else n_hold_seed_err++;   // repeat of the value already reported
+      bad_val = s.data; bad_valid = 1;
+    end else bad_valid = 0;
   endfunction
 
   function void write_exp(serial_out_item e);
@@ -129,6 +147,10 @@ class serial_scoreboard extends uvm_component;
   // line, so it never queues a done past a reset sample, and flushed_by_reset is 0 in every
   // regression log. The flush is there so that a predictor/scoreboard ordering change (or a
   // predictor bug) shows up as a counted flush rather than a spurious CHK-SB-MISSING.
+  // Reset contract (in-band, by design): reset reaches the scoreboard as a field of every
+  // line sample (write_tick), the same sample the predictor uses, so both see a reset on the
+  // same edge with no separate event to race against. In a larger environment that has a
+  // global reset event, connect it to a write_tick-equivalent; nothing else here assumes it.
   function void write_tick(serial_line_item t);
     // X/Z reset counts as reset, as in the predictor and both monitors (t.reset !== 1'b0).
     if (t.reset !== 1'b0) begin
@@ -145,6 +167,7 @@ class serial_scoreboard extends uvm_component;
     while (exp_q.size() && exp_q[0].cycle < t.cycle) begin
       serial_out_item e = exp_q.pop_front();
       n_missing++;
+      spacing_resync = 1;
       `uvm_error("CHK-SB-MISSING", $sformatf("expected done@%0d out_byte=%02h, DUT did not assert done in that cycle",
                                              e.cycle, e.data))
     end
@@ -157,11 +180,13 @@ class serial_scoreboard extends uvm_component;
     while (exp_q.size() && exp_q[0].cycle < a.cycle) begin
       serial_out_item e = exp_q.pop_front();
       n_missing++;
+      spacing_resync = 1;
       `uvm_error("CHK-SB-MISSING", $sformatf("expected done@%0d out_byte=%02h, got nothing (next done is @%0d)",
                                              e.cycle, e.data, a.cycle))
     end
     if (exp_q.size() == 0 || exp_q[0].cycle != a.cycle) begin
       n_unexpected++;
+      spacing_resync = 1;
       `uvm_error("CHK-SB-UNEXPECTED", $sformatf("DUT asserted done@%0d out_byte=%02h but the spec model predicts no valid byte then",
                                                 a.cycle, a.data))
       return;
@@ -187,11 +212,14 @@ class serial_scoreboard extends uvm_component;
       // error. It is kept because it names the symptom directly (done-to-done cadence, MAS
       // §12.1 / AMB-02) and stays meaningful when the absolute cycle of one done is off but the
       // cadence afterwards is right. Both sides count from the previous done and restart at reset.
-      if (e.spacing != a.spacing) begin
+      // Skipped for the first done after a CHK-SB-MISSING / CHK-SB-UNEXPECTED: both sides would
+      // count from different previous dones, so the mismatch would only repeat that error.
+      if (e.spacing != a.spacing && !spacing_resync) begin
         n_spacing_err++;
         `uvm_error("CHK-SB-SPACING", $sformatf("done@%0d spacing=%0d cycles, spec model expects %0d",
                                                a.cycle, a.spacing, e.spacing))
       end
+      spacing_resync = 0;
       // TPUT10-ASWRITTEN (study only, see tput10 above): a back-to-back done must come within 10
       if (tput10 && e.spacing == 11 && a.spacing > 10) begin
         n_tput10_err++;
@@ -201,7 +229,31 @@ class serial_scoreboard extends uvm_component;
     end
   endfunction
 
+  // Completed frames (not aborted by reset) as framed by the input monitor from the pins.
+  function void write_frame_sb(serial_frame_obs t);
+    if (!t.aborted) n_frame_by_outcome[int'(t.outcome)]++;
+  endfunction
+
   function void check_phase(uvm_phase phase);
+    int unsigned want[4];
+    // CHK-SB-FRAMING: the input monitor frames the line independently of the DUT; the DUT FSM
+    // (serial_fsm_cov, white box) counts the STOP decisions it took. On a spec-correct DUT every
+    // completed frame reaches STOP exactly once with the same verdict, so the per-class counts
+    // must agree; a mismatch means the DUT framed the line differently from the MAS (or the
+    // monitor did), and the frame-outcome coverage cannot be trusted either.
+    if (!sb_only_run) begin
+      want[3] = n_frame_by_outcome[int'(OUT_VALID)];
+      want[2] = n_frame_by_outcome[int'(OUT_PARITY_ERR)];
+      want[1] = n_frame_by_outcome[int'(OUT_STOP_ERR)];
+      want[0] = n_frame_by_outcome[int'(OUT_BOTH_ERR)];
+      `uvm_info("CHK-SB-FRAMING", $sformatf("frame outcomes valid/parity/stop/both=%0d/%0d/%0d/%0d, DUT FSM STOP decisions=%0d/%0d/%0d/%0d",
+                want[3], want[2], want[1], want[0], serial_sva_pkg::fsm_stop_dec[3], serial_sva_pkg::fsm_stop_dec[2],
+                serial_sva_pkg::fsm_stop_dec[1], serial_sva_pkg::fsm_stop_dec[0]), UVM_NONE)
+      foreach (want[k])
+        if (want[k] != serial_sva_pkg::fsm_stop_dec[k])
+          `uvm_error("CHK-SB-FRAMING", $sformatf("%s: input-monitor frames=%0d but DUT FSM STOP decisions=%0d",
+                     k == 3 ? "valid" : k == 2 ? "parity_err" : k == 1 ? "stop_err" : "both_err", want[k], serial_sva_pkg::fsm_stop_dec[k]))
+    end
     foreach (exp_q[i])
       `uvm_error("CHK-SB-DRAIN", $sformatf("end of test with predicted done@%0d out_byte=%02h never observed",
                                            exp_q[i].cycle, exp_q[i].data))
@@ -233,7 +285,7 @@ class serial_scoreboard extends uvm_component;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d hold_cycles_checked=%0d hold_err=%0d hold_reseed_after_reset=%0d hold_reseed_after_err=%0d",
+    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d hold_cycles_checked=%0d hold_err=%0d hold_seed_after_reset=%0d hold_err_repeat_cycles=%0d",
                               n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed,
                               n_resets, exp_q.size(), n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err), UVM_NONE)
   endfunction

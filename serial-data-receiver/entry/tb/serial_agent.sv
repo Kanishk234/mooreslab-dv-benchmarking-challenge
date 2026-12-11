@@ -48,8 +48,8 @@ class serial_driver extends uvm_driver #(serial_item);
 
   // REQ-RST-01: one cycle in which reset rises at 30 % of the clock period after the edge and
   // falls at 70 %, so it lies strictly between two rising edges and no edge ever samples it
-  // high, whatever the clock period (it also stays clear of the 1-time-unit drv_cb output
-  // skew). A synchronous reset (MAS §5.2 "synchronous reset", §10.2) must ignore it: the frame
+  // high, whatever the clock period (it also stays clear of the drv_cb output skew,
+  // serial_if.DRV_SKEW_NS). A synchronous reset (MAS §5.2 "synchronous reset", §10.2) must ignore it: the frame
   // in flight completes, and the predictor (which models reset only as sampled at an edge)
   // expects exactly that.
   // The pulse is written to vif.reset directly, with blocking assignments, on purpose: a
@@ -62,9 +62,15 @@ class serial_driver extends uvm_driver #(serial_item);
     vif.drv_cb.in    <= b;
     if (clk_period <= 0)
       `uvm_fatal("GLITCH-PERIOD", "reset glitch requested before the clock period was measured")
-    if (0.3 * clk_period <= 1.0)
-      `uvm_fatal("GLITCH-PERIOD", $sformatf("clock period %0t too short to place a glitch after the drv_cb skew", clk_period))
-    #(0.3 * clk_period) vif.reset = 1'b1;
+    if (0.3 * clk_period <= vif.DRV_SKEW_NS)
+      `uvm_fatal("GLITCH-PERIOD", $sformatf("clock period %0t too short to place a glitch after the drv_cb skew (%0.1f ns)", clk_period, vif.DRV_SKEW_NS))
+    #(0.3 * clk_period);
+    // GLITCH-WINDOW: the drv_cb drive of reset=0 above has landed (it is applied DRV_SKEW_NS
+    // after the edge, before this point), so no clocking-block reset drive is pending inside
+    // the pulse and nothing but this task touches reset until the next edge.
+    if (vif.reset !== 1'b0)
+      `uvm_error("GLITCH-WINDOW", $sformatf("reset=%b at the start of the glitch window: a drv_cb drive is still pending", vif.reset))
+    vif.reset = 1'b1;
     #(0.4 * clk_period) vif.reset = 1'b0;
     n_glitch++;
   endtask
@@ -125,7 +131,9 @@ class serial_driver extends uvm_driver #(serial_item);
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop
   task drive_frame(serial_item t);
-    repeat (t.idle_before) drive_cycle(1'b0, 1'b1);
+    for (int k = 0; k < int'(t.idle_before); k++)   // glitch_at_bit 11: pulse in the last idle cycle
+      if (t.glitch_at_bit == 11 && k == int'(t.idle_before) - 1) drive_cycle_glitch(1'b1);
+      else                                                    drive_cycle(1'b0, 1'b1);
     for (int i = 0; i <= 10; i++) begin
       if (i == t.reset_at_bit) begin
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));

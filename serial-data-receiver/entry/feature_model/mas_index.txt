@@ -1,0 +1,27 @@
+# MAS-SERIAL-RX-001 v1.0 (spec/serial_dp_mas.pdf), table of contents on pages 1-2, transcribed.
+# This list comes from the MAS, not from the test plan: scripts/gen_feature_model.py checks that
+# every section is either cited by a feature in testplan.md section 1.4 or carries a reason here
+# for why it has nothing to verify, and fails otherwise. A reason is only allowed for a section
+# no feature cites.
+# section | title | out-of-scope reason
+1  | Document Control                    | Administrative: title, ID, version, owners, approvals; no behaviour
+2  | Introduction                        |
+3  | Contents Overview                   |
+4  | High-Level IP Overview              |
+5  | IP Input/Output Ports               |
+6  | Internal Sub-Block Descriptions     |
+7  | Data Path Details                   |
+8  | Control Path Details                |
+9  | Pipeline & Timing                   |
+10 | Clocking & Reset                    |
+11 | Registers & Configuration           | The block has no registers (MAS §11), so there is no register map to verify
+12 | Performance                         |
+13 | Error Correction / Security / Safety |
+14 | Advanced Debug & QoS                | §14.1 FSM state is not a port: it is observed white-box (sva/serial_dp_wb_sva.sv, cov/serial_fsm_cov.sv; AMB-06). §14.2 QoS is not applicable to a single-stream receiver (MAS §14.2)
+15 | Parameterization & Configurability  | DATA_WIDTH = 8 and PARITY_TYPE = odd are fixed in this RTL (MAS §15, §19); there is no parameter to vary (testplan §2)
+16 | Error Handling & Debug Hooks        | §16.1 FSM transitions are covered white-box (cg_fsm, testplan §6). §16.2 internal error flags are not implemented in the RTL: MAS erratum dut_bugs/ISSUE-001; the error behaviour itself is FEAT-ERR. §16.3 system debug integration is outside the block
+17 | Example Scenarios & Waveforms       |
+18 | Implementation & RTL Notes          |
+19 | Limitations & Future Extensions     | Lists features the block does not have (FIFO, parity selection, 9-bit frames, interrupts); nothing to verify
+20 | Revision History                    | Administrative
+21 | Errata                              | The MAS lists none; the errata this entry found are dut_bugs/ISSUE-001 and ISSUE-002

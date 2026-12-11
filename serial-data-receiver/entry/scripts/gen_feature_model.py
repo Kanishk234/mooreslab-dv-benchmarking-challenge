@@ -12,6 +12,8 @@ Sources, all in this entry, so the model cannot drift from the plan:
   testplan.md section 1.4  feature table          FEAT-* id, description, MAS sections, REQ ranges
   testplan.md section 5    traceability table     per REQ: tests, checks, coverage
   testplan_tests.csv       test table             per test: name, Related_Feature (FEAT: REQ list)
+  feature_model/mas_index.txt  the MAS table of contents (21 sections), transcribed from the MAS;
+                           every section must be cited by a feature or carry a reason
 
 Every requirement must belong to exactly one feature, and every REQ named by a test's
 Related_Feature must exist; otherwise the script exits 1. Tooling can join tests to
@@ -78,7 +80,10 @@ def build():
                 errors.append(f"{i} belongs to both {owner[i]} and {r[0]}")
             owner[i] = r[0]
         feats.append({"id": r[0], "description": r[1], "mas_sections": r[2],
+                      "priority": r[4] if len(r) > 4 else "",
                       "requirements": [reqs[i] for i in ids if i in reqs]})
+        if len(r) < 5 or r[4] not in ("P1", "P2", "P3"):
+            errors.append(f"{r[0]} has no priority (P1/P2/P3) in testplan.md section 1.4")
     for i in reqs:
         if i not in owner:
             errors.append(f"{i} belongs to no feature in testplan.md section 1.4")
@@ -100,9 +105,29 @@ def build():
                       "seeds": row.get("Seeds", ""), "status": row.get("Status", ""), "features": links})
     for f in feats:
         f["tests"] = sorted({t["id"] for t in tests for l in t["features"] if l["feature"] == f["id"]})
+    # MAS anchor: every section of the MAS table of contents is cited by a feature or scoped out
+    cited = {}
+    for f in feats:
+        for n in re.findall(r"\u00a7(\d+)", f["mas_sections"]):
+            cited.setdefault(int(n), []).append(f["id"])
+    mas = []
+    for line in open("feature_model/mas_index.txt", encoding="utf-8"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        num, title, reason = [c.strip() for c in (line.rstrip("\n") + "|").split("|")[:3]]
+        n = int(num)
+        fs = sorted(set(cited.get(n, [])))
+        if not fs and not reason:
+            errors.append(f"MAS section {n} ({title}) is cited by no feature and has no reason in feature_model/mas_index.txt")
+        if fs and reason:
+            errors.append(f"MAS section {n} ({title}) is cited by {fs} but mas_index.txt also scopes it out")
+        mas.append({"section": n, "title": title, "features": fs, "scope_out_reason": reason})
+    for n in cited:
+        if n not in [m["section"] for m in mas]:
+            errors.append(f"a feature cites MAS section {n}, which is not in the MAS table of contents")
     model = {"schema": "moore-feature-model/1", "dut": "serial_dp (MAS-SERIAL-RX-001)",
-             "generated_by": "scripts/gen_feature_model.py from testplan.md and testplan_tests.csv",
-             "features": feats, "tests": tests}
+             "generated_by": "scripts/gen_feature_model.py from testplan.md, testplan_tests.csv and feature_model/mas_index.txt",
+             "mas_sections": mas, "features": feats, "tests": tests}
     return model, errors
 
 
@@ -113,12 +138,16 @@ def render_md(model):
            f"`feature_model/feature_model.json` (entry root; mirrored as `reports/extract-verification-features-report/moore-report.json`) holds the same data (schema `{model['schema']}`). DUT: {model['dut']}. "
            f"{len(model['features'])} features, {sum(len(f['requirements']) for f in model['features'])} requirements, "
            f"{len(model['tests'])} tests.", "",
-           "| Feature | MAS | Requirement | Tests (traceability) | Tests that list the feature |", "|---|---|---|---|---|"]
+           "| Feature | Priority | MAS | Requirement | Tests (traceability) | Tests that list the feature |", "|---|---|---|---|---|---|"]
     for f in model["features"]:
         for k, r in enumerate(f["requirements"]):
             first = k == 0
-            out.append(f"| {f['id'] if first else ''} | {f['mas_sections'] if first else ''} | {r['id']} | "
+            out.append(f"| {f['id'] if first else ''} | {f['priority'] if first else ''} | {f['mas_sections'] if first else ''} | {r['id']} | "
                        f"{', '.join(r.get('tests', [])) or '-'} | {', '.join(f['tests']) if first else ''} |")
+    out += ["", "MAS table of contents (`feature_model/mas_index.txt`): every section is cited by a feature or scoped out with a reason.", "",
+            "| MAS section | Title | Features | Out of scope because |", "|---|---|---|---|"]
+    for m in model["mas_sections"]:
+        out.append(f"| \u00a7{m['section']} | {m['title']} | {', '.join(m['features']) or '-'} | {m['scope_out_reason'] or '-'} |")
     out += ["", "| Test | Name | Type | Seeds | Features (requirements) |", "|---|---|---|---|---|"]
     for t in model["tests"]:
         feats = "; ".join(f"{l['feature']} ({', '.join(l['requirements'])})" for l in t["features"])

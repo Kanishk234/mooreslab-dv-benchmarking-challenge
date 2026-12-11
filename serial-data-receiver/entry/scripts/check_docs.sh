@@ -94,4 +94,7 @@ fi
 # (test -> REQs) must name the same pairs in both directions (scripts/check_trace.py).
 trace_bad=0
 python3 scripts/check_trace.py || trace_bad=1
-[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 ]]
+# Coverage closure table (testplan §6.1) and every quoted bin total against results/evidence/fcov_union.txt
+covtab_bad=0
+python3 scripts/check_cov_table.py . || covtab_bad=1
+[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 && $covtab_bad -eq 0 ]]

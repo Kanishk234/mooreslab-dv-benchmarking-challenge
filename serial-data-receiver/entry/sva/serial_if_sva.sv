@@ -154,7 +154,9 @@ module serial_if_sva (
   //   Spec: MAS §7.1 "out_byte latched when STOP bit is verified", §5.2 "Parallel byte output
   //   after successful reception"; §17 hatches out_byte outside done, which a held value meets.
   //   How: $changed(out_byte) |-> done, after the first reset; the first cycle after a reset is
-  //   excluded (the reset value itself is not specified, AMB-05). +AMB05_DONTCARE switches the
+  //   excluded (the reset value itself is not specified, AMB-05). Not disabled while reset is
+  //   high: reset is synchronous, so a change seen on a reset edge was made by the edge before it
+  //   and is still checked (disable iff (reset) would drop it). +AMB05_DONTCARE switches the
   //   rule off (the §17-only reading, scripts/amb_check.sh case F); without +AMB05_ACK that run
   //   fails (AMB05-ALT error in the out monitor), so it can never pass as sign-off.
   //   Fail: out_byte shows a partial frame or changes after an invalid frame (BUG-003).
@@ -165,7 +167,7 @@ module serial_if_sva (
     $warning("%m: +SB_ONLY is active: SVA failures are printed as SB_ONLY-SUPPRESSED warnings and kept out of the verdict (scoreboard-alone mutation pass, NOT a sign-off run)");
   initial if (amb05_dontcare)
     $warning("%m: +AMB05_DONTCARE is active: A_OUT_STABLE and its covers are OFF (ambiguity study, NOT a sign-off run)");
-  A_OUT_STABLE: assert property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
+  A_OUT_STABLE: assert property (@(posedge clk) disable iff (!seen_rst || amb05_dontcare)
                                  !$past(reset) && $changed(out_byte) |-> done)
     else `SER_SVA_FAIL("A_OUT_STABLE", $sformatf("out_byte changed %02h -> %02h without done (MAS §7.1: latched on a verified stop bit)",
                                                  $past(out_byte), $sampled(out_byte)))
@@ -178,7 +180,7 @@ module serial_if_sva (
   C_DONE_B2B:            cover property (@(posedge clk) disable iff (reset) done ##11 done)    `SER_SVA_HIT("C_DONE_B2B")
   // C_OUT_CHANGED: antecedent of A_OUT_STABLE under the same disable iff (out_byte loaded
   // with a new byte; on a correct receiver only on a done edge).
-  C_OUT_CHANGED:         cover property (@(posedge clk) disable iff (reset || !seen_rst || amb05_dontcare)
+  C_OUT_CHANGED:         cover property (@(posedge clk) disable iff (!seen_rst || amb05_dontcare)
                                          !$past(reset) && $changed(out_byte)) `SER_SVA_HIT("C_OUT_CHANGED")
   // C_OUT_HELD_INVALID: an invalid frame ended (serial_spec_ref in WAIT_STOP) while out_byte kept the
   // last valid byte: the hold rule exercised across an error, not just between good frames.

@@ -20,8 +20,8 @@
 // reported as a reset in idle, since the frame had not begun. Changing either convention makes
 // those cells reachable, and the exclusions must then be revisited (cov/fcov_expected.txt
 // fails on the changed goal-bin count, so the change cannot pass unnoticed). The framer's
-// verdicts themselves are cross-checked against the DUT's own FSM every run (CHK-COV-XCHK in
-// check_phase below), and cg_fsm (white-box) does not depend on the framer at all.
+// verdicts themselves are cross-checked against the DUT's own FSM every run (CHK-SB-FRAMING in
+// serial_scoreboard), and cg_fsm (white-box) does not depend on the framer at all.
 // cg_glitch takes the input monitor's glitch record: a sub-cycle reset pulse covers no clock
 // edge, so serial_if latches it (rst_hi_seen) for the monitor to sample at the next edge.
 
@@ -211,7 +211,9 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
 endgroup
 
 // COV-OUT: what the DUT produced, sampled from the out monitor on each done (output path):
-// the byte value on out_byte, and the occurrence of done classified by what preceded it.
+// each done classified by what preceded it and by its spacing from the previous done. There is
+// no out_byte value coverpoint here: byte values are covered on the input side (cg_frame
+// cp_data_valid) and compared by the scoreboard.
 // after_spacing is a point-level code (after * 4 + spacing class, see out_code() below), so
 // the forbidden combinations are illegal_bins on a coverpoint: Verilator 5.049 ignores
 // binsof() selections inside cross-level illegal_bins, which would leave them inert.
@@ -287,7 +289,9 @@ covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
     bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};
     bins parity = {9};
     bins stop   = {10};
-    // 11 (glitch outside a frame) is not a goal: no test drives one there; 12+ cannot occur
+    // 11: the pulse landed outside a frame (idle line, or the WAIT_STOP dwell); TS-07 drives
+    // one in the idle cycle before a start bit. 12+ cannot occur.
+    bins outside_frame = {11};
     illegal_bins bad_code = {[12:$]};
   }
 endgroup
@@ -362,26 +366,9 @@ class serial_coverage extends uvm_component;
     cg_glitch.sample(glitch_bit);
   endfunction
 
-  // CHK-COV-XCHK: the class model bins frame outcomes reconstructed by the input monitor from
-  // the line. The DUT's own FSM (serial_fsm_cov, white box) counts the STOP decisions it took.
-  // On a spec-correct DUT every completed frame reaches STOP exactly once with the same
-  // verdict, so the per-class counts must agree; a mismatch means the reconstruction (or the
-  // DUT) framed the line differently, and the class-level bins cannot be trusted as they are.
-  function void check_phase(uvm_phase phase);
-    int unsigned want[4];
-    if (sb_only) return;
-    want[3] = n_by_outcome[int'(OUT_VALID)];
-    want[2] = n_by_outcome[int'(OUT_PARITY_ERR)];
-    want[1] = n_by_outcome[int'(OUT_STOP_ERR)];
-    want[0] = n_by_outcome[int'(OUT_BOTH_ERR)];
-    `uvm_info("CHK-COV-XCHK", $sformatf("CHK-COV-XCHK frame outcomes valid/parity/stop/both=%0d/%0d/%0d/%0d, DUT FSM STOP decisions=%0d/%0d/%0d/%0d",
-              want[3], want[2], want[1], want[0], serial_sva_pkg::fsm_stop_dec[3], serial_sva_pkg::fsm_stop_dec[2],
-              serial_sva_pkg::fsm_stop_dec[1], serial_sva_pkg::fsm_stop_dec[0]), UVM_NONE)
-    foreach (want[k])
-      if (want[k] != serial_sva_pkg::fsm_stop_dec[k])
-        `uvm_error("CHK-COV-XCHK", $sformatf("%s: input-monitor frames=%0d but DUT FSM STOP decisions=%0d",
-                   k == 3 ? "valid" : k == 2 ? "parity_err" : k == 1 ? "stop_err" : "both_err", want[k], serial_sva_pkg::fsm_stop_dec[k]))
-  endfunction
+  // The per-outcome frame counts (n_by_outcome) are published in report_phase; the check that
+  // they agree with the DUT FSM's own STOP decisions (CHK-SB-FRAMING) is in serial_scoreboard,
+  // so this component only samples and reports.
 
   function void write_out(serial_out_item t);
     if (sb_only) return;

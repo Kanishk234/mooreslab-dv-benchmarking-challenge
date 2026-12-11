@@ -27,6 +27,13 @@ module serial_fsm_cov (
   int unsigned n_dwell[3] = '{0, 0, 0};
   int unsigned n_rst_in[6] = '{0, 0, 0, 0, 0, 0};
   int unsigned n_rst_done = 0;   // resets that arrived in a done cycle (cp_rst_done.with_done)
+  bit amb04_idle = $test$plusargs("AMB04_IDLE");
+  // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): the white-box illegal bins are not
+  // evaluated, so a mutant is judged by the black-box scoreboard alone.
+  bit sb_only    = $test$plusargs("SB_ONLY");
+  // CHK-SB-FRAMING source: STOP decisions per class, exported to the scoreboard through
+  // serial_sva_pkg::fsm_stop_dec only when the bench defines SER_SVA_COUNT (tb/files.f); without
+  // it this module has no package dependency.
   always @(posedge clk) begin
     wait_run   <= (reset || state != 3'd5) ? 0 : wait_run + 1;
     if (!reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
@@ -40,14 +47,10 @@ module serial_fsm_cov (
     if (!reset && !reset_q)        n_trans++;
     if (!reset && state == 3'd4)   n_stop_dec++;
 `ifdef SER_SVA_COUNT
-    if (!reset && state == 3'd4 && !sb_only) serial_sva_pkg::fsm_stop_dec[{in, odd_parity}]++;   // CHK-COV-XCHK source
+    if (!reset && state == 3'd4 && !sb_only) serial_sva_pkg::fsm_stop_dec[{in, odd_parity}]++;   // CHK-SB-FRAMING source
 `endif
   end
 
-  bit amb04_idle = $test$plusargs("AMB04_IDLE");
-  // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): the white-box illegal bins are not
-  // evaluated, so a mutant is judged by the black-box scoreboard alone.
-  bit sb_only    = $test$plusargs("SB_ONLY");
   covergroup cg_fsm @(posedge clk);
     option.per_instance = 1;
     // COV-FSM-STATE: every state visited

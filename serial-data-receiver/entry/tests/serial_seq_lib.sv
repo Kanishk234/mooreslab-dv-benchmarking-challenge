@@ -215,6 +215,9 @@ class serial_reset_seq extends serial_base_seq;
     // drop each of them, CHK-SB-MISSING). Frames back-to-back after the first, so a glitch on
     // the stop bit also lands right before the next start bit.
     for (int b = 0; b <= 10; b++) send_frame(8'hA0 + b, (b == 0) ? 2 : 0, 0, 0, 0, -1, 1, b);
+    // The same pulse outside a frame: in the last idle-high cycle before a start bit (glitch
+    // code 11, cg_glitch outside_frame). The receiver is idle; the next frame must be received.
+    send_frame(8'hB5, 3, 0, 0, 0, -1, 1, 11);
     drain();
   endtask
 endclass

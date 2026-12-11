@@ -29,6 +29,13 @@ module serial_dp_wb_sva (
 );
   localparam logic [2:0] S_IDLE = 3'd0, S_START = 3'd1, S_DATA = 3'd2,
                          S_PARITY = 3'd3, S_STOP = 3'd4, S_WAIT_STOP = 3'd5;
+  // Reset gating for every WB_* rule: attempts are disabled only before the first reset
+  // (state undefined). Reset is synchronous, so on a reset edge the sampled state is still the
+  // FSM's own value, and one edge later it is the step taken from a reset-free cycle. The
+  // next-state rules therefore keep !reset in the antecedent instead of disable iff (reset),
+  // which would also drop the transition taken just before a reset asserts.
+  bit wb_seen_rst = 0;
+  always @(posedge clk) if (reset) wb_seen_rst <= 1'b1;
   bit amb04_idle = $test$plusargs("AMB04_IDLE");   // AMB-04 alternative reading (see serial_predictor)
   // Checker-local notice, independent of the UVM layer: a run that changes a check says so.
   initial if (amb04_idle)
@@ -53,33 +60,33 @@ module serial_dp_wb_sva (
 
   // WB_LEGAL_STATE [RTL-derived encoding]
   //   Intent: only the six MAS §6.1 states exist.   Spec: MAS §6.1
-  //   How: state <= WAIT_STOP (5) at every reset-free edge.   Fail: corrupted state register.
+  //   How: state <= WAIT_STOP (5) at every edge after the first reset.   Fail: corrupted state register.
   //   Cover: WC_STATE_WAIT (the highest legal encoding is reached)
-  WB_LEGAL_STATE: assert property (@(posedge clk) disable iff (reset) state <= S_WAIT_STOP)
+  WB_LEGAL_STATE: assert property (@(posedge clk) disable iff (!wb_seen_rst) state <= S_WAIT_STOP)
     else `SER_SVA_FAIL("WB_LEGAL_STATE", $sformatf("illegal state encoding %0d", $sampled(state)))
 
   // WB_IDLE_HOLD
   //   Intent: IDLE never leaves while the line is high.   Spec: MAS §6 (IDLE self-loop), REQ-FRM-01
   //   How: IDLE && in |=> IDLE.   Fail: a high line taken as a start bit.   Cover: WC_IDLE_HOLD
-  WB_IDLE_HOLD:  assert property (@(posedge clk) disable iff (reset) state == S_IDLE && in |=> state == S_IDLE)
+  WB_IDLE_HOLD:  assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_IDLE && in |=> state == S_IDLE)
     else `SER_SVA_FAIL("WB_IDLE_HOLD", $sformatf("left IDLE with the line high (state=%0d)", $sampled(state)))
 
   // WB_IDLE_START
   //   Intent: a 0 in IDLE starts a frame.   Spec: MAS §6 (IDLE -> START on in==0), REQ-FRM-01
   //   How: IDLE && !in |=> START.   Fail: a start bit ignored.   Cover: WC_IDLE_START
-  WB_IDLE_START: assert property (@(posedge clk) disable iff (reset) state == S_IDLE && !in |=> state == S_START)
+  WB_IDLE_START: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_IDLE && !in |=> state == S_START)
     else `SER_SVA_FAIL("WB_IDLE_START", $sformatf("start bit not taken (state=%0d)", $sampled(state)))
 
   // WB_START_DATA
   //   Intent: START lasts exactly one clock.   Spec: MAS §6 (START -> DATA "next clock")
   //   How: START |=> DATA.   Fail: START held or skipped to another state.   Cover: WC_START
-  WB_START_DATA: assert property (@(posedge clk) disable iff (reset) state == S_START |=> state == S_DATA)
+  WB_START_DATA: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_START |=> state == S_DATA)
     else `SER_SVA_FAIL("WB_START_DATA", $sformatf("START went to state %0d instead of DATA", $sampled(state)))
 
   // WB_DATA_NEXT
   //   Intent: DATA only continues or moves on to PARITY.   Spec: MAS §6 (DATA -> PARITY after 8 bits)
   //   How: DATA |=> DATA or PARITY.   Fail: an arc not in the diagram.   Cover: WC_DATA_STAY, WC_DATA_EXIT
-  WB_DATA_NEXT: assert property (@(posedge clk) disable iff (reset) state == S_DATA |=> (state == S_DATA || state == S_PARITY))
+  WB_DATA_NEXT: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA |=> (state == S_DATA || state == S_PARITY))
     else `SER_SVA_FAIL("WB_DATA_NEXT", $sformatf("DATA exited to state %0d", $sampled(state)))
 
   // WB_FRAME_TIMING
@@ -97,7 +104,7 @@ module serial_dp_wb_sva (
   serial_spec_ref u_ref (.clk(clk), .reset(reset), .in(in),
                          .st(ref_st), .exp_done(ref_exp_done), .exp_byte(ref_exp_byte), .seen_rst(ref_seen_rst));
   localparam logic [2:0] R_PARITY = 3'd2, R_STOP = 3'd3;   // serial_spec_ref state codes
-  WB_FRAME_TIMING: assert property (@(posedge clk) disable iff (reset || !ref_seen_rst)
+  WB_FRAME_TIMING: assert property (@(posedge clk) disable iff (!ref_seen_rst)
                                     (ref_st == R_PARITY |-> state == S_PARITY) and (ref_st == R_STOP |-> state == S_STOP))
     else `SER_SVA_FAIL("WB_FRAME_TIMING", $sformatf("spec FSM in %s but DUT state=%0d (parity/stop not sampled on the spec cycle)",
                          ($sampled(ref_st) == R_PARITY) ? "PARITY" : "STOP", $sampled(state)))
@@ -105,21 +112,20 @@ module serial_dp_wb_sva (
   // WB_BITCNT_RANGE [RTL-derived counter]
   //   Intent: the data-bit counter never passes 7 while in DATA.   Spec: MAS §7.1 (8 data bits)
   //   How: DATA |-> bit_count <= 7.   Fail: counter overrun (more than 8 data bits).   Cover: WC_BITCNT_MAX
-  WB_BITCNT_RANGE: assert property (@(posedge clk) disable iff (reset) state == S_DATA |-> bit_count <= 4'd7)
+  WB_BITCNT_RANGE: assert property (@(posedge clk) disable iff (!wb_seen_rst) state == S_DATA |-> bit_count <= 4'd7)
     else `SER_SVA_FAIL("WB_BITCNT_RANGE", $sformatf("bit_count=%0d in DATA", $sampled(bit_count)))
 
   // WB_PARITY_STOP
   //   Intent: PARITY lasts one clock.   Spec: MAS §6 (PARITY -> STOP)
   //   How: PARITY |=> STOP.   Fail: parity bit sampled twice or STOP skipped.   Cover: WC_PARITY
-  WB_PARITY_STOP: assert property (@(posedge clk) disable iff (reset) state == S_PARITY |=> state == S_STOP)
+  WB_PARITY_STOP: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_PARITY |=> state == S_STOP)
     else `SER_SVA_FAIL("WB_PARITY_STOP", $sformatf("PARITY went to state %0d instead of STOP", $sampled(state)))
 
   // WB_PARITY_MODEL
   //   Intent: the parity checker sees exactly D0..D7 and P.   Spec: MAS §4.4, §6.3, REQ-PAR-01
   //   How: at STOP, odd_parity == XOR of the 9 preceding line samples.
   //   Fail: parity checker mis-windowed or missing the parity bit.   Cover: WC_STOP_GOOD .. WC_STOP_BOTH
-  WB_PARITY_MODEL: assert property (@(posedge clk) disable iff (reset)
-                                    state == S_STOP |-> odd_parity == ^{$past(in, 1), $past(in, 2), $past(in, 3),
+  WB_PARITY_MODEL: assert property (@(posedge clk) disable iff (!wb_seen_rst) state == S_STOP |-> odd_parity == ^{$past(in, 1), $past(in, 2), $past(in, 3),
                                                                         $past(in, 4), $past(in, 5), $past(in, 6),
                                                                         $past(in, 7), $past(in, 8), $past(in, 9)})
     else `SER_SVA_FAIL("WB_PARITY_MODEL", $sformatf("odd_parity=%0b disagrees with the XOR of the 9 sampled bits", $sampled(odd_parity)))
@@ -129,7 +135,7 @@ module serial_dp_wb_sva (
   //   How: STOP && in && odd_parity |=> IDLE.   Fail: wrong state after a valid frame.   Cover: WC_STOP_GOOD
   //   Only the state transition is checked here. Whether done fires is owned by the black-box
   //   rules A_VALID_FRAME_DONE / A_DONE_ONLY_VALID (serial_if_sva.sv), so the two tiers do not overlap.
-  WB_STOP_GOOD: assert property (@(posedge clk) disable iff (reset) state == S_STOP && in && odd_parity |=> state == S_IDLE)
+  WB_STOP_GOOD: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && in && odd_parity |=> state == S_IDLE)
     else `SER_SVA_FAIL("WB_STOP_GOOD", $sformatf("valid frame: STOP did not return to IDLE (state=%0d)", $sampled(state)))
 
   // WB_STOP_BAD
@@ -139,7 +145,7 @@ module serial_dp_wb_sva (
   //   Cover: WC_STOP_PERR, WC_STOP_SERR, WC_STOP_BOTH
   // With +AMB04_IDLE (alternative reading, AMB-04) a parity error with a good stop bit
   // must return to IDLE instead; every other invalid frame still goes to WAIT_STOP.
-  WB_STOP_BAD: assert property (@(posedge clk) disable iff (reset) state == S_STOP && !(in && odd_parity) |=>
+  WB_STOP_BAD: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && !(in && odd_parity) |=>
                                 state == ((amb04_idle && $past(in)) ? S_IDLE : S_WAIT_STOP))
     else `SER_SVA_FAIL("WB_STOP_BAD", $sformatf("invalid frame did not go to WAIT_STOP (in=%0b odd=%0b -> state=%0d)",
                          $past(in), $past(odd_parity), $sampled(state)))
@@ -147,13 +153,13 @@ module serial_dp_wb_sva (
   // WB_WAIT_HOLD
   //   Intent: WAIT_STOP holds while the line is low.   Spec: MAS §6 (WAIT_STOP self-loop), REQ-ERR-04
   //   How: WAIT_STOP && !in |=> WAIT_STOP.   Fail: a line break taken as a new start bit.   Cover: WC_WAIT_HOLD
-  WB_WAIT_HOLD: assert property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP && !in |=> state == S_WAIT_STOP)
+  WB_WAIT_HOLD: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_WAIT_STOP && !in |=> state == S_WAIT_STOP)
     else `SER_SVA_FAIL("WB_WAIT_HOLD", $sformatf("left WAIT_STOP with the line low (state=%0d)", $sampled(state)))
 
   // WB_WAIT_EXIT
   //   Intent: WAIT_STOP returns to IDLE once the line is high.   Spec: MAS §6 (WAIT_STOP -> IDLE), REQ-ERR-04
   //   How: WAIT_STOP && in |=> IDLE.   Fail: receiver stuck after an error.   Cover: WC_WAIT_EXIT
-  WB_WAIT_EXIT: assert property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP && in |=> state == S_IDLE)
+  WB_WAIT_EXIT: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_WAIT_STOP && in |=> state == S_IDLE)
     else `SER_SVA_FAIL("WB_WAIT_EXIT", $sformatf("stuck in WAIT_STOP with the line high (state=%0d)", $sampled(state)))
 
   // WB_DONE_SRC

@@ -35,4 +35,4 @@ serial_reset_cg.x_where_len                      39  # 13 x 3
 serial_out_cg.cp_done_after                      5   # after reset / valid / parity / stop / both
 serial_out_cg.cp_spacing                         4   # first, 11, 12..15, 16+; illegal 1..10
 serial_out_cg.cp_after_spacing                   10  # 20 codes - 10 illegal_bins
-serial_glitch_cg.cp_glitch_bit                   11  # start_bit, d0..d7, parity, stop; illegal outside_frame
+serial_glitch_cg.cp_glitch_bit                   12  # start_bit, d0..d7, parity, stop, outside_frame; illegal 12+

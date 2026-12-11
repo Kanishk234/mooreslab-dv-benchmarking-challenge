@@ -36,6 +36,23 @@ for tag in fixed baseline; do
   } | trim > "$out"
 done
 
+# Per-test record (the simulator logs themselves are build outputs and are not shipped): for
+# every fixed-RTL UVM run, its verdict line, scoreboard totals, stimulus totals, covergroup
+# sample counts and the UVM severity counts, each copied from that run's log.
+{
+  echo "# Per-test record of every fixed-RTL UVM run (build/fixed/logs/*.log): verdict, [SB] totals, [DRV] totals,"
+  echo "# FCOV sample counts and UVM severity counts, copied line by line from each log"
+  for f in build/fixed/logs/*.log; do
+    [[ -f $f ]] || continue
+    echo "## $(basename "$f" .log)"
+    grep -a -h -E 'TEST (PASSED|FAILED)' "$f" | tail -1 | sed -e 's/.*\[TEST\] /  verdict: /' -e 's/  */ /g'
+    grep -a -h '\[SB\] predicted=' "$f" | tail -1 | sed 's/.*\[SB\] /  sb: /'
+    grep -a -h '\[DRV\] items driven=' "$f" | tail -1 | sed 's/.*\[DRV\] /  drv: /'
+    grep -a -h -o 'FCOV [^ ]* samples=[0-9]* pct=[0-9.]*' "$f" | sed -e 's/^/  /' -e 's/uvm_test_top\.env\.cov\.//' -e 's/tb_top\.dut\.u_fsm_cov\.//'
+    echo "  $(grep -a -h -E '^UVM_(ERROR|WARNING|FATAL) :' "$f" | tr -s ' ' | paste -sd ' ' -)"
+  done
+} | trim > "$E/per_test.txt"
+
 {
   echo "# SVA cover hits: union over build/fixed/logs/*.log (max hits per label)"
   grep -a -h -o -E 'SVA-COVER [A-Za-z0-9_]+ hits=[0-9]+' build/fixed/logs/*.log 2>/dev/null |
