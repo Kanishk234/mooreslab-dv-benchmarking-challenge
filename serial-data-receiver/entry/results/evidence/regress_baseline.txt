@@ -162,4 +162,5 @@ ts10_x4state: TS10 FAILED
 [125000] %Error: serial_if_sva.sv:171: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [135000] %Error: serial_if_sva.sv:171: Assertion failed in tb_top.dut.u_if_sva.A_OUT_STABLE: tb_top.dut.u_if_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## ts10_x4state
-serial_x4_tb: X4_DATA FAILED: 4 bytes observed, 8 expected
+%Error: 1065000 serial_x4_tb.u_x_sva A_KNOWN_IN: X/Z on in after reset: in=x
+%Error: 1065000 serial_x4_tb.u_x_sva A_KNOWN_RST: X/Z on reset after reset: reset=x

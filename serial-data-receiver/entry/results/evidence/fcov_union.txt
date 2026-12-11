@@ -1,12 +1,13 @@
 # Functional coverage, union over all fixed-RTL runs (bin level, every coverpoint and cross)
 # scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins
 ## configuration build/fixed: 31 runs merged
-FCOV-UNION fixed cg_fsm           bins_hit=33/33 pct=100.0 (excluded illegal/ignore: 4)
+FCOV-UNION fixed cg_fsm           bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 4)
 FCOV-UNION fixed serial_frame_cg  bins_hit=199/199 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed serial_glitch_cg bins_hit=11/11 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed serial_out_cg    bins_hit=19/19 pct=100.0 (excluded illegal/ignore: 4)
 FCOV-UNION fixed serial_reset_cg  bins_hit=83/83 pct=100.0 (excluded illegal/ignore: 1)
-FCOV-UNION fixed ALL              bins_hit=345/345 pct=100.0 (excluded illegal/ignore: 13)
+FCOV-UNION fixed ALL              bins_hit=347/347 pct=100.0 (excluded illegal/ignore: 13)
+FCOV-POINT fixed cg_fsm.cp_rst_done                           goal=2 hit=2 excluded=0
 FCOV-POINT fixed cg_fsm.cp_rst_entry                          goal=6 hit=6 excluded=0
 FCOV-POINT fixed cg_fsm.cp_state                              goal=6 hit=6 excluded=1
 FCOV-POINT fixed cg_fsm.cp_stop_arc                           goal=4 hit=4 excluded=2
@@ -38,4 +39,4 @@ FCOV-POINT fixed serial_reset_cg.cp_rst_len                   goal=3 hit=3 exclu
 FCOV-POINT fixed serial_reset_cg.cp_where                     goal=13 hit=13 excluded=1
 FCOV-POINT fixed serial_reset_cg.x_where_len                  goal=39 hit=39 excluded=0
 FCOV-POINT fixed serial_reset_cg.x_where_line                 goal=26 hit=26 excluded=0
-FCOV-BINCOUNT fixed 31 points/crosses checked, sum of declared goal bins 345, 0 mismatches
+FCOV-BINCOUNT fixed 32 points/crosses checked, sum of declared goal bins 347, 0 mismatches
