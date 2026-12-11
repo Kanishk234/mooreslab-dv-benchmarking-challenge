@@ -89,7 +89,7 @@ module serial_dp_wb_sva (
   //   (sva/serial_spec_ref.sv, shared with Tier 1) is instantiated on the same clk/reset/in,
   //   and whenever it is in PARITY (or STOP) the DUT must be in PARITY (or STOP) too.
   //   Fail: the data window is shifted (the shipped RTL's extra START cycle: BUG-001), or the
-  //   DUT framed a different start bit than the spec FSM.   Cover: WC_REF_PARITY
+  //   DUT framed a different start bit than the spec FSM.   Cover: WC_REF_PARITY, WC_REF_STOP (one per conjunct)
   logic [2:0] ref_st;
   logic       ref_exp_done;
   logic [7:0] ref_exp_byte;
@@ -182,6 +182,7 @@ module serial_dp_wb_sva (
   WC_DONE:          cover property (@(posedge clk) disable iff (reset) done)                              `SER_SVA_HIT("WC_DONE")
   WC_RST_DATA:      cover property (@(posedge clk) state == S_DATA && reset)                              `SER_SVA_HIT("WC_RST_DATA")
   WC_REF_PARITY:    cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_PARITY) `SER_SVA_HIT("WC_REF_PARITY")
+  WC_REF_STOP:      cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_STOP)   `SER_SVA_HIT("WC_REF_STOP")
 endmodule
 
 bind serial_dp serial_dp_wb_sva u_wb_sva (

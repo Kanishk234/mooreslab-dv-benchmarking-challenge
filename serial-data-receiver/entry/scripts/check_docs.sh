@@ -38,16 +38,16 @@ for id in $ids; do
 done
 echo "CHECK-DOCS: $n identifiers referenced by the documents, $missing not found in ${SRC_DIRS//$'\n'/ }"
 # COV-* tags: every tag that labels a group or coverpoint in cov/ must be defined in testplan.md
-# (§6 tag index). The (?<!F) skips FCOV-* log prefixes.
+# (§6 tag index). The look-behind skips FCOV-* log prefixes and CHK-COV-* check IDs.
 cov_missing=0
-for tag in $(grep -h -o -P '(?<![A-Z])COV-[A-Z0-9]+(-[A-Z0-9]+)*' cov/*.sv | sort -u); do
+for tag in $(grep -h -o -P '(?<![A-Z-])COV-[A-Z0-9]+(-[A-Z0-9]+)*' cov/*.sv | sort -u); do
   if ! grep -q -F -- "| $tag |" testplan.md; then
     echo "COV-TAG: '$tag' is used in cov/ but has no row in the testplan.md §6 tag index"
     cov_missing=$((cov_missing+1))
   fi
 done
 echo "CHECK-COV-TAGS: COV-* tags in cov/ without a testplan.md §6 entry: $cov_missing"
-# Feature model: reports/extract-verification-features-report/moore-report.json must match
+# Feature model: feature_model/feature_model.json (+ .md, + the reports/ mirror) must match
 # testplan.md and testplan_tests.csv (scripts/gen_feature_model.py --check).
 feat_bad=0
 python3 scripts/gen_feature_model.py --check || feat_bad=1
@@ -90,4 +90,8 @@ PY
   )
   echo "CHECK-CSV: testplan_tests.csv column-count and cell-content errors: $csv_bad"
 fi
-[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 ]]
+# Traceability: testplan.md §5 (REQ -> tests), the §4 test table and testplan_tests.csv
+# (test -> REQs) must name the same pairs in both directions (scripts/check_trace.py).
+trace_bad=0
+python3 scripts/check_trace.py || trace_bad=1
+[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 ]]

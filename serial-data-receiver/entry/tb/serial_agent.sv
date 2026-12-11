@@ -15,17 +15,12 @@ class serial_driver extends uvm_driver #(serial_item);
   // so turns an intended gap-0 pair into gap 1) is visible in the log, not silent.
   int unsigned n_null_idle, n_items;
   int unsigned n_glitch;  // sub-cycle reset pulses driven (TS-07 requires them, CHK-GLITCH-STIM)
-  // Frame bit (0 start .. 10 stop) of every sub-cycle reset glitch driven, for coverage
-  // (serial_coverage cg_glitch, COV-RST-GLITCH). The pins cannot show a glitch that covers no
-  // clock edge, so the driver's own record is the only source.
-  uvm_analysis_port #(int unsigned) glitch_ap;
   bit          in_seq;   // an item has been driven and the sequence has not gone idle yet
   bit          null_since_item;  // an idle cycle was inserted (no item pending) since the last item
   int unsigned n_gap0_broken;    // DRV-GAP0: gap-0 frames that the inserted idle turned into gap >= 1
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
-    glitch_ap = new("glitch_ap", this);
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -136,7 +131,7 @@ class serial_driver extends uvm_driver #(serial_item);
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));
         return;  // frame abandoned by reset; the next item, or the idle cycle above, releases it
       end
-      if (i == t.glitch_at_bit) begin drive_cycle_glitch(t.frame_bit(i)); glitch_ap.write(i); end
+      if (i == t.glitch_at_bit) drive_cycle_glitch(t.frame_bit(i));   // observed by serial_in_monitor (glitch_ap)
       else                      drive_cycle(1'b0, t.frame_bit(i));
     end
     repeat (t.break_cycles) drive_cycle(1'b0, 1'b0);
@@ -169,6 +164,11 @@ class serial_in_monitor extends uvm_monitor;
   int unsigned     wait_low;
   serial_frame_obs cur;
   serial_frame_obs rst_rec;        // reset record being built while reset stays high
+  // Pin-observed sub-cycle reset glitches (serial_if rst_hi_seen), published with the frame bit
+  // the line carried in that cycle (0 start .. 10 stop; 11 = outside a frame: idle, break or
+  // WAIT_STOP). Feeds cg_glitch (COV-RST-GLITCH) in active and passive agents alike.
+  uvm_analysis_port #(int unsigned) glitch_ap;
+  int unsigned     n_glitch_obs;
   bit              in_rst;
   // Same AMB-04 switch as the predictor (tb/serial_predictor.sv): the framer's WAIT_STOP entry
   // after a parity error follows the golden model that is in force.
@@ -178,6 +178,7 @@ class serial_in_monitor extends uvm_monitor;
     super.new(name, parent);
     line_ap  = new("line_ap", this);
     frame_ap = new("frame_ap", this);
+    glitch_ap = new("glitch_ap", this);
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -194,6 +195,7 @@ class serial_in_monitor extends uvm_monitor;
       li.cycle = vif.mon_cb.cycle;
       li.reset = vif.mon_cb.reset;
       li.in    = vif.mon_cb.in;
+      li.rst_glitch = (vif.mon_cb.rst_hi_seen === 1'b1) && (vif.mon_cb.reset === 1'b0);
       line_ap.write(li);
       frame(li);
     end
@@ -230,6 +232,12 @@ class serial_in_monitor extends uvm_monitor;
       // Reset released: the record now carries the reset width (cg_reset cp_rst_len).
       frame_ap.write(rst_rec);
       in_rst = 0;
+    end
+    if (li.rst_glitch) begin
+      // frame bit carried by the line in the glitch cycle, from the framer state before this
+      // sample is consumed: HUNT with the line low is the start bit, BITS is bit idx
+      n_glitch_obs++;
+      glitch_ap.write((st == M_HUNT && !li.in) ? 0 : (st == M_BITS) ? idx : 11);
     end
     case (st)
       M_HUNT: begin
@@ -277,6 +285,16 @@ class serial_in_monitor extends uvm_monitor;
         else begin st = M_HUNT; gap = 1; prev_wait_low = int'(wait_low); end
       end
     endcase
+  endfunction
+
+  // A reset still held when the run ends never reaches the release branch of frame(); publish
+  // its record here so cg_reset counts it (rst_len is the width seen so far).
+  function void extract_phase(uvm_phase phase);
+    super.extract_phase(phase);
+    if (in_rst && rst_rec != null) begin
+      frame_ap.write(rst_rec);
+      in_rst = 0;
+    end
   endfunction
 
   function void publish();

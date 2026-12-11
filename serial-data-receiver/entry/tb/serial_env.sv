@@ -35,6 +35,6 @@ class serial_env extends uvm_env;
     agent.out_mon.obyte_ap.connect(sb.obyte_imp);
     agent.out_mon.ap.connect(cov.out_imp);
     agent.in_mon.frame_ap.connect(cov.frame_imp);
-    if (agent.drv != null) agent.drv.glitch_ap.connect(cov.glitch_imp);   // active agent only
+    agent.in_mon.glitch_ap.connect(cov.glitch_imp);   // pin-observed glitches, active or passive
   endfunction
 endclass

@@ -57,6 +57,14 @@ class serial_scoreboard extends uvm_component;
   // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
   // A_OUT_STABLE switched off can never pass (same guard as +AMB04_IDLE / +AMB04_ACK).
   bit          amb05_ack      = $test$plusargs("AMB05_ACK");
+  // +TPUT10_ASWRITTEN (scripts/amb_check.sh case G only): MAS §12.1 read literally, "1 byte every
+  // 10 cycles". Every back-to-back done (spec spacing 11, a new start bit right after a good stop
+  // bit) is also checked against a spacing of at most 10 (TPUT10-ASWRITTEN). The default model
+  // (AMB-02 / W-02) keeps 11: a frame is 11 bit-times (§5.4), so no receiver that samples every
+  // bit can deliver one byte per 10 cycles. Case G shows that the spec-correct RTL, which passes
+  // every other check, fails only this one: the as-written statement is unsatisfiable (ISSUE-002).
+  bit          tput10         = $test$plusargs("TPUT10_ASWRITTEN");
+  int unsigned n_tput10_err;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -72,6 +80,8 @@ class serial_scoreboard extends uvm_component;
       `uvm_error("AMB05-ALT", "+AMB05_DONTCARE active without +AMB05_ACK: CHK-SB-HOLD and A_OUT_STABLE are off (MAS §17-only reading of out_byte). This run cannot pass; the spec-default verdict needs a run without +AMB05_DONTCARE.")
     else if (amb05_dontcare)
       `uvm_warning("AMB05-ALT", "+AMB05_DONTCARE +AMB05_ACK: ambiguity study with the out_byte hold rule (REQ-OUT-04) off. NOT a sign-off run.")
+    if (tput10)
+      `uvm_warning("TPUT10-ALT", "+TPUT10_ASWRITTEN: MAS §12.1 '1 byte every 10 cycles' checked literally on back-to-back frames (ISSUE-002 study). NOT a sign-off run.")
   endfunction
 
   // CHK-SB-HOLD (REQ-OUT-04, MAS §7.1 "out_byte latched when STOP bit is verified"): one
@@ -181,6 +191,12 @@ class serial_scoreboard extends uvm_component;
         n_spacing_err++;
         `uvm_error("CHK-SB-SPACING", $sformatf("done@%0d spacing=%0d cycles, spec model expects %0d",
                                                a.cycle, a.spacing, e.spacing))
+      end
+      // TPUT10-ASWRITTEN (study only, see tput10 above): a back-to-back done must come within 10
+      if (tput10 && e.spacing == 11 && a.spacing > 10) begin
+        n_tput10_err++;
+        `uvm_error("TPUT10-ASWRITTEN", $sformatf("done@%0d: back-to-back frames delivered a byte after %0d cycles; MAS §12.1 as written requires 1 byte every 10",
+                                                 a.cycle, a.spacing))
       end
     end
   endfunction

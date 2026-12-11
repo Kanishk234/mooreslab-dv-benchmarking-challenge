@@ -14,7 +14,9 @@
   // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun) keeps SVA failures out of the verdict so
   // that it comes from the black-box scoreboard alone; it is never used for a sign-off run. A
   // suppressed failure is not silent: each one is still printed, as a $warning tagged
-  // SB_ONLY-SUPPRESSED, and the test prints a NOT A SIGN-OFF RUN banner.
+  // SB_ONLY-SUPPRESSED, and the test prints a NOT A SIGN-OFF RUN banner. scripts/regress.sh
+  // (the sign-off regression) fails if any log carries that banner, SB_ONLY-SUPPRESSED, or an
+  // AMB04-ALT / AMB05-ALT tag (SIGNOFF-GUARD), and accepts no plusargs in its test lists.
   `define SER_SVA_FAIL(ID, MSG) begin if (!serial_sva_pkg::sb_only) begin $error("%m %s: %s", ID, MSG); serial_sva_pkg::fail(ID); end \
                                       else $warning("%m SB_ONLY-SUPPRESSED %s: %s", ID, MSG); end
   `define SER_SVA_HIT(ID) serial_sva_pkg::hit(ID);

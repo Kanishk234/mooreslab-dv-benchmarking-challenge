@@ -110,6 +110,9 @@ class serial_line_item extends uvm_object;
   // reported there (CHK-SB-XIN) instead of being coerced to 0 by a 2-state field.
   logic        reset;
   logic        in;
+  // A reset pulse rose and fell between the previous edge and this one (serial_if rst_hi_seen
+  // with reset low at this edge): a sub-cycle glitch, observed on the pins.
+  bit          rst_glitch;
   `uvm_object_utils(serial_line_item)
   function new(string name = "serial_line_item"); super.new(name); endfunction
 endclass

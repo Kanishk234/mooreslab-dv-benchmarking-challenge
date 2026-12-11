@@ -22,6 +22,16 @@ interface serial_if (input logic clk);
   int unsigned cycle = 0;
   always @(posedge clk) cycle <= cycle + 1;
 
+  // Sub-cycle reset pulse detector (MAS §10.2: a reset pulse that covers no clock edge must not
+  // reset the receiver). Set by any rising edge of reset between two clock edges, cleared after
+  // each edge has been sampled. The input monitor reads it through mon_cb: rst_hi_seen = 1 with
+  // reset = 0 at the same edge means reset went high and came back low inside the cycle (a
+  // reset that is really asserted is still high at the edge, so it is not counted). This lets
+  // the passive side observe glitches on the pins instead of relying on the driver's record.
+  logic rst_hi_seen = 1'b0;
+  always @(posedge reset) rst_hi_seen = 1'b1;
+  always @(posedge clk)   rst_hi_seen <= 1'b0;
+
   clocking drv_cb @(posedge clk);
     default input #1step output #1;
     output reset, in;
@@ -29,7 +39,7 @@ interface serial_if (input logic clk);
 
   clocking mon_cb @(posedge clk);
     default input #1step;
-    input reset, in, out_byte, done, cycle;
+    input reset, in, out_byte, done, cycle, rst_hi_seen;
   endclocking
 
   modport drv_mp (clocking drv_cb, input clk);

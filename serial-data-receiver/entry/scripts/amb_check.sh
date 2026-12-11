@@ -31,7 +31,14 @@
 #   F  fixed RTL + BUG-003, +AMB05_DONTCARE +AMB05_ACK  Expected: every test passes, i.e. BUG-003 is
 #                                          exactly the AMB-05 hold property and nothing else.
 #
-#   scripts/amb_check.sh            exit 0 when all six outcomes are as expected
+# AMB-02 (MAS §12.1 "1 byte every 10 cycles" against §5.4's 11-bit frame) is decided for 11
+# (W-02). The literal 10-cycle reading is run as a study on the fixed RTL, back-to-back test only:
+#   G  fixed RTL, +TPUT10_ASWRITTEN       Expected: serial_b2b_test fails, and TPUT10-ASWRITTEN is
+#                                          the ONLY check that fires, i.e. a receiver that meets
+#                                          every other requirement cannot meet §12.1 as written
+#                                          (the statement is unsatisfiable: ISSUE-002).
+#
+#   scripts/amb_check.sh            exit 0 when all seven outcomes are as expected
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="${BUILD_ROOT:-$ENTRY/build}/amb"
@@ -64,6 +71,12 @@ read -r pc fc lc <<< "$(run_set C m11 "")"
 read -r pd fd ld <<< "$(run_set D m11 "+AMB04_IDLE +AMB04_ACK")"
 read -r pe fe le <<< "$(run_set E m12 "")"
 read -r pf ff lf <<< "$(run_set F m12 "+AMB05_DONTCARE +AMB05_ACK")"
+# G: one test only (back-to-back frames are what §12.1 constrains)
+mkdir -p "$ROOT/G/fix" && ln -sf "$ROOT/fix/simv" "$ROOT/G/fix/simv"
+if BUILD_ROOT="$ROOT/G" bash "$ENTRY/scripts/run.sh" serial_b2b_test 1 fix +TPUT10_ASWRITTEN > /dev/null; then fg=0; else fg=1; fi
+LG="$ROOT/G/fix/logs/serial_b2b_test_s1.log"
+g_hits=$(grep -a -c 'TPUT10-ASWRITTEN' "$LG")
+g_other=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[|%Error' "$LG" | grep -v -E 'TPUT10-ASWRITTEN|Verilog \$stop|UVM_ERROR :' | wc -l)
 # Split D's failures into checker failures and required-cover-gate-only failures.
 chk_fail=""; cov_only=""
 for t in $ld; do
@@ -86,6 +99,7 @@ echo "C fixed RTL + BUG-002, diagram reading: $pc pass, $fc fail ${lc}"
 echo "D fixed RTL + BUG-002, +AMB04_IDLE    : $pd pass, $fd fail; checker failures: ${chk_fail:-none}; required-cover gate only: ${cov_only:-none}"
 echo "E fixed RTL + BUG-003, hold reading    : $pe pass, $fe fail; A_OUT_STABLE/CHK-SB-HOLD lines: $e_hits; other checks firing: ${e_other:-none}"
 echo "F fixed RTL + BUG-003, +AMB05_DONTCARE : $pf pass, $ff fail ${lf}"
+echo "G fixed RTL, +TPUT10_ASWRITTEN (b2b)   : $([[ $fg -eq 1 ]] && echo fail || echo pass); TPUT10-ASWRITTEN lines: $g_hits; other checks firing: $g_other"
 ok=1
 [[ $fa -eq 0 ]] || ok=0
 [[ $fe -gt 0 && $e_hits -gt 0 && -z "$e_other" ]] || ok=0
@@ -93,6 +107,8 @@ ok=1
 [[ $fb -gt 0 ]] || ok=0
 [[ $fc -gt 0 ]] || ok=0
 [[ -z "$chk_fail" ]] || ok=0
+[[ $fg -eq 1 && $g_hits -gt 0 && $g_other -eq 0 ]] || ok=0
 if [[ $ok -eq 1 ]]; then echo "AMB-04 CHECK: as expected (BUG-002 is exactly the AMB-04 arc; the tests distinguish the readings)"
-  echo "AMB-05 CHECK: as expected (BUG-003 is exactly the hold property: only A_OUT_STABLE / CHK-SB-HOLD fire, and it passes under +AMB05_DONTCARE)"; exit 0; fi
+  echo "AMB-05 CHECK: as expected (BUG-003 is exactly the hold property: only A_OUT_STABLE / CHK-SB-HOLD fire, and it passes under +AMB05_DONTCARE)"
+  echo "AMB-02 CHECK: as expected (MAS §12.1 as written fails only TPUT10-ASWRITTEN on the spec-correct RTL: unsatisfiable, ISSUE-002)"; exit 0; fi
 echo "AMB CHECK: UNEXPECTED outcome"; exit 1

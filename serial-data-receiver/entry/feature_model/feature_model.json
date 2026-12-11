@@ -1,0 +1,761 @@
+{
+  "schema": "moore-feature-model/1",
+  "dut": "serial_dp (MAS-SERIAL-RX-001)",
+  "generated_by": "scripts/gen_feature_model.py from testplan.md and testplan_tests.csv",
+  "features": [
+    {
+      "id": "FEAT-FRM",
+      "description": "Serial frame reception: start bit, 8 data bits LSB first, parity bit, stop bit",
+      "mas_sections": "§2.1, §3.2, §4.4, §5.4, §6, §7.1",
+      "requirements": [
+        {
+          "id": "REQ-FRM-01",
+          "statement": "In IDLE the receiver waits for a start bit (`in == 0`). A high line is never taken as a start bit.",
+          "mas_sections": "§6 FSM, §4.4, §6.1",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "tests_text": "TS-01..09 (TS-08 adds line glitches) and TS-10 (4-state)",
+          "checks": "CHK-SB-UNEXPECTED, A_DONE_START, WB_IDLE_HOLD, WB_IDLE_START",
+          "coverage": "cg_fsm.cp_trans idle_idle/idle_start; cg_frame.cp_gap"
+        },
+        {
+          "id": "REQ-FRM-02",
+          "statement": "Exactly 8 data bits follow the start bit, one per clock, **LSB first**: the first data bit lands in `out_byte[0]`.",
+          "mas_sections": "§2.1, §3.2, §5.4, §7.1",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-05",
+            "TS-09",
+            "TS-10"
+          ],
+          "tests_text": "TS-02, TS-05, TS-09; also TS-01, TS-10",
+          "checks": "CHK-SB-DATA, A_DONE_DATA, WB_FRAME_TIMING, WB_DATA_NEXT, WB_BITCNT_RANGE",
+          "coverage": "cg_frame.cp_data (walk1/walk0, lsb_only/msb_only, 00/FF/55/AA)"
+        },
+        {
+          "id": "REQ-FRM-03",
+          "statement": "One parity bit follows D7.",
+          "mas_sections": "§5.4, §7.1",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-06",
+            "TS-09",
+            "TS-10"
+          ],
+          "tests_text": "TS-03, TS-06; also TS-01, TS-09, TS-10",
+          "checks": "A_DONE_PARITY, WB_PARITY_STOP, WB_FRAME_TIMING",
+          "coverage": "cg_frame.cp_parity_bit, cg_fsm data_parity/parity_stop"
+        },
+        {
+          "id": "REQ-FRM-04",
+          "statement": "One stop bit (`1`) follows the parity bit.",
+          "mas_sections": "§4.4, §5.4",
+          "tests": [
+            "TS-01",
+            "TS-04",
+            "TS-06",
+            "TS-09",
+            "TS-10"
+          ],
+          "tests_text": "TS-04, TS-06; also TS-01, TS-09, TS-10",
+          "checks": "A_DONE_STOP, WB_STOP_GOOD/BAD",
+          "coverage": "cg_frame.cp_outcome stop_err/both_err; cg_fsm.cp_stop_decision"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-PAR",
+      "description": "Odd parity check over D0..D7 and the parity bit",
+      "mas_sections": "§2.1, §4.4, §6.3, §13.1",
+      "requirements": [
+        {
+          "id": "REQ-PAR-01",
+          "statement": "Parity is **odd** over D0..D7 plus the parity bit (the total number of ones is odd).",
+          "mas_sections": "§2.1, §4.4, §6.3, §13.1",
+          "tests": [
+            "TS-02",
+            "TS-03",
+            "TS-09"
+          ],
+          "tests_text": "TS-02, TS-03, TS-09",
+          "checks": "CHK-SB-UNEXPECTED/MISSING, A_DONE_PARITY, WB_PARITY_MODEL",
+          "coverage": "cg_frame.x_ones_vs_outcome, x_parity_value_vs_outcome"
+        }
+      ],
+      "tests": [
+        "TS-02",
+        "TS-03",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-OUT",
+      "description": "Parallel output: `out_byte` latched with a one-clock `done`, never unknown after reset",
+      "mas_sections": "§3.2, §5.2, §5.4, §7.1, §17, §18.1",
+      "requirements": [
+        {
+          "id": "REQ-OUT-01",
+          "statement": "A frame with a valid start bit, odd parity and stop = 1 produces `done` with `out_byte` equal to the received byte.",
+          "mas_sections": "§5.2, §6 (STOP→IDLE \"Valid Byte: done asserted\"), §17",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09"
+          ],
+          "tests_text": "TS-01..TS-09 (every test produces bytes)",
+          "checks": "CHK-SB-DATA/MISSING, A_VALID_FRAME_DONE, WB_STOP_GOOD, WB_DONE_SRC",
+          "coverage": "cg_out.cp_done_after; cg_fsm stop_idle"
+        },
+        {
+          "id": "REQ-OUT-02",
+          "statement": "`done` is high for exactly one clock per valid byte. There are no duplicate pulses.",
+          "mas_sections": "§3.2, §5.4",
+          "tests": [
+            "TS-05",
+            "TS-07",
+            "TS-09"
+          ],
+          "tests_text": "TS-05, TS-07, TS-09",
+          "checks": "A_DONE_PULSE, CHK-SB-UNEXPECTED, CHK-SB-SPACING",
+          "coverage": "cg_out.cp_spacing (illegal_bins too_close)"
+        },
+        {
+          "id": "REQ-OUT-03",
+          "statement": "Outputs are never unknown after reset.",
+          "mas_sections": "§5.2 (implied), §18.1",
+          "tests": [
+            "TS-10"
+          ],
+          "tests_text": "TS-10 (executed, §4.1)",
+          "checks": "A_KNOWN_DONE/DATA/HOLD, CHK-SB-XDATA, CHK-SB-XDONE (4-state); X4_KNOWN, X4_RST_DONE in TS-10",
+          "coverage": "X4_PRE_X non-vacuity count"
+        },
+        {
+          "id": "REQ-OUT-04",
+          "statement": "`out_byte` is latched when the stop bit of a valid frame is verified: it changes only on the edge that raises `done` and holds the last valid byte between pulses, including during and after invalid frames. Its reset value is not specified.",
+          "mas_sections": "§7.1, §5.2, §17 (AMB-05)",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09"
+          ],
+          "tests_text": "TS-01..TS-09 (every cycle of every test), with the hold across invalid frames driven in TS-03, TS-04 and TS-06",
+          "checks": "CHK-SB-HOLD, A_OUT_STABLE",
+          "coverage": "cg_out.cp_done_after (each error class between two dones, i.e. the byte held across it); SVA covers C_OUT_CHANGED, C_OUT_HELD_INVALID"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-TIM",
+      "description": "Fixed latency and back-to-back throughput",
+      "mas_sections": "§5.4, §9.2, §12.1, §12.2, §17",
+      "requirements": [
+        {
+          "id": "REQ-TIM-01",
+          "statement": "Fixed latency, one reference edge used throughout this plan: the clock edge that samples the start bit is edge 0. D0..D7 are sampled on edges 1..8, parity on edge 9 and the stop bit on edge 10, and edge 10 also raises `done`, so `done` is high in the cycle right after the stop bit, 10 clocks after the start-bit sample. A concurrent assertion samples that `done` on edge 11, so A_DONE_START looks 11 samples back to the start bit; it is the same timing.",
+          "mas_sections": "§5.4, §9.2, §12.2, §17 waveform",
+          "tests": [
+            "TS-01",
+            "TS-02",
+            "TS-03",
+            "TS-04",
+            "TS-05",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09"
+          ],
+          "tests_text": "TS-01..TS-09 (every byte is checked at its exact cycle)",
+          "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), A_DONE_START (11-cycle window), A_VALID_FRAME_DONE, WB_FRAME_TIMING",
+          "coverage": "cg_out.cp_spacing"
+        },
+        {
+          "id": "REQ-TIM-02",
+          "statement": "Back-to-back frames are accepted. A new start bit may immediately follow a good stop bit (throughput is one byte per frame time).",
+          "mas_sections": "§12.1, §6 (STOP→IDLE)",
+          "tests": [
+            "TS-05",
+            "TS-06",
+            "TS-09"
+          ],
+          "tests_text": "TS-05, TS-06, TS-09",
+          "checks": "CHK-SB-MISSING, CHK-SB-SPACING",
+          "coverage": "cg_frame.cp_gap back_to_back; cg_out.cp_spacing back_to_back (11); cg_out.cp_after_spacing"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-02",
+        "TS-03",
+        "TS-04",
+        "TS-05",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-09"
+      ]
+    },
+    {
+      "id": "FEAT-ERR",
+      "description": "Error handling: parity and stop errors discard the byte, WAIT_STOP recovery",
+      "mas_sections": "§6, §6.1, §8.3, §13.3, §17",
+      "requirements": [
+        {
+          "id": "REQ-ERR-01",
+          "statement": "A parity failure discards the byte: no `done`.",
+          "mas_sections": "§8.3, §13.3, §17",
+          "tests": [
+            "TS-01",
+            "TS-03",
+            "TS-06",
+            "TS-09",
+            "TS-10"
+          ],
+          "tests_text": "TS-01, TS-03, TS-06, TS-09; also TS-10",
+          "checks": "CHK-SB-UNEXPECTED, A_DONE_PARITY, WB_STOP_BAD",
+          "coverage": "cg_frame.cp_outcome parity_err; cg_fsm.cp_stop_decision parity_err"
+        },
+        {
+          "id": "REQ-ERR-02",
+          "statement": "A stop bit of 0 discards the byte: no `done`.",
+          "mas_sections": "§8.3, §13.3, §17",
+          "tests": [
+            "TS-04",
+            "TS-06",
+            "TS-09"
+          ],
+          "tests_text": "TS-04, TS-06, TS-09",
+          "checks": "CHK-SB-UNEXPECTED, A_DONE_STOP, WB_STOP_BAD",
+          "coverage": "cg_frame.cp_outcome stop_err/both_err"
+        },
+        {
+          "id": "REQ-ERR-03",
+          "statement": "After an invalid frame (stop = 0 **or** bad parity) the FSM goes to WAIT_STOP.",
+          "mas_sections": "§6 diagram (STOP → WAIT_STOP)",
+          "tests": [
+            "TS-03",
+            "TS-04",
+            "TS-06",
+            "TS-09"
+          ],
+          "tests_text": "TS-06, TS-03; also TS-04, TS-09",
+          "checks": "WB_STOP_BAD, A_DONE_ONLY_VALID, CHK-SB-MISSING/UNEXPECTED on the following frame",
+          "coverage": "cg_fsm stop_wait; cg_frame.cp_prev_gap; cg_out.cp_done_after"
+        },
+        {
+          "id": "REQ-ERR-04",
+          "statement": "WAIT_STOP stays until the line is high, then returns to IDLE. While the line stays low, no start bit is taken.",
+          "mas_sections": "§6 diagram, §6.1",
+          "tests": [
+            "TS-04",
+            "TS-06",
+            "TS-07",
+            "TS-08",
+            "TS-09"
+          ],
+          "tests_text": "TS-04, TS-07, TS-08; also TS-06, TS-09",
+          "checks": "WB_WAIT_HOLD, WB_WAIT_EXIT, A_DONE_ONLY_VALID, CHK-SB-* on the recovery frame",
+          "coverage": "cg_fsm wait_wait/wait_idle; cg_frame.cp_break, cp_break_gap"
+        }
+      ],
+      "tests": [
+        "TS-01",
+        "TS-03",
+        "TS-04",
+        "TS-06",
+        "TS-07",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    },
+    {
+      "id": "FEAT-RST",
+      "description": "Synchronous active-high reset from any state",
+      "mas_sections": "§5.2, §8.3, §10.2, §10.3",
+      "requirements": [
+        {
+          "id": "REQ-RST-01",
+          "statement": "Reset is active-high and synchronous. On reset the FSM enters IDLE and `done` is low.",
+          "mas_sections": "§5.2, §10.2, §10.3",
+          "tests": [
+            "TS-07",
+            "TS-08",
+            "TS-09",
+            "TS-10"
+          ],
+          "tests_text": "TS-07, TS-08, TS-09, every test (power-on); also TS-10",
+          "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07's 11 sub-cycle reset glitches must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
+          "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit)"
+        },
+        {
+          "id": "REQ-RST-02",
+          "statement": "Reset in any phase of a frame abandons that frame. No `done` is produced for it.",
+          "mas_sections": "§10.3, §8.3",
+          "tests": [
+            "TS-07",
+            "TS-08",
+            "TS-09"
+          ],
+          "tests_text": "TS-07, TS-08, TS-09",
+          "checks": "A_RST_NO_EARLY_DONE, CHK-SB-RESET + CHK-SB-UNEXPECTED (predictor drops the frame)",
+          "coverage": "cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop_break/wait_stop_parity × cp_line"
+        },
+        {
+          "id": "REQ-RST-03",
+          "statement": "After reset the receiver accepts the next frame normally, including one whose start bit immediately follows reset.",
+          "mas_sections": "§10.3",
+          "tests": [
+            "TS-07",
+            "TS-09"
+          ],
+          "tests_text": "TS-07; also TS-09",
+          "checks": "CHK-SB-MISSING on the post-reset frame",
+          "coverage": "cg_frame.cp_prev after_reset × cp_gap"
+        }
+      ],
+      "tests": [
+        "TS-07",
+        "TS-08",
+        "TS-09",
+        "TS-10"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "TS-01",
+      "name": "`serial_smoke_test`",
+      "type": "Smoke",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-01",
+            "REQ-FRM-02",
+            "REQ-FRM-03",
+            "REQ-FRM-04"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-02",
+      "name": "`serial_all_data_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-02"
+          ]
+        },
+        {
+          "feature": "FEAT-PAR",
+          "requirements": [
+            "REQ-PAR-01"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-03",
+      "name": "`serial_parity_err_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-03"
+          ]
+        },
+        {
+          "feature": "FEAT-PAR",
+          "requirements": [
+            "REQ-PAR-01"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-01",
+            "REQ-ERR-03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-04",
+      "name": "`serial_stop_err_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-04"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-02",
+            "REQ-ERR-03",
+            "REQ-ERR-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-05",
+      "name": "`serial_b2b_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-02"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-02",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01",
+            "REQ-TIM-02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-06",
+      "name": "`serial_err_recovery_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-03",
+            "REQ-FRM-04"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01",
+            "REQ-TIM-02"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-01",
+            "REQ-ERR-02",
+            "REQ-ERR-03",
+            "REQ-ERR-04"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-07",
+      "name": "`serial_reset_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-02",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-04"
+          ]
+        },
+        {
+          "feature": "FEAT-RST",
+          "requirements": [
+            "REQ-RST-01",
+            "REQ-RST-02",
+            "REQ-RST-03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-08",
+      "name": "`serial_line_noise_test` (`+N_ITEMS`)",
+      "type": "CR",
+      "seeds": "1-5",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-04"
+          ]
+        },
+        {
+          "feature": "FEAT-RST",
+          "requirements": [
+            "REQ-RST-01",
+            "REQ-RST-02"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-09",
+      "name": "`serial_random_test` (`+N_ITEMS`)",
+      "type": "CR",
+      "seeds": "1-5",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-01",
+            "REQ-FRM-02",
+            "REQ-FRM-03",
+            "REQ-FRM-04"
+          ]
+        },
+        {
+          "feature": "FEAT-PAR",
+          "requirements": [
+            "REQ-PAR-01"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01",
+            "REQ-OUT-02",
+            "REQ-OUT-04"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01",
+            "REQ-TIM-02"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-01",
+            "REQ-ERR-02",
+            "REQ-ERR-03",
+            "REQ-ERR-04"
+          ]
+        },
+        {
+          "feature": "FEAT-RST",
+          "requirements": [
+            "REQ-RST-01",
+            "REQ-RST-02",
+            "REQ-RST-03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-10",
+      "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
+      "type": "Sign-off (directed)",
+      "seeds": "n/a (deterministic)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (X4_DATA, BUG-001)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-01",
+            "REQ-FRM-02",
+            "REQ-FRM-03",
+            "REQ-FRM-04"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-03"
+          ]
+        },
+        {
+          "feature": "FEAT-ERR",
+          "requirements": [
+            "REQ-ERR-01"
+          ]
+        },
+        {
+          "feature": "FEAT-RST",
+          "requirements": [
+            "REQ-RST-01"
+          ]
+        }
+      ]
+    }
+  ]
+}

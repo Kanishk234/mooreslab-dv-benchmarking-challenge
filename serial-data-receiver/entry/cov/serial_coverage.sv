@@ -22,8 +22,8 @@
 // fails on the changed goal-bin count, so the change cannot pass unnoticed). The framer's
 // verdicts themselves are cross-checked against the DUT's own FSM every run (CHK-COV-XCHK in
 // check_phase below), and cg_fsm (white-box) does not depend on the framer at all.
-// cg_glitch takes the driver's glitch record, since a sub-cycle reset pulse covers no clock
-// edge and so cannot be seen at the pins.
+// cg_glitch takes the input monitor's glitch record: a sub-cycle reset pulse covers no clock
+// edge, so serial_if latches it (rst_hi_seen) for the monitor to sample at the next edge.
 
 // COV-FRM: what was put on the line
 covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
@@ -228,7 +228,11 @@ covergroup serial_out_cg with function sample(serial_outcome_e after, int unsign
     bins after_both_err   = {OUT_BOTH_ERR};
   }
   // COV-OUT-SPACING: done cadence; back-to-back frames give done every 11 cycles.
-  // Anything closer than 11 cycles is impossible for a legal receiver (also asserted).
+  // Anything closer than 11 cycles is impossible for a legal receiver (also asserted). The 11 is
+  // the §5.4 frame arithmetic: 1 start + 8 data + 1 parity + 1 stop = 11 bits at one bit per
+  // clock (§5.4 / §12.1 say "10 cycles": AMB-02, W-02, spec erratum request ISSUE-002). Under
+  // the literal 10-cycle reading the back_to_back bin would move to 10 and too_close to 1..9;
+  // scripts/amb_check.sh case G shows no receiver of the §5.4 frame can do that.
   cp_spacing: coverpoint spacing {
     bins first_after_reset = {0};
     bins back_to_back      = {11};
@@ -273,7 +277,8 @@ endgroup
 
 // COV-RST-GLITCH: where in the frame a sub-cycle reset glitch landed (MAS §10.2: a pulse that
 // covers no clock edge must not reset the receiver). One bin per frame bit, written out one by
-// one (Verilator 5.049 can merge array bins); sampled from the driver's glitch record.
+// one (Verilator 5.049 can merge array bins). Sampled from the input monitor, which observes the
+// pulse on the pins (serial_if rst_hi_seen), so it works the same in a passive agent.
 covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
   option.per_instance = 1;
   cp_glitch_bit: coverpoint glitch_bit {
@@ -282,7 +287,8 @@ covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
     bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};
     bins parity = {9};
     bins stop   = {10};
-    illegal_bins outside_frame = {[11:$]};
+    // 11 (glitch outside a frame) is not a goal: no test drives one there; 12+ cannot occur
+    illegal_bins bad_code = {[12:$]};
   }
 endgroup
 
@@ -368,7 +374,7 @@ class serial_coverage extends uvm_component;
     want[2] = n_by_outcome[int'(OUT_PARITY_ERR)];
     want[1] = n_by_outcome[int'(OUT_STOP_ERR)];
     want[0] = n_by_outcome[int'(OUT_BOTH_ERR)];
-    `uvm_info("COV-XCHK", $sformatf("CHK-COV-XCHK frame outcomes valid/parity/stop/both=%0d/%0d/%0d/%0d, DUT FSM STOP decisions=%0d/%0d/%0d/%0d",
+    `uvm_info("CHK-COV-XCHK", $sformatf("CHK-COV-XCHK frame outcomes valid/parity/stop/both=%0d/%0d/%0d/%0d, DUT FSM STOP decisions=%0d/%0d/%0d/%0d",
               want[3], want[2], want[1], want[0], serial_sva_pkg::fsm_stop_dec[3], serial_sva_pkg::fsm_stop_dec[2],
               serial_sva_pkg::fsm_stop_dec[1], serial_sva_pkg::fsm_stop_dec[0]), UVM_NONE)
     foreach (want[k])

@@ -54,7 +54,7 @@ else
   # NOT-RUN that fails the regression rather than a silent skip.
   fail=$((fail+1)); failed+=("TS-10:NOT-RUN (iverilog not on PATH)"); echo "NOT-RUN  ts10_x4state: iverilog not on PATH (counted as a failure)"
 fi
-study=$(grep -l -i -E "not a sign-off run|AMB0[45]-ALT|SB_ONLY-SUPPRESSED" "$ENTRY/build/$TAG/logs/"*.log 2>/dev/null)
+study=$(grep -l -i -E "not a sign-off run|AMB0[45]-ALT|TPUT10-ALT|SB_ONLY-SUPPRESSED" "$ENTRY/build/$TAG/logs/"*.log 2>/dev/null)
 if [[ -n $study ]]; then
   fail=$((fail+1)); failed+=("SIGNOFF-GUARD: study switch active in $(echo $study | wc -w) log(s)")
   echo "SIGNOFF-GUARD: these runs had an alternative-golden or study switch active:"; echo "$study"

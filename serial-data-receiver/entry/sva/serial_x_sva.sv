@@ -93,13 +93,17 @@ module serial_x_sva (
   C_X_DONE:  cover property (@(posedge clk) seen_rst && done === 1'b1) `SER_SVA_HIT("C_X_DONE")
   C_X_HOLD:  cover property (@(posedge clk) seen_rst && seen_done && reset === 1'b0 && done === 1'b0) `SER_SVA_HIT("C_X_HOLD")
 `else
+  // Icarus has no concurrent assertions, so the same rules run as clocked checks. Each failure
+  // prints "%Error: <time> <scope> <ID>: ...", the same "%Error" token every other checker in this
+  // entry uses (Verilator $error, scripts/run.sh), so a generic log scan sees it too;
+  // scripts/run_x4.sh counts the tags per rule for its verdict.
   int unsigned c_x_armed = 0, c_x_done = 0, c_x_hold = 0;
   always @(posedge clk) begin
-    if (!(`SER_X_KNOWN_DONE)) $display("%0t %m ERROR A_KNOWN_DONE: X/Z on done after reset: done=%b", $time, done);
-    if (!(`SER_X_KNOWN_DATA)) $display("%0t %m ERROR A_KNOWN_DATA: X/Z on out_byte while done=1: out_byte=%b", $time, out_byte);
-    if (!(`SER_X_KNOWN_HOLD)) $display("%0t %m ERROR A_KNOWN_HOLD: X/Z on the held out_byte between done pulses: out_byte=%b", $time, out_byte);
-    if (!(`SER_X_KNOWN_IN))   $display("%0t %m ERROR A_KNOWN_IN: X/Z on in after reset: in=%b", $time, in);
-    if (!(`SER_X_KNOWN_RST))  $display("%0t %m ERROR A_KNOWN_RST: X/Z on reset after reset: reset=%b", $time, reset);
+    if (!(`SER_X_KNOWN_DONE)) $display("%%Error: %0t %m A_KNOWN_DONE: X/Z on done after reset: done=%b", $time, done);
+    if (!(`SER_X_KNOWN_DATA)) $display("%%Error: %0t %m A_KNOWN_DATA: X/Z on out_byte while done=1: out_byte=%b", $time, out_byte);
+    if (!(`SER_X_KNOWN_HOLD)) $display("%%Error: %0t %m A_KNOWN_HOLD: X/Z on the held out_byte between done pulses: out_byte=%b", $time, out_byte);
+    if (!(`SER_X_KNOWN_IN))   $display("%%Error: %0t %m A_KNOWN_IN: X/Z on in after reset: in=%b", $time, in);
+    if (!(`SER_X_KNOWN_RST))  $display("%%Error: %0t %m A_KNOWN_RST: X/Z on reset after reset: reset=%b", $time, reset);
     if (seen_rst)                     c_x_armed++;
     if (seen_rst && done === 1'b1)    c_x_done++;
     if (seen_rst && seen_done && reset === 1'b0 && done === 1'b0) c_x_hold++;

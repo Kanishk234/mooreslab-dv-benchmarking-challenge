@@ -189,6 +189,12 @@ class serial_reset_seq extends serial_base_seq;
     send_idle(1, 1'b0);
     send_reset(5, 1'b0);
     send_frame(8'hF0, 1);
+    // reset in the done cycle: the cycle right after a valid stop bit, so the first reset edge
+    // samples done = 1 (cg_fsm.cp_rst_done.with_done). The byte was already delivered and must
+    // be seen exactly once; the next frame is received normally.
+    send_frame(8'h81, 1);
+    send_reset(2, 1'b1);
+    send_frame(8'h7E, 1);
     // long reset with the line low: no start bit may be taken during reset
     send_reset(12, 1'b0);
     send_frame(8'h18, 1);

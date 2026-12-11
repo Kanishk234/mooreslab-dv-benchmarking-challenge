@@ -166,6 +166,11 @@ package serial_test_pkg;
       super.check_phase(phase);
       if (env.agent.drv.n_glitch != 11)
         `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 11 sub-cycle reset glitches, driver drove %0d", env.agent.drv.n_glitch))
+      // CHK-GLITCH-OBS: the input monitor saw every one of them on the pins (serial_if
+      // rst_hi_seen), so cg_glitch is sampled from observation, not from the driver's intent.
+      if (env.agent.in_mon.n_glitch_obs != env.agent.drv.n_glitch)
+        `uvm_error("CHK-GLITCH-OBS", $sformatf("driver drove %0d sub-cycle reset glitches, input monitor observed %0d",
+                                                env.agent.drv.n_glitch, env.agent.in_mon.n_glitch_obs))
     endfunction
   endclass
 
