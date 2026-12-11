@@ -47,6 +47,8 @@ case "$SAMPLE:$STAGE" in
                      bash scripts/regress.sh dut_bugs/fixed_rtl dw64 > build/reg_dw64.out 2>&1 || rc=$? ;;
   bridge:baseline) bash scripts/regress.sh ../sample/rtl baseline > build/reg_base.out 2>&1 || rc=$? ;;
   bridge:mutate)   bash scripts/mutate.sh > build/mutate.out 2>&1 || rc=$? ;;
+  # scoreboard-only kills: assertions compiled silent (+define+BR_SVA_MUTE); informational, survivors expected
+  bridge:mutate_sb) SB_ONLY=1 bash scripts/mutate.sh > build/mutate_sb.out 2>&1 || true ;;
   # TS-11 4-state X run (Icarus): the three verdicts on the reference-fixed RTL gate the stage; the
   # shipped RTL run is recorded for information (its clean run fails on BUG-001, READY high in reset).
   bridge:x4)       { bash scripts/run_x4.sh dut_bugs/fixed_rtl || rc=$?; echo; bash scripts/run_x4.sh ../sample/rtl || true; } > build/x4.out 2>&1 ;;
