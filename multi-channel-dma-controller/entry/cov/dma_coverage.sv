@@ -29,9 +29,19 @@ localparam int unsigned MIB = 1048576;
 
 // COV-XFER: transfers by length class and tail, mode, start source, channel, outcome, 4 KB
 // splits, concurrency, source page offset and end-to-end latency.
+// Sampled: once per checked completion (dma_scoreboard::finish -> xfer_ap), with the transfer's
+//   observed fields. Vacuity guard: report_phase prints samples=; COV-REQ names (len_1MiB, tail,
+//   retrig, dq_full ...) fail a test that should reach them and did not.
+// Intent per point: cp_len length classes incl. 0 and exactly 1 MiB (§7.2); cp_tail sub-word
+//   remainder (§7.2 strobes); cp_mode packet/block (§11.1); cp_start CTRL/SYNC_LATCH/external
+//   (§7.1); cp_ch every channel (explicit bins); cp_out every outcome (§8.3); cp_split a burst
+//   cut at a 4 KB end (§6.4); cp_conc other channels in flight (§9); cp_src_off / cp_dst_off
+//   page position (§6.4); cp_lat trigger-to-complete latency; cp_retrig AMB-06 latched start;
+//   cp_dq_full a request that waited on a full descriptor queue (§6.2).
 covergroup dma_xfer_cg with function sample(int unsigned len, bit blk, dma_start_src_e how, int unsigned ch,
                                             dma_outcome_e outcome, bit split4k, int unsigned conc,
-                                            int unsigned src_off, int unsigned lat, bit retrig, bit dq_stalled);
+                                            int unsigned src_off, int unsigned lat, bit retrig, bit dq_stalled,
+                                            int unsigned dst_off);
   option.per_instance = 1;
   cp_len : coverpoint len {
     bins zero = {0}; bins sub_word = {[1:3]}; bins one_word = {4}; bins few_words = {[5:64]};
@@ -50,18 +60,18 @@ covergroup dma_xfer_cg with function sample(int unsigned len, bit blk, dma_start
   cp_split : coverpoint split4k;
   cp_conc : coverpoint conc { bins alone = {0}; bins one = {1}; bins some = {[2:4]}; bins many = {[5:$]}; }
   cp_src_off : coverpoint src_off { bins page_start = {0}; bins near_start = {[4:252]}; bins mid = {[256:3839]}; bins near_end = {[3840:4092]}; }
+  // Intent: DESTINATION position in its 4 KB page (MAS §6.4: write bursts are cut at page ends,
+  // so the first write burst's length depends on it). Sampled for word-aligned destinations.
+  cp_dst_off : coverpoint dst_off { bins page_start = {0}; bins near_start = {[4:252]}; bins mid = {[256:3839]}; bins near_end = {[3840:4092]}; }
   cp_lat : coverpoint lat { bins fast = {[0:63]}; bins short = {[64:255]}; bins moderate = {[256:1023]};
                             bins long = {[1024:16383]}; bins very_long = {[16384:$]}; }
   cp_retrig : coverpoint retrig { bins normal = {0}; bins latched_while_busy = {1}; }
   // Request that provably waited on a full descriptor queue (MAS §6.2 / §7.3 back-pressure, TS-20)
   cp_dq_full : coverpoint dq_stalled { bins accepted_at_once = {0}; bins waited_queue_full = {1}; }
   x_ch_out    : cross cp_ch, cp_out;
-  // Two kinds of ignore_bins below, each with its reason: cells that cannot occur by
-  // construction (a zero-length transfer has no tail and issues no burst, packet mode moves
-  // one word), and reachable non-goal cells (huge / 1 MiB transfers that end without a 4 KB
-  // split: only an error before the first page boundary stops one that early, and the error
-  // tests cover that case with short transfers, so these cells are not closure targets).
-  // Cells the DUT must not produce are illegal_bins instead.
+  // ignore_bins below are only cells that cannot occur by construction (a zero-length transfer
+  // has no tail and issues no burst, packet mode moves one word), each with its reason. Cells
+  // the DUT must not produce are illegal_bins instead.
   x_len_mode  : cross cp_len, cp_mode {
     // len is the predictor's effective length: packet mode always gives one bus word (AMB-03).
     ignore_bins packet_not_4 = binsof(cp_mode) intersect {0} && !binsof(cp_len.one_word); }
@@ -73,18 +83,20 @@ covergroup dma_xfer_cg with function sample(int unsigned len, bit blk, dma_start
   x_start_mode: cross cp_start, cp_mode;
   x_start_ch  : cross cp_start, cp_ch;
   x_len_split : cross cp_len, cp_split {
-    // A zero-length transfer issues no burst; >= 64 KiB spans at least 16 pages and 1 MiB spans 256,
-    // so a transfer of either class that runs to the end has a burst ending at a page end (one cut
-    // short by an early error may not; that cell is no goal either).
-    ignore_bins zero_split   = binsof(cp_len.zero) && binsof(cp_split) intersect {1};
-    ignore_bins max_unsplit  = binsof(cp_len.max_1MiB) && binsof(cp_split) intersect {0};
-    ignore_bins huge_unsplit = binsof(cp_len.huge) && binsof(cp_split) intersect {0}; }
+    // A zero-length transfer issues no burst. huge / max_1MiB x unsplit are goals: a transfer of
+    // >= 64 KiB that runs to the end always has a burst ending at a page end, so these cells are
+    // reached only when an error stops it inside its first page (the engine issues no further
+    // AR once a read error is pending: RD_IDLE requires !fault_pending). TS-06 drives that:
+    // 64 KiB+ and 1 MiB transfers from the start of the read-error regions.
+    ignore_bins zero_split   = binsof(cp_len.zero) && binsof(cp_split) intersect {1}; }
   x_len_out   : cross cp_len, cp_out {
     // OUT_ZERO_LEN is the scoreboard's class for len = 0 and for nothing else; a zero-length transfer
     // has no AXI responses, so it cannot end with a response error. (zero x done is illegal: cp_zero_rule.)
     ignore_bins zero_class   = binsof(cp_len.zero) && !binsof(cp_out.zero_len);
     ignore_bins nonzero_zero = !binsof(cp_len.zero) && binsof(cp_out.zero_len); }
   x_off_ch    : cross cp_src_off, cp_ch;
+  // Every destination offset class with every non-zero length class (TS-04 sweep).
+  x_dst_off_len : cross cp_dst_off, cp_len { ignore_bins zero = binsof(cp_len.zero); }   // len 0: no write at all
   cp_zero_rule : coverpoint {len == 0, outcome == OUT_DONE} {
     bins nonzero_done = {2'b01}; bins nonzero_error = {2'b00}; bins zero_error = {2'b10};
     illegal_bins zero_reported_done = {2'b11};
@@ -93,6 +105,11 @@ endgroup
 
 // COV-ARB: how many other channels were waiting when a descriptor got the engine, how long
 // this one waited, and how often one other channel was served while it waited (MAS §9.3).
+// Sampled: once per checked completion, from the values the scoreboard recorded at the descriptor's
+//   first AR (arb_first_request: waiters, wait time, served-while-waiting).
+// Intent: cp_waiters contention depth; cp_wait wait-time class (the round-robin bound of §9.3 is
+//   checked by CHK-ARB-WAIT, this records that long waits happened); cp_served how often one other
+//   channel was served meanwhile (0/1 legal, 2+ would violate round robin).
 covergroup dma_arb_cg with function sample(int unsigned waiters, int unsigned wait_cyc, int unsigned served_max);
   option.per_instance = 1;
   cp_waiters : coverpoint waiters { bins none = {0}; bins one = {1}; bins two_three = {[2:3]}; bins four_plus = {[4:$]}; }
@@ -104,6 +121,11 @@ endgroup
 
 // COV-ERR: where in a transfer the first error response lands (MAS §8.3): write-error burst
 // index x write bursts outstanding at that B; read progress before the read error.
+// Sampled: once per checked error completion, from the values recorded at the transfer's first error
+//   response (R beat or B). Vacuity guard: COV-REQ
+//   wr_err_out2 / wr_err_after_progress / rd_err_after_progress in TS-16.
+// Intent: cp_wr_burst which write burst errors first; cp_wr_out bursts outstanding at that B (§8.3:
+//   drain before ERROR); cp_rd_prog source bytes read with OKAY before the read error.
 covergroup dma_err_cg with function sample(bit wr, int unsigned burst_idx, int unsigned outstanding, int unsigned rd_ok_bytes);
   option.per_instance = 1;
   cp_wr_burst : coverpoint burst_idx iff (wr) { bins first = {0}; bins second = {1}; bins early = {[2:7]}; bins late = {[8:$]}; }
@@ -114,6 +136,11 @@ endgroup
 
 // COV-BURST: burst lengths, 4 KB end, outstanding bursts in the same and the other
 // direction (read/write concurrency) and address-channel stall length.
+// Sampled: every AR / AW handshake (burst_ap from the scoreboard, which adds outstanding counts).
+// Intent: cp_beats incl. 1 and 16 (§23.3 BURST_MAX); cp_4k a burst ending on a page end; cp_*_out
+//   outstanding bursts up to the limit (§15 MAX_OUTSTANDING_TXNS); cp_other reads vs writes
+//   interleaved; cp_stall READY stall on the address channel; cp_type / cp_size / cp_x4k are
+//   illegal-only guards (INCR, bus width, no 4 KB crossing).
 covergroup dma_burst_cg with function sample(bit is_write, int unsigned beats, bit ends_at_4k, int unsigned same_out,
                                              int unsigned other_out, int unsigned wait_cyc,
                                              bit [1:0] burst, bit [2:0] size, bit crosses_4k);
@@ -144,6 +171,8 @@ endgroup
 
 // COV-WBEAT: write strobe shape x WLAST, beat position, W-channel stall (MAS §7.2: the last
 // partial word is strobed; destination is word aligned, so strobes are contiguous from lane 0).
+// Sampled: every W beat. Intent: cp_strb strobe shapes (full word, sub-word tails of 1-3 bytes);
+//   cp_last and cp_pos beat position; cp_stall WREADY stall per position.
 covergroup dma_wbeat_cg with function sample(bit [3:0] strb, bit last, int unsigned beat, int unsigned beats, int unsigned wait_cyc);
   option.per_instance = 1;
   cp_strb : coverpoint strb {
@@ -163,6 +192,10 @@ endgroup
 // COV-RESP: response classes the DUT receives on R and B (MAS §8.3, §16), the address region
 // that produced them, the beat on which a read error arrives, R back-pressure by the DUT,
 // B latency and B stall.
+// Sampled: every R beat and B response. Intent: cp_resp OKAY/SLVERR/DECERR (EXOKAY illegal); cp_region
+//   which error region produced it; cp_pos where in the burst a read error lands; cp_rbp/cp_bstall
+//   DUT back-pressure (ignored: the engine is allowed to hold READY low); cp_blat B latency class;
+//   cp_ch responses per channel.
 covergroup dma_resp_cg with function sample(bit is_write, bit [1:0] resp, int unsigned beat, int unsigned beats,
                                             int unsigned region, int unsigned wait_cyc, int unsigned b_lat, int unsigned ch);
   option.per_instance = 1;
@@ -205,6 +238,7 @@ endgroup
 //   gap  : idle cycles between two beats of one burst (VALID low; READY stalls not counted)
 //   wlag : cycles from the AW handshake to the first W beat of that burst (DUT)
 //   rlat : cycles from the AR handshake to the first R beat of that burst (slave)
+// Sampled: every R / W beat (first beat of a burst: lag; later beats: gap). Intent per point above.
 covergroup dma_timing_cg with function sample(bit is_write, bit first, int unsigned gap, int unsigned lag);
   option.per_instance = 1;
   cp_dir  : coverpoint is_write { bins r = {0}; bins w = {1}; }
@@ -228,6 +262,11 @@ endgroup
 // their transitions are sampled every cycle by dma_apb_phase_cg (cov/dma_apb_phase_cov.sv),
 // which has the illegal transitions IDLE -> ACCESS and SETUP -> IDLE as illegal_bins (they
 // also fail A_APB_PENABLE_PSEL / A_APB_SETUP_ACCESS in sva/dma_sva.sv).
+// Sampled: every completed APB access (reg_ap). Intent: cp_off / cp_goff every register for read and
+//   write (x_off_dir); cp_ch every channel window plus unmapped windows; cp_ctrl_* each CTRL bit
+//   written 0 and 1, START while disabled (x_en_start); cp_len_wr saturating LENGTH writes (XML);
+//   cp_status_rd / cp_errcode / cp_irqst_rd read-back classes; cp_mask_wr mask patterns; cp_gap
+//   back-to-back accesses (APB §3).
 covergroup dma_reg_cg with function sample(bit [7:0] off, bit is_global, bit is_write, int unsigned ch,
                                            bit [31:0] data, int unsigned gap);
   option.per_instance = 1;
@@ -270,6 +309,8 @@ covergroup dma_reg_cg with function sample(bit [7:0] off, bit is_global, bit is_
 endgroup
 
 // COV-IRQ: completion reporting by per-channel enable, global mask, error and channel (MAS §8.1).
+// Sampled: once per completion report. Intent: x_all every IRQ_ENABLE x mask x done/error
+//   combination (AMB-02); x_ch_en per-channel enable.
 covergroup dma_irq_cg with function sample(bit irq_en, bit masked_in, bit is_err, int unsigned ch);
   option.per_instance = 1;
   cp_en   : coverpoint irq_en;
@@ -282,6 +323,8 @@ endgroup
 
 // COV-IRQPIN: interrupt pins as observed: which channel, how many channels together, and
 // whether the global interrupt accompanied it.
+// Sampled: at each ch_irq rising edge. Intent: cp_ch every channel's pin; cp_n completions in the same
+//   cycle (several: ignore, one engine completes one at a time); cp_dma dma_irq high and low with it.
 covergroup dma_irqpin_cg with function sample(int unsigned ch, int unsigned n_together, bit dma_irq);
   option.per_instance = 1;
   cp_ch  : coverpoint ch { `DMA_CH_BINS }
@@ -295,6 +338,10 @@ covergroup dma_irqpin_cg with function sample(int unsigned ch, int unsigned n_to
 endgroup
 
 // COV-RST: what was in flight when reset hit, and how long it was held (MAS §10).
+// Sampled: once per reset, when it ends (close_rst: the first edge after the last reset edge), with
+//   the state captured at its first edge. Intent: cp_phase what was in flight (idle,
+//   started, reading, writing, both); cp_pend an IRQ_STATUS bit pending; cp_apb reset during an APB
+//   access; cp_dur reset length in edges.
 covergroup dma_rst_cg with function sample(int unsigned phase, bit irq_pending, bit apb_busy, int unsigned dur);
   option.per_instance = 1;
   cp_phase : coverpoint phase { bins idle = {0}; bins started = {1}; bins reading = {2}; bins writing = {3}; bins read_write = {4}; }
@@ -310,9 +357,10 @@ class dma_coverage extends uvm_component;
   uvm_analysis_imp_axi #(dma_axi_evt, dma_coverage) burst_imp;
   uvm_analysis_imp_apb #(dma_apb_evt, dma_coverage) reg_imp;
   uvm_analysis_imp_irq #(dma_irq_evt, dma_coverage) irq_imp;     // host monitor: interrupt pins and reset
+  uvm_analysis_imp_state #(dma_state_evt, dma_coverage) state_imp; // scoreboard state at each reset (COV-RST)
   uvm_analysis_export  #(dma_xfer)                  xfer_export;
   uvm_tlm_analysis_fifo #(dma_xfer)                 xfer_fifo;
-  dma_scoreboard sb;
+  bit            rst_state_seen;   // scoreboard state already taken for the current reset
   dma_xfer_cg   xfer_cg;
   dma_arb_cg    arb_cg;
   dma_err_cg    err_cg;
@@ -351,7 +399,7 @@ class dma_coverage extends uvm_component;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
-    burst_imp = new("burst_imp", this); reg_imp = new("reg_imp", this); irq_imp = new("irq_imp", this);
+    burst_imp = new("burst_imp", this); reg_imp = new("reg_imp", this); irq_imp = new("irq_imp", this); state_imp = new("state_imp", this);
     xfer_export = new("xfer_export", this); xfer_fifo = new("xfer_fifo", this);
     xfer_cg = new(); arb_cg = new(); err_cg = new(); burst_cg = new(); wbeat_cg = new(); resp_cg = new();
     reg_cg = new(); irq_cg = new(); irqpin_cg = new(); rst_cg = new(); timing_cg = new();
@@ -384,7 +432,7 @@ class dma_coverage extends uvm_component;
     forever begin
       xfer_fifo.get(t);
       xfer_cg.sample(t.len, t.block_mode, t.start_src, t.ch, t.outcome, t.crossed_4k_rd || t.crossed_4k_wr, t.concurrent,
-                     t.src[11:0], t.complete_cycle - t.trigger_cycle, t.retriggered, t.dq_stalled);
+                     t.src[11:0], t.complete_cycle - t.trigger_cycle, t.retriggered, t.dq_stalled, t.dst[11:0]);
       if (t.dq_stalled) hit("dq_full");
       n_xfer++;
       if (t.len == MIB) hit("len_1MiB");
@@ -397,7 +445,8 @@ class dma_coverage extends uvm_component;
         default: ;
       endcase
       case (t.start_src) S_EXT: hit("start_ext"); S_SYNC_LATCH: hit("start_sync_latch"); default: hit("start_ctrl"); endcase
-      irq_cg.sample(sb.model.irq_en[t.ch], sb.model.mask[t.ch], t.outcome != OUT_DONE, t.ch);
+      irq_cg.sample(t.irq_en_at_done, t.mask_at_done, t.outcome != OUT_DONE, t.ch);
+      if (t.irqst_live) hit("irqst_live");
       n_irq++;
       if (t.first_ar_seen) begin
         arb_cg.sample(t.waiters_at_grant, t.first_ar_cycle - t.trigger_cycle, t.max_served_while_waiting);
@@ -473,6 +522,19 @@ class dma_coverage extends uvm_component;
     endcase
   endfunction
 
+  // Scoreboard state at the first edge of a reset (dma_scoreboard::on_reset). Later reset edges
+  // of the same pulse see the already-cleared state and are ignored.
+  function void write_state(dma_state_evt s);
+    if (!in_rst || rst_state_seen) return;
+    rst_state_seen = 1;
+    rst_pend = s.irq_pend_any;
+    if (s.n_active == 0)          rst_phase = 0;
+    else if (s.rd_out && s.wr_out) rst_phase = 4;
+    else if (s.wr_out)            rst_phase = 3;
+    else if (s.rd_out)            rst_phase = 2;
+    else                          rst_phase = 1;
+  endfunction
+
   function void write_apb(dma_apb_evt e);
     close_rst(e.cycle);
     reg_cg.sample(e.addr[7:0], e.addr[11:8] == 4'hF, e.write, e.addr[11:8], e.data, e.cycle - prev_apb_cyc);
@@ -488,15 +550,10 @@ class dma_coverage extends uvm_component;
     if (e.rst) begin
       if (!in_rst || e.cycle != rst_last + 1) begin
         close_rst(e.cycle);
-        // State as of the previous edge (the scoreboard processes this edge after the monitors).
-        in_rst = 1; rst_first = e.cycle;
-        rst_pend = 0; foreach (sb.model.irq_pend[c]) if (sb.model.irq_pend[c]) rst_pend = 1;
+        // In-flight state arrives from the scoreboard (write_state) when it processes this edge.
+        in_rst = 1; rst_first = e.cycle; rst_state_seen = 0;
+        rst_pend = 0; rst_phase = 0;
         rst_apb  = e.apb_busy;
-        if (sb.n_active() == 0) rst_phase = 0;
-        else if (sb.rq.size() && sb.bq.size()) rst_phase = 4;
-        else if (sb.bq.size()) rst_phase = 3;
-        else if (sb.rq.size()) rst_phase = 2;
-        else rst_phase = 1;
         rfifo.delete(); wfifo.delete(); w_idx = 0; w_beat = 0;
       end
       rst_last = e.cycle;

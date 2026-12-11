@@ -1,6 +1,6 @@
 # scripts/mutate.sh output (build/mutate.out)
 | M01 | BUG-001 back: write address advances only on B | **killed** | dma_smoke_test ([CHK-AW-ADDR]) |
-| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_W_HOLD) |
+| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_BUF_COUNT_STEP) |
 | M03 | BUG-003 back: zero-length descriptor also queued | **killed** | dma_zero_test ([CHK-IRQ]) |
 | M04 | BUG-004 back: full strobes on the last partial word | **killed** | dma_len_test ([CHK-WR-RANGE]) |
 | M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-REG]) |
@@ -21,7 +21,7 @@
 | M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_err_test ([CHK-REG]) |
 | M21 | start request while busy dropped | **killed** | dma_busy_test ([SEQ-TIMEOUT]) |
 | M22 | ERR_CODE reset value not 0 | **killed** | dma_smoke_test ([CHK-ERRCODE]) |
-| M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test (A_OUTS_RD) |
+| M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test (sample) |
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
 | M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |
@@ -33,7 +33,7 @@
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
 | M01 | BUG-001 back: write address advances only on B | **killed** | dma_smoke_test ([CHK-AW-ADDR]) |
-| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_W_HOLD) |
+| M02 | BUG-002 back: asynchronous reset | **killed** | dma_glitch_test (A_BUF_COUNT_STEP) |
 | M03 | BUG-003 back: zero-length descriptor also queued | **killed** | dma_zero_test ([CHK-IRQ]) |
 | M04 | BUG-004 back: full strobes on the last partial word | **killed** | dma_len_test ([CHK-WR-RANGE]) |
 | M05 | DONE/ERROR not cleared by a status read | **killed** | dma_len_test ([CHK-REG]) |
@@ -54,7 +54,7 @@
 | M20 | CHANNEL_STATUS shows DONE together with ERROR on an error | **killed** | dma_err_test ([CHK-REG]) |
 | M21 | start request while busy dropped | **killed** | dma_busy_test ([SEQ-TIMEOUT]) |
 | M22 | ERR_CODE reset value not 0 | **killed** | dma_smoke_test ([CHK-ERRCODE]) |
-| M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test (A_OUTS_RD) |
+| M24 | BUG-006 back: read transactions limited by beats only | **killed** | dma_len_test (sample) |
 | M23 | write error dropped while other write bursts are outstanding | **killed** | dma_errpos_test ([SEQ-ERR]) |
 | M25 | BUG-007 back: arbiter pointer advances by one, not past the winner | **killed** | dma_sync_test (A_ARB_RR_ORDER) |
 | M26 | BUG-008 back: BUSY cleared by the first completion while a re-triggered descriptor is still in flight | **killed** | dma_busy_test ([CHK-REG]) |

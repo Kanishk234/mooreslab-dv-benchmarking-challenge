@@ -41,6 +41,8 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   int unsigned w_beat;                  // W beats accepted for the burst at the head
   logic        aw_hs, w_hs, b_hs, ar_hs, r_hs;
   logic [7:0]  cur_awlen;               // AWLEN of the burst the next W beat belongs to
+  logic [1:0]  awoq [AWQ_D];            // AWADDR[1:0] per queued burst (first-beat strobe rule)
+  logic [1:0]  cur_awoff;               // AWADDR[1:0] of the burst the next W beat belongs to
   logic        have_aw;                 // an accepted (or same-cycle) AW exists for the next W beat
   int unsigned w_idle_cyc;              // consecutive cycles with W owed but WVALID low
   int unsigned r_bp_cyc;                // consecutive cycles with RVALID high and RREADY low
@@ -55,6 +57,7 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   assign r_hs  = rvalid && rready;
   assign have_aw   = (awq_n != 0) || aw_hs;
   assign cur_awlen = (awq_n != 0) ? awq[awq_rp] : awlen;
+  assign cur_awoff = (awq_n != 0) ? awoq[awq_rp] : awaddr[1:0];
 
   always_ff @(posedge clk) begin
     if (!rstn) begin
@@ -63,7 +66,7 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
     end else begin
       automatic int unsigned n = awq_n;
       automatic int unsigned rp = awq_rp;
-      if (aw_hs) begin awq[awq_wp] <= awlen; awq_wp <= (awq_wp + 1) % AWQ_D; n++; end
+      if (aw_hs) begin awq[awq_wp] <= awlen; awoq[awq_wp] <= awaddr[1:0]; awq_wp <= (awq_wp + 1) % AWQ_D; n++; end
       if (w_hs) begin
         if (w_beat == cur_awlen) begin w_beat <= 0; rp = (rp + 1) % AWQ_D; if (n) n--; end
         else w_beat <= w_beat + 1;
@@ -208,18 +211,29 @@ module dma_sva #(parameter int N_CH = 8, parameter int W_LIVE_MAX = 1024, parame
   A_AW_4KB: assert property (disable iff (!rstn) awvalid |-> ({20'd0, awaddr[11:0]} + ({24'd0, awlen} + 1) * 4) <= 4096)
     else `DMA_SVA_FAIL(("%m A_AW_4KB: write burst at %08h len %0d ends at page offset %0d (limit 4096)",
                 $sampled(awaddr), $sampled(awlen) + 1, {20'd0, awaddr[11:0]} + ({24'd0, awlen} + 1) * 4))
-  // Intent : read burst addresses are word aligned (stimulus programs word-aligned SOURCE, AMB-09).
-  // Spec   : DV decision AMB-09 (see note). How: ARADDR[1:0] == 0 while ARVALID.
-  // Fail   : misaligned burst.                         Cover: C_AR_HS
-  // (Spec note: word alignment of ARADDR / AWADDR follows from the AMB-09 DV decision - SOURCE
-  //  and DESTINATION are word aligned in all stimulus - plus INCR bursts of 4-byte beats; the
-  //  MAS does not state it, so these two are DV-decision checks, not MAS clauses.)
-  A_AR_ALIGNED: assert property (disable iff (!rstn) arvalid |-> araddr[1:0] == 2'b00)
-    else `DMA_SVA_FAIL(("%m A_AR_ALIGNED: ARADDR=%08h not word aligned", $sampled(araddr)))
-  // Intent : write burst addresses are word aligned.  Spec: DV decision AMB-09.   How: AWADDR[1:0] == 0 while AWVALID.
-  // Fail   : misaligned burst.                         Cover: C_AW_HS
-  A_AW_ALIGNED: assert property (disable iff (!rstn) awvalid |-> awaddr[1:0] == 2'b00)
-    else `DMA_SVA_FAIL(("%m A_AW_ALIGNED: AWADDR=%08h not word aligned", $sampled(awaddr)))
+  // Intent : the first write beat of a burst at an unaligned AWADDR strobes no byte below it.
+  // Spec   : AXI4 A3.4.3 (unaligned transfers: the master signals the start bytes with WSTRB);
+  //          MAS §5.1 "data strobe semantics follow AXI4 rules"; AMB-09 (SOURCE / DESTINATION may
+  //          be unaligned: the MAS states no alignment requirement).
+  // How    : first W beat of the burst at the head of the AW FIFO: WSTRB & ((1 << AWADDR[1:0]) - 1) == 0.
+  // Fail   : a write strobes bytes before the destination (memory below DESTINATION overwritten,
+  //          BUG-014).                                  Cover: C_AW_UNALIGNED, C_AR_UNALIGNED
+  A_W_STRB_UNALIGNED: assert property (disable iff (!rstn) w_hs && have_aw && w_beat == 0 |-> (wstrb & ((4'b0001 << cur_awoff) - 4'b0001)) == 4'b0000)
+    else `DMA_SVA_FAIL(("%m A_W_STRB_UNALIGNED: first beat of the burst at AWADDR offset %0d has WSTRB=%b (lanes below the address strobed)",
+                $sampled(cur_awoff), $sampled(wstrb)))
+  C_AW_UNALIGNED: cover property (disable iff (!rstn) aw_hs && awaddr[1:0] != 2'b00) dma_sva_pkg::sva_hit("C_AW_UNALIGNED");
+  C_AR_UNALIGNED: cover property (disable iff (!rstn) ar_hs && araddr[1:0] != 2'b00) dma_sva_pkg::sva_hit("C_AR_UNALIGNED");
+  // Intent : a transfer that ends at the top of the address space does not wrap to address 0.
+  // Spec   : AXI4 A3.4.1 (an INCR burst must not cross 4 KB, so it cannot wrap the 32-bit space); AMB-09.
+  // How    : ARVALID / AWVALID -> the burst's last byte stays at or below 0xFFFF_FFFF (33-bit sum).
+  // Fail   : address arithmetic wrapped past 0xFFFF_FFFF.  Cover: C_TOP_OF_SPACE
+  A_NO_ADDR_WRAP: assert property (disable iff (!rstn)
+                    (arvalid |-> 33'({araddr[31:2], 2'b00}) + 33'(arlen) * 4 + 3 <= 33'h0_FFFF_FFFF) and
+                    (awvalid |-> 33'({awaddr[31:2], 2'b00}) + 33'(awlen) * 4 + 3 <= 33'h0_FFFF_FFFF))
+    else `DMA_SVA_FAIL(("%m A_NO_ADDR_WRAP: burst wraps the address space (ARADDR=%08h ARLEN=%0d AWADDR=%08h AWLEN=%0d)",
+                $sampled(araddr), $sampled(arlen), $sampled(awaddr), $sampled(awlen)))
+  C_TOP_OF_SPACE: cover property (disable iff (!rstn) (aw_hs && {awaddr[31:2], 2'b00} + 32'(awlen) * 4 == 32'hFFFF_FFFC) ||
+                                                       (ar_hs && {araddr[31:2], 2'b00} + 32'(arlen) * 4 == 32'hFFFF_FFFC)) dma_sva_pkg::sva_hit("C_TOP_OF_SPACE");
   // Intent : one descriptor at a time - read and write IDs agree when both are presented.
   // Spec   : addendum §23.3.     How: ARID == AWID whenever ARVALID && AWVALID.
   // Fail   : two channels' bursts interleaved.         Cover: C_SAME_ID
@@ -324,6 +338,20 @@ module dma_apb_sva #(parameter int READY_MAX = 16) (
   // Fail   : transfer repeated.                                 Cover: C_APB_DONE, C_APB_B2B
   A_APB_END: assert property (done |=> !penable)
     else `DMA_SVA_FAIL(("%m A_APB_END: PENABLE=%0b one cycle after the transfer at %03h completed", $sampled(penable), $past(paddr)))
+  // Intent : the requester's control and write data are known whenever PSEL is high.
+  // Spec   : APB3 §2.1 / §3.1 (PADDR, PWRITE valid from SETUP; PWDATA valid for a write).
+  // How    : PSEL |-> PADDR, PWRITE known, and PWDATA known when PWRITE.
+  // Fail   : X/Z address, direction or write data presented to the register file.   Cover: C_APB_ACCESS
+  A_APB_CTRL_KNOWN: assert property (psel |-> !$isunknown({paddr, pwrite}) && (!pwrite || !$isunknown(pwdata)))
+    else `DMA_SVA_FAIL(("%m A_APB_CTRL_KNOWN: PSEL with PADDR=%h PWRITE=%b PWDATA=%h", $sampled(paddr), $sampled(pwrite), $sampled(pwdata)))
+  // Intent : ACCESS is entered only from SETUP (never IDLE -> ACCESS).
+  // Spec   : APB3 §4.1 operating states (IDLE -> SETUP -> ACCESS).
+  // How    : a cycle in ACCESS that is not a wait-state continuation follows a SETUP cycle:
+  //          $rose(penable) |-> $past(setup).
+  // Fail   : PENABLE rises without a SETUP cycle (the illegal IDLE -> ACCESS transition, also an
+  //          illegal bin of dma_apb_phase_cg).                    Cover: C_APB_ACCESS
+  A_APB_NO_ACCESS_WO_SETUP: assert property ($rose(penable) |-> $past(setup))
+    else `DMA_SVA_FAIL(("%m A_APB_NO_ACCESS_WO_SETUP: PENABLE rose at %03h without a SETUP cycle (PSEL was %0b)", $sampled(paddr), $past(psel)))
   // Intent : DUT drives PREADY to a known value during ACCESS.   Spec: APB3 §3.3 (MAS §5.2 names the APB3 port).
   // How    : $isunknown(PREADY) in ACCESS.
   // Fail   : undriven handshake.                                Cover: C_APB_ACCESS
@@ -440,13 +468,42 @@ module dma_occ_sva #(parameter int DEPTH = 8, parameter string NAME = "buffer") 
 );
   default clocking cb @(posedge clk); endclocking
   default disable iff (!rstn);
+  // Occupancy checker for the data buffer (MAS §6.4) and the descriptor queue (MAS §6.2), bound
+  // to each by type in tb_top.sv. NAME selects which in every message and cover label.
+
+  // Intent : a push never meets a full store.  Spec: MAS §6.4 / §7.3 backpressure ("central data
+  //          buffer ... with backpressure awareness"), §6.2 queue full holds the producer.
+  // How    : push |-> !full.  Fail: an entry written into a full store is dropped (BUG-005).
+  // Cover  : C_BUF_FULL (the store reaches full, so the antecedent's boundary is exercised).
   A_BUF_NO_OVERFLOW: assert property (push |-> !full)
     else `DMA_SVA_FAIL(("%m A_BUF_NO_OVERFLOW: push into the full %s (count=%0d of %0d): the entry is dropped", NAME, $sampled(count), DEPTH))
+  // Intent : a pop never meets an empty store.  Spec: MAS §6.2 / §6.4 (consumer pops only valid data).
+  // How    : pop |-> !empty.  Fail: stale or undefined data consumed.
+  // Cover  : C_BUF_DRAIN (the last entry popped: the pop at count == 1 that empties the store).
   A_BUF_NO_UNDERFLOW: assert property (pop |-> !empty)
     else `DMA_SVA_FAIL(("%m A_BUF_NO_UNDERFLOW: pop from the empty %s", NAME))
+  // Intent : the occupancy flags agree with the count, and the count with the depth.
+  // Spec   : MAS §6.2 "exposes full/empty/occupancy".  How: count <= DEPTH, full == (count == DEPTH),
+  //          empty == (count == 0) every cycle.  Fail: a flag out of step (producer or consumer misled).
+  // Cover  : C_BUF_FULL, C_BUF_DRAIN.
   A_BUF_COUNT: assert property (count <= DEPTH && full == (count == DEPTH) && empty == (count == 0))
     else `DMA_SVA_FAIL(("%m A_BUF_COUNT: %s count=%0d full=%0b empty=%0b (depth %0d)", NAME, $sampled(count), $sampled(full), $sampled(empty), DEPTH))
+  // Intent : the count moves by exactly push - pop.  Spec: MAS §6.2 / §6.4 occupancy.
+  // How    : $past(count) + push - pop == count at every edge after reset.  Fail: an entry lost or
+  //          duplicated without an overflow / underflow (a counter or pointer fault).
+  // Cover  : C_BUF_PUSH_POP (push and pop in one cycle: count unchanged).
+  A_BUF_COUNT_STEP: assert property (rstn && $past(rstn) |-> int'(count) == int'($past(count)) + int'($past(push && !full)) - int'($past(pop && !empty)))
+    else `DMA_SVA_FAIL(("%m A_BUF_COUNT_STEP: %s count %0d -> %0d with push=%0b pop=%0b", NAME, $past(count), $sampled(count), $past(push), $past(pop)))
+  // Intent : reset empties the store.  Spec: MAS §10 (reset drops everything in flight), §6.2 / §6.4.
+  // How    : at the first edge after rstn is released (sampled low, then high): count == 0, empty,
+  //          not full. Not disabled by reset (it checks the reset itself).
+  // Fail   : entries survive reset (a stale descriptor or data word replayed after reset).
+  // Cover  : C_BUF_RST_BUSY (reset while the store held entries, so the property has work to do).
+  A_BUF_RST: assert property (@(posedge clk) disable iff (1'b0) !$past(rstn) && rstn |-> count == 0 && empty && !full)
+    else `DMA_SVA_FAIL(("%m A_BUF_RST: %s after reset count=%0d empty=%0b full=%0b", NAME, $sampled(count), $sampled(empty), $sampled(full)))
   C_BUF_FULL: cover property (full) dma_sva_pkg::sva_hit({"C_BUF_FULL ", NAME});
   C_BUF_PUSH_POP: cover property (push && pop) dma_sva_pkg::sva_hit({"C_BUF_PUSH_POP ", NAME});
+  C_BUF_DRAIN: cover property (pop && !push && count == 1) dma_sva_pkg::sva_hit({"C_BUF_DRAIN ", NAME});
+  C_BUF_RST_BUSY: cover property (@(posedge clk) disable iff (1'b0) !rstn && $past(rstn) && $past(count) != 0) dma_sva_pkg::sva_hit({"C_BUF_RST_BUSY ", NAME});
 endmodule
 `undef DMA_SVA_FAIL

@@ -1,8 +1,9 @@
 # Functional coverage, union over all runs of each fixed-RTL configuration (bin level)
 # scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins (incl. cov/fcov_exclusions.txt)
-# 15 exclusion patterns from cov/fcov_exclusions.txt
-## configuration build/fixed: 38 runs merged
+# 13 exclusion patterns from cov/fcov_exclusions.txt
+## configuration build/fixed: 42 runs merged
 FCOV-UNION fixed dma_apb_phase_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 7)
+FCOV-UNION fixed dma_apb_wait_cg  bins_hit=5/5 pct=100.0 (excluded illegal/ignore: 2)
 FCOV-UNION fixed dma_arb_cg       bins_hit=26/26 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed dma_burst_cg     bins_hit=65/65 pct=100.0 (excluded illegal/ignore: 6)
 FCOV-UNION fixed dma_err_cg       bins_hit=22/22 pct=100.0 (excluded illegal/ignore: 0)
@@ -13,11 +14,10 @@ FCOV-UNION fixed dma_resp_cg      bins_hit=75/75 pct=100.0 (excluded illegal/ign
 FCOV-UNION fixed dma_rst_cg       bins_hit=43/43 pct=100.0 (excluded illegal/ignore: 0)
 FCOV-UNION fixed dma_timing_cg    bins_hit=14/14 pct=100.0 (excluded illegal/ignore: 2)
 FCOV-UNION fixed dma_wbeat_cg     bins_hit=30/30 pct=100.0 (excluded illegal/ignore: 5)
-FCOV-UNION fixed dma_xfer_cg      bins_hit=242/242 pct=100.0 (excluded illegal/ignore: 35)
-FCOV-UNION fixed ALL              bins_hit=682/682 pct=100.0 (excluded illegal/ignore: 60)
+FCOV-UNION fixed dma_xfer_cg      bins_hit=276/276 pct=100.0 (excluded illegal/ignore: 37)
+FCOV-UNION fixed ALL              bins_hit=721/721 pct=100.0 (excluded illegal/ignore: 64)
 FCOV-BINCOUNT fixed 11 points/crosses checked, 0 mismatches
-   EXCLUSION MATCHED NO BIN: ignore ^dma_irqpin_cg\.x_n_dma\.several_x_auto_[01]$
-   EXCLUSION MATCHED NO BIN: ignore ^dma_\w+\.(cp_ch|x_\w+)\.(\w+_x_)?(ch[4-7]|ch_hi)(_x_\w+)?$
-   EXCLUSION MATCHED NO BIN: ignore ^dma_arb_cg\.(cp_waiters\.four_plus|x_waiters_wait\.four_plus_x_\w+)$
-   EXCLUSION MATCHED NO BIN: ignore ^dma_xfer_cg\.cp_conc\.many$
-   EXCLUSION MATCHED NO BIN: ignore ^dma_xfer_cg\.cp_dq_full\.waited_queue_full$
+   EXCLUSION MATCHED NO BIN (variant \w*_n(ch)?4, warning only): ignore ^dma_\w+\.(cp_ch|x_\w+)\.(\w+_x_)?(ch[4-7]|ch_hi)(_x_\w+)?$
+   EXCLUSION MATCHED NO BIN (variant \w*_n(ch)?4, warning only): ignore ^dma_arb_cg\.(cp_waiters\.four_plus|x_waiters_wait\.four_plus_x_\w+)$
+   EXCLUSION MATCHED NO BIN (variant \w*_n(ch)?4, warning only): ignore ^dma_xfer_cg\.cp_conc\.many$
+   EXCLUSION MATCHED NO BIN (variant \w*_n(ch)?4, warning only): ignore ^dma_xfer_cg\.cp_dq_full\.waited_queue_full$

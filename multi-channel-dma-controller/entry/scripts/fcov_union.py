@@ -79,7 +79,11 @@ def parse(path):
                 yield fields, int(m.group(2))
 
 
+BAD_EXCL_LINES = 0
+
+
 def load_exclusions():
+    global BAD_EXCL_LINES
     excl = []
     if not os.path.isfile(EXCL_FILE):
         return excl
@@ -92,6 +96,7 @@ def load_exclusions():
             k, _, cfg = parts[0].partition("@")
             if len(parts) < 2 or k not in ("illegal", "ignore"):
                 print(f"   EXCLUSION FILE LINE {ln} NOT UNDERSTOOD: {line}")
+                BAD_EXCL_LINES += 1
                 continue
             excl.append([k, re.compile(parts[1]), cfg, 0])
     return excl
@@ -178,9 +183,19 @@ def main(argv):
     for d in argv[1:]:
         if os.path.isdir(d):
             bad += report(d, excl, expected)
+    # A stale exclusion (its cell was renamed or removed) would hide nothing today but could hide a
+    # real goal later, so an unmatched pattern fails the union. Patterns for one configuration
+    # (<kind>@<config>) only warn: that variant build may not be part of this union.
     for e in excl:
         if e[3] == 0:
-            print(f"   EXCLUSION MATCHED NO BIN: {e[0]} {e[1].pattern}")
+            if e[2]:
+                print(f"   EXCLUSION MATCHED NO BIN (variant {e[2]}, warning only): {e[0]} {e[1].pattern}")
+            else:
+                print(f"   EXCLUSION MATCHED NO BIN (error: stale pattern): {e[0]} {e[1].pattern}")
+                bad += 1
+    if BAD_EXCL_LINES:
+        print(f"   {BAD_EXCL_LINES} exclusion file line(s) not understood (error)")
+        bad += BAD_EXCL_LINES
     return 1 if bad else 0
 
 

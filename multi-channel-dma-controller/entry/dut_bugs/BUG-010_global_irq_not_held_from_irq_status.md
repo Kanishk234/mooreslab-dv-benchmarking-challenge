@@ -29,7 +29,7 @@ bash scripts/mutate.sh               # M28 killed (CHK-IRQ-LEVEL)
 Shipped RTL:
 ```bash
 bash scripts/build.sh ../sample/rtl baseline
-bash scripts/run.sh dma_status_test 1 baseline     # TS-22, step (a)
+bash scripts/run.sh dma_irqhold_test 1 baseline    # TS-22
 ```
 Stimulus (TS-22 step a):
 1. IRQ_ENABLE_MASK = 0. Run a 32-byte block transfer on channel 1 and poll CHANNEL_STATUS until DONE.

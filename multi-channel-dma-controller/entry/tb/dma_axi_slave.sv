@@ -1,4 +1,4 @@
-// dma_axi_slave.sv - reactive AXI4 memory slave (byte-addressed memory model) and AXI monitor.
+// dma_axi_slave.sv - reactive AXI4 memory slave (frontdoor of the shared dma_mem_model) and AXI monitor.
 //
 // The slave is a cycle-based model: at each rising edge it takes the handshakes present
 // at that edge, updates its queues and memory, and 1 ns later drives the next values.
@@ -16,7 +16,7 @@ class dma_axi_slave extends uvm_component;
   dma_ctl_vif_t ctl;
   dma_env_cfg   cfg;
 
-  bit [7:0] mem [bit [31:0]];
+  dma_mem_model mem;           // shared memory model (built by dma_env, config_db "mem")
 
   typedef struct { bit [31:0] addr; int unsigned beats; bit [3:0] id; } burst_t;
   typedef struct { bit [31:0] data; bit [3:0] strb; bit last; } wbeat_t;
@@ -39,20 +39,9 @@ class dma_axi_slave extends uvm_component;
     if (!uvm_config_db#(dma_axi_vif_t)::get(this, "", "axi_vif", vif)) `uvm_fatal("NOVIF", "axi_vif")
     if (!uvm_config_db#(dma_ctl_vif_t)::get(this, "", "ctl_vif", ctl)) `uvm_fatal("NOVIF", "ctl_vif")
     if (!uvm_config_db#(dma_env_cfg)::get(this, "", "cfg", cfg))       `uvm_fatal("NOCFG", "cfg")
+    if (!uvm_config_db#(dma_mem_model)::get(this, "", "mem", mem))     `uvm_fatal("NOMEM", "mem")
   endfunction
 
-  // Unwritten memory returns a fixed address-dependent pattern (sources are distinct).
-  function bit [7:0] rd_byte(bit [31:0] a);
-    if (mem.exists(a)) return mem[a];
-    return a[7:0] ^ a[15:8] ^ a[23:16] ^ 8'hA5;
-  endfunction
-  function bit [31:0] rd_word(bit [31:0] a);
-    bit [31:0] w;
-    for (int i = 0; i < 4; i++) w[i*8 +: 8] = rd_byte({a[31:2], 2'b00} + i);
-    return w;
-  endfunction
-  // Backdoor write, used by sequences to fill source buffers.
-  function void wr_byte(bit [31:0] a, bit [7:0] d); mem[a] = d; endfunction
 
   static function bit [1:0] rresp_for(bit [31:0] a);
     case (a[31:24]) 8'hE0: return 2'b10; 8'hE1: return 2'b11; default: return 2'b00; endcase
@@ -75,12 +64,38 @@ class dma_axi_slave extends uvm_component;
     vif.BVALID = 0; vif.BRESP = $urandom; vif.BID = $urandom;
   endfunction
 
+  // Level-sensitive reset watcher (AXI4 A3.1.2: a slave drives RVALID/BVALID low during reset).
+  // The host may drive rstn low in the same time slot as this model's post-edge drive, so the
+  // main loop alone could leave a VALID high for the first cycle of reset. The watcher drops the
+  // VALIDs and READYs the moment rstn falls, whichever of the two ran first. It then waits for
+  // the next clock edge or the end of the pulse: a pulse that ends before any edge (TS-11 glitch)
+  // was never seen by the synchronous DUT, so the driven values are restored and the AXI
+  // stability rules hold; a reset seen at an edge is handled (flush) by the main loop.
+  task reset_watch();
+    forever begin
+      logic rv, bv, arr, awr, wr;
+      @(negedge ctl.rstn);
+      rv = vif.RVALID; bv = vif.BVALID; arr = vif.ARREADY; awr = vif.AWREADY; wr = vif.WREADY;
+      vif.RVALID = 0; vif.BVALID = 0; vif.ARREADY = 0; vif.AWREADY = 0; vif.WREADY = 0;
+      @(posedge ctl.clk or posedge ctl.rstn);
+      if (ctl.rstn) begin                       // glitch between edges: restore, nothing was sampled
+        vif.RVALID = rv; vif.BVALID = bv; vif.ARREADY = arr; vif.AWREADY = awr; vif.WREADY = wr;
+        cfg.n_rst_glitch_restore++;
+      end
+    end
+  endtask
+
+  function void report_phase(uvm_phase phase);
+    `uvm_info("AXI-SLV", $sformatf("reset pulses between edges (outputs restored): %0d", cfg.n_rst_glitch_restore), UVM_LOW)
+  endfunction
+
   task run_phase(uvm_phase phase);
     drive_idle();
+    fork reset_watch(); join_none
     // Reset is sampled at clock edges only, like the DUT (MAS §10: synchronous reset). A reset
-    // seen at an edge flushes every queue and drops RVALID/BVALID in that edge's drive slot
-    // (AXI4 A3.1.2: low from the first edge of reset). A glitch on rstn between two edges
-    // (TS-11) is ignored by the DUT and by this model alike, so no half-reset state arises.
+    // seen at an edge flushes every queue; reset_watch has already dropped the VALIDs when rstn
+    // fell. A glitch on rstn between two edges (TS-11) is ignored by the DUT and by this model
+    // alike (reset_watch restores the bus), so no half-reset state arises.
     forever begin
       @(posedge ctl.clk);
       if (!ctl.rstn) begin flush(); r_on = 0; b_on = 0; #1 drive_idle(); continue; end
@@ -104,7 +119,7 @@ class dma_axi_slave extends uvm_component;
         bit [31:0]  base = {aw_q[0].addr[31:2], 2'b00} + 32'(w_beat) * 4;
         bit [1:0]   br = bresp_for(aw_q[0].addr);
         if (br == 2'b00)
-          for (int i = 0; i < 4; i++) if (w.strb[i]) mem[base + i] = w.data[i*8 +: 8];
+          for (int i = 0; i < 4; i++) if (w.strb[i]) mem.wr_byte(base + i, w.data[i*8 +: 8]);
         w_beat++;
         if (w_beat == aw_q[0].beats) begin   // burst complete (WLAST is checked by the scoreboard)
           b_q.push_back('{due: ctl.cycle + $urandom_range(cfg.b_lat_min, cfg.b_lat_max), resp: br, id: aw_q[0].id});
@@ -113,8 +128,8 @@ class dma_axi_slave extends uvm_component;
       end
       // ---- drive next cycle ----
       #1;
-      // Reset may have fallen in the 1 ns since the edge: the level-sensitive thread has
-      // already idled the bus, so drive nothing (no VALID re-asserted in the reset-entry cycle).
+      // Reset may have fallen in the 1 ns since the edge: reset_watch has already idled the
+      // bus, so drive nothing (no VALID re-asserted in the reset-entry cycle).
       if (!ctl.rstn) begin flush(); drive_idle(); continue; end
       vif.ARREADY = coin(); vif.AWREADY = coin(); vif.WREADY = (cfg.w_ready_pct == 0) ? coin() : ($urandom_range(1, 100) <= cfg.w_ready_pct);
       if (!r_on && ar_q.size()) begin
@@ -122,7 +137,7 @@ class dma_axi_slave extends uvm_component;
         else begin
           bit [31:0] a = {ar_q[0].addr[31:2], 2'b00} + 32'(r_beat) * 4;
           r_on = 1;
-          vif.RDATA = rd_word(a); vif.RID = ar_q[0].id; vif.RRESP = rresp_for(a);   // per beat: a burst can start below an error region and run into it
+          vif.RDATA = mem.rd_word(a); vif.RID = ar_q[0].id; vif.RRESP = rresp_for(a);   // per beat: a burst can start below an error region and run into it
           // TS-19: wrong RID on some beats (another channel's ID, or one outside the channel range)
           if (cfg.id_inj_r < cfg.id_fault_r && $urandom_range(0, 3) == 0) begin
             r_inj = 1; vif.RID = ar_q[0].id ^ ((cfg.id_inj_r % 2) ? 4'h8 : 4'h1);

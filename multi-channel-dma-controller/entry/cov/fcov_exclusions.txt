@@ -13,17 +13,16 @@ ignore  ^dma_xfer_cg\.x_len_mode\.(zero|sub_word|few_words|burst16|big|huge|max_
 ignore  ^dma_xfer_cg\.x_len_tail\.zero_x_t[0-3]$                     zero_len: cp_tail is not sampled for len = 0
 ignore  ^dma_xfer_cg\.x_len_tail\.(one_word|max_1MiB)_x_t[123]$      whole_words: 4 and 1 MiB are multiples of 4
 ignore  ^dma_xfer_cg\.x_len_tail\.sub_word_x_t0$                     sub_word_tail: 1-3 bytes are never a multiple of 4
+# COV-XFER x_dst_off_len
+ignore  ^dma_xfer_cg\.x_dst_off_len\.(page_start|near_start|mid|near_end)_x_zero$   zero: a zero-length transfer writes nothing, so its destination offset has no effect
 # COV-XFER x_len_split
 ignore  ^dma_xfer_cg\.x_len_split\.zero_x_auto_1$                    zero_split: a zero-length transfer issues no burst
-ignore  ^dma_xfer_cg\.x_len_split\.max_1MiB_x_auto_0$                max_unsplit: reachable non-goal - a 1 MiB transfer splits unless an error ends it inside its first page (error tests use short transfers)
-ignore  ^dma_xfer_cg\.x_len_split\.huge_x_auto_0$                    huge_unsplit: reachable non-goal - a >= 64 KiB transfer splits unless an error ends it inside its first page
 # COV-XFER x_len_out
 ignore  ^dma_xfer_cg\.x_len_out\.zero_x_(done|rd_slverr|rd_decerr|wr_slverr|wr_decerr)$   zero_class: len = 0 is always classed zero_len
 ignore  ^dma_xfer_cg\.x_len_out\.(sub_word|one_word|few_words|burst16|big|huge|max_1MiB)_x_zero_len$   nonzero_zero: zero_len is the class of len = 0 only
 # COV-WBEAT x_strb_last
 illegal ^dma_wbeat_cg\.x_strb_last\.tail_[123]_x_auto_0$             partial_not_last: a partial strobe only on the last beat (MAS §7.2)
 # COV-IRQPIN: one engine, so never several completion pulses in the same cycle (MAS §9.3)
-ignore ^dma_irqpin_cg\.x_n_dma\.several_x_auto_[01]$   several: one descriptor completes per cycle at most
 # Variant builds (+define+DMA_N_CH=<n>, tag <TAG>_nch<n>): DMA_CH_BINS declares ch0..ch7 and
 # ch_hi (8..n-1); channels n and above do not exist, so their bins and crosses are ignored.
 ignore@\w*_n(ch)?4 ^dma_\w+\.(cp_ch|x_\w+)\.(\w+_x_)?(ch[4-7]|ch_hi)(_x_\w+)?$   DMA_CH_BINS: channels 4..14 do not exist when N_CH = 4

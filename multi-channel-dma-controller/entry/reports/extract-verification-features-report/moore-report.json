@@ -37,7 +37,7 @@
           "tests": [
             "TS-02",
             "TS-14",
-            "TS-22"
+            "TS-27"
           ],
           "checks": "CHK-REG (LENGTH read-back saturated at 1048576), CHK-COPY of 1 MiB (cap on the transfer)",
           "coverage": "reg_cg.cp_len_wr, xfer_cg.cp_len.max_1MiB"
@@ -82,7 +82,7 @@
         "TS-10",
         "TS-14",
         "TS-15",
-        "TS-22"
+        "TS-27"
       ]
     },
     {
@@ -111,7 +111,7 @@
           "tests": [
             "TS-07",
             "TS-16",
-            "TS-22"
+            "TS-25"
           ],
           "checks": "CHK-ERRCODE (non-zero after any error since reset)",
           "coverage": "err_cg"
@@ -139,7 +139,7 @@
         "TS-16",
         "TS-20",
         "TS-21",
-        "TS-22"
+        "TS-25"
       ]
     },
     {
@@ -197,7 +197,7 @@
           "mas_sections": "XML SYNC_LATCH.LATCHED, MAS §11.2",
           "tests": [
             "TS-20",
-            "TS-22"
+            "TS-26"
           ],
           "checks": "CHK-REG (LATCHED)",
           "coverage": "xfer_cg.cp_start × cp_dq_full"
@@ -210,7 +210,7 @@
         "TS-15",
         "TS-17",
         "TS-20",
-        "TS-22"
+        "TS-26"
       ]
     },
     {
@@ -229,7 +229,9 @@
             "TS-08",
             "TS-09",
             "TS-11",
-            "TS-17"
+            "TS-17",
+            "TS-23",
+            "TS-24"
           ],
           "checks": "CHK-WDATA, CHK-COPY",
           "coverage": "xfer_cg.cp_len, x_len_out"
@@ -241,9 +243,11 @@
           "tests": [
             "TS-03",
             "TS-12",
-            "TS-14"
+            "TS-14",
+            "TS-23",
+            "TS-24"
           ],
-          "checks": "CHK-WR-RANGE",
+          "checks": "CHK-WR-RANGE, A_W_STRB_UNALIGNED",
           "coverage": "xfer_cg.x_len_tail, wbeat_cg.cp_strb, x_strb_last"
         },
         {
@@ -268,7 +272,9 @@
         "TS-11",
         "TS-12",
         "TS-14",
-        "TS-17"
+        "TS-17",
+        "TS-23",
+        "TS-24"
       ]
     },
     {
@@ -293,9 +299,10 @@
           "mas_sections": "Configured MAX_BURST_BEATS (MAS §15 parameter table, value 16; RTL `BURST_MAX`), MAS §6.4, §17.2; 4 KB rule AXI4 §A3.4.1",
           "tests": [
             "TS-03",
-            "TS-04"
+            "TS-04",
+            "TS-23"
           ],
-          "checks": "CHK-BURST, A_*_INCR, A_*_4KB, A_*_ALIGNED",
+          "checks": "CHK-BURST, A_*_INCR, A_*_4KB, A_NO_ADDR_WRAP",
           "coverage": "burst_cg.x_dir_4k, cp_beats (illegal over_16), xfer_cg.x_len_split, C_AR_4K_END, C_AW_4K_END"
         },
         {
@@ -383,7 +390,8 @@
         "TS-16",
         "TS-17",
         "TS-18",
-        "TS-19"
+        "TS-19",
+        "TS-23"
       ]
     },
     {
@@ -398,7 +406,7 @@
             "TS-10"
           ],
           "checks": "A_APB_*, APB-TIMEOUT",
-          "coverage": "apb_phase_cg.cp_trans (IDLE/SETUP/ACCESS transitions; illegal SETUP→IDLE, IDLE→ACCESS, SETUP→SETUP), cp_access_end, reg_cg.cp_gap, x_gap_dir, C_APB_B2B, C_APB_B2B_WR_RD, C_APB_WAIT"
+          "coverage": "apb_wait_cg.x_wait_dir; apb_phase_cg.cp_trans (IDLE/SETUP/ACCESS transitions; illegal SETUP→IDLE, IDLE→ACCESS, SETUP→SETUP), cp_access_end, reg_cg.cp_gap, x_gap_dir, C_APB_B2B, C_APB_B2B_WR_RD, C_APB_WAIT"
         }
       ],
       "tests": [
@@ -522,14 +530,14 @@
         },
         {
           "id": "REQ-IRQ-03",
-          "statement": "IRQ_STATUS bits are cleared by reading IRQ_STATUS and by reset. A cleared bit stays 0 until the next completion.",
+          "statement": "Reading IRQ_STATUS \"clears sticky bits back to the current live IRQ state\" (XML): a bit whose channel has no completion event at the read is cleared, and stays 0 until the next completion; a bit whose completion event is live at the read stays set and shows on the next read. Reset clears all bits.",
           "mas_sections": "MAS §8.1, §10, XML",
           "tests": [
             "TS-09",
             "TS-10"
           ],
-          "checks": "CHK-REG (IRQ_STATUS after read and after reset)",
-          "coverage": "reg_cg.cp_irqst_rd, rst_cg.x_phase_pend"
+          "checks": "CHK-REG (IRQ_STATUS after read, after a read meeting a live completion, and after reset)",
+          "coverage": "reg_cg.cp_irqst_rd, rst_cg.x_phase_pend, `irqst_live` (required event, TS-09)"
         }
       ],
       "tests": [
@@ -564,12 +572,12 @@
       "requirements": [
         {
           "id": "REQ-PERF-01",
-          "statement": "With a full-rate slave, a long block transfer streams write data at close to one beat per cycle.",
+          "statement": "With a full-rate slave, a long block transfer streams at one data beat per cycle once streaming, on the read and the write side: no idle cycle inside a burst, no read data held back by RREADY, and only the address handshake between bursts.",
           "mas_sections": "MAS §12.1",
           "tests": [
             "TS-14"
           ],
-          "checks": "CHK-THROUGHPUT (≥ 85 % W-beat rate; H-01)",
+          "checks": "CHK-THROUGHPUT (W and R: in-burst idle 0, RREADY stalls 0, ≤ 2 idle per burst boundary; H-01)",
           "coverage": "timing_cg.cp_wgap (illegal `underrun_gap`), cp_wlag"
         }
       ],
@@ -589,7 +597,7 @@
             "TS-13",
             "TS-20"
           ],
-          "checks": "CHK-WDATA, CHK-COPY, CHK-RD-RANGE, A_R_LIVE, A_BUF_NO_OVERFLOW, A_BUF_NO_UNDERFLOW, A_BUF_COUNT (data buffer and descriptor queue)",
+          "checks": "CHK-WDATA, CHK-COPY, CHK-RD-RANGE, A_R_LIVE, A_BUF_NO_OVERFLOW, A_BUF_NO_UNDERFLOW, A_BUF_COUNT, A_BUF_COUNT_STEP, A_BUF_RST (data buffer and descriptor queue)",
           "coverage": "C_BUF_FULL, C_BUF_PUSH_POP (both buffers); resp_cg.cp_rbp (waits are `ignore_bins`: MAS §6.4/§9.3 headroom means a correct engine never back-pressures R; C_RREADY_LOW is expected to stay at 0 on the fixed RTL)"
         }
       ],
@@ -803,10 +811,45 @@
     },
     {
       "id": "TS-22",
-      "name": "dma_status_test",
+      "name": "dma_irqhold_test",
       "type": "D/N",
       "priority": "P1",
-      "requirements_text": "IRQ-04, STA-03, START-05, REG-03"
+      "requirements_text": "IRQ-04"
+    },
+    {
+      "id": "TS-23",
+      "name": "dma_top_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "CHK-COPY, CHK-WDATA, CHK-WR-RANGE (33-bit end), CHK-RD-RANGE, A_NO_ADDR_WRAP, A_AR_4KB / A_AW_4KB"
+    },
+    {
+      "id": "TS-24",
+      "name": "dma_unaligned_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "A_W_STRB_UNALIGNED, CHK-WR-RANGE, CHK-WDATA, CHK-COPY, CHK-COMPLETE, CHK-RD-RANGE"
+    },
+    {
+      "id": "TS-25",
+      "name": "dma_errcode_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "STA-03"
+    },
+    {
+      "id": "TS-26",
+      "name": "dma_latched_test",
+      "type": "D/N",
+      "priority": "P1",
+      "requirements_text": "START-05"
+    },
+    {
+      "id": "TS-27",
+      "name": "dma_lencap_test",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "REG-03"
     }
   ],
   "untraced_requirements": []

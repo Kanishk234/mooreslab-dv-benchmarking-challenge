@@ -29,7 +29,7 @@ bash scripts/mutate.sh               # M29 killed (CHK-ERRCODE)
 Shipped RTL:
 ```bash
 bash scripts/build.sh ../sample/rtl baseline
-bash scripts/run.sh dma_status_test 1 baseline     # TS-22, step (b)
+bash scripts/run.sh dma_errcode_test 1 baseline    # TS-25
 ```
 Stimulus (TS-22 step b), on channels 1, 3 and 5:
 1. A 24-byte block transfer that fails: SOURCE in the read-SLVERR region (0xE000_0000), the read-DECERR region (0xE100_0000), or DESTINATION in the write-SLVERR region (0xE200_0000).

@@ -20,14 +20,15 @@ Document map: `testplan.md` holds requirements, ambiguities, checks, tests, trac
 | `tb/dma_ctl_if.sv` | Clock/reset, external start inputs, interrupt outputs, cycle counter. The AXI4 and APB pins use the bundle's own `AXI4_if` / `APB_if`. |
 | `tb/dma_items.sv` | Host operation item, APB / interrupt / AXI observation items, transfer record |
 | `tb/dma_host_agent.sv` | APB3 master driver (edge-aligned SETUP, PREADY timeout; also external start pulses, synchronous reset, reset during an APB write, reset glitch), APB/interrupt monitor, agent |
-| `tb/dma_axi_slave.sv` | Reactive AXI4 memory slave, AXI monitor, agent |
+| `tb/dma_axi_slave.sv` | Reactive AXI4 memory slave (with a level-sensitive reset watcher), AXI monitor, agent |
+| `tb/dma_mem_model.sv` | Shared byte memory: AXI slave frontdoor, scoreboard and sequence backdoor, `+MEM_INIT` preload |
 | `tb/dma_predictor.sv` | Register model and start rules, written from the MAS and `dma_v2_register.xml` only |
 | `tb/dma_scoreboard.sv` | Per-transfer tracking (including starts latched while busy), AXI burst rules, byte-level write checking, completion and outcome, status, interrupts, round-robin bound, drain, non-vacuity floors |
 | `tb/dma_env.sv`, `dma_env_cfg.sv`, `dma_pkg.sv`, `tb_top.sv`, `files.f` | Environment, config (slave behaviour and test floors), package, top, filelist |
 | `sva/dma_sva_pkg.sv`, `sva/dma_sva.sv` | `dma_sva_pkg`: UVM-free failure/hit counters shared by every checker. `dma_sva`: AXI4 handshake, WLAST framing (AWLEN FIFO), outstanding-transaction limit (A_OUTS_RD/WR), liveness, burst, ID, X and reset assertions plus covers. `dma_apb_sva`: APB3 sequencing, stability, PREADY/PRDATA rules plus covers. Both instantiated in `tb_top`. Bound into the RTL: `dma_arb_sva` (round-robin order, one-hot grant) in `dma_rr_arbiter`; `dma_occ_sva` (no overflow/underflow, occupancy count) in `dma_fifo` and `dma_desc_queue` |
-| `cov/dma_coverage.sv`, `cov/dma_apb_phase_cov.sv` | Twelve covergroups (transfer, arbitration, error position, burst, W strobe, response, AXI timing, register fields, interrupt routing, interrupt pins, reset; APB phase transitions sampled every clock); one `FCOV` line per group at the end of each run |
+| `cov/dma_coverage.sv`, `cov/dma_apb_phase_cov.sv` | Thirteen covergroups (transfer, arbitration, error position, burst, W strobe, response, AXI timing, register fields, interrupt routing, interrupt pins, reset; APB phase transitions sampled every clock); one `FCOV` line per group at the end of each run |
 | `cov/fcov_exclusions.txt`, `cov/fcov_expected.txt`, `scripts/fcov_union.py` | Cross cells excluded by `binsof` selects (Verilator does not mark them), expected bin counts for the channel coverpoints (FCOV-BINCOUNT check), and the script that merges every run's coverage file into the bin-level union (`results/evidence/fcov_union.txt`) and checks a single run (`--run`, used by `run.sh` to fail on an illegal bin) |
-| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-22) |
+| `tests/dma_seq_lib.sv`, `tests/dma_tests.sv` | Host sequences and tests (TS-01..TS-27) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/README.md`, `dut_bugs/BUG-00*.md` | Bug index and hypotheses H-01..H-06 (spec-ambiguous observations, not claimed as bugs); one report per confirmed RTL bug: spec reference, RTL location, reproduction, expected vs actual |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL (edits marked `[FIX BUG-00n]`). It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
@@ -55,7 +56,7 @@ The DUT is read from the bundle's own filelist, `<RTL_DIR>/rtl.vf`, and the RTL 
 bash scripts/regress.sh /path/to/multi-channel-dma-controller/rtl baseline
 ```
 
-The testbench connects the bundle's `AXI4_if` (ADDR_W = 32, DATA_W = 32, ID_W = 4) and `APB_if` directly to the `dma` ports. The configuration verified is N_CH = 8 (the RTL default). `scripts/regress.sh` also builds an N_CH = 4 variant (`NCH_CONFIGS="4"`, tag `<TAG>_nch4`, `+define+DMA_N_CH=4`) and runs every directed test plus the random tests at the first seed on it; set `NCH_CONFIGS=""` to skip it or `NCH_CONFIGS="2 4 15"` for more. Per-test count floors scale by N_CH/8 in a variant build.
+The testbench connects the bundle's `AXI4_if` (ADDR_W = 32, DATA_W = 32, ID_W = 4) and `APB_if` directly to the `dma` ports. The configuration verified is N_CH = 8 (the RTL default). `scripts/regress.sh` also builds N_CH = 1, 2, 4 and 15 variants (`NCH_CONFIGS="1 2 4 15"`, tags `<TAG>_nch<n>`, `+define+DMA_N_CH=<n>`): the smallest legal count, the smallest with two channels, a mid count and the register-map maximum. Each runs every directed test plus the random tests at the first seed; set `NCH_CONFIGS=""` to skip them. Per-test count floors scale by N_CH/8 in a variant build. Sequences written for eight channels name fixed channels (1, 2, 3, 6, 7), which are folded onto `c mod N_CH` (`dma_base_seq::ch`), and channel masks are built from N_CH. A test whose stimulus needs more channels than the variant has is skipped and listed as not applicable (`NEEDS_MINCH` in `scripts/regress.sh`): `dma_dqfull_test` needs 8 (one start per descriptor-queue slot); `dma_arb_test`, `dma_multi_test` and `dma_glitch_test` need 4 (their floors of arbitration waits need several channels requesting together); `dma_latched_test` needs 2 (one channel busy while a second is started).
 
 ## Commands
 
@@ -66,7 +67,14 @@ bash scripts/regress.sh [RTL_DIR] [TAG]           # directed tests (seed 1) + te
 SEEDS="2 3 4 5 6 7 8 9" bash scripts/regress.sh   # more seeds
 bash scripts/mutate.sh                            # fault injection on copies of dut_bugs/fixed_rtl
 bash scripts/run.sh dma_smoke_test 1 baseline +TRACE=200   # print AXI/interrupt pins for 200 cycles
+bash scripts/run.sh dma_smoke_test 1 baseline +MEM_INIT=tests/mem_init_example.hex   # preload memory
+bash scripts/run.sh dma_unaligned_test 1 baseline           # BUG-014 reproduction (not in the regression lists)
+bash scripts/run.sh dma_random_test 3 baseline +DMA_UNALIGNED   # random byte offsets on SOURCE/DESTINATION
 ```
+
+`+MEM_INIT=<file>` preloads the shared memory model (`tb/dma_mem_model.sv`) before the test:
+`@<hex>` sets the byte address, every other token is one hex byte, `//` and `#` start comments.
+A malformed token fails the run (`MEM-INIT` error). Unwritten memory reads an address pattern.
 
 A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs no `%Error` (SVA failure).
 UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
@@ -78,7 +86,7 @@ Runs are reproducible: the same TEST + SEED + RTL gives the same log.
 |---|---|---|
 | Reference-fixed (`dut_bugs/fixed_rtl`) | `SEEDS="2 3" bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **67 / 67 pass**: 22 tests; 38 runs built at N_CH = 8 and 29 at N_CH = 4 (`dma_dqfull_test` needs 8 channels and is skipped at N_CH = 4); directed tests once per build, seeded tests on several seeds (`results/evidence/regress_fixed.txt`) |
 | Shipped (`../sample/rtl`) | `NCH_CONFIGS="" SEEDS=2 bash scripts/regress.sh ../sample/rtl baseline` | **1 / 30 pass** (29 fail): every run of 21 of the 22 tests fails (`results/evidence/regress_baseline.txt`). The one pass is `dma_reg_test` (TS-02), which is register-only (no transfer is started, ENABLE is kept 0) and touches none of BUG-001..012; it failed on the shipped RTL in the previous revision only because of the withdrawn BUG-013 read-back check (see `dut_bugs/README.md`) |
-| Functional coverage, union of the N_CH = 8 fixed-RTL runs | `python3 scripts/fcov_union.py build/fixed` (`results/evidence/fcov_union.txt`) | **N_CH = 8: 682 / 682 goal bins (100 %)** over the 38 N_CH = 8 runs, 60 illegal/ignore cells excluded with the reason in `cov/fcov_exclusions.txt`; bin-count check 11 points/crosses, 0 mismatches. The N_CH = 4 build is a parameter check (pass/fail above), not a closure target |
+| Functional coverage, union of the N_CH = 8 fixed-RTL runs | `python3 scripts/fcov_union.py build/fixed` (`results/evidence/fcov_union.txt`) | **N_CH = 8: 721 / 721 goal bins (100 %)** over the 42 N_CH = 8 runs, 64 illegal/ignore cells excluded with the reason in `cov/fcov_exclusions.txt`; bin-count check 11 points/crosses, 0 mismatches. The N_CH = 4 build is a parameter check (pass/fail above), not a closure target |
 
 First failing check per directed test on the shipped RTL (seed 1):
 
@@ -87,7 +95,9 @@ First failing check per directed test on the shipped RTL (seed 1):
 | `dma_smoke_test`, `dma_4k_test`, `dma_multi_test`, `dma_err_test`, `dma_sync_test`, `dma_irq_test`, `dma_reset_test`, `dma_glitch_test`, `dma_fifo_test`, `dma_random_test` | `CHK-AW-ADDR`: a write burst reuses the destination address while an earlier burst awaits B | BUG-001 |
 | `dma_len_test` | `CHK-WR-RANGE`: a 1-byte transfer writes 4 bytes | BUG-004 |
 | `dma_zero_test` | `CHK-IRQ`: a second completion (DONE) after the zero-length ERROR | BUG-003 |
-| `dma_status_test` (TS-22) | `CHK-IRQ-LEVEL`: `dma_irq` low while IRQ_STATUS is pending under the mask; `CHK-ERRCODE`: ERR_CODE 0 after an error; `CHK-REG`: LATCHED 1 after a software start | BUG-010, BUG-011, BUG-012 |
+| `dma_irqhold_test` (TS-22) | `CHK-IRQ-LEVEL`: `dma_irq` low while IRQ_STATUS is pending under the mask | BUG-010 |
+| `dma_errcode_test` (TS-25) | `CHK-ERRCODE`: ERR_CODE 0 after an error | BUG-011 |
+| `dma_latched_test` (TS-26) | `CHK-REG`: LATCHED 1 after a software start | BUG-012 |
 | `dma_dqfull_test` (TS-20 rep 0) | `CHK-REG`: `read 114 = 00000001, expected 00000000` (software START reads as an external latch) | BUG-012 |
 
 BUG-001 masks the other bugs in most tests. BUG-002 and BUG-005..BUG-012 are therefore also shown in isolation by the mutants that restore them on top of the fixed RTL:
@@ -150,6 +160,6 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 - **X/Z checks:** Verilator is 2-state, so `A_KNOWN` cannot fire locally.
 - **DATA_W = 64 (waiver W-01):** the verified configuration is the bundle's 32-bit data bus. The RTL hard-codes 4 bytes for the packet-mode length (`dma_channel.sv` `AXI_BYTES`, hypothesis H-05), and the MAS gives no 64-bit register or strobe layout, so a 64-bit build is not claimed (testplan W-01, query Q-01).
 - **Negative tests:** TS-19 `dma_idfault_test` injects wrong RID/BID values on purpose. `run.sh` exempts exactly the expected number of the RTL's own `AXI RID/BID mismatch` messages (NEG-CHECK) and fails on any other `%Error` or on a count mismatch.
-- **Throughput:** TS-14 measures about 88 % of one W beat per cycle on a full-rate slave, and CHK-THROUGHPUT enforces an 85 % floor. A strict one-beat-per-cycle reading of MAS §12.1 would make this a gap; it is recorded as hypothesis H-01, not as a bug.
+- **Throughput:** TS-14 measures about 88 % of one beat per cycle on W and R with a full-rate slave: 0 idle cycles inside bursts, 0 RREADY stalls, 2 idle cycles per burst boundary. CHK-THROUGHPUT enforces the first two exactly and allows 2 per boundary (address handshake + burst switch). A strict 0-between-bursts reading of MAS §12.1 would make this a gap; it is recorded as hypothesis H-01, not as a bug.
 - **UVM DPI:** compiled with `UVM_NO_DPI`. `tb_top` reads `+UVM_TESTNAME` itself.
 - **Coverage percentages** in each log's `FCOV` lines are per run and include Verilator's unmarked cross cells; the closure number is the bin-level union in `results/evidence/fcov_union.txt`.

@@ -19,4 +19,8 @@ dma_random_test
 dma_idfault_test
 dma_dqfull_test
 dma_sticky_test
-dma_status_test
+dma_irqhold_test
+dma_errcode_test
+dma_latched_test
+dma_lencap_test
+dma_top_test

@@ -1,0 +1,6 @@
+// Example +MEM_INIT preload (format: tb/dma_mem_model.sv). Used by the README smoke example:
+//   bash scripts/run.sh dma_smoke_test 1 <tag> +MEM_INIT=tests/mem_init_example.hex
+// Channel 0 source buffer start (dma_base_seq::src_base(0) = 0x1000_0000); the smoke test
+// fills its own buffers afterwards, so this only proves the loader end to end.
+@10000000 de ad be ef 01 23 45 67  # 8 bytes
+@1000fff8 aa bb cc dd ee ff 00 11  // spans the end of a 4 KB page

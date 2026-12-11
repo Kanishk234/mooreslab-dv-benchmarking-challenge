@@ -14,6 +14,7 @@ package dma_pkg;
   // (dma_sva_pkg::sva_errors / sva_hits), so the checkers do not depend on this package.
 
   `include "dma_items.sv"
+  `include "dma_mem_model.sv"
   `include "dma_env_cfg.sv"
   `include "dma_host_agent.sv"
   `include "dma_axi_slave.sv"

@@ -18,6 +18,14 @@ class dma_base_seq extends uvm_sequence #(dma_host_item);
   function new(string name = "dma_base_seq"); super.new(name); endfunction
 
   static function bit [11:0] ra(int c, bit [11:0] off); return {c[3:0], off[7:0]}; endfunction
+  // Channel index folded onto the channels that exist: sequences written for N_CH = 8 name fixed
+  // channels (1, 2, 3, 6 ...); a variant build (+define+DMA_N_CH=<n>) runs them on c mod N_CH.
+  static function int ch(int c); return c % N_CH; endfunction
+  // Every even-numbered channel that exists (8'h55 when N_CH = 8).
+  static function bit [N_CH-1:0] even_mask();
+    even_mask = '0;
+    for (int c = 0; c < N_CH; c += 2) even_mask[c] = 1'b1;
+  endfunction
   static function bit [31:0] src_base(int c); return 32'h1000_0000 + c * 32'h0010_0000; endfunction
   static function bit [31:0] dst_base(int c); return 32'h2000_0000 + c * 32'h0010_0000; endfunction
 
@@ -43,7 +51,7 @@ class dma_base_seq extends uvm_sequence #(dma_host_item);
 
   // Fill a source buffer with random bytes (memory backdoor).
   function void fill(bit [31:0] a, int unsigned n);
-    for (int unsigned i = 0; i < n; i++) env.axi.slv.wr_byte(a + i, $urandom);
+    for (int unsigned i = 0; i < n; i++) env.mem.wr_byte(a + i, $urandom);
   endfunction
 
   // Program the channel registers (no start).
@@ -91,10 +99,10 @@ class dma_smoke_seq extends dma_base_seq;
   task body();
     wr(R_IRQ_MASK, 32'h1);
     xfer(0, src_base(0), dst_base(0), 64);
-    wait_all(8'h01);
+    wait_all(1);
     rd_(R_IRQ_STATUS); rd_(R_IRQ_STATUS);
-    xfer(1, src_base(1) + 4, dst_base(1) + 8, 20, C_EN | C_BLK);
-    wait_all(8'h02);
+    xfer(ch(1), src_base(ch(1)) + 4, dst_base(ch(1)) + 8, 20, C_EN | C_BLK);
+    wait_all(1 << ch(1));
   endtask
 endclass
 
@@ -147,17 +155,17 @@ class dma_sticky_seq extends dma_base_seq;
     // end of one transfer and the read, so the sticky bit is still set.
     begin
       bit [31:0] s;
-      xfer(1, src_base(1), dst_base(1), 128);                 idle(2500);   // DONE, unread
-      xfer(1, src_base(1), dst_base(1) + 32'h1000, 8192);     idle(30); rd(ra(1, R_STATUS), s);   // BUSY + DONE
-      wait_all(1 << 1);
-      xfer(2, 32'hE000_0000, dst_base(2), 64);                idle(1500);   // ERROR, unread
-      xfer(2, src_base(2), dst_base(2), 8192);                idle(30); rd(ra(2, R_STATUS), s);   // BUSY + ERROR
-      wait_all(1 << 2);
-      xfer(3, src_base(3), dst_base(3), 128);                 idle(2500);   // DONE, unread
-      xfer(3, 32'hE100_0000, dst_base(3), 64);                idle(1500);   // then ERROR, unread
-      rd(ra(3, R_STATUS), s);                                               // DONE + ERROR
-      rd_(ra(3, R_STATUS));                                                 // cleared by the read
-      for (int c = 1; c < 4; c++) wr(ra(c, R_CTRL), 0);
+      xfer(ch(1), src_base(ch(1)), dst_base(ch(1)), 128);                 idle(2500);   // DONE, unread
+      xfer(ch(1), src_base(ch(1)), dst_base(ch(1)) + 32'h1000, 8192);     idle(30); rd(ra(ch(1), R_STATUS), s);   // BUSY + DONE
+      wait_all(1 << ch(1));
+      xfer(ch(2), 32'hE000_0000, dst_base(ch(2)), 64);                idle(1500);   // ERROR, unread
+      xfer(ch(2), src_base(ch(2)), dst_base(ch(2)), 8192);                idle(30); rd(ra(ch(2), R_STATUS), s);   // BUSY + ERROR
+      wait_all(1 << ch(2));
+      xfer(ch(3), src_base(ch(3)), dst_base(ch(3)), 128);                 idle(2500);   // DONE, unread
+      xfer(ch(3), 32'hE100_0000, dst_base(ch(3)), 64);                idle(1500);   // then ERROR, unread
+      rd(ra(ch(3), R_STATUS), s);                                               // DONE + ERROR
+      rd_(ra(ch(3), R_STATUS));                                                 // cleared by the read
+      for (int c = 1; c < 4; c++) wr(ra(ch(c), R_CTRL), 0);
     end
   endtask
 endclass
@@ -193,8 +201,25 @@ class dma_4k_seq extends dma_base_seq;
       xfer(c, s, d, offs[i] + 4 * $urandom_range(1, 40));
       wait_all(1 << c);
     end
-    xfer(2, src_base(2) + 32'h0FC0, dst_base(2) + 32'h1FF8, 8192 + 12);      // several pages
-    wait_all(8'h04);
+    xfer(ch(2), src_base(ch(2)) + 32'h0FC0, dst_base(ch(2)) + 32'h1FF8, 8192 + 12);      // several pages
+    wait_all(1 << ch(2));
+    // DESTINATION page offset x length class (COV-XFER x_dst_off_len, MAS §6.4): every offset
+    // class (page start, 4-252, 256-3839, 3840-4092) with every non-zero length class, sub-word
+    // to exactly 1 MiB. Source at a page start, so the destination side sets the burst cuts.
+    begin
+      int unsigned doffs[4] = '{0, 4 * $urandom_range(1, 63), 4 * $urandom_range(64, 959), 4 * $urandom_range(960, 1023)};
+      int unsigned lens[7]  = '{$urandom_range(1, 3), 4, $urandom_range(5, 64), $urandom_range(65, 1024),
+                                $urandom_range(1025, 65535), 65536 + 4 * $urandom_range(0, 256), 1048576};
+      int k = 0;
+      poll_timeout = 1_500_000;
+      foreach (doffs[o]) foreach (lens[l]) begin
+        int c = k % N_CH;
+        xfer(c, src_base(c), dst_base(c) + doffs[o], lens[l]);
+        wait_all(1 << c);
+        k++;
+      end
+      poll_timeout = 200000;
+    end
   endtask
 endclass
 
@@ -275,18 +300,26 @@ class dma_err_seq extends dma_base_seq;
         if (!e[c]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: error transfer of %0d bytes reported DONE without ERROR", c, lens[i]))
       end
       begin                                               // LENGTH saturates to 1 MiB; no fill (unwritten bytes read as the pattern)
-        bit [31:0] srcs[4] = '{32'hE000_0000, 32'hE100_0000, src_base(k), src_base(k)};
-        bit [31:0] dsts[4] = '{dst_base(k), dst_base(k), 32'hE200_0000, 32'hE300_0000};
-        prog_ch(k, srcs[k], dsts[k], 32'hFFFF_FFFF, C_EN | C_IRQ | C_BLK);
-        wr(ra(k, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
-        wait_done(1 << k, e);
-        if (!e[k]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: 1 MiB error transfer (kind %0d) reported DONE without ERROR", k, k))
+        int q = ch(k);
+        bit [31:0] srcs[4] = '{32'hE000_0000, 32'hE100_0000, src_base(q), src_base(q)};
+        bit [31:0] dsts[4] = '{dst_base(q), dst_base(q), 32'hE200_0000, 32'hE300_0000};
+        prog_ch(q, srcs[k], dsts[k], 32'hFFFF_FFFF, C_EN | C_IRQ | C_BLK);
+        wr(ra(q, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
+        wait_done(1 << q, e);
+        if (!e[q]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: 1 MiB error transfer (kind %0d) reported DONE without ERROR", q, k))
       end
     end
     poll_timeout = 200000;
+    // a read DECERR on every channel (COV-XFER x_ch_out: each channel x rd_decerr), so the error
+    // path is proven per channel, not only on the channels the length sweep above lands on
+    for (int c = 0; c < N_CH; c++) begin
+      xfer(c, 32'hE100_0000 + 32'h100 * c, dst_base(c), 16);
+      wait_done(1 << c, e);
+      if (!e[c]) `uvm_error("SEQ-ERR", $sformatf("ch%0d: read DECERR transfer reported DONE without ERROR", c))
+    end
     // error on one channel while others run normally
     for (int c = 0; c < N_CH; c++)
-      if (c == 3) xfer(c, 32'hE000_0000, dst_base(c), 256);
+      if (c == ch(3)) xfer(c, 32'hE000_0000, dst_base(c), 256);
       else        xfer(c, src_base(c), dst_base(c), $urandom_range(4, 300));
     wait_all('1);
   endtask
@@ -300,7 +333,8 @@ class dma_zero_seq extends dma_base_seq;
   task body();
     bit [N_CH-1:0] e;
     wr(R_IRQ_MASK, '1);
-    for (int c = 0; c < 4; c++) begin
+    for (int k = 0; k < 4; k++) begin
+      int c = ch(k);
       xfer(c, src_base(c), dst_base(c), 0);
       wait_done(1 << c, e);
       if (!e[c]) `uvm_error("SEQ-ZERO", $sformatf("ch%0d: zero-length start did not report ERROR", c))
@@ -375,7 +409,7 @@ class dma_irq_seq extends dma_base_seq;
       wait_all(1 << c);
     end
     // several channels completing close together
-    wr(R_IRQ_MASK, 8'h55);
+    wr(R_IRQ_MASK, even_mask());
     for (int c = 0; c < N_CH; c++) xfer(c, src_base(c), dst_base(c), 8, C_EN | C_BLK | C_IRQ);
     idle(500);
     rd_(R_IRQ_STATUS);
@@ -387,6 +421,17 @@ class dma_irq_seq extends dma_base_seq;
       rd_(R_IRQ_STATUS);
       wr(R_IRQ_MASK, ~(1 << c) & ((1 << N_CH) - 1));
       xfer(c, src_base(c), dst_base(c), 8, C_EN | C_BLK | C_IRQ);
+      wait_all(1 << c);
+      rd_(R_IRQ_STATUS);
+    end
+    // REQ-IRQ-03 live case (XML: reading IRQ_STATUS "clears sticky bits back to the current live
+    // IRQ state"): IRQ_STATUS is read back to back while a short transfer completes, so reads land
+    // on the completion edge; the bit must survive such a read and show on the next one.
+    wr(R_IRQ_MASK, '1);
+    for (int k = 0; k < 8; k++) begin
+      int c = k % N_CH;
+      xfer(c, src_base(c), dst_base(c), 4 * (1 + k), C_EN | C_BLK | C_IRQ);
+      repeat (60) rd_(R_IRQ_STATUS);
       wait_all(1 << c);
       rd_(R_IRQ_STATUS);
     end
@@ -408,7 +453,7 @@ class dma_reset_seq extends dma_base_seq;
       rd_(R_IRQ_STATUS); rd_(R_IRQ_MASK);
       wr(R_IRQ_MASK, '1);
       for (int c = 0; c < N_CH; c += 2) xfer(c, src_base(c), dst_base(c), $urandom_range(1, 300));
-      wait_all(8'h55);
+      wait_all(even_mask());
     end
     // Phase sweep (COV-RST x_phase_dur / x_phase_pend): one 64-byte transfer, reset 0-47 cycles
     // after START so the reset lands before the first AR (started), with only reads out
@@ -420,7 +465,7 @@ class dma_reset_seq extends dma_base_seq;
       int unsigned rst_len[4] = '{1, 2, 3, 6};
       wr(R_IRQ_MASK, '1);
       if (d % 2) begin
-        xfer(1, src_base(1), dst_base(1), 16);
+        xfer(ch(1), src_base(ch(1)), dst_base(ch(1)), 16);
         wait_irq(4000, seen);                             // channel 1 done, IRQ_STATUS left set
       end
       xfer(0, src_base(0), dst_base(0) + 32'h100, 64);
@@ -440,20 +485,20 @@ class dma_reset_seq extends dma_base_seq;
     // Reset in the ACCESS cycle of an APB write: the write is lost (reset wins at that edge).
     // A lost LENGTH write reads back 0; a lost ENABLE|START write must not start a transfer
     // (CHK-AXI-UNEXPECTED if the DUT issues AXI requests).
-    reset_in_apb_write(ra(1, R_LEN), 32'h0000_1234, 3);
-    rd_(ra(1, R_LEN));
-    prog_ch(2, src_base(2), dst_base(2), 64, C_IRQ | C_BLK);
-    reset_in_apb_write(ra(2, R_CTRL), C_EN | C_IRQ | C_BLK | C_START, 2);
+    reset_in_apb_write(ra(ch(1), R_LEN), 32'h0000_1234, 3);
+    rd_(ra(ch(1), R_LEN));
+    prog_ch(ch(2), src_base(ch(2)), dst_base(ch(2)), 64, C_IRQ | C_BLK);
+    reset_in_apb_write(ra(ch(2), R_CTRL), C_EN | C_IRQ | C_BLK | C_START, 2);
     idle(200);
-    rd_(ra(2, R_CTRL)); rd_(ra(2, R_STATUS)); rd_(ra(2, R_LEN));
+    rd_(ra(ch(2), R_CTRL)); rd_(ra(ch(2), R_STATUS)); rd_(ra(ch(2), R_LEN));
     // Reset in an APB write while a transfer runs.
-    xfer(3, src_base(3), dst_base(3), 1500);
+    xfer(ch(3), src_base(ch(3)), dst_base(ch(3)), 1500);
     idle($urandom_range(20, 200));
-    reset_in_apb_write(ra(3, R_DST), 32'h2FFF_0000, 1);
-    rd_(ra(3, R_DST)); rd_(ra(3, R_STATUS));
+    reset_in_apb_write(ra(ch(3), R_DST), 32'h2FFF_0000, 1);
+    rd_(ra(ch(3), R_DST)); rd_(ra(ch(3), R_STATUS));
     wr(R_IRQ_MASK, '1);
-    xfer(3, src_base(3), dst_base(3), 100);                 // channel works after reset
-    wait_all(8'h08);
+    xfer(ch(3), src_base(ch(3)), dst_base(ch(3)), 100);     // channel works after reset
+    wait_all(1 << ch(3));
   endtask
 endclass
 
@@ -495,6 +540,9 @@ class dma_rand_xfer extends uvm_object;
   rand st_e         st;
   rand bit          irq, blk, retrig;
   rand int unsigned s_off, d_off;          // word offsets into the channel's 1 MiB buffers
+  rand bit [1:0]    s_byte, d_byte;        // byte offsets of SOURCE / DESTINATION in their word (AMB-09)
+  bit               allow_unaligned = 0;   // knob: byte offsets drawn only when set (+DMA_UNALIGNED; BUG-014)
+  rand int unsigned err_pre, w_pre;        // error transfers: words of good memory before the error region
   rand int unsigned w_cls, w_err, w_st, w_blk;   // uniform selectors -> weighted choices
   constraint c_w    { w_cls < 9; w_err < 14; w_st < 5; w_blk < 6; }
   // length class weights 2 : 4 : 1 : 1 : 1
@@ -514,6 +562,11 @@ class dma_rand_xfer extends uvm_object;
   constraint c_mode { blk == (w_blk != 0); }
   constraint c_off  { s_off <= 2048; d_off <= 2048; }   // + 12000 bytes stays inside the 1 MiB window
   constraint c_rt   { retrig -> (w_err < 10 && w_cls == 7 && w_st < 3 && w_blk != 0); }
+  constraint c_ub   { !allow_unaligned -> (s_byte == 0 && d_byte == 0); }
+  // Distance from the start of an error transfer to the error region: 0 (first beat fails) 2 : 1 : 1
+  // a few words / up to 64 words, so errors also land after partial progress (several bursts).
+  constraint c_pre  { w_pre < 4; (w_pre < 2) -> err_pre == 0; (w_pre == 2) -> err_pre inside {[1:8]};
+                      (w_pre == 3) -> err_pre inside {[9:64]}; }
   function new(string name = "dma_rand_xfer"); super.new(name); endfunction
 endclass
 
@@ -527,6 +580,7 @@ class dma_random_seq extends dma_base_seq;
   function new(string name = "dma_random_seq"); super.new(name); endfunction
   task body();
     dma_rand_xfer x = dma_rand_xfer::type_id::create("x");
+    x.allow_unaligned = $test$plusargs("DMA_UNALIGNED");
     repeat (rounds) begin
       bit [N_CH-1:0] m = $urandom_range(1, (1 << N_CH) - 1), ext = 0, rt = 0;
       bit want_rt = ($urandom_range(0, 2) == 0);      // re-trigger action in one round of three
@@ -538,12 +592,14 @@ class dma_random_seq extends dma_base_seq;
           want_rt = 0;
         end else if (!x.randomize() with { retrig == 0; }) `uvm_fatal("RAND", "dma_rand_xfer randomize failed")
         ctrl = C_EN | (x.irq ? C_IRQ : 0) | (x.blk ? C_BLK : 0);
-        s = src_base(c) + 4 * x.s_off; d = dst_base(c) + 4 * x.d_off;
+        s = src_base(c) + 4 * x.s_off + x.s_byte; d = dst_base(c) + 4 * x.d_off + x.d_byte;
+        // Error transfers start err_pre words before their error region (0: inside it), so the
+        // failing response can come after bytes were already moved.
         case (x.err)
-          dma_rand_xfer::EP_RD_SLV: s = 32'hE000_0000 + 4 * $urandom_range(0, 1023);
-          dma_rand_xfer::EP_RD_DEC: s = 32'hE100_0000 + 4 * $urandom_range(0, 1023);
-          dma_rand_xfer::EP_WR_SLV: d = 32'hE200_0000 + 4 * $urandom_range(0, 1023);
-          dma_rand_xfer::EP_WR_DEC: d = 32'hE300_0000 + 4 * $urandom_range(0, 1023);
+          dma_rand_xfer::EP_RD_SLV: s = (x.err_pre ? 32'hE000_0000 - 4 * x.err_pre : 32'hE000_0000 + 4 * $urandom_range(0, 1023)) + x.s_byte;
+          dma_rand_xfer::EP_RD_DEC: s = (x.err_pre ? 32'hE100_0000 - 4 * x.err_pre : 32'hE100_0000 + 4 * $urandom_range(0, 1023)) + x.s_byte;
+          dma_rand_xfer::EP_WR_SLV: d = (x.err_pre ? 32'hE200_0000 - 4 * x.err_pre : 32'hE200_0000 + 4 * $urandom_range(0, 1023)) + x.d_byte;
+          dma_rand_xfer::EP_WR_DEC: d = (x.err_pre ? 32'hE300_0000 - 4 * x.err_pre : 32'hE300_0000 + 4 * $urandom_range(0, 1023)) + x.d_byte;
           default: ;
         endcase
         fill(s, x.len + 4);
@@ -670,7 +726,7 @@ class dma_max_seq extends dma_base_seq;
   function new(string name = "dma_max_seq"); super.new(name); endfunction
   task body();
     bit [N_CH-1:0] seen;
-    int c = 1;
+    int c = ch(1);
     wr(R_IRQ_MASK, 1 << c);
     prog_ch(c, src_base(c), dst_base(c), 32'hFFFF_FFFF, C_EN | C_IRQ | C_BLK);
     rd_(ra(c, R_LEN));                                         // reads 0x0010_0000
@@ -684,16 +740,16 @@ class dma_max_seq extends dma_base_seq;
     wait_all(1 << c);
     // >= 64 KiB lengths with every tail (COV-XFER cp_len.huge, x_len_tail huge_x_t0..t3)
     for (int t = 0; t < 4; t++) begin
-      xfer(2, src_base(2), dst_base(2), 65536 + 4 * $urandom_range(0, 512) + t);
-      wait_all(1 << 2);
+      xfer(ch(2), src_base(ch(2)), dst_base(ch(2)), 65536 + 4 * $urandom_range(0, 512) + t);
+      wait_all(1 << ch(2));
     end
     // One word and 1-3 bytes whose single burst ends exactly at a 4 KB page end
     // (x_len_split one_word_x_auto_1, sub_word_x_auto_1)
-    xfer(3, src_base(3) + 32'h0FFC, dst_base(3) + 32'h1FFC, 4);
-    wait_all(1 << 3);
+    xfer(ch(3), src_base(ch(3)) + 32'h0FFC, dst_base(ch(3)) + 32'h1FFC, 4);
+    wait_all(1 << ch(3));
     for (int n = 1; n <= 3; n++) begin
-      xfer(3, src_base(3) + 32'h2FFC, dst_base(3) + 32'h3FFC, n);
-      wait_all(1 << 3);
+      xfer(ch(3), src_base(ch(3)) + 32'h2FFC, dst_base(ch(3)) + 32'h3FFC, n);
+      wait_all(1 << ch(3));
     end
   endtask
 endclass
@@ -728,6 +784,48 @@ class dma_busy_seq extends dma_base_seq;
       wait_all(1 << c);                                       // first transfer
       wait_all(1 << c);                                       // the latched one
     end
+    // (b) Early re-triggers (AMB-06): channel 0 runs a long transfer, so channel c's descriptor
+    // waits for the engine; channel c is started and re-triggered at once with new values, one
+    // variant per scoreboard decision level: same SOURCE + new DESTINATION (first AWADDR decides),
+    // same SOURCE / DESTINATION + longer or shorter LENGTH (read span / byte count decides),
+    // identical values (second run optional), and a re-trigger 40 cycles later (timing bound:
+    // the original is accepted, so the request is latched). Whether one or two transfers run is
+    // the DUT's choice, judged by the scoreboard; the sequence waits until the channel is quiet.
+    for (int v = 0; v < 5; v++) begin
+      int c = 1 + v % (N_CH - 1);
+      bit [31:0] s1 = src_base(c) + 32'h4_0000, d1 = dst_base(c) + 32'h4_0000;
+      int unsigned l1 = 256 + 4 * $urandom_range(0, 32);
+      bit [31:0] s2 = s1, d2 = d1; int unsigned l2 = l1;
+      case (v)
+        0: d2 = d1 + 32'h1_0000;
+        1: l2 = l1 + 128;
+        2: l2 = l1 - 64;
+        3: ;
+        4: begin s2 = s1 + 32'h1_0000; d2 = d1 + 32'h1_0000; end
+      endcase
+      fill(s1, l1 + 256); fill(s2, l2 + 4);
+      xfer(0, src_base(0), dst_base(0) + 32'h8_0000, 65536);          // keeps the engine busy
+      xfer(c, s1, d1, l1);
+      if (v == 4) idle(40);
+      prog_ch(c, s2, d2, l2, C_EN | C_IRQ | C_BLK);
+      wr(ra(c, R_CTRL), C_EN | C_IRQ | C_BLK | C_START);
+      wait_all(1 << 0);
+      wait_quiet(c);
+    end
+  endtask
+
+  // Poll CHANNEL_STATUS until BUSY reads 0 on three polls 50 cycles apart (one or two transfers ran).
+  task wait_quiet(int c);
+    int unsigned quiet;
+    bit [31:0]   s;
+    quiet = 0;
+    for (int unsigned p = 1; p <= 20000; p++) begin
+      rd(ra(c, R_STATUS), s);
+      if (s[0]) quiet = 0; else quiet++;
+      if (quiet >= 3) return;
+      idle(50);
+    end
+    `uvm_error("SEQ-BUSY", $sformatf("ch%0d still BUSY after 20000 polls (STATUS=%08h)", c, s))
   endtask
 endclass
 
@@ -871,26 +969,19 @@ class dma_idfault_seq extends dma_base_seq;
   endtask
 endclass
 
-// TS-22 status and interrupt holding (BUG-010..013). Each step is a direct probe of one
-// register-model rule; the checks are the scoreboard's spec-derived ones:
-//  (a) REQ-IRQ-04 / BUG-010: a channel completes while its mask bit is 0; IRQ_STATUS keeps the
-//      pending bit, so setting the mask bit afterwards must raise dma_irq and hold it until
-//      IRQ_STATUS is read (CHK-IRQ-LEVEL). Repeated with IRQ_ENABLE = 1 and = 0, and for an error.
-//  (b) REQ-STA-03 / BUG-011: after an error, a clean transfer on the same channel must leave
-//      ERR_CODE non-zero ("last error code captured", CHK-ERRCODE).
-//  (c) REQ-START-05 / BUG-012: a software START (CTRL.START and SYNC_LATCH write) with the engine
-//      busy and the request not yet accepted must leave SYNC_LATCH.LATCHED = 0 (CHK-REG); an
-//      external start reads 1 until accepted.
-//  (d) REQ-REG-03: LENGTH_BYTES saturates writes above 1048576 to 1048576 (register XML,
-//      LENGTH_BYTES description) and keeps every value up to the cap as written (CHK-REG).
-class dma_status_seq extends dma_base_seq;
-  `uvm_object_utils(dma_status_seq)
-  function new(string name = "dma_status_seq"); super.new(name); endfunction
+// TS-22 / TS-25 / TS-26 / TS-27: four register-model rules, one test each (BUG-010..012).
+// Each is a direct probe; the checks are the scoreboard's spec-derived ones.
+
+// TS-22 REQ-IRQ-04 / BUG-010: a channel completes while its mask bit is 0; IRQ_STATUS keeps the
+// pending bit, so setting the mask bit afterwards must raise dma_irq and hold it until IRQ_STATUS
+// is read (CHK-IRQ-LEVEL). Repeated with IRQ_ENABLE = 1 and = 0, and for an error; then a pending
+// bit with the mask cleared and set again (dma_irq follows the mask).
+class dma_irqhold_seq extends dma_base_seq;
+  `uvm_object_utils(dma_irqhold_seq)
+  function new(string name = "dma_irqhold_seq"); super.new(name); endfunction
   task body();
-    bit [31:0] lens[$] = '{32'h0010_0001, 32'h0020_0000, 32'h8000_0000, 32'hFFFF_FFFF, 32'h0010_0000, 32'd64};
-    // (a) completion while masked out, mask enabled afterwards
     for (int k = 0; k < 4; k++) begin
-      int c = k + 1;
+      int c = ch(k + 1);
       bit ie = k[0], er = k[1];
       wr(R_IRQ_MASK, 0);
       xfer(c, er ? 32'hE000_0000 : src_base(c), dst_base(c), 32 + 16 * k, C_EN | C_BLK | (ie ? C_IRQ : 0));
@@ -902,51 +993,130 @@ class dma_status_seq extends dma_base_seq;
       idle(20);
       rd_(R_IRQ_STATUS);
     end
-    // a pending bit masked in, then the mask bit cleared again: dma_irq follows the mask
     wr(R_IRQ_MASK, 0);
-    xfer(6, src_base(6), dst_base(6), 48);
-    wait_all(1 << 6);
-    wr(R_IRQ_MASK, 1 << 6); idle(30);
+    xfer(ch(6), src_base(ch(6)), dst_base(ch(6)), 48);
+    wait_all(1 << ch(6));
+    wr(R_IRQ_MASK, 1 << ch(6)); idle(30);
     wr(R_IRQ_MASK, 0);      idle(30);         // low again, bit still pending
-    wr(R_IRQ_MASK, 8'hFF);  idle(30);         // high again
+    wr(R_IRQ_MASK, '1);  idle(30);         // high again
+    // A completion that lands while dma_irq is already high (COV-REQ dma_irq): channel 6's bit
+    // is still pending, so the pin is high when the next channel completes.
+    xfer(ch(7), src_base(ch(7)), dst_base(ch(7)) + 32'h200, 32);
+    wait_all(1 << ch(7));
     rd_(R_IRQ_STATUS); idle(10);
-    // (b) error then a clean transfer on the same channel: ERR_CODE keeps the last failure cause
-    wr(R_IRQ_MASK, 8'hFF);
+  endtask
+endclass
+
+// TS-25 REQ-STA-03 / BUG-011: after an error, a clean transfer on the same channel must leave
+// ERR_CODE non-zero ("last error code captured", CHK-ERRCODE): R SLVERR, R DECERR, B SLVERR.
+class dma_errcode_seq extends dma_base_seq;
+  `uvm_object_utils(dma_errcode_seq)
+  function new(string name = "dma_errcode_seq"); super.new(name); endfunction
+  task body();
+    wr(R_IRQ_MASK, '1);
     for (int k = 0; k < 3; k++) begin
-      int c = 2 * k + 1;
-      xfer(c, (k < 2) ? 32'hE000_0000 + 32'h0100_0000 * k : src_base(c), (k == 2) ? 32'hE200_0000 : dst_base(c), 24);   // R SLVERR, R DECERR, B SLVERR
+      int c = ch(2 * k + 1);
+      xfer(c, (k < 2) ? 32'hE000_0000 + 32'h0100_0000 * k : src_base(c), (k == 2) ? 32'hE200_0000 : dst_base(c), 24);
       wait_all(1 << c);
       xfer(c, src_base(c), dst_base(c), 40);
       wait_all(1 << c);
       rd_(ra(c, R_STATUS)); rd_(ra(c, R_STATUS));                    // ERR_CODE != 0
     end
     rd_(R_IRQ_STATUS);
-    // (c) software starts are not "external start latched"
+  endtask
+endclass
+
+// TS-26 REQ-START-05 / BUG-012: a software START (CTRL.START and SYNC_LATCH write) with the
+// engine busy and the request not yet accepted must leave SYNC_LATCH.LATCHED = 0 (CHK-REG); an
+// external start reads 1 until accepted.
+class dma_latched_seq extends dma_base_seq;
+  `uvm_object_utils(dma_latched_seq)
+  function new(string name = "dma_latched_seq"); super.new(name); endfunction
+  task body();
+    wr(R_IRQ_MASK, '1);
     for (int k = 0; k < 2; k++) begin
       xfer(0, src_base(0), dst_base(0), 16384);                        // engine busy for a long time
       idle(40);
-      fill(src_base(7), 64);
-      prog_ch(7, src_base(7), dst_base(7), 64, C_EN | C_IRQ | C_BLK);
-      if (k == 0) wr(ra(7, R_CTRL), C_EN | C_IRQ | C_BLK | C_START); else wr(ra(7, R_SYNC), 1);
-      rd_(ra(7, R_SYNC)); idle(3); rd_(ra(7, R_SYNC));                 // LATCHED = 0
-      wait_all(8'h81);
-      rd_(ra(7, R_SYNC));                                              // idle: 0
+      fill(src_base(ch(7)), 64);
+      prog_ch(ch(7), src_base(ch(7)), dst_base(ch(7)), 64, C_EN | C_IRQ | C_BLK);
+      if (k == 0) wr(ra(ch(7), R_CTRL), C_EN | C_IRQ | C_BLK | C_START); else wr(ra(ch(7), R_SYNC), 1);
+      rd_(ra(ch(7), R_SYNC)); idle(3); rd_(ra(ch(7), R_SYNC));                 // LATCHED = 0
+      wait_all((1 << ch(7)) | 1);
+      rd_(ra(ch(7), R_SYNC));                                              // idle: 0
     end
-    // external start: LATCHED observed (1 until accepted; read right away)
-    prog_ch(7, src_base(7), dst_base(7), 64, C_EN | C_IRQ | C_BLK | C_SYNC);
-    pulse_sync(8'h80);
-    rd_(ra(7, R_SYNC));
-    wait_all(8'h80);
-    wr(ra(7, R_CTRL), C_EN | C_IRQ | C_BLK);
-    rd_(ra(7, R_SYNC));
-    // (d) LENGTH_BYTES saturation at the block cap: just above, far above, all ones, exactly at it, below
-    foreach (lens[i]) begin
-      wr(ra(i % N_CH, R_LEN), lens[i]);
-      rd_(ra(i % N_CH, R_LEN));
-    end
-    // a block transfer programmed above the cap still moves only the capped length: not run here
-    // (1 MiB, TS-15 dma_max_test covers the cap); restore a small length
-    for (int c = 0; c < N_CH; c++) wr(ra(c, R_LEN), 4);
+    prog_ch(ch(7), src_base(ch(7)), dst_base(ch(7)), 64, C_EN | C_IRQ | C_BLK | C_SYNC);
+    pulse_sync(1 << ch(7));
+    rd_(ra(ch(7), R_SYNC));                                                // external start: 1 until accepted
+    wait_all(1 << ch(7));
+    wr(ra(ch(7), R_CTRL), C_EN | C_IRQ | C_BLK);
+    rd_(ra(ch(7), R_SYNC));
     rd_(R_IRQ_STATUS);
   endtask
 endclass
+
+// TS-27 REQ-REG-03: LENGTH_BYTES saturates writes above 1048576 to 1048576 (register XML,
+// LENGTH_BYTES description) and keeps every value up to the cap as written (CHK-REG): just
+// above, far above, all ones, exactly at the cap, below; on every channel. A transfer
+// programmed above the cap is TS-14 (dma_max_test).
+class dma_lencap_seq extends dma_base_seq;
+  `uvm_object_utils(dma_lencap_seq)
+  function new(string name = "dma_lencap_seq"); super.new(name); endfunction
+  task body();
+    bit [31:0] lens[$] = '{32'h0010_0001, 32'h0020_0000, 32'h8000_0000, 32'hFFFF_FFFF, 32'h0010_0000, 32'd64};
+    for (int c = 0; c < N_CH; c++)
+      foreach (lens[i]) begin
+        wr(ra(c, R_LEN), lens[(i + c) % lens.size()]);
+        rd_(ra(c, R_LEN));
+      end
+    for (int c = 0; c < N_CH; c++) wr(ra(c, R_LEN), 4);
+    // one small transfer, so the test also proves a normal start after the saturation probes
+    xfer(0, src_base(0), dst_base(0), 64);
+    wait_all(1);
+  endtask
+endclass
+
+// TS-23 top of the address space (AMB-09): transfers whose source or destination ends exactly
+// at 0xFFFF_FFFF, as full pages, single bursts and with a partial last word. Expected: a normal
+// copy, no burst wraps to address 0 (A_NO_ADDR_WRAP), no byte outside the destination
+// (CHK-WR-RANGE, 33-bit), every destination byte equal to its source byte (CHK-COPY).
+class dma_top_seq extends dma_base_seq;
+  `uvm_object_utils(dma_top_seq)
+  function new(string name = "dma_top_seq"); super.new(name); endfunction
+  task body();
+    bit [N_CH-1:0] e;
+    // {source, destination, length}
+    bit [31:0] t [5][3] = '{'{32'hFFFF_F000, dst_base(0), 4096},          // a whole page read up to the top
+                            '{src_base(1), 32'hFFFF_FF00, 256},           // destination ends at the top
+                            '{32'hFFFF_FFC0, 32'hFFFF_FE00, 64},          // both near the top, one burst each
+                            '{src_base(2), 32'hFFFF_FFF8, 8},             // last two words of the space
+                            '{32'hFFFF_FFF0, 32'hFFFF_FFE0, 13}};         // partial last word (13 bytes)
+    for (int k = 0; k < 5; k++) begin
+      int c = k % N_CH;
+      xfer(c, t[k][0], t[k][1], t[k][2]);
+      wait_done(1 << c, e);
+      if (e) `uvm_error("SEQ-TOP", $sformatf("top-of-space transfer %0d (src %08h dst %08h len %0d) reported ERROR", k, t[k][0], t[k][1], t[k][2]))
+    end
+  endtask
+endclass
+
+// TS-24 unaligned SOURCE / DESTINATION (AMB-09: legal, MAS §5.1 AXI strobe rules): every source
+// byte offset x every destination byte offset x lengths 1 / 3 / 5 / 8 / 63. Expected: the bytes
+// [DESTINATION, DESTINATION + LENGTH) equal the source bytes, nothing outside them is written
+// (CHK-COPY, CHK-WDATA, CHK-WR-RANGE), the first beat strobes no lane below AWADDR
+// (A_W_STRB_UNALIGNED). The shipped design moves whole words without realigning them: BUG-014.
+class dma_unaligned_seq extends dma_base_seq;
+  `uvm_object_utils(dma_unaligned_seq)
+  function new(string name = "dma_unaligned_seq"); super.new(name); endfunction
+  task body();
+    int unsigned lens[5] = '{1, 3, 5, 8, 63};
+    int k = 0;
+    bit [N_CH-1:0] e;
+    for (int so = 0; so < 4; so++) for (int dof = 0; dof < 4; dof++) foreach (lens[i]) begin
+      int c = k % N_CH;
+      xfer(c, src_base(c) + 32'h100 * k + so, dst_base(c) + 32'h100 * k + dof, lens[i]);
+      wait_done(1 << c, e);
+      k++;
+    end
+  endtask
+endclass
+

@@ -13,7 +13,7 @@
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${BUILD_ROOT:-$ENTRY/build}/mutants"
-TESTS="${TESTS:-dma_smoke_test dma_len_test dma_reg_test dma_err_test dma_zero_test dma_sync_test dma_irq_test dma_4k_test dma_glitch_test dma_multi_test dma_fifo_test dma_busy_test dma_errpos_test dma_arb_test dma_reset_test dma_outs_test dma_status_test dma_dqfull_test}"
+TESTS="${TESTS:-dma_smoke_test dma_len_test dma_reg_test dma_err_test dma_zero_test dma_sync_test dma_irq_test dma_4k_test dma_glitch_test dma_multi_test dma_fifo_test dma_busy_test dma_errpos_test dma_arb_test dma_reset_test dma_outs_test dma_irqhold_test dma_errcode_test dma_latched_test dma_lencap_test dma_dqfull_test}"
 
 # id | file | perl substitution (applied with -0pi) | description
 read -r -d '' TABLE <<'TBL'

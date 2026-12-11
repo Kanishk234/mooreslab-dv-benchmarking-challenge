@@ -37,6 +37,17 @@ class dma_apb_evt extends uvm_object;
   endfunction
 endclass
 
+// Scoreboard state at the first edge of a reset (COV-RST: what was in flight), published on
+// dma_scoreboard::state_ap so coverage needs no handle on the scoreboard.
+class dma_state_evt extends uvm_object;
+  int unsigned cycle;
+  int unsigned n_active;          // transfers started and not yet reported complete
+  bit          rd_out, wr_out;    // read bursts / write responses outstanding
+  bit          irq_pend_any;      // a predicted IRQ_STATUS bit pending
+  `uvm_object_utils(dma_state_evt)
+  function new(string name = "dma_state_evt"); super.new(name); endfunction
+endclass
+
 class dma_irq_evt extends uvm_object;
   int unsigned     cycle;
   bit [N_CH-1:0]   ch_irq;
@@ -110,6 +121,11 @@ class dma_xfer extends uvm_object;
   // arbitration, latency and error-position observations (coverage + CHK-ARB-WAIT)
   int unsigned     first_ar_cycle, complete_cycle;
   int unsigned     first_w_cycle, last_w_cycle, n_wbeats;   // W beats of this transfer (CHK-THROUGHPUT, TS-14)
+  int unsigned     w_inburst_idle;     // cycles with WVALID low between two beats of the same burst
+  int unsigned     w_between_idle;     // cycles with WVALID low between the last beat of a burst and the next burst
+  int unsigned     first_r_cycle, last_r_cycle, n_rbeats;   // R beats of this transfer
+  int unsigned     r_inburst_idle;     // cycles with RVALID low between two beats of the same burst (slave side)
+  int unsigned     r_stall;            // cycles RVALID waited on RREADY low (DUT back-pressure)
   int unsigned     waiters_at_grant;   // other started transfers still waiting for their first AR
   int unsigned     max_served_while_waiting;  // most descriptors one other channel started while this one waited
   int unsigned     served_by[N_CH];    // descriptors each other channel started while this one waited
@@ -121,6 +137,14 @@ class dma_xfer extends uvm_object;
   bit              dq_stalled;         // its request provably waited on a full descriptor queue (SYNC_LATCH read)
   bit              early;              // re-trigger made before the active transfer's first AR: replaces
                                        // its parameters if the descriptor was not yet accepted (AMB-06)
+  bit              irq_en_at_done;     // CTRL.IRQ_ENABLE when the completion was reported (COV-IRQ)
+  bit              mask_at_done;       // IRQ_ENABLE_MASK bit of the channel then (COV-IRQ)
+  bit              irqst_live;         // an IRQ_STATUS read met this completion's live event (REQ-IRQ-03)
+  bit              irq_booked;         // IRQ_ENABLE = 0: IRQ_STATUS bit booked at AXI end + STATUS_WIN (before the status read)
+  bit              src_tie;            // early re-trigger with the same SOURCE: the first AW decides (AMB-06)
+  bit              len_tie;            // same SOURCE and DESTINATION, other LENGTH: the byte count decides
+  bit              optional;           // identical parameters: replacement and latching look alike until a
+                                       // second transfer runs, so the scoreboard does not require one
   `uvm_object_utils(dma_xfer)
   function new(string name = "dma_xfer"); super.new(name); endfunction
   function string convert2string();

@@ -50,7 +50,7 @@ module tb_top;
   );
 
   // Cycle-sampled APB phase-transition coverage (illegal transitions are illegal_bins)
-  dma_apb_phase_cov u_apb_phase_cov (.clk(clk), .presetn(ctl.rstn), .psel(apb.Psel), .penable(apb.Penable), .pready(apb.Pready));
+  dma_apb_phase_cov u_apb_phase_cov (.clk(clk), .presetn(ctl.rstn), .psel(apb.Psel), .penable(apb.Penable), .pready(apb.Pready), .pwrite(apb.Pwrite));
 
   // +TRACE=<n>: print the AXI/IRQ pins for the first n cycles (debug aid)
   int unsigned trace_n = 0;
@@ -68,8 +68,10 @@ module tb_top;
     run_test();
   end
 
-  initial begin                                 // watchdog
-    #20ms;
-    $fatal(1, "watchdog: simulation did not finish within 20 ms");
+  // Watchdog (hang guard only; every test also bounds its own polls). 60 ms covers the longest
+  // test: TS-04's destination-offset sweep moves four exactly-1 MiB transfers (~5.2 ms each).
+  initial begin
+    #60ms;
+    $fatal(1, "watchdog: simulation did not finish within 60 ms");
   end
 endmodule

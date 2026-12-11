@@ -30,7 +30,7 @@ Shipped RTL:
 ```bash
 bash scripts/build.sh ../sample/rtl baseline
 bash scripts/run.sh dma_dqfull_test 1 baseline     # TS-20, rep 0
-bash scripts/run.sh dma_status_test 1 baseline     # TS-22, step (c)
+bash scripts/run.sh dma_latched_test 1 baseline    # TS-26
 ```
 Stimulus:
 - **TS-20, rep 0:**
