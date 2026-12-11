@@ -3,10 +3,10 @@
 ## configuration build/fixed: 31 runs merged
 FCOV-UNION fixed cg_fsm           bins_hit=35/35 pct=100.0 (excluded illegal/ignore: 4)
 FCOV-UNION fixed serial_frame_cg  bins_hit=199/199 pct=100.0 (excluded illegal/ignore: 3)
-FCOV-UNION fixed serial_glitch_cg bins_hit=11/11 pct=100.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed serial_glitch_cg bins_hit=12/12 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed serial_out_cg    bins_hit=19/19 pct=100.0 (excluded illegal/ignore: 4)
 FCOV-UNION fixed serial_reset_cg  bins_hit=83/83 pct=100.0 (excluded illegal/ignore: 1)
-FCOV-UNION fixed ALL              bins_hit=347/347 pct=100.0 (excluded illegal/ignore: 13)
+FCOV-UNION fixed ALL              bins_hit=348/348 pct=100.0 (excluded illegal/ignore: 13)
 FCOV-POINT fixed cg_fsm.cp_rst_done                           goal=2 hit=2 excluded=0
 FCOV-POINT fixed cg_fsm.cp_rst_entry                          goal=6 hit=6 excluded=0
 FCOV-POINT fixed cg_fsm.cp_state                              goal=6 hit=6 excluded=1
@@ -30,7 +30,7 @@ FCOV-POINT fixed serial_frame_cg.x_ones_vs_outcome            goal=36 hit=36 exc
 FCOV-POINT fixed serial_frame_cg.x_outcome_vs_gap             goal=20 hit=20 excluded=0
 FCOV-POINT fixed serial_frame_cg.x_parity_value_vs_outcome    goal=8 hit=8 excluded=0
 FCOV-POINT fixed serial_frame_cg.x_prev_vs_outcome            goal=20 hit=20 excluded=0
-FCOV-POINT fixed serial_glitch_cg.cp_glitch_bit               goal=11 hit=11 excluded=1
+FCOV-POINT fixed serial_glitch_cg.cp_glitch_bit               goal=12 hit=12 excluded=1
 FCOV-POINT fixed serial_out_cg.cp_after_spacing               goal=10 hit=10 excluded=3
 FCOV-POINT fixed serial_out_cg.cp_done_after                  goal=5 hit=5 excluded=0
 FCOV-POINT fixed serial_out_cg.cp_spacing                     goal=4 hit=4 excluded=1
@@ -39,4 +39,4 @@ FCOV-POINT fixed serial_reset_cg.cp_rst_len                   goal=3 hit=3 exclu
 FCOV-POINT fixed serial_reset_cg.cp_where                     goal=13 hit=13 excluded=1
 FCOV-POINT fixed serial_reset_cg.x_where_len                  goal=39 hit=39 excluded=0
 FCOV-POINT fixed serial_reset_cg.x_where_line                 goal=26 hit=26 excluded=0
-FCOV-BINCOUNT fixed 32 points/crosses checked, sum of declared goal bins 347, 0 mismatches
+FCOV-BINCOUNT fixed 32 points/crosses checked, sum of declared goal bins 348, 0 mismatches

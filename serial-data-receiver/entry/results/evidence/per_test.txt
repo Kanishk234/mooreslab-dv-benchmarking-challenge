@@ -1,0 +1,314 @@
+# Per-test record of every fixed-RTL UVM run (build/fixed/logs/*.log): verdict, [SB] totals, [DRV] totals,
+# FCOV sample counts and UVM severity counts, copied line by line from each log
+## serial_all_data_test_s1
+ verdict: serial_all_data_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=2960 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=257, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=256 pct=42.7
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=256 pct=42.1
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=3217 pct=45.7
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_all_data_test_s2
+ verdict: serial_all_data_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=2936 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=257, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=256 pct=42.7
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=256 pct=42.1
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=3193 pct=45.7
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_all_data_test_s3
+ verdict: serial_all_data_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=2960 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=257, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=256 pct=42.7
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=256 pct=42.1
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=3217 pct=45.7
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_b2b_test_s1
+ verdict: serial_b2b_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=64)
+  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=657 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=66, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=64 pct=24.6
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=64 pct=31.6
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=722 pct=45.7
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_b2b_test_s2
+ verdict: serial_b2b_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=64)
+  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=657 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=66, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=64 pct=26.6
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=64 pct=31.6
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=722 pct=45.7
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_b2b_test_s3
+ verdict: serial_b2b_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=64)
+  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=657 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=66, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=64 pct=27.6
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=64 pct=31.6
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=722 pct=45.7
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_err_recovery_test_s1
+ verdict: serial_err_recovery_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=13)
+  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=422 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=25, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=24 pct=40.7
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=13 pct=78.9
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=436 pct=80.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_err_recovery_test_s2
+ verdict: serial_err_recovery_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=13)
+  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=422 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=25, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=24 pct=40.7
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=13 pct=78.9
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=436 pct=80.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_err_recovery_test_s3
+ verdict: serial_err_recovery_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=13)
+  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=422 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=25, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=24 pct=40.7
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=13 pct=78.9
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=436 pct=80.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_line_noise_test_s1
+ verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=117)
+  sb: predicted=117 observed=117 matched=117 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=34 pending=0 hold_cycles_checked=5308 hold_err=0 hold_seed_after_reset=34 hold_err_repeat_cycles=0
+  drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=374 pct=88.4
+  FCOV cg_reset samples=34 pct=62.7
+  FCOV cg_out samples=117 pct=100.0
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=5454 pct=100.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_line_noise_test_s2
+ verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=109)
+  sb: predicted=109 observed=109 matched=109 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=31 pending=0 hold_cycles_checked=5548 hold_err=0 hold_seed_after_reset=31 hold_err_repeat_cycles=0
+  drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=387 pct=89.9
+  FCOV cg_reset samples=31 pct=60.2
+  FCOV cg_out samples=109 pct=100.0
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=5686 pct=97.1
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_line_noise_test_s3
+ verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=107)
+  sb: predicted=107 observed=107 matched=107 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=27 pending=0 hold_cycles_checked=5166 hold_err=0 hold_seed_after_reset=27 hold_err_repeat_cycles=0
+  drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=354 pct=86.9
+  FCOV cg_reset samples=27 pct=56.6
+  FCOV cg_out samples=107 pct=100.0
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=5299 pct=97.1
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_line_noise_test_s4
+ verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=108)
+  sb: predicted=108 observed=108 matched=108 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=27 pending=0 hold_cycles_checked=4905 hold_err=0 hold_seed_after_reset=27 hold_err_repeat_cycles=0
+  drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=337 pct=84.4
+  FCOV cg_reset samples=27 pct=49.4
+  FCOV cg_out samples=108 pct=100.0
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=5037 pct=97.1
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_line_noise_test_s5
+ verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=105)
+  sb: predicted=105 observed=105 matched=105 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=23 pending=0 hold_cycles_checked=5550 hold_err=0 hold_seed_after_reset=23 hold_err_repeat_cycles=0
+  drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=385 pct=90.5
+  FCOV cg_reset samples=23 pct=54.2
+  FCOV cg_out samples=105 pct=100.0
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=5677 pct=100.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_parity_err_test_s1
+ verdict: serial_parity_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=6433 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=513, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=512 pct=50.8
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=256 pct=26.3
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=6690 pct=62.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_parity_err_test_s2
+ verdict: serial_parity_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=6411 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=513, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=512 pct=50.8
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=256 pct=26.3
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=6668 pct=62.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_parity_err_test_s3
+ verdict: serial_parity_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=6439 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=513, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=512 pct=50.8
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=256 pct=26.3
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=6696 pct=62.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_random_test_s1
+ verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=887)
+  sb: predicted=887 observed=887 matched=887 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=97 pending=0 hold_cycles_checked=23035 hold_err=0 hold_seed_after_reset=97 hold_err_repeat_cycles=0
+  drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=34, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=1310 pct=98.5
+  FCOV cg_reset samples=97 pct=89.2
+  FCOV cg_out samples=887 pct=100.0
+  FCOV cg_glitch samples=34 pct=100.0
+  FCOV cg_fsm samples=23996 pct=100.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_random_test_s2
+ verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=869)
+  sb: predicted=869 observed=869 matched=869 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=114 pending=0 hold_cycles_checked=22239 hold_err=0 hold_seed_after_reset=114 hold_err_repeat_cycles=0
+  drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=26, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=1287 pct=98.0
+  FCOV cg_reset samples=114 pct=95.2
+  FCOV cg_out samples=869 pct=100.0
+  FCOV cg_glitch samples=26 pct=91.7
+  FCOV cg_fsm samples=23200 pct=100.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_random_test_s3
+ verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=903)
+  sb: predicted=903 observed=903 matched=903 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=116 pending=0 hold_cycles_checked=23398 hold_err=0 hold_seed_after_reset=116 hold_err_repeat_cycles=0
+  drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=27, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=1301 pct=98.0
+  FCOV cg_reset samples=116 pct=90.4
+  FCOV cg_out samples=903 pct=100.0
+  FCOV cg_glitch samples=27 pct=66.7
+  FCOV cg_fsm samples=24395 pct=100.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_random_test_s4
+ verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=868)
+  sb: predicted=868 observed=868 matched=868 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=124 pending=0 hold_cycles_checked=22758 hold_err=0 hold_seed_after_reset=124 hold_err_repeat_cycles=0
+  drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=26, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=1277 pct=97.5
+  FCOV cg_reset samples=124 pct=94.0
+  FCOV cg_out samples=868 pct=100.0
+  FCOV cg_glitch samples=26 pct=83.3
+  FCOV cg_fsm samples=23723 pct=100.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_random_test_s5
+ verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=879)
+  sb: predicted=879 observed=879 matched=879 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=118 pending=0 hold_cycles_checked=22771 hold_err=0 hold_seed_after_reset=118 hold_err_repeat_cycles=0
+  drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=28, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=1297 pct=99.0
+  FCOV cg_reset samples=118 pct=92.8
+  FCOV cg_out samples=879 pct=100.0
+  FCOV cg_glitch samples=28 pct=100.0
+  FCOV cg_fsm samples=23743 pct=100.0
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_reset_test_s1
+ verdict: serial_reset_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=36)
+  sb: predicted=36 observed=36 matched=36 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=23 pending=0 hold_cycles_checked=563 hold_err=0 hold_seed_after_reset=23 hold_err_repeat_cycles=0
+  drv: items driven=72, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=12, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=42 pct=30.2
+  FCOV cg_reset samples=23 pct=65.1
+  FCOV cg_out samples=36 pct=42.1
+  FCOV cg_glitch samples=12 pct=100.0
+  FCOV cg_fsm samples=618 pct=82.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_reset_test_s2
+ verdict: serial_reset_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=36)
+  sb: predicted=36 observed=36 matched=36 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=23 pending=0 hold_cycles_checked=558 hold_err=0 hold_seed_after_reset=23 hold_err_repeat_cycles=0
+  drv: items driven=72, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=12, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=42 pct=30.2
+  FCOV cg_reset samples=23 pct=65.1
+  FCOV cg_out samples=36 pct=42.1
+  FCOV cg_glitch samples=12 pct=100.0
+  FCOV cg_fsm samples=613 pct=82.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_reset_test_s3
+ verdict: serial_reset_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=36)
+  sb: predicted=36 observed=36 matched=36 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=23 pending=0 hold_cycles_checked=562 hold_err=0 hold_seed_after_reset=23 hold_err_repeat_cycles=0
+  drv: items driven=72, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=12, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=42 pct=30.2
+  FCOV cg_reset samples=23 pct=65.1
+  FCOV cg_out samples=36 pct=42.1
+  FCOV cg_glitch samples=12 pct=100.0
+  FCOV cg_fsm samples=617 pct=82.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_smoke_test_s1
+ verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=3)
+  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=75 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=6, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=4 pct=13.6
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=3 pct=42.1
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=79 pct=62.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_smoke_test_s2
+ verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=3)
+  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=75 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=6, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=4 pct=13.6
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=3 pct=42.1
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=79 pct=62.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_smoke_test_s3
+ verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=3)
+  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=75 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=6, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=4 pct=13.6
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=3 pct=42.1
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=79 pct=62.9
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_stop_err_test_s1
+ verdict: serial_stop_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=43)
+  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=1347 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=89, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=87 pct=45.2
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=43 pct=36.8
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=1391 pct=77.1
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_stop_err_test_s2
+ verdict: serial_stop_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=43)
+  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=1348 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=89, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=87 pct=46.7
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=43 pct=36.8
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=1392 pct=77.1
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## serial_stop_err_test_s3
+ verdict: serial_stop_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=43)
+  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0 hold_cycles_checked=1348 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0
+  drv: items driven=89, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  FCOV cg_frame samples=87 pct=46.2
+  FCOV cg_reset samples=1 pct=6.0
+  FCOV cg_out samples=43 pct=36.8
+  FCOV cg_glitch samples=0 pct=0.0
+  FCOV cg_fsm samples=1392 pct=77.1
+  UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
+## ts10_x4state
+  
