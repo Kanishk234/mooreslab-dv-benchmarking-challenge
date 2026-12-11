@@ -92,6 +92,13 @@ class nic_ini_driver extends uvm_driver #(nic_txn);
         @(posedge vif.clk);
         if (vif.rst) begin flush(); #1 vif.awvalid = 0; vif.wvalid = 0; vif.arvalid = 0; vif.wlast = 0; end
       end
+      // Event-driven reset watcher: VALIDs drop at the rst edge itself, not one clock later
+      // (AXI A3.1.2: a master drives AWVALID / WVALID / ARVALID low while reset is asserted; the
+      // deassertion may be asynchronous). The drive tasks never raise VALID while rst is high.
+      forever begin
+        @(posedge vif.rst);
+        vif.awvalid = 0; vif.wvalid = 0; vif.arvalid = 0; vif.wlast = 0;
+      end
     join
   endtask
 

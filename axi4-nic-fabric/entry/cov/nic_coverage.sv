@@ -2,8 +2,9 @@
 // Package-scope covergroups with sample() arguments. Every group is sampled by
 // nic_coverage::write() when the scoreboard has finished checking a transaction (its B, or
 // its last R beat, at the subordinate port), so each bin records a behaviour that was both
-// exercised and checked. The reset group (nic_reset_cg, in nic_scoreboard.sv) is sampled at
-// each reset edge. report_phase prints one "FCOV <group> samples=<n> pct=<p>" line per group.
+// exercised and checked. The reset group (nic_reset_cg) is sampled at each reset edge from the
+// nic_rst_info snapshot the scoreboard publishes on rst_ap (write_rst), so every covergroup lives
+// here and the checker only reports what it saw. report_phase prints one "FCOV <group> samples=<n> pct=<p>" line per group.
 // Coverage IDs (COV-*) are the ones used in testplan.md.
 
 // COV-ROUTE: every subordinate port to every manager and to the unmapped region, both
@@ -36,7 +37,7 @@ endgroup
 //   not AxSIZE-aligned (AXI A3.4.1): sampling one means an illegal request was issued and checked.
 //   MAS §12.2 enumerates INCR {1, 2, 16, 256}: each of these lengths has its own bin.
 covergroup nic_burst_cg with function sample(int port, bit [1:0] burst, int beats, int size_rel, bit modifiable, int pos_4kb,
-                                             bit crosses_4kb, bit wrap_unaligned);
+                                             bit crosses_4kb, bit wrap_unaligned, int prev_burst);
   option.per_instance = 1;
   cp_port  : coverpoint port { `NIC_PORT_BINS }
   cp_burst : coverpoint burst { bins fixed = {0}; bins incr = {1}; bins wrap = {2}; illegal_bins reserved = {3}; }
@@ -65,6 +66,17 @@ covergroup nic_burst_cg with function sample(int port, bit [1:0] burst, int beat
   x_port_size   : cross cp_port, cp_size;
   x_port_mod    : cross cp_port, cp_mod;
   x_port_4kb    : cross cp_port, cp_4kb;
+  // Intent: every length class on every port, single beat to the 256-beat maximum (MAS §12.2,
+  // AXI A3.4.1): the up-sizer and the pass-through ports each split / count beats differently.
+  x_port_len    : cross cp_port, cp_beats;
+  // Intent: burst type of this transaction after the previous one in the same direction on the
+  // same port (prev_burst * 3 + burst; -1 = first on the port): the adapter FSMs of ports 2/3/4
+  // and the address arithmetic switch mode between consecutive bursts (MAS §9).
+  cp_btrans : coverpoint (prev_burst * 3 + int'(burst)) iff (prev_burst >= 0 && burst != 2'b11) {
+    bins fixed_fixed = {0}; bins fixed_incr = {1}; bins fixed_wrap = {2};
+    bins incr_fixed  = {3}; bins incr_incr  = {4}; bins incr_wrap  = {5};
+    bins wrap_fixed  = {6}; bins wrap_incr  = {7}; bins wrap_wrap  = {8}; }
+  x_port_btrans : cross cp_port, cp_btrans;
 endgroup
 
 // COV-WIDTH: data-width conversion on the up-sized ports 2/3/4 (MAS §9, §12.2): alignment,
@@ -116,7 +128,7 @@ endgroup
 // transactions with the same or a different ID were outstanding on the port, and while other
 // ports were busy (counts taken when the subordinate port accepted the request).
 covergroup nic_resp_cg with function sample(int port, bit is_write, bit [1:0] resp, int same_id_out, int other_id_out, int active_ports,
-                                            int mgr, int xport_same);
+                                            int mgr, int xport_same, int id, bit lock, int mgr_req);
   option.per_instance = 1;
   cp_port : coverpoint port { `NIC_PORT_BINS }
   cp_dir  : coverpoint is_write;
@@ -138,6 +150,24 @@ covergroup nic_resp_cg with function sample(int port, bit is_write, bit [1:0] re
   cp_xport_id : coverpoint (mgr * 2 + (xport_same > 0)) iff (mgr >= 0) {
     bins m0_alone = {0}; bins m0_shared = {1}; bins m1_alone = {2}; bins m1_shared = {3};
     bins m2_alone = {4}; bins m2_shared = {5}; }
+  // COV-ID-VAL (MAS §10): AxID values at the edges and inside the 4-bit range, on every port. The
+  // fabric prepends the port number to the ID; the all-zero and all-one IDs are the corner
+  // values of that concatenation.
+  cp_id : coverpoint id { bins id_min = {0}; bins id_mid = {[1:14]}; bins id_max = {15}; }
+  x_port_id : cross cp_port, cp_id;
+  // COV-LOCK-RESP (AXI A7.2, MAS §8): normal and exclusive accesses against every response. An
+  // exclusive access is answered EXOKAY (granted), OKAY (refused), SLVERR or DECERR; a normal
+  // access is never EXOKAY (illegal: CHK-EXOKAY / A_EXOKAY_* also fire).
+  cp_lock : coverpoint lock { bins normal = {0}; bins exclusive = {1}; }
+  x_lock_resp : cross cp_lock, cp_resp {
+    illegal_bins normal_exokay = binsof(cp_lock.normal) && binsof(cp_resp.exokay); }
+  // COV-MGR-CONT (MAS §11, §12.3): per manager, how many subordinate ports had a transaction
+  // outstanding to it when this one was accepted (this port included): alone, two, or three or
+  // more competing for the manager's AW / AR arbiter. Folded as mgr * 3 + class with named bins.
+  cp_mgr_cont : coverpoint (mgr * 3 + (mgr_req >= 3 ? 2 : mgr_req >= 2 ? 1 : 0)) iff (mgr >= 0) {
+    bins m0_alone = {0}; bins m0_two = {1}; bins m0_three_plus = {2};
+    bins m1_alone = {3}; bins m1_two = {4}; bins m1_three_plus = {5};
+    bins m2_alone = {6}; bins m2_two = {7}; bins m2_three_plus = {8}; }
 endgroup
 
 // COV-ERR: response classes as observed at the subordinate port (MAS §6, §8.4, §12.3; AXI A3.4.4,
@@ -301,6 +331,31 @@ covergroup nic_out_cg with function sample(int port, bit is_write, int depth, in
   x_dir_xdir : cross cp_dir, cp_xdir;                        // a read overtaking a write and a write overtaking a read
 endgroup
 
+`uvm_analysis_imp_decl(_rst)
+
+// COV-RST: what was in flight when reset hit (MAS §5.4), sampled at each reset edge that
+// interrupts traffic or follows it. Counts are over all six subordinate ports.
+// Intent per point: cp_wr / cp_rd how much was in flight (MAS §12.3 "reset mid-transaction"),
+// cp_wmid / cp_rmid whether reset cut a W or an R burst between beats, cp_err whether an error
+// response was owed; x_wmid_err / x_rmid_err a cut burst together with a pending error response.
+// cp_cls / x_cls_wr / x_cls_rd: which port classes had traffic in flight (direct 512-bit ports
+// 0/1/5 vs width-adapted ports 2/3/4, MAS §9: the adapters hold their own FSM state across reset);
+// x_wmid_rmid: a W burst and an R burst cut by the same reset.
+covergroup nic_reset_cg with function sample(int wr_out, int rd_out, bit w_mid_burst, bit r_mid_burst, bit err_in_flight,
+                                             int port_cls);
+  option.per_instance = 1;
+  cp_wr   : coverpoint wr_out { bins none = {0}; bins few = {[1:3]}; bins many = {[4:$]}; }
+  cp_rd   : coverpoint rd_out { bins none = {0}; bins few = {[1:3]}; bins many = {[4:$]}; }
+  cp_wmid : coverpoint w_mid_burst { bins between_bursts = {0}; bins mid_w_burst = {1}; }
+  cp_rmid : coverpoint r_mid_burst { bins between_bursts = {0}; bins mid_r_burst = {1}; }
+  cp_err  : coverpoint err_in_flight { bins no_err = {0}; bins err_pending = {1}; }
+  x_wr_rd    : cross cp_wr, cp_rd;
+  x_wmid_err : cross cp_wmid, cp_err;
+  x_rmid_err : cross cp_rmid, cp_err;
+  cp_cls  : coverpoint port_cls { bins idle = {0}; bins direct_only = {1}; bins adapted_only = {2}; bins both = {3}; }
+  x_wmid_rmid : cross cp_wmid, cp_rmid;
+endgroup
+
 class nic_coverage extends uvm_subscriber #(nic_txn);
   `uvm_component_utils(nic_coverage)
   nic_scoreboard sb;
@@ -318,13 +373,17 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
   nic_mgr_w_cg  mgrw_cg;
   nic_out_cg    out_cg;
   nic_mgr_time_cg mtime_cg;
-  int unsigned n_route, n_burst, n_width, n_strb, n_attr, n_resp, n_err, n_time, n_wstrb, n_upsize, n_mgrw, n_out, n_mtime;
+  nic_reset_cg    rst_cg;
+  uvm_analysis_imp_rst #(nic_rst_info, nic_coverage) rst_imp;   // reset snapshots from the scoreboard
+  int             prev_burst [2][int];   // [is_write][port]: burst type of the previous transaction
+  int unsigned n_route, n_burst, n_width, n_strb, n_attr, n_resp, n_err, n_time, n_wstrb, n_upsize, n_mgrw, n_out, n_mtime, n_rst;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     route_cg = new(); burst_cg = new(); width_cg = new(); strb_cg = new();
     attr_cg = new(); resp_cg = new(); err_cg = new(); time_cg = new();
     wstrb_cg = new(); upsize_cg = new(); mgrw_cg = new(); out_cg = new(); mtime_cg = new();
+    rst_cg = new(); rst_imp = new("rst_imp", this);
   endfunction
 
   // Per-4-lane-chunk class of one W beat over its valid lanes [lo, lo + cnt) (see nic_wstrb_cg).
@@ -352,6 +411,11 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
     return 5;
   endfunction
 
+  function void write_rst(nic_rst_info r);
+    rst_cg.sample(r.wr_out, r.rd_out, r.w_mid, r.r_mid, r.err_pend, r.port_cls); n_rst++;
+    prev_burst[0].delete(); prev_burst[1].delete();   // a reset starts a new burst sequence
+  endfunction
+
   function void write(nic_txn t);
     longint unsigned bytes = (longint'(t.len) + 1) << t.size;
     bit [39:0] last_byte = t.addr + bytes - 1;
@@ -368,7 +432,11 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
       pos = (s4 && e4) ? 3 : s4 ? 1 : e4 ? 2 : 0;
     end
     route_cg.sample(t.port, t.mgr, t.is_write, lo, hi); n_route++;
-    burst_cg.sample(t.port, t.burst, t.len + 1, size_rel, t.cache[1], pos, x4k, wunal); n_burst++;
+    begin
+      int pb = prev_burst[t.is_write].exists(t.port) ? prev_burst[t.is_write][t.port] : -1;
+      burst_cg.sample(t.port, t.burst, t.len + 1, size_rel, t.cache[1], pos, x4k, wunal, pb); n_burst++;
+      prev_burst[t.is_write][t.port] = int'(t.burst);
+    end
     if (t.is_write) foreach (t.obs_strb[i]) begin
       bit [39:0] first; int cnt, worst; bit hf, hp, hn;
       beat_bytes(t.addr, t.len, t.size, t.burst, i, first, cnt);
@@ -387,7 +455,8 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
       end
     end
     attr_cg.sample(t.port, t.is_write, t.lock, t.prot, t.qos, t.cache); n_attr++;
-    resp_cg.sample(t.port, t.is_write, t.obs_resp, t.n_same_out, t.n_diff_out, t.n_active, t.mgr, t.n_xport_same); n_resp++;
+    resp_cg.sample(t.port, t.is_write, t.obs_resp, t.n_same_out, t.n_diff_out, t.n_active, t.mgr, t.n_xport_same,
+                   int'(t.id), t.lock, t.n_mgr_req); n_resp++;
     err_cg.sample(t.mgr < 0, t.obs_resp, t.mixed_resp, t.is_write, t.len + 1, t.port, t.mgr); n_err++;
     time_cg.sample(t.is_write, t.done_cycle - t.accept_cycle, t.req_stall, t.max_beat_gap, t.ooo, t.w_order,
                    t.ilv_depth, t.len + 1, t.resp_stall, 2'(t.burst)); n_time++;
@@ -406,7 +475,7 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
       "width": return width_cg.get_inst_coverage();  "strb":  return strb_cg.get_inst_coverage();
       "attr":  return attr_cg.get_inst_coverage();   "resp":  return resp_cg.get_inst_coverage();
       "err":   return err_cg.get_inst_coverage();    "time":  return time_cg.get_inst_coverage();
-      "reset": return sb.rst_cg.get_inst_coverage();
+      "reset": return rst_cg.get_inst_coverage();
       "wstrb": return wstrb_cg.get_inst_coverage();  "upsize": return upsize_cg.get_inst_coverage();
       "mgrw":  return mgrw_cg.get_inst_coverage();   "out":   return out_cg.get_inst_coverage();
       "mtime": return mtime_cg.get_inst_coverage();
@@ -432,7 +501,7 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
     line("resp",  n_resp,  resp_cg.get_inst_coverage());
     line("err",   n_err,   err_cg.get_inst_coverage());
     line("time",  n_time,  time_cg.get_inst_coverage());
-    line("reset", sb.n_rst, sb.rst_cg.get_inst_coverage());
+    line("reset", n_rst, rst_cg.get_inst_coverage());
     line("wstrb", n_wstrb, wstrb_cg.get_inst_coverage());
     line("upsize", n_upsize, upsize_cg.get_inst_coverage());
     line("mgrw",  n_mgrw,  mgrw_cg.get_inst_coverage());

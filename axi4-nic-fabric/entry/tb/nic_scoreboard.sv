@@ -38,28 +38,6 @@
 //   CHK-NONVACUOUS   per-test floors
 `uvm_analysis_imp_decl(_evt)
 
-// COV-RST: what was in flight when reset hit (MAS §5.4), sampled at each reset edge that
-// interrupts traffic or follows it. Counts are over all six subordinate ports.
-// Intent per point: cp_wr / cp_rd how much was in flight (MAS §12.3 "reset mid-transaction"),
-// cp_wmid / cp_rmid whether reset cut a W or an R burst between beats, cp_err whether an error
-// response was owed; x_wmid_err / x_rmid_err a cut burst together with a pending error response.
-// cp_cls / x_cls_wr / x_cls_rd: which port classes had traffic in flight (direct 512-bit ports
-// 0/1/5 vs width-adapted ports 2/3/4, MAS §9: the adapters hold their own FSM state across reset);
-// x_wmid_rmid: a W burst and an R burst cut by the same reset.
-covergroup nic_reset_cg with function sample(int wr_out, int rd_out, bit w_mid_burst, bit r_mid_burst, bit err_in_flight,
-                                             int port_cls);
-  option.per_instance = 1;
-  cp_wr   : coverpoint wr_out { bins none = {0}; bins few = {[1:3]}; bins many = {[4:$]}; }
-  cp_rd   : coverpoint rd_out { bins none = {0}; bins few = {[1:3]}; bins many = {[4:$]}; }
-  cp_wmid : coverpoint w_mid_burst { bins between_bursts = {0}; bins mid_w_burst = {1}; }
-  cp_rmid : coverpoint r_mid_burst { bins between_bursts = {0}; bins mid_r_burst = {1}; }
-  cp_err  : coverpoint err_in_flight { bins no_err = {0}; bins err_pending = {1}; }
-  x_wr_rd    : cross cp_wr, cp_rd;
-  x_wmid_err : cross cp_wmid, cp_err;
-  x_rmid_err : cross cp_rmid, cp_err;
-  cp_cls  : coverpoint port_cls { bins idle = {0}; bins direct_only = {1}; bins adapted_only = {2}; bins both = {3}; }
-  x_wmid_rmid : cross cp_wmid, cp_rmid;
-endgroup
 
 class nic_scoreboard extends uvm_component;
   `uvm_component_utils(nic_scoreboard)
@@ -81,6 +59,9 @@ class nic_scoreboard extends uvm_component;
   bit [7:0]     amb_vals[bit [39:0]][$]; // legal final values of an ambiguous byte: its value when the overlap began and each overlapping write's data
 
   int unsigned  n_wr, n_rd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism, n_fwd;
+  int unsigned  n_req_held, n_rsp_held;   // back-pressure floors (CHK-NONVACUOUS, TS-07b)
+  int unsigned  n_err_bytes;     // read bytes compared on SLVERR / target-DECERR beats
+  int unsigned  n_pair_cls;      // R beats whose pairing the response class decided (not rsp_seq alone)
   int unsigned  n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep;
   int unsigned  n_merge_chk;     // merged bursts whose forwarded AxLEN/AxSIZE were checked (CHK-MERGE)
   int unsigned  rsp_ctr;         // global response-start counter: stamps nic_txn.rsp_seq
@@ -96,7 +77,8 @@ class nic_scoreboard extends uvm_component;
     perf_n[t.port]++;
   endfunction
   nic_txn       last_r[S_COUNT];          // read whose R beat was last seen at each port (interleave tracking)
-  nic_reset_cg  rst_cg = new();
+  // Reset snapshots -> coverage (nic_coverage.rst_cg samples them; the checker owns no covergroup).
+  uvm_analysis_port #(nic_rst_info) rst_ap;
   int unsigned  n_rst;
   bit           in_rst;                   // inside a reset pulse (sample the group once per pulse)
   nic_ctl_vif_t ctl;                     // clock for the end-of-cycle flush (set by the env)
@@ -117,7 +99,7 @@ class nic_scoreboard extends uvm_component;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
-    evt_imp = new("evt_imp", this); done_ap = new("done_ap", this);
+    evt_imp = new("evt_imp", this); done_ap = new("done_ap", this); rst_ap = new("rst_ap", this);
     trace = $test$plusargs("SB_TRACE");
   endfunction
 
@@ -213,7 +195,11 @@ class nic_scoreboard extends uvm_component;
         foreach (wr_out[p][i]) if (wr_out[p][i].exp_resp != 0) errp = 1;
         foreach (rd_out[p][i]) if (rd_out[p][i].mgr < 0 || slverr_addr(rd_out[p][i].addr)) errp = 1;
       end
-      rst_cg.sample(nw, nr, wmid, rmid, errp, {busy_a, busy_d}); n_rst++;
+      begin
+        nic_rst_info ri = new();
+        ri.wr_out = nw; ri.rd_out = nr; ri.w_mid = wmid; ri.r_mid = rmid; ri.err_pend = errp; ri.port_cls = {busy_a, busy_d};
+        rst_ap.write(ri); n_rst++;
+      end
       in_rst = 1;
     end
     // Legal values of every byte a flushed write could touch: its value before the flushed writes
@@ -272,6 +258,15 @@ class nic_scoreboard extends uvm_component;
     t.depth   = is_write ? wr_out[e.port].size() : rd_out[e.port].size();
     t.opp_out = is_write ? rd_out[e.port].size() : wr_out[e.port].size();
     for (int q = 0; q < S_COUNT; q++) if (outstanding(q) || q == e.port) t.n_active++;
+    // COV-MGR-CONT: ports (this one included) with a transaction outstanding to the same manager.
+    t.n_mgr_req = 0;
+    if (t.mgr >= 0)
+      for (int q = 0; q < S_COUNT; q++) begin
+        bit busy = (q == e.port);
+        foreach (wr_out[q][i]) if (wr_out[q][i].mgr == t.mgr) busy = 1;
+        foreach (rd_out[q][i]) if (rd_out[q][i].mgr == t.mgr) busy = 1;
+        if (busy) t.n_mgr_req++;
+      end
     // COV-ID-XPORT: the same 4-bit ID already in flight from another port to the same manager.
     // The fabric extends the ID with the port number (MAS §10), so both may be outstanding at
     // the manager at once and their responses must still return to the right port.
@@ -373,6 +368,11 @@ class nic_scoreboard extends uvm_component;
         // still pairs with the earliest-started head, so the mismatch is reported (CHK-R-RESP)
         // against the most likely read rather than silently re-paired.
         idx = (prog >= 0) ? prog : (fit >= 0) ? fit : elig;
+        if (prog < 0 && fit >= 0 && elig >= 0 && fit != elig) begin
+          n_pair_cls++;
+          if (trace) `uvm_info("SB-TRACE", $sformatf("%s: response class pairs it with %s, not the earliest-started %s", e.convert2string(),
+                                                    rd_out[p][fit].convert2string(), rd_out[p][elig].convert2string()), UVM_NONE)
+        end
         if (any < 0) begin err("CHK-R", $sformatf("%s: no outstanding read with that ID", e.convert2string())); return; end
         if (idx < 0) begin
           err("CHK-ORDER", $sformatf("%s: returned before any target response for %s", e.convert2string(), rd_out[p][any].convert2string()));
@@ -401,6 +401,7 @@ class nic_scoreboard extends uvm_component;
           perf_note(t);
           count_resp(t);
           if (t.ilv_depth) n_ilv++;
+          if (t.req_stall >= 4) n_req_held++; if (t.resp_stall >= 4) n_rsp_held++;
           done_ap.write(t);
         end
       end
@@ -492,13 +493,18 @@ class nic_scoreboard extends uvm_component;
     n_wr++;
     perf_note(t);
     count_resp(t);
+    if (t.req_stall >= 4) n_req_held++; if (t.resp_stall >= 4) n_rsp_held++;
     done_ap.write(t);
   endfunction
 
   // One R beat at the subordinate port. The expected response is decided per beat: DECERR for
   // an unmapped read; otherwise the target's response for the beat's address (whole-burst
   // SLVERR, per-line SLVERR, target DECERR), upgraded to EXOKAY for an exclusive read the
-  // target granted. Data is compared on OKAY / EXOKAY beats.
+  // target granted. Data is compared on every beat a target answered, error beats included: the
+  // fabric passes target RDATA through unchanged whatever RRESP says (MAS §8.4, §9; AXI A3.4.4),
+  // and the test targets return their memory contents on SLVERR and DECERR beats too, so a
+  // corrupted or mis-steered error beat is caught (n_err_bytes). A fabric DECERR beat (unmapped
+  // address) carries no defined data (AXI A3.4.4, testplan AMB-06) and is not compared.
   function void read_beat(nic_txn t, nic_beat_evt e);
     bit [39:0] first; int cnt;
     int p = t.port;
@@ -517,7 +523,7 @@ class nic_scoreboard extends uvm_component;
       err("CHK-RLAST", $sformatf("%s: RLAST=%0b on beat %0d of %0d for %s", e.convert2string(), e.last, t.beats_done, t.len + 1, t.convert2string()));
     if (t.beats_done) t.max_beat_gap = (e.cycle - t.last_beat_cyc > t.max_beat_gap) ? e.cycle - t.last_beat_cyc : t.max_beat_gap;
     t.last_beat_cyc = e.cycle;
-    if (er inside {2'b00, 2'b01}) begin
+    if (t.mgr >= 0) begin
       int bad = 0;
       for (int k = 0; k < cnt; k++) begin
         bit [39:0] a = first + k;
@@ -526,7 +532,7 @@ class nic_scoreboard extends uvm_component;
         if (e.data[lane*8 +: 8] !== ref_rd(a)) begin
           if (bad++ < 4) err("CHK-RDATA", $sformatf("%s: beat %0d byte %010h (lane %0d) = %02h, expected %02h", t.convert2string(),
                              t.beats_done, a, lane, e.data[lane*8 +: 8], ref_rd(a)));
-        end else n_bytes++;
+        end else begin n_bytes++; if (er[1]) n_err_bytes++; end
       end
     end
     t.beats_done++;
@@ -720,6 +726,8 @@ class nic_scoreboard extends uvm_component;
     if (n_xfail < cfg.min_xfail)   `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d refused exclusive writes, need %0d", n_xfail, cfg.min_xfail))
     if (n_ilv < cfg.min_ilv)       `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d interleaved reads, need %0d", n_ilv, cfg.min_ilv))
     if (n_w_early < cfg.min_w_early) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d writes with W before AW, need %0d", n_w_early, cfg.min_w_early))
+    if (n_req_held < cfg.min_req_held) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d requests held >= 4 cycles by AxREADY, need %0d", n_req_held, cfg.min_req_held))
+    if (n_rsp_held < cfg.min_rsp_held) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d responses held >= 4 cycles by B/RREADY, need %0d", n_rsp_held, cfg.min_rsp_held))
   endfunction
 
   function void report_phase(uvm_phase phase);
@@ -729,6 +737,7 @@ class nic_scoreboard extends uvm_component;
               n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep), UVM_NONE)
     `uvm_info("SB", $sformatf("forwarded_w_bytes_compared=%0d reset_resync_bytes_checked=%0d merged_bursts_checked=%0d max_park_cycles=%0d (PARK_MAX=%0d)",
                               n_fwd_bytes, n_rst_bytes, n_merge_chk, max_park, PARK_MAX), UVM_NONE)
+    `uvm_info("SB", $sformatf("error_beat_bytes_compared=%0d r_pairings_by_response_class=%0d requests_held_4plus=%0d responses_held_4plus=%0d", n_err_bytes, n_pair_cls, n_req_held, n_rsp_held), UVM_NONE)
     for (int p = 0; p < S_COUNT; p++) if (perf_n[p] && perf_last[p] > perf_first[p]) begin
       real bpc = real'(perf_bytes[p]) / real'(perf_last[p] - perf_first[p]);
       `uvm_info("PERF", $sformatf("PERF S%0d txns=%0d bytes=%0d cycles=%0d bytes_per_cycle=%0.2f ceiling=%0d utilisation=%0.1f%%",

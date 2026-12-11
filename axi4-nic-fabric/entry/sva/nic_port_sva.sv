@@ -128,7 +128,7 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     // Same-ID ordering per manager (MAS §8.3, REQ-ORD-01): each outstanding read / write slot also
     // holds the manager its address decodes to (AxADDR[39:38]; 3 = unmapped, answered by the
     // fabric) and its per-ID issue number, so a response can be required to close the OLDEST
-    // outstanding transaction of its ID at one manager (A_R_ORDER / A_B_ORDER).
+    // outstanding transaction of its ID at one manager (A_R_ORDER; writes: see the note at AC_B_ORDER).
     logic [1:0]  sl_mgr [16][NS];
     int unsigned sl_seq [16][NS];
     logic        ws_v   [16][NS];
@@ -345,13 +345,13 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
                                               PORT, $sampled(rid), $sampled(rbeat_id[rid]) + 1))
     AC_R_ORDER: cover property (r_hs && p.rlast && r_known && two_same_mgr(rid)) hit("AC_R_ORDER");
     AC_R_XMGR:  cover property (r_hs && p.rlast && r_known && two_mgrs(rid)) hit("AC_R_XMGR");
-    // A_B_ORDER | Intent: same-ID writes to the same manager are answered in issue order | Spec: MAS
-    // §8.3, AXI A5.3, REQ-ORD-01 | How: a B handshake must retire the oldest outstanding write of its
-    // ID at some manager whose data is complete | Fail: B for a write whose older same-ID,
-    // same-manager write is still unanswered while no other manager's head is ready | Cover: AC_B_ORDER
-    A_B_ORDER: assert property (b_hs && wdone_id[bid] > nb_id[bid] |-> b_close(bid) >= 0)
-      else `NIC_SVA_FAIL("A_B_ORDER", $sformatf("[S%0d] B for id %0h retires no manager's oldest data-complete write of that ID (done=%0d b=%0d)",
-                                              PORT, $sampled(bid), $sampled(wdone_id[bid]), $sampled(nb_id[bid])))
+    // Same-ID write order (REQ-ORD-01) is NOT asserted here: a B carries no payload (no length, no
+    // data) that tells two same-ID writes apart, so at the port any data-complete write of the ID
+    // could be the one answered and a port-level order property would be vacuous. It is checked
+    // where the B arbiter names the manager the B came from: A_XB_B_ORDER (sva/nic_xbar_sva.sv,
+    // nic_xb_order_sva), and end to end by the scoreboard (CHK-ORDER). A_B_ID_ELIG above keeps the
+    // port-level part that is decidable: a B only for an ID with a data-complete write.
+    // AC_B_ORDER: a B handshake while two or more writes of its ID are outstanding at the port.
     AC_B_ORDER: cover property (b_hs && naw_id[bid] - nb_id[bid] >= 2) hit("AC_B_ORDER");
     // A_EXOKAY_B | Intent: EXOKAY only answers an exclusive write | Spec: AXI A7.2 (fabric passes it
     // through, never invents it) | How: per ID, an outstanding exclusive write (xw_out: retired by
@@ -728,7 +728,7 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     C_R_ILV:     cover property (r_hs && r_mid && p.rid[6:0] != last_rid) hit("C_R_ILV");
     // C_RSP_ID_UPPER: a B / R handshake whose ID has non-zero bits above bit 6 (m_id_upper_noise):
     // the fabric must still route it on the low 7 bits (checked by the scoreboard's response match
-    // and the subordinate-side A_B_ORDER / A_R_ORDER).
+    // and the subordinate-side A_B_ID_ELIG / A_R_ORDER).
     C_RSP_ID_UPPER: cover property ((b_hs && p.bid[IDW-1:7] != 0) || (r_hs && p.rid[IDW-1:7] != 0)) hit("C_RSP_ID_UPPER");
     C_MULTI_SRC: cover property (ar_hs ##[1:4] ar_hs && p.arid[6:4] != $past(p.arid[6:4])) hit("C_MULTI_SRC");
   end

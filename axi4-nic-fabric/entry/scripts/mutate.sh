@@ -52,6 +52,11 @@ MUTANTS=(
 # (ARREADY while the last read beat waits in its R output buffer for RREADY).
 "M19|axi_adapter_wr.v|if (s_axi_bvalid_next) begin|if (1'b0) begin|BUG-011 isolated (write): AWREADY re-opens while the previous BRESP is still pending at the port"
 "M20|axi_adapter_rd.v|if (rlast_pend_next) begin|if (1'b0) begin|BUG-011 isolated (read): ARREADY re-opens while the previous read's RLAST is still buffered at the port"
+# M21/M22 target the v7 live reset assertions: M21 isolates BUG-006 (A_XB_WDROP_RST, TS-08), M22
+# leaves the write up-sizer's FSM state unreset (A_ADP_RST). M13 is also expected to fire the v7
+# per-destination order checker A_XB_B_ORDER / A_XB_R_ORDER (DECERR overtakes a same-ID transaction).
+"M21|axi_crossbar_wr.v|w_drop_reg <= 1'b0;                 // [FIX BUG-006]|w_drop_reg <= w_drop_reg;           // [FIX BUG-006]|BUG-006 isolated: the W-drop flag of a decode-error write survives reset"
+"M22|axi_adapter_wr.v|        state_reg <= STATE_IDLE;|        state_reg <= state_reg;|write up-sizer FSM state not cleared by reset"
 )
 
 sel=("$@")

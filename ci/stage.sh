@@ -61,6 +61,10 @@ case "$SAMPLE:$STAGE" in
   nic:fixed)       bash scripts/regress.sh dut_bugs/fixed_rtl fixed > build/reg_fixed.out 2>&1 || rc=$? ;;
   nic:shipped)     bash scripts/regress.sh ../sample/rtl baseline > build/reg_base.out 2>&1 || rc=$? ;;
   nic:mutate)      bash scripts/mutate.sh > build/mutate.out 2>&1 || rc=$? ;;
+  # TS-11 4-state X run (Icarus): the verdicts on the reference-fixed RTL gate the stage; the shipped
+  # RTL run is recorded for information (its decode-error writes hang on the direct ports).
+  nic:sweep)       bash scripts/sweep.sh dut_bugs/fixed_rtl sweep > build/sweep.out 2>&1 || rc=$? ;;   # TS-09 seeds 6-25
+  nic:x4)          { bash scripts/run_x4.sh dut_bugs/fixed_rtl || rc=$?; echo; bash scripts/run_x4.sh ../sample/rtl || true; } > build/x4.out 2>&1 ;;
 
   wrr:evidence)    if ls build/reg_fixed_*.out > /dev/null 2>&1; then   # merge the sharded fixed regression
                      cat build/reg_fixed_n32.out build/reg_fixed_n4.out build/reg_fixed_n8.out build/reg_fixed_n16.out \

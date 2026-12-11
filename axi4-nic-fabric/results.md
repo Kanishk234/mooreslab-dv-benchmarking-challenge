@@ -3,7 +3,7 @@
 | Date | Commit | Archive | Scorecard | Score | Notes |
 |---|---|---|---|---|---|
 | 2026-12-05 11:48 CST | (see git log) | `dist/axi4-nic-fabric-entry-v1.zip` | `c111ba20-dd43-42ec-8190-f60e79a9fd9c` | 72.7 | First entry: UVM (6 initiators, 3 reactive targets), scoreboard, per-port SVA, 5 covergroups, 10 tests. 4 RTL bugs (adapter WRAP/FIXED lanes wr/rd, DECERR counter underflow, DECERR B ordering). Local: fixed RTL 22/22, shipped 11/22 |
-| 2026-12-11 12:15 CST | dd327bc | `dist/axi4-nic-fabric-entry-v6.zip` (367,349 B) | `8c198af6-2e16-4005-9459-103a2c246a1f` | (rating) | v6 from the v5 scorecard (94.9): feature model moved to feature_model/, scripts/check_trace.py REQ/test cross-check, testplan trace fixes. Versions v2-v5 are in git history |
+| 2026-12-11 12:15 CST | dd327bc | `dist/axi4-nic-fabric-entry-v6.zip` (367,349 B) | `8c198af6-2e16-4005-9459-103a2c246a1f` | 96.4 (rank 2 on the sample; known bugs 6/7 matched: BUG-001..005, 009; BUG-006/007/008/010 in review; BUG-011 classed other; no appeal: findings accurate, v7 addresses them) | v6 from the v5 scorecard (94.9): feature model moved to feature_model/, scripts/check_trace.py REQ/test cross-check, testplan trace fixes. Versions v2-v5 are in git history |
 
 ## Scorecard feedback
 (paste rater findings here and map each to a code/test change)

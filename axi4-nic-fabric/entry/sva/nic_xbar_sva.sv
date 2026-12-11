@@ -212,3 +212,205 @@ bind axi_crossbar_addr nic_xaddr_sva #(.S_ACCEPT(S_ACCEPT), .S(S), .THREADS(S_IN
   .thr0(32'(thread_count_reg[0])), .thr1((S_INT_THREADS > 1) ? 32'(thread_count_reg[S_INT_THREADS > 1 ? 1 : 0]) : 32'd0),
   .start(trans_start), .complete(trans_complete),
   .booked_start(|thread_trans_start), .booked_cpl(|thread_trans_complete));
+
+// ---------------------------------------------------------------------------------------------
+// nic_xb_order_sva - manager-attributed response order at one crossbar subordinate interface
+// (MAS §8.3, AXI A5.3, REQ-ORD-01). Bound once per interface and direction (axi_crossbar_wr /
+// axi_crossbar_rd, s_ifaces[K]). A B carries no payload that tells two same-ID writes apart, so
+// the port-level checkers cannot see which write a B answers; inside the crossbar the B / R
+// arbiter's grant names the manager the response came from. The checker records every
+// transaction the interface issues (ID, destination: the address decoder's a_select, or M_COUNT
+// for a decode error answered by the crossbar's own DECERR responder; ARLEN for reads) in issue
+// order, and at each response retires the oldest transaction of that ID at the granting
+// destination. Same-ID transactions to different managers may complete in either order (AMB-04),
+// so the order rule is per destination; the DECERR responder is part of the fabric, so a DECERR
+// response must be the oldest outstanding transaction of its ID, and a manager's response must
+// not overtake an older same-ID DECERR (AXI A5.3; BUG-009).
+//   A_XB_B_ORDER / A_XB_R_ORDER | Intent: a response comes from a destination that has an
+//   outstanding transaction of that ID, and retires the oldest one there; DECERR keeps full same-ID
+//   order | Spec: MAS §8.3, AXI A5.3, AMB-04, BUG-009 | How: per-ID slots with issue sequence
+//   numbers; at a B handshake (R beat) the grant must name the destination of an outstanding slot
+//   of that ID; for the DECERR responder no older slot of the ID may exist, and for a manager no
+//   older DECERR slot | Fail: a B / R from a manager the transaction never went to, a response with
+//   nothing outstanding, a DECERR overtaking an older same-ID transaction or overtaken by one |
+//   Cover: C_XB_B_BEHIND / C_XB_R_BEHIND (a younger same-ID transaction queued at the same
+//   destination), C_XB_B_XDEST / C_XB_R_XDEST (same ID outstanding at two destinations),
+//   C_XB_B_DECERR / C_XB_R_DECERR
+//   A_XB_R_LEN | Intent: the oldest same-ID read at the granting destination gets exactly ARLEN+1
+//   beats | Spec: AXI A3.4.1, MAS §8.3 | How: beat counter per ID and destination; RLAST exactly on
+//   beat ARLEN | Fail: a burst cut short or run long, or beats of a younger same-ID read at that
+//   manager returned first (lengths differ) | Cover: C_XB_R_BEHIND
+module nic_xb_order_sva #(parameter int K = 0, parameter bit RD = 0, parameter int M_COUNT = 3,
+                          parameter int IDW = 4, parameter int DEPTH = 24) (
+  input logic clk, rst,
+  input logic a_hs,                 // address decoder handed a mapped transaction to the manager mux
+  input logic [3:0] a_sel,          // its manager
+  input logic d_hs,                 // decode-error transaction handed to the crossbar's DECERR responder
+  input logic [IDW-1:0] a_id,       // the transaction's ID (held at the interface input until accepted)
+  input logic [7:0] a_len,          // ARLEN (reads)
+  input logic r_hs, r_last,         // B handshake / R beat handshake, RLAST
+  input logic [IDW-1:0] r_id,
+  input logic [3:0] gnt             // B / R arbiter grant: manager index, M_COUNT = DECERR responder
+);
+  default clocking cb @(posedge clk); endclocking
+  function automatic void hit(string k); nic_sva_cov_pkg::sva_hit_at(k, $sformatf("%m")); endfunction
+  default disable iff (rst);
+  localparam int NID = 1 << IDW;
+  localparam logic [3:0] DEC = 4'(M_COUNT);
+  bit          sv  [NID][DEPTH];
+  logic [3:0]  sd  [NID][DEPTH];
+  logic [7:0]  sl  [NID][DEPTH];
+  int unsigned sq  [NID][DEPTH];
+  int unsigned bt  [NID][4 + 1];     // beats returned so far for the head read at each destination
+  int unsigned seq;
+  wire push = a_hs || d_hs;
+  wire [3:0] push_dst = d_hs ? DEC : a_sel;
+  // Oldest outstanding slot of ID i at destination d (-1: none), and oldest of ID i anywhere.
+  function automatic int oldest_at(logic [IDW-1:0] i, logic [3:0] d);
+    int c = -1;
+    for (int k = 0; k < DEPTH; k++) if (sv[i][k] && sd[i][k] == d && (c < 0 || sq[i][k] < sq[i][c])) c = k;
+    return c;
+  endfunction
+  function automatic int oldest_any(logic [IDW-1:0] i, bit dec_only);
+    int c = -1;
+    for (int k = 0; k < DEPTH; k++) if (sv[i][k] && (!dec_only || sd[i][k] == DEC) && (c < 0 || sq[i][k] < sq[i][c])) c = k;
+    return c;
+  endfunction
+  function automatic int n_out(logic [IDW-1:0] i, logic [3:0] d, bit any_d);
+    int n = 0;
+    for (int k = 0; k < DEPTH; k++) if (sv[i][k] && (any_d || sd[i][k] == d)) n++;
+    return n;
+  endfunction
+  function automatic bit two_dest(logic [IDW-1:0] i);
+    for (int k = 0; k < DEPTH; k++) for (int j = 0; j < DEPTH; j++)
+      if (sv[i][k] && sv[i][j] && sd[i][k] != sd[i][j]) return 1;
+    return 0;
+  endfunction
+  int h, h_any, h_dec;
+  always_comb begin h = oldest_at(r_id, gnt); h_any = oldest_any(r_id, 1'b0); h_dec = oldest_any(r_id, 1'b1); end
+  // The response is legal for the ordering rule: from a destination holding the ID, and
+  // DECERR <-> same-ID order kept (no older slot for a DECERR, no older DECERR for a manager).
+  wire ord_ok = h >= 0 && (gnt == DEC ? sq[r_id][h] == sq[r_id][h_any] : (h_dec < 0 || sq[r_id][h_dec] > sq[r_id][h]));
+  wire retire = r_hs && h >= 0 && (!RD || r_last);
+  always_ff @(posedge clk)
+    if (rst) begin
+      for (int i = 0; i < NID; i++) begin
+        for (int k = 0; k < DEPTH; k++) sv[i][k] <= 1'b0;
+        for (int d = 0; d <= 4; d++) bt[i][d] <= 0;
+      end
+      seq <= 0;
+    end else begin
+      if (r_hs && h >= 0) begin
+        if (retire) begin sv[r_id][h] <= 1'b0; bt[r_id][gnt] <= 0; end
+        else bt[r_id][gnt] <= bt[r_id][gnt] + 1;
+      end
+      if (push) begin
+        int f = -1;
+        for (int k = DEPTH - 1; k >= 0; k--) if (!sv[a_id][k] && !(retire && r_id == a_id && h == k)) f = k;
+        if (f >= 0) begin sv[a_id][f] <= 1'b1; sd[a_id][f] <= push_dst; sl[a_id][f] <= a_len; sq[a_id][f] <= seq; end
+        seq <= seq + 1;
+      end
+    end
+  if (!RD) begin : g_b
+    A_XB_B_ORDER: assert property (r_hs |-> ord_ok)
+      else `NIC_SVA_FAIL("A_XB_B_ORDER", $sformatf("[xbar S%0d] B id %0h from %0s: %0s", K, $sampled(r_id),
+                                                 $sampled(gnt) == DEC ? "the DECERR responder" : $sformatf("M%0d", $sampled(gnt)),
+                                                 $sampled(h) < 0 ? "no write of that ID is outstanding there" : "an older same-ID write is still owed across the DECERR boundary"))
+    C_XB_B_BEHIND: cover property (r_hs && h >= 0 && n_out(r_id, gnt, 1'b0) >= 2) hit("C_XB_B_BEHIND");
+    C_XB_B_XDEST:  cover property (r_hs && two_dest(r_id)) hit("C_XB_B_XDEST");
+    C_XB_B_DECERR: cover property (r_hs && gnt == DEC) hit("C_XB_B_DECERR");
+  end else begin : g_r
+    A_XB_R_ORDER: assert property (r_hs |-> ord_ok)
+      else `NIC_SVA_FAIL("A_XB_R_ORDER", $sformatf("[xbar S%0d] R beat id %0h from %0s: %0s", K, $sampled(r_id),
+                                                 $sampled(gnt) == DEC ? "the DECERR responder" : $sformatf("M%0d", $sampled(gnt)),
+                                                 $sampled(h) < 0 ? "no read of that ID is outstanding there" : "an older same-ID read is still owed across the DECERR boundary"))
+    A_XB_R_LEN: assert property (r_hs && h >= 0 |-> r_last == (bt[r_id][gnt] == int'(sl[r_id][h])))
+      else `NIC_SVA_FAIL("A_XB_R_LEN", $sformatf("[xbar S%0d] R id %0h from dest %0d: RLAST=%0b on beat %0d of the oldest read there (%0d beats)", K,
+                                               $sampled(r_id), $sampled(gnt), $sampled(r_last), $sampled(bt[r_id][gnt]), int'($sampled(sl[r_id][h])) + 1))
+    C_XB_R_BEHIND: cover property (r_hs && r_last && h >= 0 && n_out(r_id, gnt, 1'b0) >= 2) hit("C_XB_R_BEHIND");
+    C_XB_R_XDEST:  cover property (r_hs && r_last && two_dest(r_id)) hit("C_XB_R_XDEST");
+    C_XB_R_DECERR: cover property (r_hs && r_last && gnt == DEC) hit("C_XB_R_DECERR");
+  end
+  A_XB_ORD_DEPTH: assert property (push |-> n_out(a_id, 4'd0, 1'b1) < DEPTH)
+    else `NIC_SVA_FAIL("A_XB_ORD_DEPTH", $sformatf("[xbar S%0d] checker table full: %0d transactions of id %0h outstanding", K, DEPTH, $sampled(a_id)))
+endmodule
+
+// nic_wdrop_rst_sva - live reset check on the decode-error W-drop flag of every crossbar
+// subordinate interface (axi_crossbar_wr s_ifaces[*].w_drop_reg).
+//   A_XB_WDROP_RST | Intent: reset clears the W-drop flag | Spec: MAS §5.4 | How: rst at an edge
+//   |=> every flag 0, checked through reset (disable iff (1'b0)) | Fail: a flag left set across reset
+//   swallows the first W burst after it (BUG-006) | Cover: AC_XB_WDROP_SET, AC_XB_WDROP_RST_BUSY
+module nic_wdrop_rst_sva #(parameter int S_COUNT = 6) (input logic clk, rst, input logic [S_COUNT-1:0] wdrop);
+  function automatic void hit(string k); nic_sva_cov_pkg::sva_hit_at(k, $sformatf("%m")); endfunction
+  A_XB_WDROP_RST: assert property (@(posedge clk) disable iff (1'b0) rst |=> wdrop == '0)
+    else `NIC_SVA_FAIL("A_XB_WDROP_RST", $sformatf("W-drop flags after reset = %b", $sampled(wdrop)))
+  AC_XB_WDROP_SET:      cover property (@(posedge clk) disable iff (rst) wdrop != '0) hit("AC_XB_WDROP_SET");
+  AC_XB_WDROP_RST_BUSY: cover property (@(posedge clk) disable iff (1'b0) rst && wdrop != '0) hit("AC_XB_WDROP_RST_BUSY");
+endmodule
+
+// nic_adapter_rst_sva - live reset check on the up-sizer FSMs of ports 2/3/4 (axi_adapter_wr /
+// axi_adapter_rd state_reg; STATE_IDLE = 0 in both).
+//   A_ADP_RST | Intent: reset returns the adapter FSM to IDLE | Spec: MAS §5.4, §9 | How: rst at an
+//   edge |=> state_reg == IDLE, checked through reset | Fail: an adapter resumes a half-converted
+//   burst after reset | Cover: AC_ADP_RST_BUSY (reset while the FSM was in a data state)
+module nic_adapter_rst_sva (input logic clk, rst, input logic [1:0] state);
+  function automatic void hit(string k); nic_sva_cov_pkg::sva_hit_at(k, $sformatf("%m")); endfunction
+  A_ADP_RST: assert property (@(posedge clk) disable iff (1'b0) rst |=> state == 2'd0)
+    else `NIC_SVA_FAIL("A_ADP_RST", $sformatf("adapter FSM state %0d after reset (IDLE = 0)", $sampled(state)))
+  AC_ADP_RST_BUSY: cover property (@(posedge clk) disable iff (1'b0) rst && state != 2'd0) hit("AC_ADP_RST_BUSY");
+endmodule
+
+bind axi_adapter_wr nic_adapter_rst_sva u_adp_rst_sva (.clk(clk), .rst(rst), .state(state_reg));
+bind axi_adapter_rd nic_adapter_rst_sva u_adp_rst_sva (.clk(clk), .rst(rst), .state(state_reg));
+
+// Per-interface binds (S_COUNT = 6 in this fabric, axi_nic_fabric_top.sv): the order checker reads the
+// generate-scope signals of s_ifaces[k] directly, so it needs one bind per interface.
+bind axi_crossbar_wr nic_wdrop_rst_sva #(.S_COUNT(S_COUNT)) u_wdrop_rst_sva (.clk(clk), .rst(rst), .wdrop({s_ifaces[5].w_drop_reg, s_ifaces[4].w_drop_reg, s_ifaces[3].w_drop_reg, s_ifaces[2].w_drop_reg, s_ifaces[1].w_drop_reg, s_ifaces[0].w_drop_reg}));
+bind axi_crossbar_wr nic_xb_order_sva #(.K(0), .RD(0), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_word0_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[0].m_axi_avalid && s_ifaces[0].m_axi_aready), .a_sel(4'(s_ifaces[0].a_select)),
+  .d_hs(s_ifaces[0].m_rc_valid && s_ifaces[0].m_rc_ready && s_ifaces[0].m_rc_decerr), .a_id(int_s_axi_awid[0*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(8'd0),
+  .r_hs(s_ifaces[0].m_axi_bvalid_mux && s_ifaces[0].m_axi_bready_mux), .r_last(1'b1), .r_id(s_ifaces[0].m_axi_bid_mux), .gnt(4'(s_ifaces[0].b_grant_encoded)));
+bind axi_crossbar_wr nic_xb_order_sva #(.K(1), .RD(0), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_word1_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[1].m_axi_avalid && s_ifaces[1].m_axi_aready), .a_sel(4'(s_ifaces[1].a_select)),
+  .d_hs(s_ifaces[1].m_rc_valid && s_ifaces[1].m_rc_ready && s_ifaces[1].m_rc_decerr), .a_id(int_s_axi_awid[1*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(8'd0),
+  .r_hs(s_ifaces[1].m_axi_bvalid_mux && s_ifaces[1].m_axi_bready_mux), .r_last(1'b1), .r_id(s_ifaces[1].m_axi_bid_mux), .gnt(4'(s_ifaces[1].b_grant_encoded)));
+bind axi_crossbar_wr nic_xb_order_sva #(.K(2), .RD(0), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_word2_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[2].m_axi_avalid && s_ifaces[2].m_axi_aready), .a_sel(4'(s_ifaces[2].a_select)),
+  .d_hs(s_ifaces[2].m_rc_valid && s_ifaces[2].m_rc_ready && s_ifaces[2].m_rc_decerr), .a_id(int_s_axi_awid[2*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(8'd0),
+  .r_hs(s_ifaces[2].m_axi_bvalid_mux && s_ifaces[2].m_axi_bready_mux), .r_last(1'b1), .r_id(s_ifaces[2].m_axi_bid_mux), .gnt(4'(s_ifaces[2].b_grant_encoded)));
+bind axi_crossbar_wr nic_xb_order_sva #(.K(3), .RD(0), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_word3_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[3].m_axi_avalid && s_ifaces[3].m_axi_aready), .a_sel(4'(s_ifaces[3].a_select)),
+  .d_hs(s_ifaces[3].m_rc_valid && s_ifaces[3].m_rc_ready && s_ifaces[3].m_rc_decerr), .a_id(int_s_axi_awid[3*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(8'd0),
+  .r_hs(s_ifaces[3].m_axi_bvalid_mux && s_ifaces[3].m_axi_bready_mux), .r_last(1'b1), .r_id(s_ifaces[3].m_axi_bid_mux), .gnt(4'(s_ifaces[3].b_grant_encoded)));
+bind axi_crossbar_wr nic_xb_order_sva #(.K(4), .RD(0), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_word4_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[4].m_axi_avalid && s_ifaces[4].m_axi_aready), .a_sel(4'(s_ifaces[4].a_select)),
+  .d_hs(s_ifaces[4].m_rc_valid && s_ifaces[4].m_rc_ready && s_ifaces[4].m_rc_decerr), .a_id(int_s_axi_awid[4*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(8'd0),
+  .r_hs(s_ifaces[4].m_axi_bvalid_mux && s_ifaces[4].m_axi_bready_mux), .r_last(1'b1), .r_id(s_ifaces[4].m_axi_bid_mux), .gnt(4'(s_ifaces[4].b_grant_encoded)));
+bind axi_crossbar_wr nic_xb_order_sva #(.K(5), .RD(0), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_word5_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[5].m_axi_avalid && s_ifaces[5].m_axi_aready), .a_sel(4'(s_ifaces[5].a_select)),
+  .d_hs(s_ifaces[5].m_rc_valid && s_ifaces[5].m_rc_ready && s_ifaces[5].m_rc_decerr), .a_id(int_s_axi_awid[5*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(8'd0),
+  .r_hs(s_ifaces[5].m_axi_bvalid_mux && s_ifaces[5].m_axi_bready_mux), .r_last(1'b1), .r_id(s_ifaces[5].m_axi_bid_mux), .gnt(4'(s_ifaces[5].b_grant_encoded)));
+bind axi_crossbar_rd nic_xb_order_sva #(.K(0), .RD(1), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_rord0_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[0].m_axi_avalid && s_ifaces[0].m_axi_aready), .a_sel(4'(s_ifaces[0].a_select)),
+  .d_hs(s_ifaces[0].m_rc_valid && s_ifaces[0].m_rc_ready && s_ifaces[0].m_rc_decerr), .a_id(int_s_axi_arid[0*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(int_s_axi_arlen[0*8 +: 8]),
+  .r_hs(s_ifaces[0].m_axi_rvalid_mux && s_ifaces[0].m_axi_rready_mux), .r_last(s_ifaces[0].m_axi_rlast_mux), .r_id(s_ifaces[0].m_axi_rid_mux), .gnt(4'(s_ifaces[0].r_grant_encoded)));
+bind axi_crossbar_rd nic_xb_order_sva #(.K(1), .RD(1), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_rord1_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[1].m_axi_avalid && s_ifaces[1].m_axi_aready), .a_sel(4'(s_ifaces[1].a_select)),
+  .d_hs(s_ifaces[1].m_rc_valid && s_ifaces[1].m_rc_ready && s_ifaces[1].m_rc_decerr), .a_id(int_s_axi_arid[1*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(int_s_axi_arlen[1*8 +: 8]),
+  .r_hs(s_ifaces[1].m_axi_rvalid_mux && s_ifaces[1].m_axi_rready_mux), .r_last(s_ifaces[1].m_axi_rlast_mux), .r_id(s_ifaces[1].m_axi_rid_mux), .gnt(4'(s_ifaces[1].r_grant_encoded)));
+bind axi_crossbar_rd nic_xb_order_sva #(.K(2), .RD(1), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_rord2_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[2].m_axi_avalid && s_ifaces[2].m_axi_aready), .a_sel(4'(s_ifaces[2].a_select)),
+  .d_hs(s_ifaces[2].m_rc_valid && s_ifaces[2].m_rc_ready && s_ifaces[2].m_rc_decerr), .a_id(int_s_axi_arid[2*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(int_s_axi_arlen[2*8 +: 8]),
+  .r_hs(s_ifaces[2].m_axi_rvalid_mux && s_ifaces[2].m_axi_rready_mux), .r_last(s_ifaces[2].m_axi_rlast_mux), .r_id(s_ifaces[2].m_axi_rid_mux), .gnt(4'(s_ifaces[2].r_grant_encoded)));
+bind axi_crossbar_rd nic_xb_order_sva #(.K(3), .RD(1), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_rord3_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[3].m_axi_avalid && s_ifaces[3].m_axi_aready), .a_sel(4'(s_ifaces[3].a_select)),
+  .d_hs(s_ifaces[3].m_rc_valid && s_ifaces[3].m_rc_ready && s_ifaces[3].m_rc_decerr), .a_id(int_s_axi_arid[3*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(int_s_axi_arlen[3*8 +: 8]),
+  .r_hs(s_ifaces[3].m_axi_rvalid_mux && s_ifaces[3].m_axi_rready_mux), .r_last(s_ifaces[3].m_axi_rlast_mux), .r_id(s_ifaces[3].m_axi_rid_mux), .gnt(4'(s_ifaces[3].r_grant_encoded)));
+bind axi_crossbar_rd nic_xb_order_sva #(.K(4), .RD(1), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_rord4_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[4].m_axi_avalid && s_ifaces[4].m_axi_aready), .a_sel(4'(s_ifaces[4].a_select)),
+  .d_hs(s_ifaces[4].m_rc_valid && s_ifaces[4].m_rc_ready && s_ifaces[4].m_rc_decerr), .a_id(int_s_axi_arid[4*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(int_s_axi_arlen[4*8 +: 8]),
+  .r_hs(s_ifaces[4].m_axi_rvalid_mux && s_ifaces[4].m_axi_rready_mux), .r_last(s_ifaces[4].m_axi_rlast_mux), .r_id(s_ifaces[4].m_axi_rid_mux), .gnt(4'(s_ifaces[4].r_grant_encoded)));
+bind axi_crossbar_rd nic_xb_order_sva #(.K(5), .RD(1), .M_COUNT(M_COUNT), .IDW(S_ID_WIDTH)) u_xb_rord5_sva (.clk(clk), .rst(rst),
+  .a_hs(s_ifaces[5].m_axi_avalid && s_ifaces[5].m_axi_aready), .a_sel(4'(s_ifaces[5].a_select)),
+  .d_hs(s_ifaces[5].m_rc_valid && s_ifaces[5].m_rc_ready && s_ifaces[5].m_rc_decerr), .a_id(int_s_axi_arid[5*S_ID_WIDTH +: S_ID_WIDTH]), .a_len(int_s_axi_arlen[5*8 +: 8]),
+  .r_hs(s_ifaces[5].m_axi_rvalid_mux && s_ifaces[5].m_axi_rready_mux), .r_last(s_ifaces[5].m_axi_rlast_mux), .r_id(s_ifaces[5].m_axi_rid_mux), .gnt(4'(s_ifaces[5].r_grant_encoded)));

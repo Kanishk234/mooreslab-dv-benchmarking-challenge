@@ -75,5 +75,7 @@ done
 } | trim > "$E/fcov_union.txt"
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
+[[ -f build/sweep.out ]] && { echo "# TS-09 seed sweep: scripts/sweep.sh dut_bugs/fixed_rtl (build/sweep.out)"; cat build/sweep.out; } | trim > "$E/sweep.txt"
+[[ -f build/x4.out ]] && { echo "# TS-11 4-state X run: scripts/run_x4.sh dut_bugs/fixed_rtl (gating), then ../sample/rtl (informational) (build/x4.out)"; cat build/x4.out; } | trim > "$E/x4.txt"
 
 ls -l "$E"

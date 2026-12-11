@@ -106,7 +106,8 @@ package nic_test_pkg;
   `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 112; c.min_rd = 80; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0; c.cov_goal["resp"] = 30;)
   `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 112; c.min_rd = 80; c.bready_pct = 30; c.rready_pct = 30;
-                                              c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.rdy_after_valid = 1; c.cov_goal["time"] = 40;)
+                                              c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.rdy_after_valid = 1; c.cov_goal["time"] = 40;
+                                              c.min_req_held = 40; c.min_rsp_held = 40;)   // TS-07b's own back-pressure floors
   `NIC_TEST(nic_arb_test,    nic_arb_vseq,    c.min_wr = 100; c.min_rd = 100; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0;)
   `NIC_TEST(nic_reset_test,  nic_reset_vseq,  c.min_wr = 10; c.min_rd = 10; c.cov_goal["reset"] = 40;)
@@ -114,7 +115,8 @@ package nic_test_pkg;
                                               c.rready_pct = $urandom_range(30, 100); c.m_ready_pct = $urandom_range(30, 100);
                                               c.m_lat_max = $urandom_range(0, 12); c.m_reorder = $urandom_range(0, 1);
                                               c.m_r_ilv = $urandom_range(0, 1); c.w_early_pct = $urandom_range(0, 1) ? 50 : 0;
-                                              c.rdy_after_valid = ($urandom_range(0, 2) == 0);)
+                                              c.rdy_after_valid = ($urandom_range(0, 2) == 0);
+                                              c.m_id_upper_noise = $urandom_range(0, 1);)   // BID/RID[17:7] noise with errors, resets, interleave
   `NIC_TEST(nic_excl_test,   nic_excl_vseq,   c.min_wr = 100; c.min_rd = 100; c.min_exokay = 30; c.min_xfail = 30;
                                               c.min_slverr = 10; c.min_decerr = 10; c.cov_goal["attr"] = 50;)
   `NIC_TEST(nic_ilv_test,    nic_ilv_vseq,    c.min_rd = 400; c.min_ilv = 20; c.m_r_ilv = 1; c.m_reorder = 1; c.m_lat_max = 2;

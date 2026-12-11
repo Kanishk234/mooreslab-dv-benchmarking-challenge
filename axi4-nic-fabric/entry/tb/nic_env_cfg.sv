@@ -37,6 +37,8 @@ class nic_env_cfg extends uvm_object;
   int unsigned min_xfail   = 0;    // exclusive writes refused by the target (OKAY, no update)
   int unsigned min_ilv     = 0;    // reads whose R beats interleaved with another burst
   int unsigned min_w_early = 0;    // writes whose first W beat was accepted before their AW
+  int unsigned min_req_held = 0;   // transactions whose AxVALID waited >= 4 cycles for AxREADY (back-pressure reached the port)
+  int unsigned min_rsp_held = 0;   // transactions whose BVALID / an RVALID waited >= 4 cycles for the initiator's READY
   // Coverage closure goals: minimum pct per covergroup name (as printed on the FCOV lines). A
   // directed test fails (CHK-COV-GOAL) if the behaviour it targets was not covered.
   real         cov_goal [string];

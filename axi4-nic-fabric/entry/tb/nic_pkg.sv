@@ -68,9 +68,40 @@ package nic_pkg;
     end
   endfunction
 
-  // Default content of never-written memory (shared by responders and the reference model)
+  // Default content of never-written memory (shared by responders and the reference model, so a
+  // read of a byte nobody wrote is still predicted exactly). Preload path: +NIC_PRELOAD=<file>
+  // gives chosen bytes chosen values (one line per run of bytes: "<hex address> <hex byte> ...",
+  // '#' starts a comment) and +NIC_INIT_SEED=<hex byte> changes the address-hash pattern of every
+  // other byte. nic_load_preload() runs once in nic_env::build_phase, before any traffic.
+  bit [7:0] g_preload [bit [39:0]];
+  bit [7:0] g_init_seed = 8'h5A;
   function automatic bit [7:0] init_byte(bit [39:0] a);
-    return a[7:0] ^ a[15:8] ^ a[23:16] ^ a[31:24] ^ a[39:32] ^ 8'h5A;
+    if (g_preload.exists(a)) return g_preload[a];
+    return a[7:0] ^ a[15:8] ^ a[23:16] ^ a[31:24] ^ a[39:32] ^ g_init_seed;
+  endfunction
+  function automatic void nic_load_preload();
+    string fn, line; int fd, n, seed;
+    if ($value$plusargs("NIC_INIT_SEED=%h", seed)) g_init_seed = 8'(seed);
+    if (!$value$plusargs("NIC_PRELOAD=%s", fn)) return;
+    fd = $fopen(fn, "r");
+    if (fd == 0) begin $fatal(1, "NIC_PRELOAD: cannot open %s", fn); return; end
+    while ($fgets(line, fd)) begin
+      bit [39:0] a; int unsigned b; int pos;
+      if (line.len() == 0 || line.getc(0) == 8'd35) continue;
+      if ($sscanf(line, "%h", a) != 1) continue;
+      pos = 0;
+      while (pos < line.len() && !(line.getc(pos) inside {8'd32, 8'd9})) pos++;    // skip the address field
+      while (pos < line.len()) begin
+        // 8'd32 space, 8'd9 tab, 8'd10 / 8'd13 end of line, 8'd35 '#'
+        while (pos < line.len() && (line.getc(pos) == 8'd32 || line.getc(pos) == 8'd9)) pos++;
+        if (pos >= line.len() || line.getc(pos) inside {8'd10, 8'd13, 8'd35}) break;
+        if ($sscanf(line.substr(pos, line.len() - 1), "%h", b) != 1) break;
+        g_preload[a] = 8'(b); a++; n++;
+        while (pos < line.len() && !(line.getc(pos) inside {8'd32, 8'd9, 8'd10, 8'd13})) pos++;
+      end
+    end
+    $fclose(fd);
+    $display("NIC_PRELOAD: %0d bytes from %s, init seed %02h", n, fn, g_init_seed);
   endfunction
 
   `include "nic_items.sv"

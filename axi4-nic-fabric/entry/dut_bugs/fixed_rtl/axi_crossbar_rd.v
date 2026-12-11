@@ -507,7 +507,9 @@ generate
         // read response forwarding
         wire [CL_S_COUNT-1:0] r_select = m_axi_rid[n*M_ID_WIDTH +: M_ID_WIDTH] >> S_ID_WIDTH;
 
-        assign int_axi_rvalid[n*S_COUNT +: S_COUNT] = int_m_axi_rvalid[n] << r_select;
+        // [FIX BUG-005] the steered RVALID now qualifies the R mux, so it must not depend on the RID of an
+        // idle manager: 0 while RVALID is low, whatever RID holds (same function; no X from an X RID).
+        assign int_axi_rvalid[n*S_COUNT +: S_COUNT] = int_m_axi_rvalid[n] ? ({{(S_COUNT-1){1'b0}}, 1'b1} << r_select) : {S_COUNT{1'b0}};
         assign int_m_axi_rready[n] = int_axi_rready[r_select*M_COUNT+n];
 
         assign trans_complete = int_m_axi_rvalid[n] && int_m_axi_rready[n] && int_m_axi_rlast[n];

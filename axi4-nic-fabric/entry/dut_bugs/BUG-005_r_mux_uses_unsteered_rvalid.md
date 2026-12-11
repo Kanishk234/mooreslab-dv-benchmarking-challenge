@@ -45,4 +45,13 @@ CHK-RDATA, CHK-RLAST / A_RLAST_FRAME, CHK-ORDER, CHK-DRAIN (TS-05b, TS-09 with `
 wire [M_COUNT-1:0] r_valid_steered;     // r_valid_steered[n] = int_axi_rvalid[n*S_COUNT+m]
 wire m_axi_rvalid_mux = ({decerr_m_axi_rvalid_reg, r_valid_steered} >> r_grant_encoded) & r_grant_valid;
 ```
+Because the steered valid now gates the R mux, its steering is also written so that an idle
+manager's RID cannot reach it (`m_ifaces`, `axi_crossbar_rd.v`):
+```verilog
+assign int_axi_rvalid[n*S_COUNT +: S_COUNT] = int_m_axi_rvalid[n] ? ({{(S_COUNT-1){1'b0}}, 1'b1} << r_select) : {S_COUNT{1'b0}};
+```
+The original `int_m_axi_rvalid[n] << r_select` is the same function in silicon, but on a 4-state
+simulator `0 << X` is X, so a target that leaves RID undefined while RVALID is low (legal, AXI A3.2.1)
+made the subordinate RVALID X; TS-11 (`scripts/run_x4.sh`) found this in the first version of the fix.
+
 Note: the B path has the same structure, but a B is a single beat held stable until BREADY, so it cannot be overtaken; no failure was observed there.

@@ -62,7 +62,8 @@
    "spec": "MAS §6 (\"an errant access never hangs\")",
    "tests": [
     "TS-06",
-    "TS-09"
+    "TS-09",
+    "TS-12"
    ],
    "checks": [
     "A_B_LIVE",
@@ -151,8 +152,10 @@
     "TS-09"
    ],
    "checks": [
-    "A_B_ORDER",
     "A_R_ORDER",
+    "A_XB_B_ORDER",
+    "A_XB_R_LEN",
+    "A_XB_R_ORDER",
     "CHK-ORDER",
     "CHK-RDATA"
    ],
@@ -261,7 +264,9 @@
    "spec": "MAS §8.1, AXI A3.2",
    "tests": [
     "TS-07b",
-    "TS-09"
+    "TS-09",
+    "TS-11",
+    "TS-12"
    ],
    "checks": [
     "A_AR_ACC_LIVE",
@@ -358,7 +363,8 @@
    "spec": "MAS §5.4, §12.3",
    "tests": [
     "TS-08",
-    "TS-09"
+    "TS-09",
+    "TS-11"
    ],
    "checks": [
     "A_ARB_RST",
@@ -642,6 +648,30 @@
     "REQ-RESP-01"
    ],
    "spec": "AXI A7.2, MAS §8"
+  },
+  {
+   "ts": "TS-11",
+   "test": "scripts/run_x4.sh` (Icarus, generated bench `tests/x4/nic_x4_tb.sv`)",
+   "uvm_testnames": [],
+   "type": "directed, 4-state",
+   "priority": "P1",
+   "reqs": [
+    "REQ-HS-01",
+    "REQ-RST-01"
+   ],
+   "spec": "MAS §5.4, §8.1, AXI A3.2.1"
+  },
+  {
+   "ts": "TS-12",
+   "test": "scripts/run_x4.sh` (contain run, `-DX4_CONTAIN`)",
+   "uvm_testnames": [],
+   "type": "directed, negative",
+   "priority": "P2",
+   "reqs": [
+    "REQ-HS-01",
+    "REQ-RT-04"
+   ],
+   "spec": "MAS §8.2 (AxSIZE ≤ port width), §9 (WRAP/FIXED non-modifiable on 2/3/4)"
   }
  ],
  "untraced_requirements": []

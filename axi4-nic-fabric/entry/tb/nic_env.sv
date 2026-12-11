@@ -13,6 +13,7 @@ class nic_env extends uvm_env;
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
   function void build_phase(uvm_phase phase);
+    nic_load_preload();   // +NIC_PRELOAD / +NIC_INIT_SEED (nic_pkg.sv)
     super.build_phase(phase);
     if (!uvm_config_db#(nic_env_cfg)::get(this, "", "cfg", cfg)) cfg = nic_env_cfg::type_id::create("cfg");
     if (!uvm_config_db#(nic_ctl_vif_t)::get(this, "", "ctl_vif", ctl)) `uvm_fatal("NOVIF", "ctl_vif")
@@ -40,6 +41,7 @@ class nic_env extends uvm_env;
     end
     sb.cfg = cfg; sb.mem = mem; sb.ctl = ctl;
     sb.done_ap.connect(cov.analysis_export);
+    sb.rst_ap.connect(cov.rst_imp);
     cov.sb = sb; cov.cfg = cfg;
   endfunction
 endclass

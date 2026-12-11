@@ -21,7 +21,7 @@ class nic_txn extends uvm_sequence_item;
   rand bit [3:0]    qos;
   bit [511:0]       wdata[];      // per beat, port-width lanes in the low bits
   bit [63:0]        wstrb[];
-  int unsigned      aw_delay;     // idle cycles before AxVALID
+  int unsigned      aw_delay;     // idle cycles before AxVALID: AWVALID for a write, ARVALID for a read (one field serves both address channels)
   int unsigned      w_gap_max;    // random idle cycles between W beats (0..w_gap_max)
   bit               w_early;      // W beats may be presented before AWVALID (AXI A3.3.1, AMB-07)
   bit               aw_sent;      // driver: AWVALID has been raised for this write
@@ -58,6 +58,7 @@ class nic_txn extends uvm_sequence_item;
   int               last_r_owner; // scoreboard bookkeeping for ilv_depth
   bit               ooo;          // completed while an older transaction on the same port was outstanding
   int unsigned      n_same_out, n_diff_out, n_active;  // outstanding same-ID / other-ID on the port, busy ports
+  int unsigned      n_mgr_req;     // ports with a transaction outstanding to the same manager at acceptance (incl. this one)
   int unsigned      n_xport_same;  // outstanding on OTHER ports with the same 4-bit ID to the same manager (MAS §10)
   int unsigned      depth;        // same-direction transactions outstanding on the port when this one was accepted
   int unsigned      opp_out;      // opposite-direction transactions outstanding on the port at acceptance
@@ -144,4 +145,13 @@ class nic_beat_evt extends uvm_object;
       default: return $sformatf("%s RST @%0d", w, cycle);
     endcase
   endfunction
+endclass
+
+// Snapshot of what was in flight at a reset edge (scoreboard -> coverage, nic_reset_cg).
+class nic_rst_info extends uvm_object;
+  `uvm_object_utils(nic_rst_info)
+  int unsigned wr_out, rd_out;
+  bit w_mid, r_mid, err_pend;
+  int port_cls;
+  function new(string name = "nic_rst_info"); super.new(name); endfunction
 endclass
