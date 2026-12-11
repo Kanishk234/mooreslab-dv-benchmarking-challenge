@@ -29,7 +29,7 @@ jobs:
       - id: m
         shell: bash
         run: |
-          declare -A ST=( [serial]="fixed baseline mutate amb x4" [wrr]="fixed param_neg shipped mutate"
+          declare -A ST=( [serial]="fixed baseline mutate amb x4" [wrr]="fixed_n32 fixed_n4 fixed_n8 fixed_n16 fixed_n64 fixed_pw fixed_cw param_neg shipped formal mutate"
                           [bridge]="fixed dw64 baseline mutate" [dma]="fixed shipped mutate" [nic]="fixed shipped mutate" )
           want_st=" ${{ inputs.stages }} "; inc=(); smp=()
           for s in ${{ inputs.samples }}; do

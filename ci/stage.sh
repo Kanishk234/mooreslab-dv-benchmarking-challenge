@@ -26,6 +26,16 @@ case "$SAMPLE:$STAGE" in
   serial:x4)       { bash scripts/run_x4.sh; bash scripts/run_x4.sh --negative; } > build/x4.out 2>&1 || rc=$? ;;
 
   wrr:fixed)       NEGATIVES=0 bash scripts/regress.sh dut_bugs/fixed_rtl fixed > build/reg_fixed.out 2>&1 || rc=$? ;;
+  # The same fixed-RTL regression split into 7 parallel jobs (one per configuration group).
+  # Build tags differ per group, so the merged build/ trees do not collide; TS-10 and the
+  # spec-reading switches run in the N=32 shard only. The evidence stage concatenates the
+  # shard outputs into build/reg_fixed.out.
+  wrr:fixed_n*|wrr:fixed_pw|wrr:fixed_cw)
+                   sh="${STAGE#fixed_}"; C=""; P=""; W=""; X=0; A=0
+                   case "$sh" in n32) C=32; X=1; A=1 ;; n[0-9]*) C="${sh#n}" ;; pw) P="1 2 3 5" ;; cw) W="8:4:5 64:5:16 32:2:8" ;; esac
+                   CONFIGS="$C" PW_CONFIGS="$P" CW_CONFIGS="$W" X4=$X AMB_SWITCH=$A NEGATIVES=0 \
+                     bash scripts/regress.sh dut_bugs/fixed_rtl fixed > "build/reg_fixed_$sh.out" 2>&1 || rc=$? ;;
+  wrr:formal)      { bash scripts/formal.sh; bash scripts/formal.sh ../sample/rtl shipped; } > build/formal.out 2>&1 || rc=$? ;;
   wrr:param_neg)   bash scripts/param_neg.sh dut_bugs/fixed_rtl > build/param_neg.out 2>&1 || rc=$? ;;
   wrr:shipped)     CONFIGS=32 PW_CONFIGS="" CW_CONFIGS="" NEGATIVES=0 bash scripts/regress.sh ../sample/rtl baseline > build/reg_base.out 2>&1 || rc=$? ;;
   wrr:mutate)      bash scripts/mutate.sh > build/mutate.out 2>&1 || rc=$? ;;
@@ -50,6 +60,14 @@ case "$SAMPLE:$STAGE" in
   nic:shipped)     bash scripts/regress.sh ../sample/rtl baseline > build/reg_base.out 2>&1 || rc=$? ;;
   nic:mutate)      bash scripts/mutate.sh > build/mutate.out 2>&1 || rc=$? ;;
 
+  wrr:evidence)    if ls build/reg_fixed_*.out > /dev/null 2>&1; then   # merge the sharded fixed regression
+                     cat build/reg_fixed_n32.out build/reg_fixed_n4.out build/reg_fixed_n8.out build/reg_fixed_n16.out \
+                         build/reg_fixed_n64.out build/reg_fixed_pw.out build/reg_fixed_cw.out > build/reg_fixed.out 2>/dev/null
+                     p=$(grep -ac '^PASS ' build/reg_fixed.out); f=$(grep -ac '^FAIL \|^NOT-RUN ' build/reg_fixed.out)
+                     echo "REGRESSION [fixed] merged from 7 CI shards (N=32,4,8,16,64; PW 1,2,3,5; CW 3 sets): $p passed, $f failed" | tee -a build/reg_fixed.out
+                     [[ $f -eq 0 ]] || rc=1
+                   fi
+                   bash scripts/collect_evidence.sh || rc=$? ;;
   *:evidence)      if [[ -f scripts/collect_evidence.sh ]]; then bash scripts/collect_evidence.sh || rc=$?
                    else echo "no scripts/collect_evidence.sh for $SAMPLE"; fi ;;
   *) echo "unknown stage $SAMPLE:$STAGE"; exit 2 ;;
