@@ -361,7 +361,7 @@ Cross cells. Total = product of the coverpoint bins; excluded = `ignore_bins`/`i
 | `x_outcome_vs_gap` | 20 | 0 | 20 | none |
 | `x_ones_vs_outcome` | 36 | 0 | 36 | none |
 | `x_prev_vs_outcome` | 20 | 0 | 20 | none |
-| `cp_prev_gap` (point-level code) | 25 | 3 | 22 | gap 0 after each error class (`illegal_bins b2b_after_error`, codes 10/15/20: MAS §6, WAIT_STOP is left only on a high sample, which is idle line) |
+| `cp_prev_gap` (point-level code) | 25 | 3 | 22 | gap 0 after each error class (`illegal_bins b2b_after_error`, codes 10/15/20: MAS §6, WAIT_STOP is left only on a high sample, which is idle line; code 10 follows the adopted AMB-04 diagram reading and is not sampled in the `+AMB04_IDLE` study runs of `scripts/amb_check.sh`, where that frame is legal) |
 | `cp_break_gap` (point-level code) | 15 | 3 | 12 | gap 0 after any break (`illegal_bins b2b_after_break`, codes 0/5/10: same MAS §6 rule) |
 | `x_where_line` | 26 | 0 | 26 | none |
 | `x_where_len` | 39 | 0 | 39 | none |

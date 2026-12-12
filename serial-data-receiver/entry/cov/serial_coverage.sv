@@ -15,6 +15,8 @@
 // Spec-derived exclusions. Three value sets are impossible under the MAS line discipline, so they
 // are illegal_bins (a hit fails the run) rather than ignore_bins:
 //   (1) cp_prev_gap b2b_after_error / cp_break_gap b2b_after_break: MAS §6 leaves WAIT_STOP only
+//       (code 10, gap 0 after a parity error, depends on AMB-04; it is not sampled under the
+//       +AMB04_IDLE study reading, see serial_cov_amb04_idle)
 //       on a sampled high line, and that high sample is idle line, so a start bit after any error
 //       frame comes at least one idle bit later: gap class 0 after an error or a break cannot occur.
 //   (2) cg_reset.cp_where start_bit: MAS §10.3, reset wins over a start bit in the same cycle, so
@@ -24,6 +26,12 @@
 // the DUT's own FSM every run (CHK-SB-FRAMING). cg_fsm (white-box) does not depend on them.
 // cg_glitch takes the input monitor's glitch record: a sub-cycle reset pulse covers no clock
 // edge, so serial_if latches it (rst_hi_seen) for the monitor to sample at the next edge.
+
+// AMB-04 study reading (+AMB04_IDLE, scripts/amb_check.sh cases B/D only): a parity error with a
+// good stop bit returns straight to IDLE, so a frame CAN follow it at gap 0 (code 10). The cell set
+// of cp_prev_gap is defined for the MAS §6 diagram reading the entry adopts; under the study reading
+// code 10 is not sampled, so the illegal bin keeps guarding the adopted reading only.
+bit serial_cov_amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");
 
 // COV-FRM: what was put on the line
 covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
@@ -156,7 +164,7 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
   // by the scoreboard, CHK-SB-UNEXPECTED; an input monitor that framed one fails here).
   // Point-level illegal_bins are honored by Verilator 5.049, so the local percentage counts only
   // the 22 reachable cells.
-  cp_prev_gap: coverpoint prev_gap_code {
+  cp_prev_gap: coverpoint prev_gap_code iff (!(serial_cov_amb04_idle && prev_gap_code == 10)) {
     bins after_reset[]  = {[0:4]};
     bins after_valid[]  = {[5:9]};
     bins after_perr[]   = {[11:14]};
