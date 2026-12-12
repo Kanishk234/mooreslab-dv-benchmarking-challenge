@@ -8,6 +8,7 @@
 | 2026-12-08 12:10 CST | (see git log) | `dist/axi4lite-to-apb3-bridge-entry-v4.zip` | `a7ba5c02-83bc-4f77-b2cb-6216a3e4721c` | 96.6 | v4: known bugs 3/3 matched, BUG-005 in review; rank 2 of 4 on the sample |
 | (not yet submitted) | 3d2f540, e1bcc54 | `dist/axi4lite-to-apb3-bridge-entry-v5.zip` | - | - | v5: all v4 findings fixed. Cloud run 48140975687: fixed 34/34, DW64 18/18, shipped 0/34 and 0/18 (local), mutation 21/21, fcov 511/511 and 512/512 |
 | 2026-12-11 14:05 CST | dd327bc | `dist/axi4lite-to-apb3-bridge-entry-v7.zip` (1,089,752 B) | `1193e1f3-5c04-4d3e-a4a6-3ae9afd141bc` | 97.0 (rank 2 of 4; testplan 94.3, drv-mon 100, sb 100, sva 100, fcov 95.5 with one Major: ERR_ADDR readback unbinned, tests 94.2; known bugs pending; no appeal: findings accurate) | v7: fixes from the v6 scorecard; feature model in feature_model/ with the traceability cross-check |
+| 2026-12-11 23:56 CST | a9f95d2 | `dist/axi4lite-to-apb3-bridge-entry-v8.zip` (1,926,303 B) | `ad5cdfd2-b48a-447c-a0d9-d98017f03b2c` | pending | v8: fixes every v7 scorecard finding (COV-ERRADDR, AR hold-off cause, TO_EN-gated liveness, family tests, TS-11 4-state X/Z bench) |
 
 ## Scorecard feedback
 
