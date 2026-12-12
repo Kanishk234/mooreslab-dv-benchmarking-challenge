@@ -54,7 +54,9 @@ def expand(ranges):
 def tests_of(cell):
     """'TS-01..09 (...); also TS-09, TS-10' -> sorted unique TS ids."""
     ids = set()
-    for a, b in re.findall(r"TS-(\d+)(?:\.\.(?:TS-)?(\d+))?", cell):
+    for a, sfx, b in re.findall(r"TS-(\d+)([a-z]?)(?:\.\.(?:TS-)?(\d+))?", cell):
+        if sfx:                                  # lettered sub-test, e.g. TS-07b
+            ids.add(f"TS-{int(a):02d}{sfx}"); continue
         for n in range(int(a), int(b or a) + 1):
             ids.add(f"TS-{n:02d}")
     return sorted(ids)

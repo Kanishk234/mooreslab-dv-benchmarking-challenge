@@ -12,16 +12,16 @@
 // The FSM state/transition model is white-box and lives in cov/serial_fsm_cov.sv.
 // COV-* IDs are referenced from testplan.md.
 //
-// Framer dependence of the exclusions. The three ignore_bins below (cp_prev_gap
-// b2b_after_error, cp_break_gap b2b_after_break, cg_reset.cp_where start_bit) are unreachable
-// because of two conventions of the input monitor's framer (tb/serial_in_agent.sv), not because of
-// anything the DUT does: (1) the high sample that ends WAIT_STOP is counted as the first idle
-// bit, so no framed byte follows an error class at gap 0; (2) a reset on the start-bit sample is
-// reported as a reset in idle, since the frame had not begun. Changing either convention makes
-// those cells reachable, and the exclusions must then be revisited (cov/fcov_expected.txt
-// fails on the changed goal-bin count, so the change cannot pass unnoticed). The framer's
-// verdicts themselves are cross-checked against the DUT's own FSM every run (CHK-SB-FRAMING in
-// serial_scoreboard), and cg_fsm (white-box) does not depend on the framer at all.
+// Spec-derived exclusions. Three value sets are impossible under the MAS line discipline, so they
+// are illegal_bins (a hit fails the run) rather than ignore_bins:
+//   (1) cp_prev_gap b2b_after_error / cp_break_gap b2b_after_break: MAS §6 leaves WAIT_STOP only
+//       on a sampled high line, and that high sample is idle line, so a start bit after any error
+//       frame comes at least one idle bit later: gap class 0 after an error or a break cannot occur.
+//   (2) cg_reset.cp_where start_bit: MAS §10.3, reset wins over a start bit in the same cycle, so
+//       the frame never begins and the reset is a reset in idle.
+// The input monitor implements exactly these two rules; if it ever classified a frame against
+// them, the illegal bin would fail that run, and the monitor's verdicts are cross-checked against
+// the DUT's own FSM every run (CHK-SB-FRAMING). cg_fsm (white-box) does not depend on them.
 // cg_glitch takes the input monitor's glitch record: a sub-cycle reset pulse covers no clock
 // edge, so serial_if latches it (rst_hi_seen) for the monitor to sample at the next edge.
 
@@ -151,28 +151,28 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
   // (prev: 0 reset, 1 valid, 2 parity err, 3 stop err, 4 both; gap class: 0 back-to-back,
   // 1 one, 2 short 2..4, 3 medium 5..15, 4 long 16+; see gap_code() in serial_coverage).
   // Every invalid frame passes through WAIT_STOP, which is left only on a high sample that
-  // the framer counts as the first idle bit, so a framed byte never follows an error class at
-  // gap 0: codes 10, 15, 20 are unreachable by construction of the spec line discipline the
-  // framer implements, hence ignored rather than illegal (a DUT that accepts such a frame is
-  // caught by the scoreboard, CHK-SB-UNEXPECTED, not here). Point-level ignore_bins are
-  // honored by Verilator 5.049, so the local percentage counts only the 22 reachable cells.
+  // is idle line (MAS §6), so a framed byte never follows an error class at gap 0: codes 10, 15, 20
+  // are impossible under the spec and are illegal_bins (a DUT that accepts such a frame is caught
+  // by the scoreboard, CHK-SB-UNEXPECTED; an input monitor that framed one fails here).
+  // Point-level illegal_bins are honored by Verilator 5.049, so the local percentage counts only
+  // the 22 reachable cells.
   cp_prev_gap: coverpoint prev_gap_code {
     bins after_reset[]  = {[0:4]};
     bins after_valid[]  = {[5:9]};
     bins after_perr[]   = {[11:14]};
     bins after_serr[]   = {[16:19]};
     bins after_both[]   = {[21:24]};
-    ignore_bins b2b_after_error = {10, 15, 20};
+    illegal_bins b2b_after_error = {10, 15, 20};
   }
   // COV-X-BREAK-GAP: every break length after a bad stop bit followed by every reachable
   // recovery gap (WAIT_STOP dwell, then the first idle-high samples before the next start
   // bit), code = break class * 5 + gap class (break class: 0 none, 1 short 1..3, 2 long 4+).
-  // Gap 0 after a break is unreachable for the reason given for cp_prev_gap (12 reachable).
+  // Gap 0 after a break is impossible for the reason given for cp_prev_gap (12 reachable).
   cp_break_gap: coverpoint break_gap_code iff (prev_break >= 0) {
     bins none_[]   = {[1:4]};
     bins short_[]  = {[6:9]};
     bins long_[]   = {[11:14]};
-    ignore_bins b2b_after_break = {0, 5, 10};
+    illegal_bins b2b_after_break = {0, 5, 10};
   }
 endgroup
 
@@ -190,8 +190,8 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
     // in each kind of WAIT_STOP dwell is shown on its own.
     bins wait_stop_break  = {SER_BIT_BREAK};
     bins wait_stop_parity = {SER_BIT_WAIT_PE};
-    ignore_bins start_bit = {0};     // unreachable by construction: the framer reports a reset on the
-                                     // start-bit sample as idle (the frame had not begun), never as bit 0
+    illegal_bins start_bit = {0};    // MAS §10.3: reset wins over a start bit in the same cycle, so the
+                                     // frame never begins; a reset there is a reset in idle, never bit 0
   }
   // COV-RST-LINE: line level in the cycle the reset landed (MAS §10.3: reset wins over
   // a start bit, and over a high line in WAIT_STOP)

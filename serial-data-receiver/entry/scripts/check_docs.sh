@@ -62,7 +62,7 @@ reqs = set(re.findall(r"^\| (REQ-[A-Z]+-\d+) \|", plan, re.M))
 head = rows[0]
 want, bad = len(head), 0
 col = {name: head.index(name) for name in ("TS", "Seeds", "Owner", "Related_Feature", "Status") if name in head}
-rules = {"TS": r"TS-\d\d", "Owner": r"DV", "Seeds": r"\d+-\d+|n/a \(.+\)", "Status": r"Pass on \S.*"}
+rules = {"TS": r"TS-\d\d[a-z]?", "Owner": r"DV", "Seeds": r"\d+-\d+|n/a \(.+\)", "Status": r"Pass on \S.*"}
 def report(line, row, msg):
     global bad
     print(f"CSV-CELL: testplan_tests.csv line {line} ({row[0]}): {msg}", file=sys.stderr)

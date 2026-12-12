@@ -188,11 +188,13 @@
             "TS-05",
             "TS-06",
             "TS-07",
+            "TS-07b",
+            "TS-07c",
             "TS-08",
             "TS-09",
             "TS-10"
           ],
-          "tests_text": "TS-01..09 (TS-08 adds line glitches) and TS-10 (4-state)",
+          "tests_text": "TS-01..09, TS-07b, TS-07c (TS-08 adds line glitches) and TS-10 (4-state)",
           "checks": "CHK-SB-UNEXPECTED, A_DONE_START, WB_IDLE_HOLD, WB_IDLE_START",
           "coverage": "cg_fsm.cp_trans idle_idle/idle_start; cg_frame.cp_gap"
         },
@@ -250,6 +252,8 @@
         "TS-05",
         "TS-06",
         "TS-07",
+        "TS-07b",
+        "TS-07c",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -299,10 +303,12 @@
             "TS-05",
             "TS-06",
             "TS-07",
+            "TS-07b",
+            "TS-07c",
             "TS-08",
             "TS-09"
           ],
-          "tests_text": "TS-01..TS-09 (every test produces bytes)",
+          "tests_text": "TS-01..TS-09, TS-07b, TS-07c (every test produces bytes)",
           "checks": "CHK-SB-DATA/MISSING, A_VALID_FRAME_DONE, WB_STOP_GOOD, WB_DONE_SRC",
           "coverage": "cg_out.cp_done_after; cg_fsm stop_idle"
         },
@@ -358,6 +364,8 @@
         "TS-05",
         "TS-06",
         "TS-07",
+        "TS-07b",
+        "TS-07c",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -469,11 +477,11 @@
           "tests": [
             "TS-04",
             "TS-06",
-            "TS-07",
+            "TS-07b",
             "TS-08",
             "TS-09"
           ],
-          "tests_text": "TS-04, TS-07, TS-08; also TS-06, TS-09",
+          "tests_text": "TS-04, TS-07b, TS-08; also TS-06, TS-09",
           "checks": "WB_WAIT_HOLD, WB_WAIT_EXIT, A_DONE_ONLY_VALID, CHK-SB-* on the recovery frame",
           "coverage": "cg_fsm wait_wait/wait_idle; cg_frame.cp_break, cp_break_gap"
         }
@@ -483,7 +491,7 @@
         "TS-03",
         "TS-04",
         "TS-06",
-        "TS-07",
+        "TS-07b",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -500,12 +508,12 @@
           "statement": "Reset is active-high and synchronous. On reset the FSM enters IDLE and `done` is low.",
           "mas_sections": "§5.2, §10.2, §10.3",
           "tests": [
-            "TS-07",
+            "TS-07c",
             "TS-08",
             "TS-09",
             "TS-10"
           ],
-          "tests_text": "TS-07, TS-08, TS-09, every test (power-on); also TS-10",
+          "tests_text": "TS-07c, TS-08, TS-09, every test (power-on); also TS-10",
           "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07's 12 sub-cycle reset glitches (11 inside frames, 1 on the idle line) must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
           "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit and outside a frame)"
         },
@@ -515,10 +523,11 @@
           "mas_sections": "§10.3, §8.3",
           "tests": [
             "TS-07",
+            "TS-07b",
             "TS-08",
             "TS-09"
           ],
-          "tests_text": "TS-07, TS-08, TS-09",
+          "tests_text": "TS-07, TS-07b, TS-08, TS-09",
           "checks": "A_RST_NO_EARLY_DONE, CHK-SB-RESET + CHK-SB-UNEXPECTED (predictor drops the frame)",
           "coverage": "cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop_break/wait_stop_parity × cp_line"
         },
@@ -528,15 +537,18 @@
           "mas_sections": "§10.3",
           "tests": [
             "TS-07",
+            "TS-07b",
             "TS-09"
           ],
-          "tests_text": "TS-07; also TS-09",
+          "tests_text": "TS-07, TS-07b; also TS-09",
           "checks": "CHK-SB-MISSING on the post-reset frame",
           "coverage": "cg_frame.cp_prev after_reset × cp_gap"
         }
       ],
       "tests": [
         "TS-07",
+        "TS-07b",
+        "TS-07c",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -794,6 +806,34 @@
           ]
         },
         {
+          "feature": "FEAT-RST",
+          "requirements": [
+            "REQ-RST-02",
+            "REQ-RST-03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-07b",
+      "name": "`serial_reset_wait_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01"
+          ]
+        },
+        {
           "feature": "FEAT-ERR",
           "requirements": [
             "REQ-ERR-04"
@@ -802,9 +842,35 @@
         {
           "feature": "FEAT-RST",
           "requirements": [
-            "REQ-RST-01",
             "REQ-RST-02",
             "REQ-RST-03"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "TS-07c",
+      "name": "`serial_reset_glitch_test`",
+      "type": "Directed",
+      "seeds": "1-3",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01"
+          ]
+        },
+        {
+          "feature": "FEAT-RST",
+          "requirements": [
+            "REQ-RST-01"
           ]
         }
       ]

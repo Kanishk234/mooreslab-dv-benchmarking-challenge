@@ -156,7 +156,8 @@ class serial_err_recovery_seq extends serial_base_seq;
 endclass
 
 // TS-07 reset in every phase of a frame, with both line levels, then recovery
-// (REQ-RST-01..03)
+// (REQ-RST-02..03). The WAIT_STOP resets are TS-07b (serial_reset_wait_seq) and the sub-cycle
+// glitches TS-07c (serial_reset_glitch_seq), each its own test with its own verdict.
 class serial_reset_seq extends serial_base_seq;
   `uvm_object_utils(serial_reset_seq)
   function new(string name = "serial_reset_seq"); super.new(name); endfunction
@@ -166,6 +167,38 @@ class serial_reset_seq extends serial_base_seq;
       send_frame(8'hB7, 2, 0, 0, 0, b, 1 + (b % 3));
       send_frame(8'h4D, $urandom_range(0, 2));        // first frame after reset is received
     end
+    // reset in the done cycle: the cycle right after a valid stop bit, so the first reset edge
+    // samples done = 1 (cg_fsm.cp_rst_done.with_done). The byte was already delivered and must
+    // be seen exactly once; the next frame is received normally.
+    send_frame(8'h81, 1);
+    send_reset(2, 1'b1);
+    send_frame(8'h7E, 1);
+    // long reset with the line low: no start bit may be taken during reset
+    send_reset(12, 1'b0);
+    send_frame(8'h18, 1);
+    // reset held for 6 cycles while the line toggles 0,1,0,1,0,1: none of that activity may
+    // start a frame, and the first frame after the reset is received normally
+    send_reset(6, 1'b0, 1'b1);
+    send_frame(8'h66, 1);
+    // reset coinciding with the cycle where done would be generated (stop bit)
+    send_frame(8'h81, 2, 0, 0, 0, 10, 1);
+    send_frame(8'h7E, 0);
+    // reset back-to-back with a start bit right after it
+    send_reset(1);
+    send_frame(8'h00, 0);
+    send_frame(8'hFF, 0);
+    drain();
+  endtask
+endclass
+
+// TS-07b reset while the receiver waits in WAIT_STOP, entered both ways the MAS allows (§6: a bad
+// stop bit, i.e. a line break; a parity error with a good stop bit, AMB-04), with the line low, on
+// the first high sample of the dwell, and as a long reset; each followed by a frame that must be
+// received (REQ-RST-02..03)
+class serial_reset_wait_seq extends serial_base_seq;
+  `uvm_object_utils(serial_reset_wait_seq)
+  function new(string name = "serial_reset_wait_seq"); super.new(name); endfunction
+  task body();
     // reset during WAIT_STOP (line held low after a bad stop bit)
     send_frame(8'h5A, 2, 0, 1, 0);
     send_idle(3, 1'b0);
@@ -197,26 +230,15 @@ class serial_reset_seq extends serial_base_seq;
     send_idle(1, 1'b0);
     send_reset(5, 1'b0);
     send_frame(8'hF0, 1);
-    // reset in the done cycle: the cycle right after a valid stop bit, so the first reset edge
-    // samples done = 1 (cg_fsm.cp_rst_done.with_done). The byte was already delivered and must
-    // be seen exactly once; the next frame is received normally.
-    send_frame(8'h81, 1);
-    send_reset(2, 1'b1);
-    send_frame(8'h7E, 1);
-    // long reset with the line low: no start bit may be taken during reset
-    send_reset(12, 1'b0);
-    send_frame(8'h18, 1);
-    // reset held for 6 cycles while the line toggles 0,1,0,1,0,1: none of that activity may
-    // start a frame, and the first frame after the reset is received normally
-    send_reset(6, 1'b0, 1'b1);
-    send_frame(8'h66, 1);
-    // reset coinciding with the cycle where done would be generated (stop bit)
-    send_frame(8'h81, 2, 0, 0, 0, 10, 1);
-    send_frame(8'h7E, 0);
-    // reset back-to-back with a start bit right after it
-    send_reset(1);
-    send_frame(8'h00, 0);
-    send_frame(8'hFF, 0);
+    drain();
+  endtask
+endclass
+
+// TS-07c sub-cycle reset glitches (REQ-RST-01, synchronous reset)
+class serial_reset_glitch_seq extends serial_base_seq;
+  `uvm_object_utils(serial_reset_glitch_seq)
+  function new(string name = "serial_reset_glitch_seq"); super.new(name); endfunction
+  task body();
     // REQ-RST-01 synchronous reset: a reset pulse that starts and ends between two rising edges,
     // in every frame bit (start .. stop) of a valid frame. No edge samples it, so a synchronous
     // receiver must decode every one of these frames normally (an asynchronous reset would

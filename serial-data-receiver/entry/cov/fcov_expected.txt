@@ -28,7 +28,7 @@ serial_frame_cg.x_prev_vs_outcome                20  # 5 x 4
 serial_frame_cg.x_parity_value_vs_outcome        8   # 2 x 4
 serial_frame_cg.x_outcome_vs_gap                 20  # 4 x 5
 serial_frame_cg.x_ones_vs_outcome                36  # 9 x 4
-serial_reset_cg.cp_where                         13  # idle, d0..d7, parity, stop, wait_stop_break, wait_stop_parity; ignore start_bit
+serial_reset_cg.cp_where                         13  # idle, d0..d7, parity, stop, wait_stop_break, wait_stop_parity; illegal start_bit (MAS §10.3)
 serial_reset_cg.cp_line                          2   # line_low, line_high (explicit)
 serial_reset_cg.cp_rst_len                       3   # 1, 2..3, 4+
 serial_reset_cg.x_where_line                     26  # 13 x 2

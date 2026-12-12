@@ -13,7 +13,9 @@ import csv, re, sys
 
 def expand_ts(text):
     out = set()
-    for a, b in re.findall(r"TS-(\d+)(?:\.\.(?:TS-)?(\d+))?", text):
+    for a, sfx, b in re.findall(r"TS-(\d+)([a-z]?)(?:\.\.(?:TS-)?(\d+))?", text):
+        if sfx:                                  # lettered sub-test, e.g. TS-07b: never part of a range
+            out.add(f"TS-{int(a):02d}{sfx}"); continue
         lo = int(a); hi = int(b) if b else lo
         out.update(f"TS-{i:02d}" for i in range(lo, hi + 1))
     return out
@@ -44,7 +46,7 @@ sec4 = sec4[:sec4.index("\n## ", 3)]
 tab_map = {}
 for line in sec4.splitlines():
     cells = [c.strip() for c in line.split("|")]
-    if len(cells) > 7 and re.fullmatch(r"TS-\d+", cells[1]) and cells[1] not in tab_map:
+    if len(cells) > 7 and re.fullmatch(r"TS-\d+[a-z]?", cells[1]) and cells[1] not in tab_map:
         tab_map[cells[1]] = expand_req(cells[6])
 
 bad = 0

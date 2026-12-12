@@ -171,13 +171,32 @@ package serial_test_pkg;
     function serial_base_seq make_seq(); return serial_err_recovery_seq::type_id::create("seq"); endfunction
   endclass
 
-  // TS-07
+  // TS-07 reset in each frame phase, in the done cycle, long / toggling resets
   class serial_reset_test extends serial_base_test;
     `uvm_component_utils(serial_reset_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
-    function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "C_RST_IN_WAIT", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST", "C_DONE_AT_RST_EDGE"}; endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 19 + 12; endfunction   // + the 11 glitched frames and the frame after the idle glitch (REQ-RST-01)
+    function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST", "C_DONE_AT_RST_EDGE"}; endfunction
+    // 11 frames after the mid-frame resets + 81/7E (done-cycle reset) + 18 + 66 + 7E (stop-bit reset) + 00/FF
+    function void configure(serial_env_cfg c); c.min_matches = 18; endfunction
     function serial_base_seq make_seq(); return serial_reset_seq::type_id::create("seq"); endfunction
+  endclass
+
+  // TS-07b reset in WAIT_STOP (after a line break and after a parity error with a good stop bit)
+  class serial_reset_wait_test extends serial_base_test;
+    `uvm_component_utils(serial_reset_wait_test)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure_covers(); req_covers = '{"C_RST_IN_WAIT", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST"}; endfunction
+    // the frame after each of the six WAIT_STOP resets (E1, C3, D4 after a break; 69, CC, F0 after a parity error)
+    function void configure(serial_env_cfg c); c.min_matches = 6; endfunction
+    function serial_base_seq make_seq(); return serial_reset_wait_seq::type_id::create("seq"); endfunction
+  endclass
+
+  // TS-07c sub-cycle reset glitches in every frame bit and on the idle line (REQ-RST-01)
+  class serial_reset_glitch_test extends serial_base_test;
+    `uvm_component_utils(serial_reset_glitch_test)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function void configure(serial_env_cfg c); c.min_matches = 12; endfunction   // the 11 glitched frames and the frame after the idle glitch
+    function serial_base_seq make_seq(); return serial_reset_glitch_seq::type_id::create("seq"); endfunction
     // CHK-GLITCH-STIM: the sub-cycle reset pulses were really driven (one per frame bit, plus one
     // in the idle line before a frame), so
     // REQ-RST-01 (synchronous) is not passed vacuously; that each glitched frame was decoded is CHK-SB-*'s job.
