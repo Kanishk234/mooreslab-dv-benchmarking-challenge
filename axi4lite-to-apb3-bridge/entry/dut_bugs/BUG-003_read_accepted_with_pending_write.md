@@ -13,7 +13,7 @@
 
 ```bash
 bash scripts/build.sh ../sample/rtl baseline
-bash scripts/run.sh br_ordering_test 1 baseline
+bash scripts/run.sh br_ordering_race_test 1 baseline
 ```
 
 (a) Stimulus: AWVALID, WVALID and ARVALID rise together 1 ns after the same rising edge, with the bridge idle (`BR_RACE` items).

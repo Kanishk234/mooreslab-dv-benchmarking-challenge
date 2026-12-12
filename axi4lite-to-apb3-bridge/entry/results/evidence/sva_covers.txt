@@ -1,60 +1,61 @@
 # SVA cover hits: union over build/fixed/logs/*.log (max hits per label)
+C_ABORT_DEADLINE             max_hits=30
 C_ACCEPT_AFTER_RESP          max_hits=672
 C_ACCESS                     max_hits=691
 C_ACCESS_DONE                max_hits=685
-C_APB_NEEDS_REQ              max_hits=691
-C_AR_HS                      max_hits=339
-C_AR_STALL                   max_hits=1770
-C_AR_WAITS_FOR_WRITE         max_hits=131
+C_APB_NEEDS_REQ              max_hits=692
+C_AR_HS                      max_hits=340
+C_AR_STALL                   max_hits=1948
+C_AR_WAITS_FOR_WRITE         max_hits=140
 C_AW_BEFORE_W                max_hits=131
-C_AW_HS                      max_hits=367
-C_AW_ONLY_HELD               max_hits=105
-C_AW_STALL                   max_hits=1762
-C_B_BACKPRESS                max_hits=330
-C_B_DEP                      max_hits=364
-C_B_HS                       max_hits=364
+C_AW_HS                      max_hits=368
+C_AW_ONLY_HELD               max_hits=119
+C_AW_STALL                   max_hits=1993
+C_B_BACKPRESS                max_hits=329
+C_B_DEP                      max_hits=366
+C_B_HS                       max_hits=365
 C_DECERR                     max_hits=395
 C_DECERR_LATENCY             max_hits=164
 C_FINAL_LEG                  max_hits=492
-C_IDLE_READY_NOVALID         max_hits=387
-C_IDLE_READY_RD              max_hits=334
-C_IDLE_READY_WR              max_hits=365
-C_LONG_SERVICE               max_hits=7
-C_LONG_WAIT                  max_hits=140347
+C_IDLE_READY_NOVALID         max_hits=362
+C_IDLE_READY_RD              max_hits=336
+C_IDLE_READY_WR              max_hits=366
+C_LONG_SERVICE               max_hits=6
+C_LONG_WAIT                  max_hits=139732
 C_ORDER_RD_THEN_WR           max_hits=193
-C_ORDER_SAME_EDGE            max_hits=52
+C_ORDER_SAME_EDGE            max_hits=33
 C_ORDER_WR_THEN_RD           max_hits=192
-C_PSLVERR                    max_hits=80
-C_RACE                       max_hits=106
-C_RD_WAITS_FOR_WR            max_hits=1158
-C_RESET_IN_APB               max_hits=32
-C_RESET_IN_RESP              max_hits=9
-C_RESP_APB_ERR               max_hits=119
+C_PSLVERR                    max_hits=71
+C_RACE                       max_hits=123
+C_RD_WAITS_FOR_WR            max_hits=1256
+C_RESET_IN_APB               max_hits=33
+C_RESET_IN_RESP              max_hits=12
+C_RESP_APB_ERR               max_hits=117
 C_RESP_APB_OK                max_hits=1230
-C_RESP_CSR                   max_hits=199
+C_RESP_CSR                   max_hits=206
 C_RESP_DEC                   max_hits=395
-C_RMW                        max_hits=204
-C_RMW_RD_ERR                 max_hits=38
-C_RST_HELD                   max_hits=120
+C_RMW                        max_hits=205
+C_RMW_RD_ERR                 max_hits=34
+C_RST_HELD                   max_hits=118
 C_R_APB_OK                   max_hits=624
-C_R_BACKPRESS                max_hits=320
+C_R_BACKPRESS                max_hits=317
 C_R_DEP                      max_hits=338
-C_R_HS                       max_hits=336
-C_SETUP                      max_hits=691
+C_R_HS                       max_hits=337
+C_SETUP                      max_hits=692
 C_SETUP_LATENCY              max_hits=504
 C_SETUP_RD                   max_hits=252
-C_SETUP_WR                   max_hits=246
-C_TIMEOUT_ABORT              max_hits=35
+C_SETUP_WR                   max_hits=247
+C_TIMEOUT_ABORT              max_hits=30
 C_TO_EN_SHADOW               max_hits=103
-C_UNALIGNED                  max_hits=394
-C_WAIT_STATE                 max_hits=140673
-C_WR_WAITS_FOR_RD            max_hits=747
+C_UNALIGNED                  max_hits=377
+C_WAIT_STATE                 max_hits=139774
+C_WR_WAITS_FOR_RD            max_hits=808
 C_W_BEFORE_AW                max_hits=131
-C_W_HS                       max_hits=367
-C_W_ONLY_HELD                max_hits=121
-C_W_STALL                    max_hits=1524
+C_W_HS                       max_hits=368
+C_W_ONLY_HELD                max_hits=117
+C_W_STALL                    max_hits=1724
 
 # Cover properties declared in sva/*.sv
-C_ACCEPT_AFTER_RESP C_ACCESS C_ACCESS_DONE C_APB_NEEDS_REQ C_AR_HS C_AR_STALL C_AR_WAITS_FOR_WRITE C_AW_BEFORE_W C_AW_HS C_AW_ONLY_HELD C_AW_STALL C_B_BACKPRESS C_B_DEP C_B_HS C_DECERR C_DECERR_LATENCY C_FINAL_LEG C_IDLE_READY_NOVALID C_IDLE_READY_RD C_IDLE_READY_WR 
-C_LONG_SERVICE C_LONG_WAIT C_ORDER_RD_THEN_WR C_ORDER_SAME_EDGE C_ORDER_WR_THEN_RD C_PSLVERR C_RACE C_RD_WAITS_FOR_WR C_RESET_IN_APB C_RESET_IN_RESP C_RESP_APB_ERR C_RESP_APB_OK C_RESP_CSR C_RESP_DEC C_RMW C_RMW_RD_ERR C_RST_HELD C_R_APB_OK C_R_BACKPRESS C_R_DEP C_R_HS C_SETUP 
-C_SETUP_LATENCY C_SETUP_RD C_SETUP_WR C_TIMEOUT_ABORT C_TO_EN_SHADOW C_UNALIGNED C_WAIT_STATE C_WR_WAITS_FOR_RD C_W_BEFORE_AW C_W_HS C_W_ONLY_HELD C_W_STALL
+C_ABORT_DEADLINE C_ACCEPT_AFTER_RESP C_ACCESS C_ACCESS_DONE C_APB_NEEDS_REQ C_AR_HS C_AR_STALL C_AR_WAITS_FOR_WRITE C_AW_BEFORE_W C_AW_HS C_AW_ONLY_HELD C_AW_STALL C_B_BACKPRESS C_B_DEP C_B_HS C_DECERR C_DECERR_LATENCY C_FINAL_LEG C_IDLE_READY_NOVALID C_IDLE_READY_RD 
+C_IDLE_READY_WR C_LONG_SERVICE C_LONG_WAIT C_ORDER_RD_THEN_WR C_ORDER_SAME_EDGE C_ORDER_WR_THEN_RD C_PSLVERR C_RACE C_RD_WAITS_FOR_WR C_RESET_IN_APB C_RESET_IN_RESP C_RESP_APB_ERR C_RESP_APB_OK C_RESP_CSR C_RESP_DEC C_RMW C_RMW_RD_ERR C_RST_HELD C_R_APB_OK C_R_BACKPRESS C_R_DEP 
+C_R_HS C_SETUP C_SETUP_LATENCY C_SETUP_RD C_SETUP_WR C_TIMEOUT_ABORT C_TO_EN_SHADOW C_UNALIGNED C_WAIT_STATE C_WR_WAITS_FOR_RD C_W_BEFORE_AW C_W_HS C_W_ONLY_HELD C_W_STALL

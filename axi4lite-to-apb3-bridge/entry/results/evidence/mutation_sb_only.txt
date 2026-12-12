@@ -1,48 +1,48 @@
 # SB_ONLY=1 scripts/mutate.sh output (build/mutate_sb.out): assertions compiled silent (+define+BR_SVA_MUTE), kills counted from scoreboard [CHK-*] errors only
-| M01 | BUG-001 back: READY high during reset | survived | |
+| M01 | BUG-001 back: READY high during reset | **killed** | br_ordering_busy_test ([CHK-ACCEPT-BUSY]) |
 | M02 | BUG-002 back: synchronous reset of the FSM | survived | |
-| M03 | BUG-003 back: ARREADY ignores pending AW/W | **killed** | br_ordering_test ([CHK-ACCEPT-BUSY]) |
+| M03 | BUG-003 back: ARREADY ignores pending AW/W | **killed** | br_ordering_race_test ([CHK-ACCEPT-BUSY]) |
 | M04 | BUG-004 back: PADDR keeps low bits | **killed** | br_error_test ([CHK-APB-ADDR]) |
 | M05 | BUG-005 back: unaligned register decode | **killed** | br_unaligned_test ([CHK-RDATA]) |
 | M06 | RMW merge keeps the wrong byte lanes | **killed** | br_smoke_test ([CHK-APB-WDATA]) |
 | M07 | partial write sent as a full write (no RMW) | **killed** | br_smoke_test ([CHK-APB-DIR]) |
-| M08 | timeout one cycle late | **killed** | br_timeout_test ([CHK-TO]) |
+| M08 | timeout one cycle late | **killed** | br_error_test ([CHK-TO]) |
 | M09 | read data bit 0 corrupted | **killed** | br_smoke_test ([CHK-RDATA]) |
-| M10 | STATUS code for timeout wrong | **killed** | br_timeout_test ([CHK-RDATA]) |
+| M10 | STATUS code for timeout wrong | **killed** | br_error_test ([CHK-RDATA]) |
 | M11 | CTRL.ENABLE resets to 0 | **killed** | br_smoke_test ([CHK-RDATA]) |
-| M12 | B response dropped without BREADY | **killed** | br_ordering_test ([CHK-ACCEPT-BUSY]) |
+| M12 | B response dropped without BREADY | **killed** | br_ordering_race_test ([CHK-ACCEPT-BUSY]) |
 | M13 | read ignores APB wait states | **killed** | br_smoke_test ([CHK-TO]) |
 | M14 | ERR_ADDR wrong on read errors | **killed** | br_error_test ([CHK-RDATA]) |
-| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_test ([CHK-TO]) |
-| M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_test ([CHK-ACCEPT-BUSY]) |
+| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_off_test ([CHK-TO]) |
+| M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_race_test ([CHK-ACCEPT-BUSY]) |
 | M17 | AWREADY waits for AWVALID (no READY pre-assertion in IDLE) | survived | |
 | M18 | WREADY dropped once AW is captured alone (partial acceptance) | survived | |
 | M19 | RMW write-back issued after a failed read leg | **killed** | br_strobe_test ([CHK-APB-UNEXPECTED]) |
-| M20 | timeout never fires (missing abort) | **killed** | br_timeout_test ([CHK-TO]) |
+| M20 | timeout never fires (missing abort) | **killed** | br_timeout_limits_test ([CHK-TO]) |
 | M21 | PADDR not 0 while idle or in reset | survived | |
 
 | Mutant | Fault | Result | First failing test (check) |
 |---|---|---|---|
-| M01 | BUG-001 back: READY high during reset | survived | |
+| M01 | BUG-001 back: READY high during reset | **killed** | br_ordering_busy_test ([CHK-ACCEPT-BUSY]) |
 | M02 | BUG-002 back: synchronous reset of the FSM | survived | |
-| M03 | BUG-003 back: ARREADY ignores pending AW/W | **killed** | br_ordering_test ([CHK-ACCEPT-BUSY]) |
+| M03 | BUG-003 back: ARREADY ignores pending AW/W | **killed** | br_ordering_race_test ([CHK-ACCEPT-BUSY]) |
 | M04 | BUG-004 back: PADDR keeps low bits | **killed** | br_error_test ([CHK-APB-ADDR]) |
 | M05 | BUG-005 back: unaligned register decode | **killed** | br_unaligned_test ([CHK-RDATA]) |
 | M06 | RMW merge keeps the wrong byte lanes | **killed** | br_smoke_test ([CHK-APB-WDATA]) |
 | M07 | partial write sent as a full write (no RMW) | **killed** | br_smoke_test ([CHK-APB-DIR]) |
-| M08 | timeout one cycle late | **killed** | br_timeout_test ([CHK-TO]) |
+| M08 | timeout one cycle late | **killed** | br_error_test ([CHK-TO]) |
 | M09 | read data bit 0 corrupted | **killed** | br_smoke_test ([CHK-RDATA]) |
-| M10 | STATUS code for timeout wrong | **killed** | br_timeout_test ([CHK-RDATA]) |
+| M10 | STATUS code for timeout wrong | **killed** | br_error_test ([CHK-RDATA]) |
 | M11 | CTRL.ENABLE resets to 0 | **killed** | br_smoke_test ([CHK-RDATA]) |
-| M12 | B response dropped without BREADY | **killed** | br_ordering_test ([CHK-ACCEPT-BUSY]) |
+| M12 | B response dropped without BREADY | **killed** | br_ordering_race_test ([CHK-ACCEPT-BUSY]) |
 | M13 | read ignores APB wait states | **killed** | br_smoke_test ([CHK-TO]) |
 | M14 | ERR_ADDR wrong on read errors | **killed** | br_error_test ([CHK-RDATA]) |
-| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_test ([CHK-TO]) |
-| M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_test ([CHK-ACCEPT-BUSY]) |
+| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_off_test ([CHK-TO]) |
+| M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_race_test ([CHK-ACCEPT-BUSY]) |
 | M17 | AWREADY waits for AWVALID (no READY pre-assertion in IDLE) | survived | |
 | M18 | WREADY dropped once AW is captured alone (partial acceptance) | survived | |
 | M19 | RMW write-back issued after a failed read leg | **killed** | br_strobe_test ([CHK-APB-UNEXPECTED]) |
-| M20 | timeout never fires (missing abort) | **killed** | br_timeout_test ([CHK-TO]) |
+| M20 | timeout never fires (missing abort) | **killed** | br_timeout_limits_test ([CHK-TO]) |
 | M21 | PADDR not 0 while idle or in reset | survived | |
 
-MUTATION SCORE (scoreboard only, SVA compiled silent): 16 / 21 killed
+MUTATION SCORE (scoreboard only, SVA compiled silent): 17 / 21 killed

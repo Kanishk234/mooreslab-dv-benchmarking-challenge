@@ -111,25 +111,29 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 
 | RTL | Command | Result |
 |---|---|---|
-| Reference-fixed (`dut_bugs/fixed_rtl`) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **43 / 43 pass** (19 directed at seed 1: TS-01..TS-10 and the nine TS-06 / TS-07 family tests; + 6 seeded tests × seeds 2–5) |
-| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **0 / 43 pass**: every run fails on at least one reported bug |
-| Reference-fixed, 64-bit data (`+define+BR_DW=64`) | `DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list bash scripts/regress.sh dut_bugs/fixed_rtl dw64` | **43 / 43 pass** (the same 19 directed tests at seed 1 + the same 6 seeded tests × seeds 2–5) |
-| Shipped, 64-bit data | same with `../sample/rtl` (tag `baseline_dw64`) | **0 / 43 pass**: every run fails on at least one reported bug |
+| Reference-fixed (`dut_bugs/fixed_rtl`) | `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | **49 / 49 pass** (17 directed at seed 1: TS-01..TS-05, TS-08..TS-10 and the nine TS-06 / TS-07 family tests; + 8 seeded tests × seeds 2–5) |
+| Shipped (`../sample/rtl`) | `bash scripts/regress.sh` | **0 / 49 pass**: every run fails on at least one reported bug |
+| Reference-fixed, 64-bit data (`+define+BR_DW=64`) | `DEFINES="+define+BR_DW=64" DIRECTED=dw64.list RANDOM_LIST=dw64_random.list bash scripts/regress.sh dut_bugs/fixed_rtl dw64` | **49 / 49 pass** (the same 17 directed tests at seed 1 + the same 8 seeded tests × seeds 2–5) |
+| Shipped, 64-bit data | same with `../sample/rtl` (tag `baseline_dw64`) | **0 / 49 pass**: every run fails on at least one reported bug |
+| 4-state X/Z (TS-11, Icarus) | `bash scripts/run_x4.sh` | clean **PASS** on the reference-fixed RTL; negative controls `x_prdata` and `x_ready` **FAIL** by X4-PAYLOAD / X4-CTRL as required (`results/evidence/x4.txt`); the shipped RTL's clean run fails on BUG-001 |
 
-Functional coverage, bin-level union over every fixed-RTL run of each width (`python3 scripts/fcov_union.py build/fixed build/dw64`, `results/evidence/fcov_union.txt`): **32-bit 650 / 650 goal bins (100 %), 64-bit 790 / 790 (100 %)**. Illegal and ignore bins are not goals; the cells Verilator records as ordinary bins (cross `binsof` selects, parameter-valued ignore bins) are excluded by `cov/fcov_exclusions.txt`, each with its reason. The 64-bit goal count is higher because byte lanes 4-7, address offsets 4-7 and strobe chunk 1 exist only there. Per-value bins are declared one by one (`lane0..lane7`, `off1..off7`, `c0/c1`), because Verilator 5.049 folds an array bin over a parameter range (`bins x[] = {[0:SW-1]}`) into a single bin; v5 of this entry counted `cp_low.off` and `cp_chunk.c` that way, and they are now split. Scoreboard comparisons per check over the same runs are in `results/evidence/sb_checks.txt`; per-run verdicts with the first failing line and the run's coverage are in `results/evidence/status_<tag>.jsonl` (one JSON object per run).
+Functional coverage, bin-level union over every fixed-RTL run of each width (`python3 scripts/fcov_union.py build/fixed build/dw64`, `results/evidence/fcov_union.txt`): **32-bit 680 / 680 goal bins (100 %), 64-bit 820 / 820 (100 %)**. Illegal and ignore bins are not goals; the cells Verilator records as ordinary bins (cross `binsof` selects, parameter-valued ignore bins) are excluded by `cov/fcov_exclusions.txt`, each with its reason. The 64-bit goal count is higher because byte lanes 4-7, address offsets 4-7 and strobe chunk 1 exist only there. Per-value bins are declared one by one (`lane0..lane7`, `off1..off7`, `c0/c1`), because Verilator 5.049 folds an array bin over a parameter range (`bins x[] = {[0:SW-1]}`) into a single bin; v5 of this entry counted `cp_low.off` and `cp_chunk.c` that way, and they are now split. Scoreboard comparisons per check over the same runs are in `results/evidence/sb_checks.txt`; per-run verdicts with the first failing line and the run's coverage are in `results/evidence/status_<tag>.jsonl` (one JSON object per run).
 
 What the shipped RTL triggers, per directed test (seed 1; assertion or scoreboard check, with error count):
 
 | Test | Failures | Bug |
 |---|---|---|
-| every test | `A_RST_OUTPUTS` ×5 at power-on reset (×181 in `br_reset_test`, ×62 in `br_random_test`) | BUG-001 |
+| every test | `A_RST_OUTPUTS` ×5 at power-on reset (×182 in `br_reset_test`, ×62 in `br_random_test`) | BUG-001 |
 | every test | `A_READY_PREASSERT` (ARREADY high in IDLE beside a presented write: ×4 in `br_smoke_test` up to ×252 in `br_random_test`) | BUG-003 |
-| `br_reset_test` | `A_RST_ASYNC` ×74 (outputs not cleared until the next clock edge) | BUG-002 |
-| `br_ordering_test` | `A_RESP_ORDER` ×288, `A_APB_NEEDS_REQ` ×161, `CHK-ACCEPT-BUSY` ×49, `A_APB_XFER_COUNT` ×41, `A_WRITE_FIRST` ×39, `CHK-WRITE-FIRST` ×39, `A_ACCEPT_IDLE` ×18 (read accepted while a write is pending) | BUG-003 |
-| `br_error_test` | `A_PADDR_ALIGNED` ×10, `A_PADDR_MAP` ×3, `CHK-APB-ADDR` ×3 | BUG-004 |
+| `br_reset_test` | `A_RST_ASYNC` ×77 (outputs not cleared until the next clock edge) | BUG-002 |
+| `br_ordering_race_test` | `A_RESP_ORDER` ×262, `A_APB_NEEDS_REQ` ×145, `CHK-ACCEPT-BUSY` ×40, `A_WRITE_FIRST` ×34, `CHK-WRITE-FIRST` ×34, `A_APB_XFER_COUNT` ×34, `A_ACCEPT_IDLE` ×8 (read accepted while a write is pending) | BUG-003 |
+| `br_ordering_pipe_test`, `br_ordering_busy_test` | `A_RESP_ORDER` ×23 / ×7, `A_APB_NEEDS_REQ` ×14 / ×6, `A_ACCEPT_IDLE` ×6 / ×1, `CHK-ACCEPT-BUSY` ×4 / ×1 | BUG-003 |
+| `br_error_test` | `A_PADDR_ALIGNED` ×22, `A_PADDR_MAP` ×5, `CHK-APB-ADDR` ×5 | BUG-004 |
 | `br_unaligned_test` | `A_PADDR_ALIGNED` ×79, `A_PADDR_MAP` ×27, `CHK-APB-ADDR` ×27 | BUG-004 |
 | `br_unaligned_test` | `CHK-RDATA` ×9 (wrong register returned for an unaligned address) | BUG-005 |
-| `br_random_test` | `A_PADDR_ALIGNED` ×266, `A_RESP_ORDER` ×159, `A_APB_NEEDS_REQ` ×88, `CHK-APB-ADDR` ×69, `A_PADDR_MAP` ×67, `A_ACCEPT_IDLE` ×60, `CHK-ACCEPT-BUSY` ×21, `A_RST_ASYNC` ×16, `A_WRITE_FIRST` ×14, `CHK-WRITE-FIRST` ×14, `A_APB_XFER_COUNT` ×12, `A_PWRITE_MAP` ×4 | BUG-001…004 |
+| `br_random_test` | `A_PADDR_ALIGNED` ×266, `A_RESP_ORDER` ×159, `A_APB_NEEDS_REQ` ×88, `CHK-APB-ADDR` ×69, `A_PADDR_MAP` ×66, `A_ACCEPT_IDLE` ×60, `CHK-ACCEPT-BUSY` ×21, `A_RST_ASYNC` ×16, `A_WRITE_FIRST` ×14, `CHK-WRITE-FIRST` ×14, `A_APB_XFER_COUNT` ×12, `A_PWRITE_MAP` ×4 | BUG-001…004 |
+
+The other TS-06 / TS-07 family tests (`br_timeout_*`, `br_ordering_order_test`, `br_ordering_bp_test`) fail only on the two every-test signatures above.
 
 Each bug report in `dut_bugs/` gives the spec reference, the RTL line, the command and the expected vs actual values.
 
@@ -146,22 +150,22 @@ Each mutant is one edit applied to a copy of `dut_bugs/fixed_rtl`. "Killed" mean
 | M05 | BUG-005 back: unaligned register decode | **killed** | br_unaligned_test ([CHK-RDATA]) |
 | M06 | RMW merge keeps the wrong byte lanes | **killed** | br_smoke_test (A_PWDATA_MAP) |
 | M07 | partial write sent as a full write (no RMW) | **killed** | br_smoke_test (A_PWDATA_MAP) |
-| M08 | timeout one cycle late | **killed** | br_timeout_test (A_ABORT_DEADLINE) |
+| M08 | timeout one cycle late | **killed** | br_error_test (A_ABORT_DEADLINE) |
 | M09 | read data bit 0 corrupted | **killed** | br_smoke_test (A_RDATA_MAP) |
-| M10 | STATUS code for timeout wrong | **killed** | br_timeout_test ([CHK-RDATA]) |
+| M10 | STATUS code for timeout wrong | **killed** | br_error_test ([CHK-RDATA]) |
 | M11 | CTRL.ENABLE resets to 0 | **killed** | br_smoke_test ([CHK-RDATA]) |
 | M12 | B response dropped without BREADY | **killed** | br_csr_test (A_BVALID_HOLD) |
 | M13 | read ignores APB wait states | **killed** | br_smoke_test (A_RESP_MAP) |
 | M14 | ERR_ADDR wrong on read errors | **killed** | br_error_test ([CHK-RDATA]) |
-| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_test (A_ABORT_ONLY_ON_TIMEOUT) |
-| M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_test (A_ACCEPT_IDLE) |
+| M15 | timeout active with TO_EN = 0 | **killed** | br_timeout_off_test (A_ABORT_ONLY_ON_TIMEOUT) |
+| M16 | BUG-003 write side back: AW/W accepted while a read is captured | **killed** | br_ordering_race_test (A_ACCEPT_IDLE) |
 | M17 | AWREADY waits for AWVALID (no READY pre-assertion in IDLE) | **killed** | br_smoke_test (A_READY_PREASSERT) |
 | M18 | WREADY dropped once AW is captured alone (partial acceptance) | **killed** | br_csr_test (A_PARTIAL_READY) |
 | M19 | RMW write-back issued after a failed read leg | **killed** | br_strobe_test (A_APB_XFER_COUNT) |
-| M20 | timeout never fires (missing abort) | **killed** | br_timeout_test (A_ABORT_DEADLINE) |
+| M20 | timeout never fires (missing abort) | **killed** | br_error_test (A_ABORT_DEADLINE) |
 | M21 | PADDR not 0 while idle or in reset | **killed** | br_smoke_test (A_RST_OUTPUTS) |
 
-**Score: 21 / 21 killed** (`bash scripts/mutate.sh`, Verilator 5.049, `results/evidence/mutation.txt`; first failing check per mutant as printed by the script). With v6's mapping assertions (`A_PWDATA_MAP`, `A_RDATA_MAP`, `A_PADDR_MAP`, `A_RESP_MAP`) and the deadline / latency assertions, most data-path mutants now fail an assertion before the scoreboard reports; `SB_ONLY=1 bash scripts/mutate.sh` (assertions compiled silent with `+define+BR_SVA_MUTE`, `results/evidence/mutation_sb_only.txt`) shows what the scoreboard catches on its own: **16 / 21**, every data-path, response, error-record, timeout and ordering mutant (M03-M16, M19, M20) with a `[CHK-*]` check. The five it does not kill are pin-level timing properties that only the assertions check by design, because the scoreboard works on transactions: READY / VALID values during reset (M01, BUG-001), asynchronous reset (M02, BUG-002), READY pre-assertion in IDLE (M17), READY during partial acceptance (M18) and PADDR's idle value (M21). Each of the five is killed by its assertion in the full run above. M17-M21 were added with the READY pre-assertion, partial-acceptance, transfer-count, abort-deadline and APB reset-value assertions; each is killed first by the assertion written for it, which shows the new checks are not vacuous. M15 survived an earlier run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_test` (CHK-TO) in a second run (`MUTANTS="M15"`).
+**Score: 21 / 21 killed** (`bash scripts/mutate.sh`, Verilator 5.049, `results/evidence/mutation.txt`; first failing check per mutant as printed by the script). With v6's mapping assertions (`A_PWDATA_MAP`, `A_RDATA_MAP`, `A_PADDR_MAP`, `A_RESP_MAP`) and the deadline / latency assertions, most data-path mutants now fail an assertion before the scoreboard reports; `SB_ONLY=1 bash scripts/mutate.sh` (assertions compiled silent with `+define+BR_SVA_MUTE`, `results/evidence/mutation_sb_only.txt`) shows what the scoreboard catches on its own: **17 / 21**, every data-path, response, error-record, timeout and ordering mutant (M03-M16, M19, M20) with a `[CHK-*]` check, plus M01 (BUG-001), whose READY-in-reset lets a request through that `br_ordering_busy_test` then flags as `CHK-ACCEPT-BUSY`. The four it does not kill are pin-level timing properties that only the assertions check by design, because the scoreboard works on transactions: asynchronous reset (M02, BUG-002), READY pre-assertion in IDLE (M17), READY during partial acceptance (M18) and PADDR's idle value (M21). Each of the four is killed by its assertion in the full run above. M17-M21 were added with the READY pre-assertion, partial-acceptance, transfer-count, abort-deadline and APB reset-value assertions; each is killed first by the assertion written for it, which shows the new checks are not vacuous. M15 survived an earlier run: with TO_EN = 0 the counter does not advance, so a counter that ignores TO_EN only aborts when TO_CYCLES = 0, which TS-06 did not exercise. TS-06 now runs TO_EN = 0 with TO_CYCLES = 0, `br_to_off_cg` covers the case, and M15 is killed by `br_timeout_off_test` (A_ABORT_ONLY_ON_TIMEOUT).
 
 
 ## What is not verified locally / known limitations

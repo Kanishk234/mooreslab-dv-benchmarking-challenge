@@ -1,0 +1,41 @@
+# TS-11 4-state X run: scripts/run_x4.sh dut_bugs/fixed_rtl (gating), then ../sample/rtl (informational: BUG-001) (build/x4.out)
+Icarus Verilog version 14.0 (devel) (s20260301-220-g78750c51d-dirty)
+X4 clean (RTL=dut_bugs/fixed_rtl): PASS (required PASS)
+    X4-PASS: 172 edges checked, 162 responder cycles with X inputs, 0 failures
+X4 x_ready (RTL=dut_bugs/fixed_rtl): FAIL (required FAIL by X4-CTRL)
+    X4-FAIL [X4-CTRL] t=70000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+    X4-FAIL [X4-CTRL] t=80000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+    X4-FAIL [X4-CTRL] t=90000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+    X4-FAIL [X4-CTRL] t=100000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+    X4-FAIL: 4 failures in 174 edges checked
+X4 x_prdata (RTL=dut_bugs/fixed_rtl): FAIL (required FAIL by X4-PAYLOAD)
+    X4-FAIL [X4-PAYLOAD] t=300000 OKAY RVALID with RDATA=xxxxxxxx
+    X4-FAIL [X4-DATA] t=305000 APB read-back: got xxxxxxxx, expected cafef00d
+    X4-FAIL [X4-PAYLOAD] t=370000 APB write with PWDATA=xx22xx44
+    X4-FAIL [X4-PAYLOAD] t=380000 APB write with PWDATA=xx22xx44
+    X4-FAIL [X4-PAYLOAD] t=390000 APB write with PWDATA=xx22xx44
+    X4-FAIL [X4-PAYLOAD] t=470000 OKAY RVALID with RDATA=xxxxxxxx
+X4: all three verdicts as required
+
+Icarus Verilog version 14.0 (devel) (s20260301-220-g78750c51d-dirty)
+X4 clean (RTL=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4lite-to-apb3-bridge/sample/rtl): FAIL (required PASS)
+    X4-FAIL [X4-CTRL] t=10000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL [X4-CTRL] t=20000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL [X4-CTRL] t=1510000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL [X4-CTRL] t=1520000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL: 4 failures in 172 edges checked
+X4 x_ready (RTL=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4lite-to-apb3-bridge/sample/rtl): FAIL (required FAIL by X4-CTRL)
+    X4-FAIL [X4-CTRL] t=10000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL [X4-CTRL] t=20000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL [X4-CTRL] t=70000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+    X4-FAIL [X4-CTRL] t=80000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+    X4-FAIL [X4-CTRL] t=90000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+    X4-FAIL [X4-CTRL] t=100000 control output unknown: awready=x wready=1 arready=1 bvalid=0 rvalid=0 psel=0 penable=0
+X4 x_prdata (RTL=~/work/mooreslab-dv-benchmarking-challenge/mooreslab-dv-benchmarking-challenge/axi4lite-to-apb3-bridge/sample/rtl): FAIL (required FAIL by X4-PAYLOAD)
+    X4-FAIL [X4-CTRL] t=10000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL [X4-CTRL] t=20000 a READY / VALID / PSEL / PENABLE is 1 during reset
+    X4-FAIL [X4-PAYLOAD] t=300000 OKAY RVALID with RDATA=xxxxxxxx
+    X4-FAIL [X4-DATA] t=305000 APB read-back: got xxxxxxxx, expected cafef00d
+    X4-FAIL [X4-PAYLOAD] t=370000 APB write with PWDATA=xx22xx44
+    X4-FAIL [X4-PAYLOAD] t=380000 APB write with PWDATA=xx22xx44
+X4: a verdict differs from the required one
