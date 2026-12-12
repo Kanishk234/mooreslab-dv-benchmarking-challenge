@@ -1,0 +1,49 @@
+// serial_glitch_cov.sv - sub-cycle reset glitch coverage: serial_glitch_cg and the
+//   serial_glitch_cov subscriber (COV-RST-GLITCH)
+
+// COV-RST-GLITCH: where in the frame a sub-cycle reset glitch landed (MAS §10.2: a pulse that
+// covers no clock edge must not reset the receiver). One bin per frame bit, written out one by
+// one (Verilator 5.049 can merge array bins). Sampled from the input monitor, which observes the
+// pulse on the pins (serial_if rst_hi_seen), so it works the same in a passive agent.
+covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
+  option.per_instance = 1;
+  cp_glitch_bit: coverpoint glitch_bit {
+    bins start_bit = {0};
+    bins d0 = {1}; bins d1 = {2}; bins d2 = {3}; bins d3 = {4};
+    bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};
+    bins parity = {9};
+    bins stop   = {10};
+    // 11: the pulse landed outside a frame (idle line, or the WAIT_STOP dwell); TS-07c drives
+    // one in the idle cycle before a start bit. 12+ cannot occur.
+    bins outside_frame = {11};
+    illegal_bins bad_code = {[12:$]};
+  }
+endgroup
+
+// COV-RST-GLITCH: every sub-cycle reset pulse (high and low again between two rising edges, so no
+// edge samples it; REQ-RST-01 synchronous reset), by the frame bit it landed in or outside a
+// frame. Sampling event: the input monitor's pin observation (serial_if.rst_hi_seen), not the
+// driver's intent, so a glitch that never reached the pins is not counted.
+class serial_glitch_cov extends uvm_subscriber #(int unsigned);
+  `uvm_component_utils(serial_glitch_cov)
+  serial_glitch_cg cg_glitch;
+  int unsigned     n_glitches;
+  bit sb_only = `SER_STUDY_ARG("SB_ONLY");
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    cg_glitch = new();
+    cg_glitch.set_inst_name({get_full_name(), ".cg_glitch"});
+  endfunction
+
+  function void write(int unsigned t);
+    if (sb_only) return;
+    n_glitches++;
+    cg_glitch.sample(t);
+  endfunction
+
+  function void report_phase(uvm_phase phase);
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_glitch samples=%0d pct=%0.1f", get_full_name(), n_glitches, cg_glitch.get_inst_coverage()), UVM_NONE)
+    if (n_glitches == 0) `uvm_info("FCOV-VACUOUS", "cg_glitch never sampled (this test drives no sub-cycle reset pulse)", UVM_NONE)
+  endfunction
+endclass

@@ -16,30 +16,37 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `testplan_tests.csv` | The test table of testplan.md §4 in machine-readable form (TS, test, type, priority, spec, REQ, stimulus, checks, coverage, pass criteria, seeds, owner, related feature, status); `scripts/check_docs.sh` checks its column count |
 | `tb/serial_if.sv` | Interface with driver/monitor clocking blocks (drive 1 ns after posedge, sample at `#1step`) |
 | `tb/serial_items.sv` | Stimulus item (frame / idle / reset / raw line bits) and observation items |
-| `tb/serial_in_agent.sv` | Input agent: driver, input-line monitor (active by default, passive builds the monitor only) |
-| `tb/serial_out_agent.sv` | Output agent: output monitor (always passive) |
+| `tb/serial_in_agent.sv` | Input agent: sequencer + driver when active (default), input monitor always (passive builds the monitor only) |
+| `tb/serial_driver.sv` | Input-line driver (BFM): frames, idle, line breaks, power-on and mid-frame reset, sub-cycle reset glitches |
+| `tb/serial_in_monitor.sv` | Input-line monitor: per-edge line samples, pin framer, glitch reports, global `reset_asserted` event |
+| `tb/serial_out_agent.sv` | Output agent: output monitor only (always passive) |
+| `tb/serial_out_monitor.sv` | Output monitor: one item per `done` with its spacing, one 4-state port sample per edge |
 | `tb/serial_predictor.sv` | Reference model, written from the MAS only |
-| `tb/serial_scoreboard.sv` | Exact-cycle compare of each `done`: data / unexpected / missing / spacing / reset flush / drain / accounting / non-vacuous |
-| `tb/serial_out_checker.sv` | Output port between `done` pulses against the predictor: hold rule (CHK-SB-HOLD), X/Z `done` (CHK-SB-XDONE) |
+| `tb/serial_scoreboard.sv` | Exact-cycle compare of each `done`: data / unexpected / missing / reset flush / drain / accounting / non-vacuous; reset on two paths, the global `reset_asserted` event and the in-band sample (CHK-SB-RSTEVT) |
+| `tb/serial_out_checker.sv` | Output port between `done` pulses against the predictor: hold rule (CHK-SB-HOLD), X/Z `done` (CHK-SB-XDONE), its own accounting (CHK-OC-ACCOUNT) |
+| `tb/serial_timing_checker.sv` | `done` timing with two oracles: predictor spacing (CHK-SB-SPACING) and the pin-framed latency, start bit + 11 (CHK-TIM-LATENCY); 11-cycle minimum spacing (CHK-TIM-MINSPACE); accounting and non-vacuity |
 | `tb/serial_sva_pkg.sv` | SVA failure counter (feeds the UVM verdict) and per-cover hit counts |
 | `tb/serial_env.sv`, `tb/serial_env_cfg.sv`, `tb/serial_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
 | `sva/serial_spec_ref.sv` | The single SVA golden model of the MAS §6 FSM, instantiated by both assertion tiers |
-| `sva/serial_if_sva.sv` | Port-level assertions plus antecedent covers (self-bound to every `serial_dp` instance with `bind`) |
+| `sva/serial_if_sva.sv` | Port-level frame assertions (start, stop, parity, data, valid frame ⇔ `done`) plus antecedent covers (self-bound to every `serial_dp` instance with `bind`) |
+| `sva/serial_rst_sva.sv` | Port-level reset assertions (A_RST_DONE, A_RST_NO_EARLY_DONE) plus reset covers, self-bound |
+| `sva/serial_out_sva.sv` | Port-level output assertions (A_DONE_PULSE, A_OUT_STABLE) plus covers, self-bound |
 | `sva/serial_dp_wb_sva.sv` | FSM-transition assertions (every MAS §6 arc) plus covers, `bind serial_dp` |
 | `sva/serial_dp_datapath_sva.sv` | Datapath assertions (spec-timed parity/stop sampling, bit counter, parity model, done source) plus covers, `bind serial_dp` |
 | `sva/serial_x_sva.sv` | X/Z assertions on every port (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST); bound in the UVM bench and instantiated in the Icarus TS-10 bench, so the same source runs on both |
-| `cov/serial_coverage.sv` | Frame / reset / glitch / output covergroups and their three subscriber components (`serial_frame_cov`, `serial_reset_cov`, `serial_out_cov`) |
+| `cov/serial_frame_cov.sv`, `cov/serial_reset_cov.sv`, `cov/serial_glitch_cov.sv`, `cov/serial_out_cov.sv` | One coverage component per file: the covergroup (`serial_frame_cg`, `serial_reset_cg`, `serial_glitch_cg`, `serial_out_cg`) and the subscriber that samples it |
+| `cov/serial_cov_common.svh` | Shared coverage header: spec-derived exclusions (illegal_bins and their MAS reasons), the AMB-04 study gate, helper functions |
 | `cov/serial_fsm_cov.sv` | FSM state/transition covergroup (incl. WAIT_STOP dwell by entry cause), `bind serial_dp`; samples only, writes no checker state |
 | `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |
 | `sva/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |
 | `scripts/gen_mutation_table.py` | Writes the mutation table below from `results/evidence/mutation.txt`; `--check` (run by `check_docs.sh`) fails on any drift |
-| `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus) |
+| `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus: directed phases plus 60 seeded random items, seeds 1–5) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
 | `dut_bugs/ISSUE-00*.md` | Spec issues raised to the owners with the requested resolution, not functional bugs: ISSUE-001 (MAS §8.1/§16.2 error flags absent in the RTL), ISSUE-002 (§12.1 "1 byte every 10 cycles" unsatisfiable for the 11-bit §5.4 frame; executed as `scripts/amb_check.sh` case G) |
 | `scripts/fcov_union.py`, `cov/fcov_exclusions.txt`, `cov/fcov_expected.txt` | Bin-level coverage union over all runs (every coverpoint and cross), read from the per-run Verilator coverage files; result in `results/evidence/fcov_union.txt` (357 / 357 bins). Also prints one FCOV-POINT line per coverpoint and cross, and checks each point's goal-bin count against the declared count in `cov/fcov_expected.txt` (FCOV-BINCOUNT; non-zero exit on a mismatch) |
 | `scripts/check_docs.sh` | Traceability lint: every check, assertion, cover and coverpoint named in the documents exists in the source; every COV-* tag in `cov/` is defined in testplan.md §6; testplan_tests.csv has the header's column count and well-formed TS / Seeds / Owner / Status / Related_Feature cells; the feature-model JSON is current; `scripts/check_trace.py`: REQ → test pairs agree in both directions between §4, §5 and the CSV; `scripts/check_cov_table.py`: the §6.1 cross-cell table and every quoted bin total equal `results/evidence/fcov_union.txt` |
-| **`feature_model/feature_model.json`** (26 KB) and its Markdown twin **`feature_model/feature_model.md`**, generated by `scripts/gen_feature_model.py` (byte-identical mirror in `reports/extract-verification-features-report/moore-report.json` / `.md`; `--check` keeps all four in step with the plan) | Machine-readable feature model (features with priorities → requirements → tests, checks, coverage) generated from testplan.md and the CSV, anchored to the MAS by `feature_model/mas_index.txt`: the MAS table of contents (21 sections), each cited by a feature or scoped out with its reason |
+| **`feature_model/feature_model.json`** (26 KB) and its Markdown twin **`feature_model/feature_model.md`**, generated by `scripts/gen_feature_model.py` (`--check` keeps both in step with the plan) | Machine-readable feature model (features with priorities → requirements → tests, checks, coverage) generated from testplan.md and the CSV, anchored to the MAS by `feature_model/mas_index.txt`: the MAS table of contents (21 sections), each cited by a feature or scoped out with its reason |
 | `dut_bugs/fixed_rtl/` | Reference-fixed copy of the RTL. It shows the environment passes on a spec-correct DUT and is the base for mutation testing. **Not** the shipped DUT. |
 | `scripts/build.sh`, `run.sh`, `regress.sh`, `mutate.sh` | Build, single test, regression, mutation testing |
 
@@ -119,7 +126,7 @@ Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 base
 
 No group is ever unsampled. Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 99.0 / 98.0 / 98.0 / 97.5 / 96.0, cg_out 100.0 in all five, cg_reset 88.0 / 94.0 / 92.8 / 97.6 / 96.4, cg_fsm 100.0 in all five, cg_glitch 91.7 / 100.0 / 66.7 / 83.3 / 91.7 (only TS-07c and TS-09 drive sub-cycle reset glitches). cg_frame and cg_reset now carry one bin per ones-count and per data-bit reset position (see `cov/fcov_expected.txt`), so no single seed closes them; the union below does. Per-log figures are in `results/evidence/fcov.txt`.
 
-**Bin-level union: 357 / 357 goal bins (100%)** over the 37 fixed-RTL UVM runs (`results/evidence/fcov_union.txt`, GitHub Actions run 49017093262 of `scripts/regress.sh` on 2026-12-12, Verilator 5.049): cg_fsm 35/35, serial_frame_cg 199/199, serial_glitch_cg 12/12, serial_out_cg 19/19, serial_reset_cg 83/83. Every coverpoint and cross has exactly the goal-bin count its declaration gives (`FCOV-BINCOUNT ... 33 points/crosses checked, sum of declared goal bins 357, 0 mismatches`). That check found that Verilator 5.049 had merged two array bins (`cp_ones`, the data-bit positions of `cp_where`) into single bins; those bins are now written out one by one. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
+**Bin-level union: 357 / 357 goal bins (100%)** over the 37 fixed-RTL UVM runs (`results/evidence/fcov_union.txt`, GitHub Actions run 49017093262 of `scripts/regress.sh` on 2026-12-12, Verilator 5.049): cg_fsm 44/44, serial_frame_cg 199/199, serial_glitch_cg 12/12, serial_out_cg 19/19, serial_reset_cg 83/83. Every coverpoint and cross has exactly the goal-bin count its declaration gives (`FCOV-BINCOUNT ... 33 points/crosses checked, sum of declared goal bins 357, 0 mismatches`). That check found that Verilator 5.049 had merged two array bins (`cp_ones`, the data-bit positions of `cp_where`) into single bins; those bins are now written out one by one. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
 
 ### Checker efficacy (mutation testing)
 

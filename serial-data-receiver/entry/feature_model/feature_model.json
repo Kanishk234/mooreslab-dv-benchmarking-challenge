@@ -322,7 +322,7 @@
             "TS-09"
           ],
           "tests_text": "TS-05, TS-07, TS-09",
-          "checks": "A_DONE_PULSE, CHK-SB-UNEXPECTED, CHK-SB-SPACING",
+          "checks": "A_DONE_PULSE, CHK-SB-UNEXPECTED, CHK-SB-SPACING, CHK-TIM-MINSPACE",
           "coverage": "cg_out.cp_spacing (illegal_bins too_close)"
         },
         {
@@ -393,7 +393,7 @@
             "TS-09"
           ],
           "tests_text": "TS-01..TS-09 (every byte is checked at its exact cycle)",
-          "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), A_DONE_START (11-cycle window), A_VALID_FRAME_DONE, WB_FRAME_TIMING",
+          "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), A_DONE_START (11-cycle window), A_VALID_FRAME_DONE, WB_FRAME_TIMING, CHK-TIM-LATENCY (pin-framed second oracle)",
           "coverage": "cg_out.cp_spacing"
         },
         {
@@ -406,7 +406,7 @@
             "TS-09"
           ],
           "tests_text": "TS-05, TS-06, TS-09",
-          "checks": "CHK-SB-MISSING, CHK-SB-SPACING",
+          "checks": "CHK-SB-MISSING, CHK-SB-SPACING, CHK-TIM-LATENCY",
           "coverage": "cg_frame.cp_gap back_to_back; cg_out.cp_spacing back_to_back (11); cg_out.cp_after_spacing"
         }
       ],
@@ -514,7 +514,7 @@
             "TS-10"
           ],
           "tests_text": "TS-07c, TS-08, TS-09, every test (power-on); also TS-10",
-          "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07's 12 sub-cycle reset glitches (11 inside frames, 1 on the idle line) must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
+          "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07c's 12 sub-cycle reset glitches (11 inside frames, 1 on the idle line) must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
           "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit and outside a frame)"
         },
         {
@@ -528,7 +528,7 @@
             "TS-09"
           ],
           "tests_text": "TS-07, TS-07b, TS-08, TS-09",
-          "checks": "A_RST_NO_EARLY_DONE, CHK-SB-RESET + CHK-SB-UNEXPECTED (predictor drops the frame)",
+          "checks": "A_RST_NO_EARLY_DONE, CHK-SB-RESET + CHK-SB-UNEXPECTED (predictor drops the frame), CHK-SB-RSTEVT (both reset paths agree)",
           "coverage": "cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop_break/wait_stop_parity × cp_line"
         },
         {

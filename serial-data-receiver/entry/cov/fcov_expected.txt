@@ -22,8 +22,8 @@ serial_frame_cg.cp_prev                          5   # after reset / valid / par
 serial_frame_cg.cp_break                         3   # 0, 1..3, 4+
 serial_frame_cg.cp_prev_break                    3   # 0, 1..3, 4+
 serial_frame_cg.cp_pe_wait                       2   # exit at once, swallowed
-serial_frame_cg.cp_prev_gap                      22  # 25 codes - 3 ignore_bins (gap 0 after an error)
-serial_frame_cg.cp_break_gap                     12  # 15 codes - 3 ignore_bins (gap 0 after a break)
+serial_frame_cg.cp_prev_gap                      22  # 25 codes - 3 illegal_bins (gap 0 after an error, MAS §6)
+serial_frame_cg.cp_break_gap                     12  # 15 codes - 3 illegal_bins (gap 0 after a break, MAS §6)
 serial_frame_cg.x_prev_vs_outcome                20  # 5 x 4
 serial_frame_cg.x_parity_value_vs_outcome        8   # 2 x 4
 serial_frame_cg.x_outcome_vs_gap                 20  # 4 x 5

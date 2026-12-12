@@ -4,8 +4,10 @@
 // no other SVA file restates the frame timing or the accept rule:
 //   - serial_if_sva (Tier 1, black box) instantiates it for the forward rules
 //     A_VALID_FRAME_DONE and A_DONE_ONLY_VALID (what may produce done, and when);
-//   - serial_dp_wb_sva (Tier 2, white box) instantiates it for WB_FRAME_TIMING, which checks
-//     that the DUT's own FSM is in PARITY / STOP exactly when this model is.
+//   - serial_rst_sva and serial_out_sva (Tier 1, black box) instantiate it for their reset
+//     and output-port rules;
+//   - serial_dp_datapath_sva (Tier 2, white box) instantiates it for WB_FRAME_TIMING, which
+//     checks that the DUT's own FSM is in PARITY / STOP exactly when this model is, both ways.
 // It is written from the spec only, shares no code with tb/serial_predictor.sv (the UVM
 // golden model), and uses only clk / reset / in, so it is independent of the RTL encoding.
 //

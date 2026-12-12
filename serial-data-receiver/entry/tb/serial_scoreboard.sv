@@ -6,13 +6,14 @@
 //   CHK-SB-UNEXPECTED done with no prediction for that cycle: corrupt byte accepted,
 //                     duplicate/extended done, early done, done after reset   (REQ-ERR-*, REQ-OUT-02, REQ-RST-*)
 //   CHK-SB-MISSING    predicted done never seen at its cycle: valid byte lost or late (REQ-OUT-01, REQ-TIM-01)
-//   CHK-SB-SPACING    matched done whose spacing from the previous done differs from the
-//                     spec model's (cadence after reset / back-to-back)          (REQ-TIM-02, REQ-OUT-02)
 //   CHK-SB-DRAIN      predictions still pending at end of test                 (end-of-test accounting)
 //   CHK-SB-ACCOUNT    every prediction ends as exactly one of matched / data error / missing / pending,
 //                     and every observed done as exactly one of matched / data error / unexpected
 //   CHK-SB-RESET      a reset sample flushes predictions the reset cancelled  (REQ-RST-02)
-//   (CHK-SB-HOLD / CHK-SB-XDONE, the output port between done pulses, are in serial_out_checker.)
+//   CHK-SB-RSTEVT     the global reset_asserted event and the in-band reset field agree on the
+//                     number of reset pulses (two independent reset paths, see serial_reset_evt_cb)
+//   (CHK-SB-HOLD / CHK-SB-XDONE, the output port between done pulses, are in serial_out_checker;
+//    CHK-SB-SPACING / CHK-TIM-* / TPUT10-ASWRITTEN, done-to-done timing, in serial_timing_checker.)
 //   CHK-SB-NONVACUOUS at least cfg.min_matches bytes compared (test-specific floor)
 //   CHK-SB-GOLDEN     the bytes the DUT emitted, in order, equal cfg.golden_bytes exactly (when the
 //                     test sets it): hand-derived oracle, independent of the predictor  (TS-06)
@@ -22,7 +23,7 @@
 `uvm_analysis_imp_decl(_obyte)
 `uvm_analysis_imp_decl(_frame_sb)
 
-class serial_scoreboard extends uvm_component;
+class serial_scoreboard extends uvm_component implements serial_reset_listener;
   `uvm_component_utils(serial_scoreboard)
 
   uvm_analysis_imp_exp  #(serial_out_item,  serial_scoreboard) exp_imp;
@@ -38,17 +39,9 @@ class serial_scoreboard extends uvm_component;
   int unsigned last_cycle;   // last output-monitor edge seen (CHK-SB-DRAIN classification)
   logic [7:0]     act_bytes[$];   // every observed done's out_byte, in order (CHK-SB-GOLDEN)
 
-  int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed, n_resets;
+  int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_flushed, n_resets;
+  int unsigned n_rst_evt;        // global reset_asserted events received (CHK-SB-RSTEVT)
   bit          in_rst;
-  bit          spacing_resync;   // next CHK-SB-SPACING skipped: the previous done was missed or unexpected
-  // +TPUT10_ASWRITTEN (scripts/amb_check.sh case G only): MAS §12.1 read literally, "1 byte every
-  // 10 cycles". Every back-to-back done (spec spacing 11, a new start bit right after a good stop
-  // bit) is also checked against a spacing of at most 10 (TPUT10-ASWRITTEN). The default model
-  // (AMB-02 / W-02) keeps 11: a frame is 11 bit-times (§5.4), so no receiver that samples every
-  // bit can deliver one byte per 10 cycles. Case G shows that the spec-correct RTL, which passes
-  // every other check, fails only this one: the as-written statement is unsatisfiable (ISSUE-002).
-  bit          tput10         = `SER_STUDY_ARG("TPUT10_ASWRITTEN");
-  int unsigned n_tput10_err;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -61,8 +54,25 @@ class serial_scoreboard extends uvm_component;
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (tput10)
-      `uvm_warning("TPUT10-ALT", "+TPUT10_ASWRITTEN: MAS §12.1 '1 byte every 10 cycles' checked literally on back-to-back frames (ISSUE-002 study). NOT a sign-off run.")
+    serial_reset_evt_cb::attach(this);
+  endfunction
+
+  // Reset path 1 of 2: the global reset_asserted event, delivered on the first edge of a reset
+  // pulse before that edge's line sample reaches write_tick. A synchronous reset at R cancels
+  // every frame in flight, so every prediction for a cycle after R is flushed (REQ-RST-02).
+  virtual function void on_reset_asserted(serial_line_item t);
+    n_rst_evt++;
+    flush_after(t.cycle);
+  endfunction
+
+  function void flush_after(int unsigned rcycle);
+    for (int i = exp_q.size() - 1; i >= 0; i--)
+      if (exp_q[i].cycle > rcycle) begin
+        `uvm_info("CHK-SB-RESET", $sformatf("reset @%0d cancels predicted done@%0d out_byte=%02h",
+                                           rcycle, exp_q[i].cycle, exp_q[i].data), UVM_MEDIUM)
+        exp_q.delete(i);
+        n_flushed++;
+      end
   endfunction
 
   // Per-edge output sample: only the edge count is used here (CHK-SB-DRAIN classifies a
@@ -86,27 +96,20 @@ class serial_scoreboard extends uvm_component;
   // line, so it never queues a done past a reset sample, and flushed_by_reset is 0 in every
   // regression log. The flush is there so that a predictor/scoreboard ordering change (or a
   // predictor bug) shows up as a counted flush rather than a spurious CHK-SB-MISSING.
-  // Reset contract (in-band, by design): reset reaches the scoreboard as a field of every
-  // line sample (write_tick), the same sample the predictor uses, so both see a reset on the
-  // same edge with no separate event to race against. In a larger environment that has a
-  // global reset event, connect it to a write_tick-equivalent; nothing else here assumes it.
+  // Reset path 2 of 2 (in-band): reset is also a field of every line sample (write_tick), the
+  // same sample the predictor uses. The global event (path 1) has normally flushed already, so
+  // this flush finds nothing; it keeps the scoreboard correct in a bench that never triggers the
+  // event, and CHK-SB-RSTEVT compares the two pulse counts at the end.
   function void write_tick(serial_line_item t);
     // X/Z reset counts as reset, as in the predictor and both monitors (t.reset !== 1'b0).
     if (t.reset !== 1'b0) begin
       if (!in_rst) n_resets++;
       in_rst = 1;
-      for (int i = exp_q.size() - 1; i >= 0; i--)
-        if (exp_q[i].cycle > t.cycle) begin
-          `uvm_info("CHK-SB-RESET", $sformatf("reset @%0d cancels predicted done@%0d out_byte=%02h",
-                                             t.cycle, exp_q[i].cycle, exp_q[i].data), UVM_MEDIUM)
-          exp_q.delete(i);
-          n_flushed++;
-        end
+      flush_after(t.cycle);
     end else in_rst = 0;
     while (exp_q.size() && exp_q[0].cycle < t.cycle) begin
       serial_out_item e = exp_q.pop_front();
       n_missing++;
-      spacing_resync = 1;
       `uvm_error("CHK-SB-MISSING", $sformatf("expected done@%0d out_byte=%02h, DUT did not assert done in that cycle",
                                              e.cycle, e.data))
     end
@@ -119,13 +122,11 @@ class serial_scoreboard extends uvm_component;
     while (exp_q.size() && exp_q[0].cycle < a.cycle) begin
       serial_out_item e = exp_q.pop_front();
       n_missing++;
-      spacing_resync = 1;
       `uvm_error("CHK-SB-MISSING", $sformatf("expected done@%0d out_byte=%02h, got nothing (next done is @%0d)",
                                              e.cycle, e.data, a.cycle))
     end
     if (exp_q.size() == 0 || exp_q[0].cycle != a.cycle) begin
       n_unexpected++;
-      spacing_resync = 1;
       `uvm_error("CHK-SB-UNEXPECTED", $sformatf("DUT asserted done@%0d out_byte=%02h but the spec model predicts no valid byte then",
                                                 a.cycle, a.data))
       return;
@@ -143,25 +144,6 @@ class serial_scoreboard extends uvm_component;
       end else begin
         n_match++;
         `uvm_info("CHK-SB-MATCH", a.convert2string(), UVM_HIGH)
-      end
-      // CHK-SB-SPACING (secondary diagnostic). The exact-cycle compare above already fails any
-      // done on the wrong cycle, so a spacing error normally appears together with a timing
-      // error. It is kept because it names the symptom directly (done-to-done cadence, MAS
-      // §12.1 / AMB-02) and stays meaningful when the absolute cycle of one done is off but the
-      // cadence afterwards is right. Both sides count from the previous done and restart at reset.
-      // Skipped for the first done after a CHK-SB-MISSING / CHK-SB-UNEXPECTED: both sides would
-      // count from different previous dones, so the mismatch would only repeat that error.
-      if (e.spacing != a.spacing && !spacing_resync) begin
-        n_spacing_err++;
-        `uvm_error("CHK-SB-SPACING", $sformatf("done@%0d spacing=%0d cycles, spec model expects %0d",
-                                               a.cycle, a.spacing, e.spacing))
-      end
-      spacing_resync = 0;
-      // TPUT10-ASWRITTEN (study only, see tput10 above): a back-to-back done must come within 10
-      if (tput10 && e.spacing == 11 && a.spacing > 10) begin
-        n_tput10_err++;
-        `uvm_error("TPUT10-ASWRITTEN", $sformatf("done@%0d: back-to-back frames delivered a byte after %0d cycles; MAS §12.1 as written requires 1 byte every 10",
-                                                 a.cycle, a.spacing))
       end
     end
   endfunction
@@ -213,6 +195,9 @@ class serial_scoreboard extends uvm_component;
     if (n_act != n_match + n_data_err + n_unexpected)
       `uvm_error("CHK-SB-ACCOUNT", $sformatf("observed done=%0d but matched=%0d data_err=%0d unexpected=%0d",
                                              n_act, n_match, n_data_err, n_unexpected))
+    // CHK-SB-RSTEVT: both reset paths saw the same number of reset pulses.
+    if (n_rst_evt != n_resets)
+      `uvm_error("CHK-SB-RSTEVT", $sformatf("global reset_asserted events=%0d but in-band reset pulses=%0d", n_rst_evt, n_resets))
     if (n_match < cfg.min_matches)
       `uvm_error("CHK-SB-NONVACUOUS", $sformatf("only %0d bytes compared, test requires >= %0d",
                                                 n_match, cfg.min_matches))
@@ -233,8 +218,8 @@ class serial_scoreboard extends uvm_component;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d",
-                              n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed,
-                              n_resets, exp_q.size()), UVM_NONE)
+    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d flushed_by_reset=%0d resets=%0d reset_events=%0d pending=%0d",
+                              n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_flushed,
+                              n_resets, n_rst_evt, exp_q.size()), UVM_NONE)
   endfunction
 endclass

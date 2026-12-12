@@ -11,6 +11,16 @@
 //                 STOP bit is verified"; REQ-OUT-04, AMB-05). One error per wrong change.
 //   CHK-SB-XDONE  done is 0 or 1 at every edge out of reset (REQ-OUT-03; fires only on a 4-state
 //                 simulator, A_KNOWN_DONE is the SVA counterpart).
+//   CHK-OC-ACCOUNT every prediction this checker received ends as exactly one of: became the
+//                 hold reference at its done cycle / due on a reset edge / passed without a done at its cycle (the
+//                 scoreboard reports that as CHK-SB-MISSING) / cancelled by reset / pending; so
+//                 the checker is self-accounting when reused without the scoreboard.
+//   CHK-SB-RSTEVT the global reset_asserted event and the in-band reset field agree.
+//   CHK-SB-RSTVAL with +OUT_RST_VAL=<hex> only: the first out-of-reset out_byte equals that value.
+//                 The MAS gives no reset value (AMB-05, query Q-04), so by default the first
+//                 sample after reset is adopted as the hold reference. Once Q-04 is answered
+//                 with a value, the plusarg makes the reference spec-predicted instead (and the
+//                 regression scripts pass it), with no code change.
 //
 // Reference rules (predictor-derived, never re-seeded from the DUT):
 //   * a done cycle that the predictor predicted (a prediction for exactly that cycle) makes the
@@ -21,13 +31,13 @@
 //     is never adopted as "held";
 //   * after reset the reset value of out_byte is not specified (AMB-05): the first out-of-reset
 //     sample is adopted until the next predicted done (counted as hold_seed_after_reset).
-// Reset: a sample with reset !== 0 drops predictions for later cycles (a synchronous reset
-// cancels the frame in flight, REQ-RST-02; same rule as the scoreboard's tick) and clears the
-// reference. Predictions for cycle N arrive at the edge of cycle N-1, before the sample of N.
+// Reset: the global reset_asserted event (serial_reset_evt_cb) and, in-band, every sample with
+// reset !== 0 drop predictions for later cycles (a synchronous reset cancels the frame in
+// flight, REQ-RST-02; same rule as the scoreboard) and clear the reference. Predictions for cycle N arrive at the edge of cycle N-1, before the sample of N.
 `uvm_analysis_imp_decl(_oc_exp)
 `uvm_analysis_imp_decl(_oc_obyte)
 
-class serial_out_checker extends uvm_component;
+class serial_out_checker extends uvm_component implements serial_reset_listener;
   `uvm_component_utils(serial_out_checker)
   uvm_analysis_imp_oc_exp   #(serial_out_item,   serial_out_checker) exp_imp;
   uvm_analysis_imp_oc_obyte #(serial_obyte_item, serial_out_checker) obyte_imp;
@@ -40,6 +50,12 @@ class serial_out_checker extends uvm_component;
   int unsigned n_samples, n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err, n_xdone;
   int unsigned n_ref_pred;       // references taken from a predicted done
   int unsigned n_done_unpred;    // done cycles with no prediction (reference kept)
+  int unsigned n_exp_in, n_exp_passed, n_exp_flushed, n_exp_rst_edge;   // CHK-OC-ACCOUNT
+  int unsigned n_rst_evt, n_resets;                     // CHK-SB-RSTEVT
+  bit          rst_val_set;                             // +OUT_RST_VAL=<hex> given (CHK-SB-RSTVAL)
+  logic [7:0]  rst_val;
+  int unsigned n_rst_val_chk, n_rst_val_err;
+  bit          in_rst;
   bit          amb05_dontcare = `SER_STUDY_ARG("AMB05_DONTCARE");
   // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
   // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
@@ -54,6 +70,14 @@ class serial_out_checker extends uvm_component;
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
+    serial_reset_evt_cb::attach(this);
+    begin
+      int unsigned v;
+      if ($value$plusargs("OUT_RST_VAL=%h", v)) begin
+        rst_val_set = 1; rst_val = v[7:0];
+        `uvm_info("CHK-SB-RSTVAL", $sformatf("+OUT_RST_VAL: out_byte must be %02h after every reset (spec-predicted hold reference)", rst_val), UVM_NONE)
+      end
+    end
     if (amb05_dontcare && !amb05_ack)
       `uvm_error("AMB05-ALT", "+AMB05_DONTCARE active without +AMB05_ACK: CHK-SB-HOLD and A_OUT_STABLE are off (MAS §17-only reading of out_byte). This run cannot pass; the spec-default verdict needs a run without +AMB05_DONTCARE.")
     else if (amb05_dontcare)
@@ -61,7 +85,20 @@ class serial_out_checker extends uvm_component;
   endfunction
 
   function void write_oc_exp(serial_out_item e);
+    n_exp_in++;
     exp_q.push_back(e);
+  endfunction
+
+  function void flush_after(int unsigned rcycle);
+    for (int i = exp_q.size() - 1; i >= 0; i--)
+      if (exp_q[i].cycle > rcycle) begin exp_q.delete(i); n_exp_flushed++; end
+  endfunction
+
+  // Reset path 1 of 2: the global event, on the first edge of a reset pulse.
+  virtual function void on_reset_asserted(serial_line_item t);
+    n_rst_evt++;
+    flush_after(t.cycle);
+    hold_valid = 0; bad_valid = 0;
   endfunction
 
   function void write_oc_obyte(serial_obyte_item s);
@@ -73,20 +110,38 @@ class serial_out_checker extends uvm_component;
       `uvm_error("CHK-SB-XDONE", $sformatf("cycle %0d: done=%b out of reset", s.cycle, s.done))
     end
     // Predictions for earlier cycles are behind us (a missed one is CHK-SB-MISSING in the scoreboard).
-    while (exp_q.size() && exp_q[0].cycle < s.cycle) void'(exp_q.pop_front());
+    while (exp_q.size() && exp_q[0].cycle < s.cycle) begin void'(exp_q.pop_front()); n_exp_passed++; end
     predicted = exp_q.size() && exp_q[0].cycle == s.cycle;
+    // Reset path 2 of 2 (in-band).
     if (s.reset !== 1'b0) begin
-      for (int i = exp_q.size() - 1; i >= 0; i--) if (exp_q[i].cycle > s.cycle) exp_q.delete(i);
+      // A done predicted for the reset edge itself was registered before the reset: its value
+      // is the scoreboard's (CHK-SB-DATA); reset clears the hold reference, so it is not adopted.
+      if (predicted) begin void'(exp_q.pop_front()); n_exp_rst_edge++; end
+      if (!in_rst) n_resets++;
+      in_rst = 1;
+      flush_after(s.cycle);
       hold_valid = 0; bad_valid = 0;
       return;
     end
+    in_rst = 0;
     if (s.done === 1'b1) begin
-      if (predicted) begin hold_ref = exp_q[0].data; hold_valid = 1; n_ref_pred++; end
+      if (predicted) begin hold_ref = exp_q.pop_front().data; hold_valid = 1; n_ref_pred++; end
       else n_done_unpred++;
       bad_valid = 0;
       return;
     end
-    if (!hold_valid) begin hold_ref = s.data; hold_valid = 1; n_hold_seed_rst++; return; end
+    if (!hold_valid) begin
+      // First out-of-reset sample with no predicted done yet: the reset value of out_byte.
+      if (rst_val_set) begin
+        n_rst_val_chk++;
+        if (s.data !== rst_val) begin
+          n_rst_val_err++;
+          `uvm_error("CHK-SB-RSTVAL", $sformatf("cycle %0d: out_byte=%02h after reset, +OUT_RST_VAL requires %02h", s.cycle, s.data, rst_val))
+        end
+        hold_ref = rst_val;          // spec-predicted reference, never the DUT's value
+      end else hold_ref = s.data;    // AMB-05: reset value unspecified, adopt it
+      hold_valid = 1; n_hold_seed_rst++; return;
+    end
     n_hold_checked++;
     if (s.data !== hold_ref && !amb05_dontcare) begin
       if (!bad_valid || s.data !== bad_val) begin
@@ -103,10 +158,17 @@ class serial_out_checker extends uvm_component;
     super.check_phase(phase);
     if (n_samples > 0 && n_hold_checked == 0)
       `uvm_error("CHK-HOLD-VACUOUS", $sformatf("%0d output samples, no hold cycle checked", n_samples))
+    if (n_exp_in != n_ref_pred + n_exp_rst_edge + n_exp_passed + n_exp_flushed + exp_q.size())
+      `uvm_error("CHK-OC-ACCOUNT", $sformatf("predictions=%0d but reference_taken=%0d due_on_reset_edge=%0d passed_without_done=%0d flushed=%0d pending=%0d",
+                                             n_exp_in, n_ref_pred, n_exp_rst_edge, n_exp_passed, n_exp_flushed, exp_q.size()))
+    if (rst_val_set && n_rst_val_chk == 0 && n_resets > 0)
+      `uvm_error("CHK-SB-RSTVAL", "+OUT_RST_VAL given but no out-of-reset sample was checked")
+    if (n_rst_evt != n_resets)
+      `uvm_error("CHK-SB-RSTEVT", $sformatf("out checker: global reset_asserted events=%0d but in-band reset pulses=%0d", n_rst_evt, n_resets))
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("OUTCHK", $sformatf("samples=%0d hold_cycles_checked=%0d hold_err=%0d hold_seed_after_reset=%0d hold_err_repeat_cycles=%0d ref_from_prediction=%0d done_without_prediction=%0d xdone=%0d",
-                                  n_samples, n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err, n_ref_pred, n_done_unpred, n_xdone), UVM_NONE)
+    `uvm_info("OUTCHK", $sformatf("samples=%0d hold_cycles_checked=%0d hold_err=%0d hold_seed_after_reset=%0d hold_err_repeat_cycles=%0d ref_from_prediction=%0d done_on_reset_edge=%0d done_without_prediction=%0d predictions_passed=%0d flushed_by_reset=%0d reset_events=%0d rst_val_checked=%0d rst_val_err=%0d xdone=%0d",
+                                  n_samples, n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err, n_ref_pred, n_exp_rst_edge, n_done_unpred, n_exp_passed, n_exp_flushed, n_rst_evt, n_rst_val_chk, n_rst_val_err, n_xdone), UVM_NONE)
   endfunction
 endclass

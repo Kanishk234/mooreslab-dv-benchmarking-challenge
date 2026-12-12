@@ -11,6 +11,8 @@ tb/serial_pkg.sv
 tests/serial_tests.sv
 sva/serial_spec_ref.sv
 sva/serial_if_sva.sv
+sva/serial_rst_sva.sv
+sva/serial_out_sva.sv
 sva/serial_dp_wb_sva.sv
 sva/serial_dp_datapath_sva.sv
 sva/serial_x_sva.sv

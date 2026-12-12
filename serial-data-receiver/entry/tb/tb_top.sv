@@ -1,7 +1,9 @@
 // tb_top.sv - top level: clock, interface, DUT, UVM start-up
 // All checkers attach through `bind serial_dp`, so the DUT source is used unmodified:
-// the port checker (sva/serial_if_sva.sv), the white-box SVA (sva/serial_dp_wb_sva.sv)
-// and the FSM coverage (cov/serial_fsm_cov.sv).
+// the black-box port checkers (sva/serial_if_sva.sv frame rules, sva/serial_rst_sva.sv reset
+// rules, sva/serial_out_sva.sv output-port rules, sva/serial_x_sva.sv X/Z rules), the white-box
+// SVA (sva/serial_dp_wb_sva.sv FSM arcs, sva/serial_dp_datapath_sva.sv datapath), the STOP-decision
+// probe (sva/serial_fsm_probe.sv) and the FSM coverage (cov/serial_fsm_cov.sv).
 `timescale 1ns/1ps
 module tb_top;
   import uvm_pkg::*;

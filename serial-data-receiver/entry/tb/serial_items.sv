@@ -164,3 +164,32 @@ class serial_out_item extends uvm_object;
     return $sformatf("done@%0d out_byte=%02h", cycle, data);
   endfunction
 endclass
+
+// Global reset event. serial_in_monitor triggers uvm_event_pool::get_global("reset_asserted")
+// on the first edge of every reset pulse (reset sampled !== 0 after a sample with reset == 0,
+// or the first sample of the run), with that edge's serial_line_item as the event data, and it
+// does so before it writes the same sample to line_ap. Checkers that keep pending work
+// (serial_scoreboard, serial_out_checker, serial_timing_checker) implement
+// serial_reset_listener and attach a serial_reset_evt_cb in build_phase: the callback runs
+// inside trigger(), in the monitor's process, so the flush happens on the same edge and before
+// that edge's analysis writes, with no separate process to race against. The in-band field of
+// every line sample stays the second path; each checker counts both and reports a mismatch as
+// CHK-SB-RSTEVT. A larger environment can trigger the same named event from its own reset
+// agent and the checkers need no change.
+interface class serial_reset_listener;
+  pure virtual function void on_reset_asserted(serial_line_item t);
+endclass
+
+class serial_reset_evt_cb extends uvm_event_callback #(uvm_object);
+  serial_reset_listener target;
+  function new(string name = "serial_reset_evt_cb"); super.new(name); endfunction
+  virtual function void post_trigger(uvm_event #(uvm_object) e, uvm_object data);
+    serial_line_item t;
+    if (target != null && $cast(t, data)) target.on_reset_asserted(t);
+  endfunction
+  static function void attach(serial_reset_listener l);
+    serial_reset_evt_cb cb = new("reset_evt_cb");
+    cb.target = l;
+    uvm_event_pool::get_global("reset_asserted").add_callback(cb);
+  endfunction
+endclass

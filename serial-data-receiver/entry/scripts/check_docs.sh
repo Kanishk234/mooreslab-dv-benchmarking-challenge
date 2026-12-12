@@ -47,7 +47,7 @@ for tag in $(grep -h -o -P '(?<![A-Z-])COV-[A-Z0-9]+(-[A-Z0-9]+)*' cov/*.sv | so
   fi
 done
 echo "CHECK-COV-TAGS: COV-* tags in cov/ without a testplan.md §6 entry: $cov_missing"
-# Feature model: feature_model/feature_model.json (+ .md, + the reports/ mirror) must match
+# Feature model: feature_model/feature_model.json (+ .md) must match
 # testplan.md and testplan_tests.csv (scripts/gen_feature_model.py --check).
 feat_bad=0
 python3 scripts/gen_feature_model.py --check || feat_bad=1

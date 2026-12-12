@@ -112,6 +112,12 @@ module serial_x_sva (
   final $display("SVA-COVER C_X_DONE hits=%0d", c_x_done);
   final $display("SVA-COVER C_X_HOLD hits=%0d", c_x_hold);
 `endif
+// The SER_X_* expressions are local to this checker: do not leak them into later compilation units.
+`undef SER_X_KNOWN_DONE
+`undef SER_X_KNOWN_DATA
+`undef SER_X_KNOWN_HOLD
+`undef SER_X_KNOWN_IN
+`undef SER_X_KNOWN_RST
 endmodule
 
 // UVM bench (Verilator): bind into every serial_dp. Icarus has no bind; TS-10 instantiates

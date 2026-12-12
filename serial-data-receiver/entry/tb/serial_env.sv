@@ -5,9 +5,12 @@
 //                           -> sb.tick_imp                (per-edge expiry of missed predictions, reset flush)
 //   in_agt.in_mon.frame_ap  -> frame_cov, reset_cov, out_cov  (coverage)
 //                           -> sb.frame_imp               (CHK-SB-FRAMING vs the DUT FSM STOP decisions)
-//   in_agt.in_mon.glitch_ap -> reset_cov                  (pin-observed sub-cycle reset glitches)
-//   out_agt.out_mon.ap      -> sb.act_imp                 (one item per done: CHK-SB-DATA/MISSING/UNEXPECTED/SPACING)
+//   in_agt.in_mon.glitch_ap -> glitch_cov                 (pin-observed sub-cycle reset glitches)
+//   out_agt.out_mon.ap      -> sb.act_imp                 (one item per done: CHK-SB-DATA/MISSING/UNEXPECTED)
+//                           -> tim_chk.act_imp            (CHK-SB-SPACING, CHK-TIM-LATENCY/MINSPACE)
 //                           -> out_cov
+//   pred.exp_ap, in_mon.frame_ap, in_mon.line_ap -> tim_chk (spacing oracle, pin-framed latency oracle, expiry/reset)
+//   uvm_event_pool "reset_asserted" (in_mon) -> sb, out_chk, tim_chk (serial_reset_evt_cb; CHK-SB-RSTEVT)
 //   out_agt.out_mon.obyte_ap -> out_chk.obyte_imp         (per-edge port sample: CHK-SB-HOLD, CHK-SB-XDONE)
 //                            -> sb.obyte_imp              (edge count for CHK-SB-DRAIN)
 class serial_env extends uvm_env;
@@ -18,8 +21,10 @@ class serial_env extends uvm_env;
   serial_predictor   pred;
   serial_scoreboard  sb;
   serial_out_checker out_chk;
+  serial_timing_checker tim_chk;
   serial_frame_cov   frame_cov;
   serial_reset_cov   reset_cov;
+  serial_glitch_cov  glitch_cov;
   serial_out_cov     out_cov;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
@@ -32,10 +37,13 @@ class serial_env extends uvm_env;
     pred      = serial_predictor::type_id::create("pred", this);
     sb        = serial_scoreboard::type_id::create("sb", this);
     out_chk   = serial_out_checker::type_id::create("out_chk", this);
+    tim_chk   = serial_timing_checker::type_id::create("tim_chk", this);
     frame_cov = serial_frame_cov::type_id::create("frame_cov", this);
     reset_cov = serial_reset_cov::type_id::create("reset_cov", this);
+    glitch_cov = serial_glitch_cov::type_id::create("glitch_cov", this);
     out_cov   = serial_out_cov::type_id::create("out_cov", this);
     sb.cfg = cfg;
+    tim_chk.cfg = cfg;
   endfunction
 
   function void connect_phase(uvm_phase phase);
@@ -44,13 +52,17 @@ class serial_env extends uvm_env;
     pred.exp_ap.connect(sb.exp_imp);
     pred.exp_ap.connect(out_chk.exp_imp);
     out_agt.out_mon.ap.connect(sb.act_imp);
+    out_agt.out_mon.ap.connect(tim_chk.act_imp);
+    pred.exp_ap.connect(tim_chk.exp_imp);
+    in_agt.in_mon.frame_ap.connect(tim_chk.frame_imp);
+    in_agt.in_mon.line_ap.connect(tim_chk.tick_imp);
     out_agt.out_mon.ap.connect(out_cov.out_imp);
     out_agt.out_mon.obyte_ap.connect(out_chk.obyte_imp);
     out_agt.out_mon.obyte_ap.connect(sb.obyte_imp);
     in_agt.in_mon.frame_ap.connect(frame_cov.frame_imp);
-    in_agt.in_mon.frame_ap.connect(reset_cov.frame_imp);
+    in_agt.in_mon.frame_ap.connect(reset_cov.analysis_export);
     in_agt.in_mon.frame_ap.connect(out_cov.frame_imp);
     in_agt.in_mon.frame_ap.connect(sb.frame_imp);        // CHK-SB-FRAMING
-    in_agt.in_mon.glitch_ap.connect(reset_cov.glitch_imp);
+    in_agt.in_mon.glitch_ap.connect(glitch_cov.analysis_export);
   endfunction
 endclass

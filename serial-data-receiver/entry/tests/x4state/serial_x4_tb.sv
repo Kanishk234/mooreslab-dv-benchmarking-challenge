@@ -26,7 +26,14 @@
 //   Phase 2  reset and line X for 5 cycles in mid-run (state may be corrupted; the X rules are
 //            disarmed and A_KNOWN_IN / A_KNOWN_RST must fire), then a real 2-cycle reset, then
 //            0x4B and 0x3C valid: the receiver must be known and working again.
-// Expected bytes: 4B 62 4B 00 FF A5 4B 3C.
+//   Phase 3  seeded random (+X4_SEED=<n>, default 1; +X4_N=<items>, default 60): each item is a
+//            valid frame (random byte), a parity-error frame, a stop-error frame, a reset that
+//            replaces frame bit k (k = 1..10, start bit sampled first; MAS §10.3 reset wins, no
+//            done), or an X burst (reset and line X for 2..4 cycles, then a real 2-cycle
+//            reset), followed by 1..3 idle-high cycles (never 0: the AMB-04 gap-0 arc is TS-06's,
+//            not an X rule). scripts/run_x4.sh runs seeds 1..5. The expected list gets the byte
+//            of every valid frame, so X4_DATA also checks the random part.
+// Expected bytes: 4B 62 4B 00 FF A5 4B 3C, then the phase-3 valid bytes in order.
 // Pass: no X4_* failure, at least one pre-reset X sample, and the expected byte list.
 // The run prints "TS10 PASSED" or "TS10 FAILED" and calls $fatal on failure.
 `timescale 1ns/1ps
@@ -88,6 +95,32 @@ module serial_x4_tb;
   endtask
 
   logic [7:0] exp [$];
+  integer     seed = 1;            // phase 3 ($random(seed) is portable across 4-state simulators)
+  int         n_rand = 60;
+  int unsigned n_kind [5];         // phase-3 item mix: valid, parity err, stop err, reset in frame, X burst
+
+  task automatic rand_item();
+    int          kind = ($random(seed) & 32'h7fffffff) % 10;
+    logic [7:0]  d    = $random(seed);
+    int          k;
+    if (kind <= 5) begin frame(d); exp.push_back(d); n_kind[0]++; end
+    else if (kind == 6) begin frame(d, 0); n_kind[1]++; end
+    else if (kind == 7) begin frame(d, 1, 0); n_kind[2]++; end
+    else if (kind == 8) begin
+      // reset replaces frame bit k (1 = D0 .. 10 = stop bit): the frame is cancelled
+      k = 1 + (($random(seed) & 32'h7fffffff) % 10);
+      in = 1'b0; tick();
+      for (int i = 1; i < k; i++) begin in = $random(seed); tick(); end
+      reset = 1'b1; in = 1'b1; tick(1); reset = 1'b0;
+      n_kind[3]++;
+    end else begin
+      // X burst: outputs may go X; the X rules are disarmed until the next real reset
+      reset = 1'bx; in = 1'bx; tick(2 + (($random(seed) & 32'h7fffffff) % 3));
+      reset = 1'b1; in = 1'b1; tick(2); reset = 1'b0;
+      n_kind[4]++;
+    end
+    in = 1'b1; tick(1 + (($random(seed) & 32'h7fffffff) % 3));
+  endtask
 
   initial begin
     // Phase 1: power-up straight into reset. Every flop starts X; the line is X during
@@ -113,6 +146,13 @@ module serial_x4_tb;
     reset = 1'b0; tick(3);
     frame(8'h4B);             exp.push_back(8'h4B);
     frame(8'h3C);             exp.push_back(8'h3C); tick(4);
+    // Phase 3: seeded random frames, errors, resets in a frame and X bursts.
+    void'($value$plusargs("X4_SEED=%d", seed));
+    void'($value$plusargs("X4_N=%d", n_rand));
+    repeat (n_rand) rand_item();
+    tick(4);
+    $display("TS10 phase3: seed=%0d items=%0d valid=%0d parity_err=%0d stop_err=%0d reset_in_frame=%0d x_burst=%0d",
+             seed, n_rand, n_kind[0], n_kind[1], n_kind[2], n_kind[3], n_kind[4]);
 
     // ---------------------------------------------------------------- verdict
     if (got.size() != exp.size()) begin

@@ -18,9 +18,7 @@ module serial_dp_wb_sva (
   input logic       clk,
   input logic       reset,
   input logic       in,
-  input logic       done,
   input logic [2:0] state,
-  input logic [3:0] bit_count,
   input logic       odd_parity,
   // Encoding contract: the bind passes the DUT's own state_t literals
   // {IDLE, START, DATA, PARITY, STOP, WAIT_STOP}; WB_ENC_CONTRACT checks they match the
@@ -161,9 +159,7 @@ bind serial_dp serial_dp_wb_sva u_wb_sva (
   .clk        (clk),
   .reset      (reset),
   .in         (in),
-  .done       (done),
   .state      (state),
-  .bit_count  (bit_count),
   .odd_parity (odd_parity),
   .enc_ref    ({IDLE, START, DATA, PARITY, STOP, WAIT_STOP})
 );
