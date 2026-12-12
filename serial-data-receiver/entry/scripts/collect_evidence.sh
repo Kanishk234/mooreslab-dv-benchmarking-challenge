@@ -41,6 +41,7 @@ done
 # sample counts and the UVM severity counts, each copied from that run's log.
 {
   echo "# Per-test record of every fixed-RTL UVM run (build/fixed/logs/*.log): verdict, [SB] totals, [DRV] totals,"
+  echo "# [TIMCHK] timing-checker totals (tim:), [OUTCHK] output-checker totals (oc:),"
   echo "# FCOV sample counts and UVM severity counts, copied line by line from each log"
   for f in build/fixed/logs/*.log; do
     [[ -f $f ]] || continue
@@ -49,6 +50,8 @@ done
     grep -a -h '\[SB\] predicted=' "$f" | tail -1 | sed 's/.*\[SB\] /  sb: /'
     grep -a -h -o 'VERDICT-SPLIT spec_unambiguous=.*' "$f" | tail -1 | sed 's/^/  /'
     grep -a -h '\[DRV\] items driven=' "$f" | tail -1 | sed 's/.*\[DRV\] /  drv: /'
+    grep -a -h '\[TIMCHK\] dones=' "$f" | tail -1 | sed 's/.*\[TIMCHK\] /  tim: /'
+    grep -a -h '\[OUTCHK\] samples=' "$f" | tail -1 | sed 's/.*\[OUTCHK\] /  oc: /'
     grep -a -h -o 'FCOV [^ ]* samples=[0-9]* pct=[0-9.]*' "$f" | sed -e 's/^/  /' -e 's/uvm_test_top\.env\.cov\.//' -e 's/tb_top\.dut\.u_fsm_cov\.//'
     echo "  $(grep -a -h -E '^UVM_(ERROR|WARNING|FATAL) :' "$f" | tr -s ' ' | paste -sd ' ' -)"
   done
@@ -83,6 +86,16 @@ done
   python3 scripts/fcov_union.py build/fixed || echo "FCOV-UNION-STATUS: scripts/fcov_union.py exited non-zero (bin-count mismatch, see above)"
 } | trim > "$E/fcov_union.txt"
 
+# TS-10 (Icarus 4-state): every seed's summary, phase-3 item mix and verdict, for the fixed RTL
+# (regression log), the shipped RTL and the stand-alone x4 job (positive and M9 negative control).
+{
+  echo "# TS-10 per-seed results (scripts/run_x4.sh output in the regression logs and build/x4.out)"
+  for f in build/fixed/logs/ts10_x4state.log build/baseline/logs/ts10_x4state.log build/x4.out; do
+    [[ -f $f ]] || continue
+    echo "## $f"
+    grep -a -h -E 'TS10 (summary|phase3|PASSED|FAILED)|X4-SEED|X4-SVA|X4_[A-Z_]+ FAILED|NEGATIVE CONTROL' "$f"
+  done
+} | trim > "$E/x4.txt"
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
 [[ -f build/amb/summary.txt ]] && { echo "# scripts/amb_check.sh output (build/amb/summary.txt)"; cat build/amb/summary.txt; } | trim > "$E/amb_check.txt"
 # Random-test seed sweep (scripts/seed_sweep.sh): verdicts for seeds 6..20 plus the predictor's
