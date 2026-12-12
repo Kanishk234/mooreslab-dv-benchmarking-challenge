@@ -25,7 +25,7 @@ module tb_top;
 
 `ifndef SER_STUDY
   // SIGNOFF-GUARD: this is not a study build (no +define+SER_STUDY), so the study switches are
-  // compiled out (tb/serial_study.svh); a run that asks for one stops here instead of passing
+  // compiled out (sva/serial_study.svh); a run that asks for one stops here instead of passing
   // with the switch silently ignored.
   initial begin
     if ($test$plusargs("SB_ONLY") || $test$plusargs("AMB04_IDLE") || $test$plusargs("AMB04_ACK") ||

@@ -28,7 +28,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `cov/serial_coverage.sv` | Frame / reset / output covergroups |
 | `cov/serial_fsm_cov.sv` | FSM state/transition covergroup (incl. WAIT_STOP dwell by entry cause), `bind serial_dp`; samples only, writes no checker state |
 | `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |
-| `tb/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |
+| `sva/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |
 | `scripts/gen_mutation_table.py` | Writes the mutation table below from `results/evidence/mutation.txt`; `--check` (run by `check_docs.sh`) fails on any drift |
 | `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
@@ -83,7 +83,7 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
 Runs are reproducible: the same TEST + SEED + RTL gives the same log (`+verilator+seed+SEED`).
 
-**Study switches need a study build.** `+SB_ONLY`, `+AMB04_IDLE` / `+AMB04_ACK`, `+AMB05_DONTCARE` / `+AMB05_ACK` and `+TPUT10_ASWRITTEN` relax or replace a check, so they are compiled out of the normal (sign-off) build (`tb/serial_study.svh`). Only `scripts/mutate.sh` and `scripts/amb_check.sh` build with `DEFINES=+define+SER_STUDY`. A sign-off binary given one of them stops at time 0 with `SIGNOFF-GUARD` (`tb/tb_top.sv`), so it can neither be relaxed at run time nor pass with the switch silently ignored.
+**Study switches need a study build.** `+SB_ONLY`, `+AMB04_IDLE` / `+AMB04_ACK`, `+AMB05_DONTCARE` / `+AMB05_ACK` and `+TPUT10_ASWRITTEN` relax or replace a check, so they are compiled out of the normal (sign-off) build (`sva/serial_study.svh`). Only `scripts/mutate.sh` and `scripts/amb_check.sh` build with `DEFINES=+define+SER_STUDY`. A sign-off binary given one of them stops at time 0 with `SIGNOFF-GUARD` (`tb/tb_top.sv`), so it can neither be relaxed at run time nor pass with the switch silently ignored.
 
 **Provisional verdicts are reported separately.** Three ambiguities are decided by DV but not yet ratified by the MAS owner: AMB-01, AMB-04 and AMB-05 / REQ-OUT-04 (testplan §1.1, §1.3). Their checks still fail the run, but every log carries `VERDICT-SPLIT spec_unambiguous=<n> provisional AMB-01=<n> AMB-04=<n> AMB-05=<n>`. Those provisional checks are WB_FRAME_TIMING, WB_STOP_PERR, and A_OUT_STABLE + CHK-SB-HOLD. `regress.sh` prints the regression total (`VERDICT-SPLIT TOTAL`).
 
