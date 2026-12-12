@@ -180,7 +180,7 @@ class serial_in_monitor extends uvm_monitor;
   bit              in_rst;
   // Same AMB-04 switch as the predictor (tb/serial_predictor.sv): the framer's WAIT_STOP entry
   // after a parity error follows the golden model that is in force.
-  bit              amb04_idle = $test$plusargs("AMB04_IDLE");
+  bit              amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -265,6 +265,7 @@ class serial_in_monitor extends uvm_monitor;
         else if (idx == SER_BIT_PARITY) cur.parity_bit = li.in;
         else begin
           cur.stop_bit  = li.in;
+          cur.line_x    = $isunknown({cur.data, cur.parity_bit, li.in});
           cur.parity_ok = ^{cur.data, cur.parity_bit};
           cur.outcome   = cur.parity_ok ? (li.in ? OUT_VALID : OUT_STOP_ERR)
                                         : (li.in ? OUT_PARITY_ERR : OUT_BOTH_ERR);

@@ -15,6 +15,7 @@
 package serial_test_pkg;
   import uvm_pkg::*;
   `include "uvm_macros.svh"
+  `include "serial_study.svh"
   import serial_pkg::*;
   `include "serial_seq_lib.sv"
 
@@ -61,6 +62,10 @@ package serial_test_pkg;
           `uvm_error("CHK-COVER-REQ", $sformatf("required cover %s was never hit by %s", req_covers[i], get_type_name()))
     endfunction
 
+    static function int sva_fails(string nm);
+      return serial_sva_pkg::fail_by_name.exists(nm) ? int'(serial_sva_pkg::fail_by_name[nm]) : 0;
+    endfunction
+
     function void report_phase(uvm_phase phase);
       uvm_report_server rs = uvm_report_server::get_server();
       int n_uvm = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
@@ -68,12 +73,25 @@ package serial_test_pkg;
       string names[$];
       // An alternative golden (+AMB04_IDLE / +AMB05_DONTCARE, ambiguity study only) is tagged in
       // the verdict line itself, and scripts/run.sh reports it as PASS-ALT, never as a plain PASS.
-      bit alt_golden = $test$plusargs("AMB04_IDLE") || $test$plusargs("AMB05_DONTCARE");
+      bit alt_golden = `SER_STUDY_ARG("AMB04_IDLE") || `SER_STUDY_ARG("AMB05_DONTCARE");
       // Cover hit table: runtime non-vacuity evidence for every assertion antecedent.
       foreach (serial_sva_pkg::hit_by_name[nm])
         `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", nm, serial_sva_pkg::hit_by_name[nm]), UVM_NONE)
       foreach (serial_sva_pkg::fail_by_name[nm])
         `uvm_info("SVA-FAIL", $sformatf("SVA-FAIL %s count=%0d", nm, serial_sva_pkg::fail_by_name[nm]), UVM_NONE)
+      // VERDICT-SPLIT: failures of the checks that rest on a provisional reading (an ambiguity
+      // decided by DV and not yet ratified by the MAS owner, testplan §1.1 / §1.3) are counted
+      // apart from the checks of unambiguous MAS text. Both still fail the run; the split says
+      // which verdicts an owner answer could change. AMB-01: WB_FRAME_TIMING (Q-01);
+      // AMB-04: WB_STOP_PERR (Q-03); AMB-05 / REQ-OUT-04: A_OUT_STABLE and CHK-SB-HOLD (Q-04).
+      begin
+        int p01 = sva_fails("WB_FRAME_TIMING");
+        int p04 = sva_fails("WB_STOP_PERR");
+        int p05 = sva_fails("A_OUT_STABLE") + int'(env.sb.n_hold_err);
+        int spec = n_uvm + n_sva - p01 - p04 - p05;
+        `uvm_info("VERDICT-SPLIT", $sformatf("VERDICT-SPLIT spec_unambiguous=%0d provisional AMB-01=%0d AMB-04=%0d AMB-05=%0d",
+                  spec, p01, p04, p05), UVM_NONE)
+      end
       failed = (n_uvm != 0) || (n_sva != 0);
       `uvm_info("TEST", $sformatf("%s: %s%s (uvm errors=%0d, sva failures=%0d, bytes checked=%0d)",
                 get_type_name(), failed ? "TEST FAILED" : "TEST PASSED",
@@ -148,7 +166,7 @@ package serial_test_pkg;
       // good stop bit returns to IDLE, so at gap 0 the start bit of 0x96 is taken and 0x96 is
       // received instead of the mis-framed 0xF9. Every other byte is the same. The two lists
       // differ in exactly this byte, which is how TS-06 tells the readings apart.
-      if ($test$plusargs("AMB04_IDLE")) c.golden_bytes[0] = 8'h96;
+      if (`SER_STUDY_ARG("AMB04_IDLE")) c.golden_bytes[0] = 8'h96;
     endfunction
     function serial_base_seq make_seq(); return serial_err_recovery_seq::type_id::create("seq"); endfunction
   endclass
@@ -157,7 +175,7 @@ package serial_test_pkg;
   class serial_reset_test extends serial_base_test;
     `uvm_component_utils(serial_reset_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
-    function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "C_RST_IN_WAIT", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST"}; endfunction
+    function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "C_RST_IN_WAIT", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST", "C_DONE_AT_RST_EDGE"}; endfunction
     function void configure(serial_env_cfg c); c.min_matches = 19 + 12; endfunction   // + the 11 glitched frames and the frame after the idle glitch (REQ-RST-01)
     function serial_base_seq make_seq(); return serial_reset_seq::type_id::create("seq"); endfunction
     // CHK-GLITCH-STIM: the sub-cycle reset pulses were really driven (one per frame bit, plus one

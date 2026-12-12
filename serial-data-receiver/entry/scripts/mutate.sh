@@ -41,7 +41,7 @@ for id in "${IDS[@]}"; do
   if cmp -s "$BASE/serial_dp.sv" "$dir/serial_dp.sv"; then
     rows+=("$id | ${DESC[$id]} | NOT APPLIED (sed pattern did not match)"); survived=$((survived+1)); continue
   fi
-  BUILD_ROOT="$ROOT/$id" bash "$ENTRY/scripts/build.sh" "$dir" sim > "$ROOT/$id/build.out" 2>&1 || { rows+=("$id | ${DESC[$id]} | BUILD FAILED"); continue; }
+  DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT/$id" bash "$ENTRY/scripts/build.sh" "$dir" sim > "$ROOT/$id/build.out" 2>&1 || { rows+=("$id | ${DESC[$id]} | BUILD FAILED"); continue; }
   fails=""
   for t in $TESTS; do
     BUILD_ROOT="$ROOT/$id" bash "$ENTRY/scripts/run.sh" "$t" 1 sim > /dev/null || fails+="$t "

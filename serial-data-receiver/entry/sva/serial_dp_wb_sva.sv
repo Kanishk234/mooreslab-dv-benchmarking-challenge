@@ -36,10 +36,10 @@ module serial_dp_wb_sva (
   // which would also drop the transition taken just before a reset asserts.
   bit wb_seen_rst = 0;
   always @(posedge clk) if (reset) wb_seen_rst <= 1'b1;
-  bit amb04_idle = $test$plusargs("AMB04_IDLE");   // AMB-04 alternative reading (see serial_predictor)
+  bit amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");   // AMB-04 alternative reading (see serial_predictor)
   // Checker-local notice, independent of the UVM layer: a run that changes a check says so.
   initial if (amb04_idle)
-    $warning("%m: +AMB04_IDLE is active: WB_STOP_BAD expects parity-error frames with stop=1 to return to IDLE (alternative golden, NOT a sign-off run)");
+    $warning("%m: +AMB04_IDLE is active: WB_STOP_PERR expects parity-error frames with stop=1 to return to IDLE (alternative golden, NOT a sign-off run)");
 
   // WB_ENC_CONTRACT [RTL-derived encoding]
   //   Intent: the white-box checkers read the FSM with the DUT's real encoding.
@@ -139,16 +139,27 @@ module serial_dp_wb_sva (
     else `SER_SVA_FAIL("WB_STOP_GOOD", $sformatf("valid frame: STOP did not return to IDLE (state=%0d)", $sampled(state)))
 
   // WB_STOP_BAD
-  //   Intent: stop==0 or bad parity -> WAIT_STOP.   Spec: MAS §6 diagram, REQ-ERR-01..03 (AMB-04)
-  //   How: STOP && !(in && odd_parity) |=> WAIT_STOP. (No done is owned by A_DONE_ONLY_VALID.)
-  //   Fail: invalid frame accepted or WAIT_STOP skipped (BUG-002 on the shipped RTL).
-  //   Cover: WC_STOP_PERR, WC_STOP_SERR, WC_STOP_BOTH
-  // With +AMB04_IDLE (alternative reading, AMB-04) a parity error with a good stop bit
-  // must return to IDLE instead; every other invalid frame still goes to WAIT_STOP.
-  WB_STOP_BAD: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && !(in && odd_parity) |=>
-                                state == ((amb04_idle && $past(in)) ? S_IDLE : S_WAIT_STOP))
-    else `SER_SVA_FAIL("WB_STOP_BAD", $sformatf("invalid frame did not go to WAIT_STOP (in=%0b odd=%0b -> state=%0d)",
+  //   Intent: a bad stop bit (stop==0, parity good or bad) -> WAIT_STOP.
+  //   Spec: MAS §6 diagram, §8.3, REQ-ERR-02/03. Not dependent on any ambiguity decision.
+  //   How: STOP && !in |=> WAIT_STOP. (No done is owned by A_DONE_ONLY_VALID.)
+  //   Fail: a frame with a bad stop bit accepted, or WAIT_STOP skipped.
+  //   Cover: WC_STOP_SERR, WC_STOP_BOTH
+  WB_STOP_BAD: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && !in |=> state == S_WAIT_STOP)
+    else `SER_SVA_FAIL("WB_STOP_BAD", $sformatf("bad stop bit did not go to WAIT_STOP (in=%0b odd=%0b -> state=%0d)",
                          $past(in), $past(odd_parity), $sampled(state)))
+
+  // WB_STOP_PERR [PROVISIONAL: AMB-04 decision, waiver W-03, query Q-03]
+  //   Intent: a parity error with a good stop bit -> WAIT_STOP.   Spec: MAS §6 diagram only (AMB-04),
+  //   REQ-ERR-01/03. Split from WB_STOP_BAD so its verdict is reported apart from the
+  //   unambiguous rules (VERDICT-SPLIT line, serial_base_test::report_phase).
+  //   How: STOP && in && !odd_parity |=> WAIT_STOP.
+  //   Fail: WAIT_STOP skipped after a parity error (BUG-002 on the shipped RTL).
+  //   Cover: WC_STOP_PERR
+  // With +AMB04_IDLE (alternative reading, study build only) the arc must return to IDLE instead.
+  WB_STOP_PERR: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && in && !odd_parity |=>
+                                 state == (amb04_idle ? S_IDLE : S_WAIT_STOP))
+    else `SER_SVA_FAIL("WB_STOP_PERR", $sformatf("parity error with a good stop bit did not go to WAIT_STOP (-> state=%0d) [provisional AMB-04]",
+                         $sampled(state)))
 
   // WB_WAIT_HOLD
   //   Intent: WAIT_STOP holds while the line is low.   Spec: MAS §6 (WAIT_STOP self-loop), REQ-ERR-04
@@ -166,7 +177,7 @@ module serial_dp_wb_sva (
   //   Intent: done is produced only by the STOP state.   Spec: MAS §6 (done on STOP -> IDLE), REQ-OUT-01
   //   How: done |-> previous state was STOP, with no reset in between.
   //   Fail: done from any other state or held over.   Cover: WC_DONE
-  WB_DONE_SRC: assert property (@(posedge clk) done |-> $past(state) == S_STOP && !$past(reset))   // no disable: the consequent itself excludes a done that follows a reset edge
+  WB_DONE_SRC: assert property (@(posedge clk) disable iff (!wb_seen_rst) done |-> $past(state) == S_STOP && !$past(reset))   // same pre-reset disable as every WB_* rule; the consequent also excludes a done that follows a reset edge
     else `SER_SVA_FAIL("WB_DONE_SRC", $sformatf("done not preceded by STOP (previous state=%0d)", $past(state)))
 
   // ---------------------------------------------------------------- antecedent coverage

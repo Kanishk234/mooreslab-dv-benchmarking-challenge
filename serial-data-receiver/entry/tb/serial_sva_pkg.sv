@@ -7,16 +7,18 @@
 // run ("SVA-COVER <name> hits=<n>"), and a directed test can require named covers to be
 // hit (serial_base_test::check_phase, CHK-COVER-REQ).
 `timescale 1ns/1ps
+`include "serial_study.svh"
 package serial_sva_pkg;
   int unsigned fail_count = 0;
   int unsigned fail_by_name[string];
   int unsigned hit_by_name[string];
   // scoreboard-only rerun (scripts/mutate.sh): SVA failures are not reported or counted
-  bit          sb_only = $test$plusargs("SB_ONLY");
-  // STOP-state decisions the DUT's own FSM took (serial_fsm_cov, white box), indexed by
+  bit          sb_only = `SER_STUDY_ARG("SB_ONLY");
+  // STOP-state decisions the DUT's own FSM took (sva/serial_fsm_probe.sv, white box), indexed by
   // {stop bit, odd parity}: 3 valid, 2 parity error, 1 stop error, 0 both. serial_scoreboard
   // compares them with the frame outcomes the input monitor reconstructed (CHK-SB-FRAMING).
   int unsigned fsm_stop_dec[4] = '{0, 0, 0, 0};
+  bit          fsm_probe_bound = 1'b0;   // set by sva/serial_fsm_probe.sv when it is bound
 
   function automatic void fail(string name);
     fail_count++;

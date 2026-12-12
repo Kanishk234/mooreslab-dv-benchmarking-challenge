@@ -161,9 +161,9 @@ module serial_if_sva (
   //   fails (AMB05-ALT error in the out monitor), so it can never pass as sign-off.
   //   Fail: out_byte shows a partial frame or changes after an invalid frame (BUG-003).
   //   Cover: C_OUT_CHANGED (antecedent), C_OUT_HELD_INVALID (hold across an invalid frame)
-  bit amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
+  bit amb05_dontcare = `SER_STUDY_ARG("AMB05_DONTCARE");
   // Checker-local notice, independent of the UVM layer: a run that relaxes a check says so.
-  initial if ($test$plusargs("SB_ONLY"))
+  initial if (`SER_STUDY_ARG("SB_ONLY"))
     $warning("%m: +SB_ONLY is active: SVA failures are printed as SB_ONLY-SUPPRESSED warnings and kept out of the verdict (scoreboard-alone mutation pass, NOT a sign-off run)");
   initial if (amb05_dontcare)
     $warning("%m: +AMB05_DONTCARE is active: A_OUT_STABLE and its covers are OFF (ambiguity study, NOT a sign-off run)");
@@ -177,6 +177,11 @@ module serial_if_sva (
   // hit count of every antecedent, and directed tests can require specific covers.
   C_RST_SEEN:            cover property (@(posedge clk) reset ##1 !reset)                      `SER_SVA_HIT("C_RST_SEEN")
   C_DONE:                cover property (@(posedge clk) disable iff (reset) done)              `SER_SVA_HIT("C_DONE")
+  // C_DONE_AT_RST_EDGE: done sampled on the first edge of a reset (byte delivered the cycle the
+  // reset arrives). The done-qualified rules gate on !$past(reset), not on reset itself, so this
+  // done is still checked (A_DONE_START, A_VALID_FRAME_DONE, A_DONE_ONLY_VALID); this cover proves
+  // that antecedent is reached (TS-07 requires it).
+  C_DONE_AT_RST_EDGE:    cover property (@(posedge clk) done && reset && !$past(reset))   `SER_SVA_HIT("C_DONE_AT_RST_EDGE")
   C_DONE_B2B:            cover property (@(posedge clk) disable iff (reset) done ##11 done)    `SER_SVA_HIT("C_DONE_B2B")
   // C_OUT_CHANGED: antecedent of A_OUT_STABLE under the same disable iff (out_byte loaded
   // with a new byte; on a correct receiver only on a done edge).

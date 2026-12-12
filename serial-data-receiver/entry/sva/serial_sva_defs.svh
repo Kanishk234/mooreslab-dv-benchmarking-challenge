@@ -8,6 +8,7 @@
 // prints the per-cover SVA-COVER table.
 `ifndef SERIAL_SVA_DEFS_SVH
 `define SERIAL_SVA_DEFS_SVH
+`include "serial_study.svh"
 `ifdef SER_SVA_COUNT
   // serial_if_sva also prints a time-0 $warning from the SVA layer when +SB_ONLY is active,
   // so the relaxed verdict is announced even before any failure is suppressed.

@@ -61,6 +61,12 @@ if [[ -n $study ]]; then
 else
   echo "SIGNOFF-GUARD: no *_ACK / alternative-golden / SB_ONLY switch active in any log"
 fi
+# VERDICT-SPLIT TOTAL: failures of checks that rest on a provisional reading (AMB-01/04/05,
+# testplan §1.3) summed apart from the unambiguous ones, over every UVM log of this regression.
+grep -a -h -o 'VERDICT-SPLIT spec_unambiguous=[0-9]* provisional AMB-01=[0-9]* AMB-04=[0-9]* AMB-05=[0-9]*' \
+     "$ENTRY/build/$TAG/logs/"*.log 2>/dev/null \
+  | awk -F'[= ]' '{s+=$3; a+=$6; b+=$8; c+=$10; n++}
+         END {printf "VERDICT-SPLIT TOTAL [%d runs]: spec_unambiguous=%d provisional AMB-01=%d AMB-04=%d AMB-05=%d\n", n, s, a, b, c}'
 echo "=================================================="
 echo "REGRESSION [$TAG] RTL=$RTL_DIR : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done

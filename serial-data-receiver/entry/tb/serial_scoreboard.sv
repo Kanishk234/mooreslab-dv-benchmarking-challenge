@@ -32,10 +32,11 @@ class serial_scoreboard extends uvm_component;
   uvm_analysis_imp_obyte #(serial_obyte_item, serial_scoreboard) obyte_imp;
   uvm_analysis_imp_frame_sb #(serial_frame_obs, serial_scoreboard) frame_imp;   // CHK-SB-FRAMING
   int unsigned n_frame_by_outcome[5];   // input-monitor frames by serial_outcome_e
-  bit          sb_only_run = $test$plusargs("SB_ONLY");   // the FSM STOP counter is off under +SB_ONLY
+  bit          sb_only_run = `SER_STUDY_ARG("SB_ONLY");   // the FSM STOP counter is off under +SB_ONLY
 
   serial_env_cfg  cfg;
   serial_out_item exp_q[$];
+  int unsigned last_cycle;   // last output-monitor edge seen (CHK-SB-DRAIN classification)
   logic [7:0]     act_bytes[$];   // every observed done's out_byte, in order (CHK-SB-GOLDEN)
 
   int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed, n_resets;
@@ -59,18 +60,18 @@ class serial_scoreboard extends uvm_component;
   //   n_hold_seed_err  cycles that repeat a wrong out_byte already reported by CHK-SB-HOLD (the
   //                    reference is not re-seeded from the DUT; one error per wrong change).
   int unsigned n_hold_seed_rst, n_hold_seed_err;
-  bit          amb05_dontcare = $test$plusargs("AMB05_DONTCARE");
+  bit          amb05_dontcare = `SER_STUDY_ARG("AMB05_DONTCARE");
   // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
   // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
   // A_OUT_STABLE switched off can never pass (same guard as +AMB04_IDLE / +AMB04_ACK).
-  bit          amb05_ack      = $test$plusargs("AMB05_ACK");
+  bit          amb05_ack      = `SER_STUDY_ARG("AMB05_ACK");
   // +TPUT10_ASWRITTEN (scripts/amb_check.sh case G only): MAS §12.1 read literally, "1 byte every
   // 10 cycles". Every back-to-back done (spec spacing 11, a new start bit right after a good stop
   // bit) is also checked against a spacing of at most 10 (TPUT10-ASWRITTEN). The default model
   // (AMB-02 / W-02) keeps 11: a frame is 11 bit-times (§5.4), so no receiver that samples every
   // bit can deliver one byte per 10 cycles. Case G shows that the spec-correct RTL, which passes
   // every other check, fails only this one: the as-written statement is unsatisfiable (ISSUE-002).
-  bit          tput10         = $test$plusargs("TPUT10_ASWRITTEN");
+  bit          tput10         = `SER_STUDY_ARG("TPUT10_ASWRITTEN");
   int unsigned n_tput10_err;
 
   function new(string name, uvm_component parent);
@@ -97,6 +98,7 @@ class serial_scoreboard extends uvm_component;
   // CHK-SB-DATA), and the reference becomes the predictor's byte for that done. In every other
   // out-of-reset cycle out_byte must equal the reference. One error per change, not per cycle.
   function void write_obyte(serial_obyte_item s);
+    last_cycle = s.cycle;   // CHK-SB-DRAIN: the last edge the output monitor sampled
     // CHK-SB-XDONE (REQ-OUT-03): done must be 0/1 out of reset. The output monitor publishes
     // the 4-state done of every edge; an X/Z done would otherwise never produce a done item and
     // pass unseen. (Verilator is 2-state, so this fires only on a 4-state simulator; A_KNOWN_DONE
@@ -237,11 +239,13 @@ class serial_scoreboard extends uvm_component;
   function void check_phase(uvm_phase phase);
     int unsigned want[4];
     // CHK-SB-FRAMING: the input monitor frames the line independently of the DUT; the DUT FSM
-    // (serial_fsm_cov, white box) counts the STOP decisions it took. On a spec-correct DUT every
+    // (sva/serial_fsm_probe.sv, white box) counts the STOP decisions it took. On a spec-correct DUT every
     // completed frame reaches STOP exactly once with the same verdict, so the per-class counts
     // must agree; a mismatch means the DUT framed the line differently from the MAS (or the
     // monitor did), and the frame-outcome coverage cannot be trusted either.
-    if (!sb_only_run) begin
+    if (!sb_only_run && cfg.chk_framing && !serial_sva_pkg::fsm_probe_bound)
+      `uvm_warning("CHK-SB-FRAMING", "skipped: sva/serial_fsm_probe.sv is not bound, so there are no DUT STOP decisions to compare (set cfg.chk_framing = 0 on such a bench)")
+    if (!sb_only_run && cfg.chk_framing && serial_sva_pkg::fsm_probe_bound) begin
       want[3] = n_frame_by_outcome[int'(OUT_VALID)];
       want[2] = n_frame_by_outcome[int'(OUT_PARITY_ERR)];
       want[1] = n_frame_by_outcome[int'(OUT_STOP_ERR)];
@@ -254,9 +258,18 @@ class serial_scoreboard extends uvm_component;
           `uvm_error("CHK-SB-FRAMING", $sformatf("%s: input-monitor frames=%0d but DUT FSM STOP decisions=%0d",
                      k == 3 ? "valid" : k == 2 ? "parity_err" : k == 1 ? "stop_err" : "both_err", want[k], serial_sva_pkg::fsm_stop_dec[k]))
     end
+    // CHK-SB-DRAIN: a prediction still queued at the end is classified by whether it was due.
+    // Due (its cycle is at or before the last sampled edge) and unseen = a missing done, a DUT
+    // failure. Not yet due = the test stopped before the frame could complete, a test
+    // construction error (every sequence ends with serial_base_seq::drain(), 16 idle bit-times),
+    // reported under its own ID so it is never mistaken for a DUT bug. Both fail the run.
     foreach (exp_q[i])
-      `uvm_error("CHK-SB-DRAIN", $sformatf("end of test with predicted done@%0d out_byte=%02h never observed",
-                                           exp_q[i].cycle, exp_q[i].data))
+      if (exp_q[i].cycle <= last_cycle)
+        `uvm_error("CHK-SB-DRAIN", $sformatf("end of test with predicted done@%0d out_byte=%02h never observed (last edge %0d)",
+                                             exp_q[i].cycle, exp_q[i].data, last_cycle))
+      else
+        `uvm_error("CHK-SB-DRAIN-NOTDUE", $sformatf("test ended at edge %0d before predicted done@%0d out_byte=%02h was due: add trailing idle to the sequence (test error, not a DUT failure)",
+                                                    last_cycle, exp_q[i].cycle, exp_q[i].data))
     // Every prediction is accounted for exactly once (flushed ones were cancelled by reset).
     if (n_exp != n_match + n_data_err + n_missing + n_flushed + exp_q.size())
       `uvm_error("CHK-SB-ACCOUNT", $sformatf("predictions=%0d but matched=%0d data_err=%0d missing=%0d flushed=%0d pending=%0d",

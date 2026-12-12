@@ -15,6 +15,7 @@
 //   STOP   --otherwise--> WAIT_STOP (with +AMB04_IDLE: a parity error with stop==1 -> IDLE)
 //   WAIT   --in==1--> IDLE
 // Synchronous reset returns the model to IDLE and clears exp_done.
+`include "serial_study.svh"
 `timescale 1ns/1ps
 module serial_spec_ref (
   input  logic       clk,
@@ -26,7 +27,7 @@ module serial_spec_ref (
   output bit         seen_rst    // a reset has been sampled (the model is defined from then on)
 );
   localparam logic [2:0] R_IDLE = 3'd0, R_DATA = 3'd1, R_PARITY = 3'd2, R_STOP = 3'd3, R_WAIT = 3'd4;
-  bit         amb04_idle = $test$plusargs("AMB04_IDLE");   // AMB-04 alternative reading (see predictor)
+  bit         amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");   // AMB-04 alternative reading (see predictor)
   logic [2:0] n   = '0;
   logic [7:0] sh  = '0;
   logic       par = 1'b0;

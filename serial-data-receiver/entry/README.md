@@ -26,7 +26,10 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `sva/serial_dp_wb_sva.sv` | FSM/parity assertions plus covers, `bind serial_dp` |
 | `sva/serial_x_sva.sv` | X/Z assertions on every port (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST); bound in the UVM bench and instantiated in the Icarus TS-10 bench, so the same source runs on both |
 | `cov/serial_coverage.sv` | Frame / reset / output covergroups |
-| `cov/serial_fsm_cov.sv` | FSM state/transition covergroup, `bind serial_dp` |
+| `cov/serial_fsm_cov.sv` | FSM state/transition covergroup (incl. WAIT_STOP dwell by entry cause), `bind serial_dp`; samples only, writes no checker state |
+| `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |
+| `tb/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |
+| `scripts/gen_mutation_table.py` | Writes the mutation table below from `results/evidence/mutation.txt`; `--check` (run by `check_docs.sh`) fails on any drift |
 | `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
@@ -80,6 +83,10 @@ A test **passes** only if the simulator exits 0, prints `TEST PASSED`, and logs 
 UVM errors make the test print `TEST FAILED` and end in `$fatal`. `regress.sh` exits non-zero if any test fails.
 Runs are reproducible: the same TEST + SEED + RTL gives the same log (`+verilator+seed+SEED`).
 
+**Study switches need a study build.** `+SB_ONLY`, `+AMB04_IDLE` / `+AMB04_ACK`, `+AMB05_DONTCARE` / `+AMB05_ACK` and `+TPUT10_ASWRITTEN` relax or replace a check, so they are compiled out of the normal (sign-off) build (`tb/serial_study.svh`). Only `scripts/mutate.sh` and `scripts/amb_check.sh` build with `DEFINES=+define+SER_STUDY`. A sign-off binary given one of them stops at time 0 with `SIGNOFF-GUARD` (`tb/tb_top.sv`), so it can neither be relaxed at run time nor pass with the switch silently ignored.
+
+**Provisional verdicts are reported separately.** Three ambiguities are decided by DV but not yet ratified by the MAS owner: AMB-01, AMB-04 and AMB-05 / REQ-OUT-04 (testplan §1.1, §1.3). Their checks still fail the run, but every log carries `VERDICT-SPLIT spec_unambiguous=<n> provisional AMB-01=<n> AMB-04=<n> AMB-05=<n>`. Those provisional checks are WB_FRAME_TIMING, WB_STOP_PERR, and A_OUT_STABLE + CHK-SB-HOLD. `regress.sh` prints the regression total (`VERDICT-SPLIT TOTAL`).
+
 ## Results (local, Verilator 5.049)
 
 `bash scripts/regress.sh <RTL_DIR> <TAG>` with the defaults (`DIRECTED_SEEDS="1 2 3"`, `SEEDS="1 2 3 4 5"`): 7 directed tests × 3 seeds + 2 random tests × 5 seeds + TS-10 (Icarus, 4-state) = 32 runs. A run passes only with rc 0, `TEST PASSED` and no `%Error`. `TEST PASSED` itself needs zero UVM errors, zero SVA failures (counted through `tb/serial_sva_pkg.sv`), the non-vacuity floor, no pending predictions, and every required cover of a directed test hit (CHK-COVER-REQ).
@@ -115,20 +122,22 @@ No group is ever unsampled. Because the model has no cross-bin exclusions (see t
 
 After each kill the script reruns all 9 tests with `+SB_ONLY`, which mutes every SVA (`SER_SVA_FAIL`) and the coverage illegal bins, so only the black-box scoreboard can fail the run. The last column shows the result: how many of the 9 tests still fail, and which `CHK-SB-*` checks fired (error counts summed over those tests). Without this rerun, an SVA or an illegal bin that stops the run first would hide whether the scoreboard sees the fault too.
 
-| Mutant | Fault | Result | Tests that failed | First check to fire | Scoreboard alone (`+SB_ONLY`) |
+<!-- MUTATION-TABLE BEGIN (scripts/gen_mutation_table.py) -->
+| Mutant | Fault | Result | Tests that failed | First checks to fire (tests) | Scoreboard alone (`+SB_ONLY`) |
 |---|---|---|---|---|---|
-| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(6) A_DONE_ONLY_VALID(3) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1672) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(543) |
-| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(9) | 9/9: CHK-SB-DATA(1609) CHK-SB-GOLDEN(1) CHK-SB-HOLD(1575) CHK-SB-NONVACUOUS(9) |
-| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_DONE_ONLY_VALID(8) A_DONE_STOP(1) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(1520) CHK-SB-UNEXPECTED(7114) |
-| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random line_noise | A_DONE_STOP(5) | 5/9: CHK-SB-GOLDEN(1) CHK-SB-SPACING(186) CHK-SB-UNEXPECTED(291) |
-| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random line_noise | WB_WAIT_HOLD(5) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(207) CHK-SB-NONVACUOUS(2) CHK-SB-SPACING(107) CHK-SB-UNEXPECTED(168) |
-| M6 | reset does not return the FSM to IDLE | **killed** | reset random line_noise | WB_RST_IDLE(3) CHK-SB-GOLDEN(1) | 3/9: CHK-SB-MISSING(88) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(40) CHK-SB-UNEXPECTED(25) |
-| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_FRAME_TIMING(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1672) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(366) |
-| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_PARITY_MODEL(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(1030) CHK-SB-NONVACUOUS(9) CHK-SB-SPACING(386) CHK-SB-UNEXPECTED(402) |
-| M9 | reset does not clear done | **killed** | reset random line_noise | A_RST_DONE(3) CHK-SB-GOLDEN(1) | 3/9: CHK-SB-SPACING(31) CHK-SB-UNEXPECTED(250) |
-| M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed; BUG-003 present too) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(6) WB_FRAME_TIMING(3) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(19896) CHK-SB-MISSING(1672) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(737) |
-| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery reset random line_noise | `cg_fsm` illegal STOP arc (`u_fsm_cov`, 6) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-MISSING(43) CHK-SB-NONVACUOUS(1) CHK-SB-SPACING(45) CHK-SB-UNEXPECTED(103) |
-| M12 | BUG-003 back: out_byte shows the shift register (not latched on done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(9) | 9/9: CHK-SB-HOLD(18210) |
+| M1 | parity sense inverted (even parity accepted) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(6) A_DONE_ONLY_VALID(3) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(536) CHK-SB-MISSING(1675) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(543) |
+| M2 | MSB-first shift instead of LSB-first | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_VALID_FRAME_DONE(9) | 9/9: CHK-SB-DATA(1611) CHK-SB-GOLDEN(1) CHK-SB-HOLD(1577) CHK-SB-NONVACUOUS(9) |
+| M3 | done not cleared while IDLE (multi-cycle done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_DONE_SRC(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-UNEXPECTED(7120) |
+| M4 | stop bit ignored for done | **killed** | stop_err err_recovery reset random line_noise | A_DONE_ONLY_VALID(5) CHK-SB-FRAMING(4) | 5/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(289) CHK-SB-UNEXPECTED(291) |
+| M5 | WAIT_STOP exits without waiting for a high line | **killed** | stop_err err_recovery reset random line_noise | WB_WAIT_HOLD(5) CHK-SB-FRAMING(4) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(161) CHK-SB-MISSING(207) CHK-SB-NONVACUOUS(2) CHK-SB-UNEXPECTED(168) |
+| M6 | reset does not return the FSM to IDLE | **killed** | reset random line_noise | CHK-SB-FRAMING(6) WB_RST_IDLE(3) | 3/9: CHK-SB-HOLD(25) CHK-SB-MISSING(88) CHK-SB-NONVACUOUS(1) CHK-SB-UNEXPECTED(25) |
+| M7 | 7 data bits instead of 8 (bit counter limit) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_FRAME_TIMING(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(359) CHK-SB-MISSING(1675) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(366) |
+| M8 | parity bit not fed to the parity checker | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | WB_PARITY_MODEL(9) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(397) CHK-SB-MISSING(1032) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(402) |
+| M9 | reset does not clear done | **killed** | reset random line_noise | CHK-SB-FRAMING(6) A_RST_DONE(3) | 3/9: CHK-SB-UNEXPECTED(252) |
+| M10 | BUG-001 back: first data bit dropped (shipped datapath, BUG-002 fixed; BUG-003 present too) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(6) WB_FRAME_TIMING(3) | 9/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(18268) CHK-SB-MISSING(1675) CHK-SB-NONVACUOUS(9) CHK-SB-UNEXPECTED(738) |
+| M11 | BUG-002 back: parity error returns to IDLE instead of WAIT_STOP | **killed** | smoke parity_err err_recovery reset random line_noise | cg_fsm illegal bin(6) CHK-SB-FRAMING(3) | 4/9: CHK-SB-GOLDEN(1) CHK-SB-HOLD(99) CHK-SB-MISSING(43) CHK-SB-NONVACUOUS(1) CHK-SB-UNEXPECTED(103) |
+| M12 | BUG-003 back: out_byte shows the shift register (not latched on done) | **killed** | smoke parity_err stop_err err_recovery reset random all_data b2b line_noise | A_OUT_STABLE(9) | 9/9: CHK-SB-HOLD(18165) |
+<!-- MUTATION-TABLE END -->
 
 **Score: 12 / 12 killed. Scoreboard alone: 12 / 12** (`SCOREBOARD-ONLY: 12 of 12` in `results/evidence/mutation.txt`, GitHub Actions run 48737767352 on 2026-12-11). Every mutant is also caught at transaction level with all SVA and coverage checks muted.
 - **M3:** the held `done` level appears as extra output events, which CHK-SB-UNEXPECTED and CHK-SB-SPACING flag.

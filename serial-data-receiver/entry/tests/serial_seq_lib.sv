@@ -1,4 +1,12 @@
 // serial_seq_lib.sv - stimulus sequences. Each sequence names the test-plan rows it drives.
+//
+// Contract for sequence authors (enforced by the driver, tb/serial_agent.sv):
+//   - generate items in zero simulation time: no delays in body() between items. A frame with
+//     idle_before == 0 (gap 0) is then driven on the cycle right after the previous item; if the
+//     driver had to insert an idle cycle first, the gap-0 scenario did not happen and the run
+//     fails with DRV-GAP0.
+//   - end body() with drain() (16 idle bit-times), so every predicted done is due before the
+//     test ends; a prediction not yet due at the end is reported as CHK-SB-DRAIN-NOTDUE.
 
 class serial_base_seq extends uvm_sequence #(serial_item);
   `uvm_object_utils(serial_base_seq)

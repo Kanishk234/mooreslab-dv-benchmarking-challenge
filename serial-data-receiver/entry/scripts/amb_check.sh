@@ -53,9 +53,9 @@ cmp -s "$FIX/serial_dp.sv" "$M/serial_dp.sv" && { echo "BUG-002 re-insertion did
 M12="$ROOT/m12_rtl"; rm -rf "${M12:?}"; mkdir -p "$M12"; cp "$FIX"/* "$M12"/
 sed -i "s/shift <= {in, shift\[7:1\]};/shift <= {in, shift[7:1]}; out_byte <= {in, shift[7:1]};/" "$M12/serial_dp.sv"
 cmp -s "$FIX/serial_dp.sv" "$M12/serial_dp.sv" && { echo "BUG-003 re-insertion did not apply"; exit 2; }
-BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$M12" m12 > "$ROOT/build_m12.out" 2>&1 || { echo "build failed (m12)"; exit 2; }
-BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$FIX" fix > "$ROOT/build_fix.out" 2>&1 || { echo "build failed (fixed)"; exit 2; }
-BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$M"   m11 > "$ROOT/build_m11.out" 2>&1 || { echo "build failed (m11)"; exit 2; }
+DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$M12" m12 > "$ROOT/build_m12.out" 2>&1 || { echo "build failed (m12)"; exit 2; }
+DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$FIX" fix > "$ROOT/build_fix.out" 2>&1 || { echo "build failed (fixed)"; exit 2; }
+DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$M"   m11 > "$ROOT/build_m11.out" 2>&1 || { echo "build failed (m11)"; exit 2; }
 
 run_set() {   # $1 label, $2 tag, $3 extra plusarg (or empty) -> prints "pass fail failed-list"
   local p=0 f=0 lst=""

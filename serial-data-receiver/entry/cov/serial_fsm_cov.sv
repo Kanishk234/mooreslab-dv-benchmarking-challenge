@@ -4,6 +4,7 @@
 // cp_trans uses {previous state, current state}. Both are read at the same rising
 // edge before the flops update, so the pair is one real transition; reset-caused
 // transitions are excluded with reset_q (reset that caused the transition).
+`include "serial_study.svh"
 `timescale 1ns/1ps
 module serial_fsm_cov (
   input logic       clk,
@@ -27,13 +28,17 @@ module serial_fsm_cov (
   int unsigned n_dwell[3] = '{0, 0, 0};
   int unsigned n_rst_in[6] = '{0, 0, 0, 0, 0, 0};
   int unsigned n_rst_done = 0;   // resets that arrived in a done cycle (cp_rst_done.with_done)
-  bit amb04_idle = $test$plusargs("AMB04_IDLE");
+  bit amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");
   // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): the white-box illegal bins are not
   // evaluated, so a mutant is judged by the black-box scoreboard alone.
-  bit sb_only    = $test$plusargs("SB_ONLY");
-  // CHK-SB-FRAMING source: STOP decisions per class, exported to the scoreboard through
-  // serial_sva_pkg::fsm_stop_dec only when the bench defines SER_SVA_COUNT (tb/files.f); without
-  // it this module has no package dependency.
+  bit sb_only    = `SER_STUDY_ARG("SB_ONLY");
+  // This module only samples covergroups and prints its FCOV lines; it writes no checker
+  // state (the CHK-SB-FRAMING counts come from sva/serial_fsm_probe.sv) and has no package
+  // dependency.
+  // wait_cause: the STOP decision {stop bit, odd parity} that sent the FSM into the current
+  // WAIT_STOP visit, latched on the STOP -> WAIT_STOP arc (cp_wait_cause_dwell).
+  logic [1:0] wait_cause = 2'b11;
+  int unsigned n_cause_dwell[4][3];
   always @(posedge clk) begin
     wait_run   <= (reset || state != 3'd5) ? 0 : wait_run + 1;
     if (!reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
@@ -46,9 +51,9 @@ module serial_fsm_cov (
     if (!reset)                    n_samples++;
     if (!reset && !reset_q)        n_trans++;
     if (!reset && state == 3'd4)   n_stop_dec++;
-`ifdef SER_SVA_COUNT
-    if (!reset && state == 3'd4 && !sb_only) serial_sva_pkg::fsm_stop_dec[{in, odd_parity}]++;   // CHK-SB-FRAMING source
-`endif
+    if (!reset && !reset_q && prev_state == 3'd4 && state == 3'd5) wait_cause <= stop_dec_q;
+    if (!reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
+      n_cause_dwell[wait_cause][(wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0]++;
   end
 
   covergroup cg_fsm @(posedge clk);
@@ -109,6 +114,24 @@ module serial_fsm_cov (
       bins short_break = {[2:3]};
       bins long_break  = {[4:$]};
     }
+    // COV-FSM-WAITCAUSE: the same dwell attributed to the STOP decision that started the visit
+    // ({wait_cause, dwell class}, MAS §6, §8.3). A parity error with a good stop bit leaves at
+    // once unless the next frame's start bit follows with no idle (gap 0, line low on entry);
+    // a stop or double error waits for the line to rise, so each cause has its own dwell
+    // classes. A valid decision never enters WAIT_STOP (cp_stop_arc valid_to_wait is illegal).
+    cp_wait_cause_dwell: coverpoint {wait_cause, 2'((wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0)}
+        iff (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0) {
+      bins parity_err_one   = {4'b10_00};
+      bins parity_err_short = {4'b10_01};
+      bins parity_err_long  = {4'b10_10};
+      bins stop_err_one     = {4'b01_00};
+      bins stop_err_short   = {4'b01_01};
+      bins stop_err_long    = {4'b01_10};
+      bins both_err_one     = {4'b00_00};
+      bins both_err_short   = {4'b00_01};
+      bins both_err_long    = {4'b00_10};
+      illegal_bins from_valid = {[4'b11_00:4'b11_11]};
+    }
     // COV-FSM-RSTENTRY: the FSM state a reset arrives in (REQ-RST-02, MAS §10.2), read on the
     // first edge at which reset is sampled high, before the synchronous reset takes effect.
     // Every state of the diagram must be reset-able; reset in each one is checked by
@@ -137,6 +160,9 @@ module serial_fsm_cov (
     // reset-entry state IDLE..WAIT_STOP.
     $display("FCOV-HIST %m.cg_fsm wait_dwell one=%0d short=%0d long=%0d rst_entry idle=%0d start=%0d data=%0d parity=%0d stop=%0d wait_stop=%0d rst_in_done=%0d",
              n_dwell[0], n_dwell[1], n_dwell[2], n_rst_in[0], n_rst_in[1], n_rst_in[2], n_rst_in[3], n_rst_in[4], n_rst_in[5], n_rst_done);
+    $display("FCOV-HIST %m.cg_fsm wait_cause_dwell parity_err=%0d/%0d/%0d stop_err=%0d/%0d/%0d both_err=%0d/%0d/%0d (one/short/long)",
+             n_cause_dwell[2][0], n_cause_dwell[2][1], n_cause_dwell[2][2], n_cause_dwell[1][0], n_cause_dwell[1][1],
+             n_cause_dwell[1][2], n_cause_dwell[0][0], n_cause_dwell[0][1], n_cause_dwell[0][2]);
   end
 endmodule
 

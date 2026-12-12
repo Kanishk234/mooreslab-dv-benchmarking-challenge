@@ -121,9 +121,13 @@ endclass
 
 class serial_frame_obs extends uvm_object;
   int unsigned     start_cycle;
-  bit [7:0]        data;
-  bit              parity_bit;
-  bit              stop_bit;
+  // 4-state: an X/Z sampled on the line is kept in the record (line_x is set), not coerced to
+  // 0, so a frame built from illegal stimulus is visible as such (the coverage collector
+  // skips it; the X checks are CHK-SB-XIN and serial_x_sva).
+  logic [7:0]      data;
+  logic            parity_bit;
+  logic            stop_bit;
+  bit              line_x;        // any data, parity or stop sample was X/Z
   bit              parity_ok;
   serial_outcome_e outcome;
   serial_outcome_e prev_outcome;  // outcome of the previous framed byte (OUT_NONE after reset)

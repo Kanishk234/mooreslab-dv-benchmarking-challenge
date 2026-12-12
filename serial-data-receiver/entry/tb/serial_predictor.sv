@@ -34,10 +34,10 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   // on this arc: a parity error with a good stop bit goes to WAIT_STOP. +AMB04_IDLE selects
   // the alternative reading (back to IDLE, as the shipped RTL does). It exists to show that
   // BUG-002 is exactly this one arc: scripts/amb_check.sh runs both readings.
-  bit          amb04_idle = $test$plusargs("AMB04_IDLE");
+  bit          amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");
   // +AMB04_ACK acknowledges that a +AMB04_IDLE run is an ambiguity study (scripts/amb_check.sh).
   // Without it, +AMB04_IDLE is a uvm_error, so a run on the alternative golden can never pass.
-  bit          amb04_ack  = $test$plusargs("AMB04_ACK");
+  bit          amb04_ack  = `SER_STUDY_ARG("AMB04_ACK");
   int          nbits;
   bit [7:0]    shreg;
   bit          ones_odd;

@@ -101,6 +101,20 @@ def build():
                 elif owner.get(i) != fid.strip():
                     errors.append(f"{row['TS']} lists {i} under {fid.strip()}, but it belongs to {owner.get(i)}")
             links.append({"feature": fid.strip(), "requirements": ids})
+        # The REQ column (e.g. "FRM-01, OUT-01..02") and Related_Feature must name the same set.
+        claimed = set()
+        for tok in [t.strip() for t in row.get("REQ", "").split(",") if t.strip()]:
+            m = re.match(r"([A-Z]+)-(\d+)(?:\.\.(\d+))?$", tok)
+            if not m:
+                errors.append(f"{row['TS']} REQ column token '{tok}' is not FAM-NN or FAM-NN..MM")
+                continue
+            lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
+            claimed |= {f"REQ-{m.group(1)}-{n:02d}" for n in range(lo, hi + 1)}
+        linked = {i for l in links for i in l["requirements"]}
+        for i in sorted(claimed - linked):
+            errors.append(f"{row['TS']} REQ column claims {i}, but Related_Feature does not list it")
+        for i in sorted(linked - claimed):
+            errors.append(f"{row['TS']} Related_Feature lists {i}, but the REQ column does not claim it")
         tests.append({"id": row["TS"], "name": row.get("Test", ""), "type": row.get("Type", ""),
                       "seeds": row.get("Seeds", ""), "status": row.get("Status", ""), "features": links})
     for f in feats:

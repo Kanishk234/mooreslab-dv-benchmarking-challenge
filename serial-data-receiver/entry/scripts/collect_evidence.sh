@@ -16,7 +16,7 @@ for tag in fixed baseline; do
   out="$E/regress_${tag}.txt"
   {
     echo "# scripts/regress.sh, tag '$tag': per-run verdicts (copied from build/reg_${tag/baseline/base}.out)"
-    grep -a -E '^(PASS|FAIL) |^REGRESSION' "build/reg_${tag/baseline/base}.out" 2>/dev/null
+    grep -a -E '^(PASS|FAIL) |^REGRESSION|^VERDICT-SPLIT TOTAL' "build/reg_${tag/baseline/base}.out" 2>/dev/null
     echo
     echo "# Final TEST line of every UVM log (build/$tag/logs/*.log)"
     for f in build/$tag/logs/*.log; do
@@ -47,6 +47,7 @@ done
     echo "## $(basename "$f" .log)"
     grep -a -h -E 'TEST (PASSED|FAILED)' "$f" | tail -1 | sed -e 's/.*\[TEST\] /  verdict: /' -e 's/  */ /g'
     grep -a -h '\[SB\] predicted=' "$f" | tail -1 | sed 's/.*\[SB\] /  sb: /'
+    grep -a -h -o 'VERDICT-SPLIT spec_unambiguous=.*' "$f" | tail -1 | sed 's/^/  /'
     grep -a -h '\[DRV\] items driven=' "$f" | tail -1 | sed 's/.*\[DRV\] /  drv: /'
     grep -a -h -o 'FCOV [^ ]* samples=[0-9]* pct=[0-9.]*' "$f" | sed -e 's/^/  /' -e 's/uvm_test_top\.env\.cov\.//' -e 's/tb_top\.dut\.u_fsm_cov\.//'
     echo "  $(grep -a -h -E '^UVM_(ERROR|WARNING|FATAL) :' "$f" | tr -s ' ' | paste -sd ' ' -)"

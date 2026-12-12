@@ -3,6 +3,7 @@
 package serial_pkg;
   import uvm_pkg::*;
   `include "uvm_macros.svh"
+  `include "serial_study.svh"
 
   `include "serial_items.sv"
   `include "serial_env_cfg.sv"

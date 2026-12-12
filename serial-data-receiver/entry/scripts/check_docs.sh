@@ -97,4 +97,7 @@ python3 scripts/check_trace.py || trace_bad=1
 # Coverage closure table (testplan §6.1) and every quoted bin total against results/evidence/fcov_union.txt
 covtab_bad=0
 python3 scripts/check_cov_table.py . || covtab_bad=1
-[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 && $covtab_bad -eq 0 ]]
+# README mutation table against results/evidence/mutation.txt (generated, never hand-edited)
+mut_bad=0
+python3 scripts/gen_mutation_table.py --check || mut_bad=1
+[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 && $covtab_bad -eq 0 && $mut_bad -eq 0 ]]

@@ -23,6 +23,17 @@ module tb_top;
 
   // reset and in start at 1 from their declarations in serial_if; the driver is their only writer.
 
+`ifndef SER_STUDY
+  // SIGNOFF-GUARD: this is not a study build (no +define+SER_STUDY), so the study switches are
+  // compiled out (tb/serial_study.svh); a run that asks for one stops here instead of passing
+  // with the switch silently ignored.
+  initial begin
+    if ($test$plusargs("SB_ONLY") || $test$plusargs("AMB04_IDLE") || $test$plusargs("AMB04_ACK") ||
+        $test$plusargs("AMB05_DONTCARE") || $test$plusargs("AMB05_ACK") || $test$plusargs("TPUT10_ASWRITTEN"))
+      $fatal(1, "SIGNOFF-GUARD: a study switch (+SB_ONLY / +AMB04_* / +AMB05_* / +TPUT10_ASWRITTEN) was given to a sign-off build; rebuild with DEFINES=+define+SER_STUDY (scripts/mutate.sh, scripts/amb_check.sh)");
+  end
+`endif
+
   initial begin
     string test_name = "serial_smoke_test";
     // Read +UVM_TESTNAME here: this build uses UVM_NO_DPI, where the UVM command-line

@@ -328,11 +328,14 @@ class serial_coverage extends uvm_component;
 
   // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): nothing is sampled, so the
   // illegal bins below cannot end the run before the scoreboard has judged the mutant.
-  bit sb_only = $test$plusargs("SB_ONLY");
-  bit amb04_alt = $test$plusargs("AMB04_IDLE");   // alternative AMB-04 reading (cp_after_spacing)
+  bit sb_only = `SER_STUDY_ARG("SB_ONLY");
+  bit amb04_alt = `SER_STUDY_ARG("AMB04_IDLE");   // alternative AMB-04 reading (cp_after_spacing)
 
   function void write_frame(serial_frame_obs t);
     if (sb_only) return;
+    // A frame with an X/Z line sample is illegal stimulus: it is not a behaviour to cover (the
+    // X checks report it), so it is not sampled. Never true on 2-state Verilator.
+    if (!t.aborted && t.line_x) return;
     if (t.aborted) begin
       n_resets++;
       cg_reset.sample(t.abort_bit, t.abort_in, t.rst_len);
@@ -388,6 +391,7 @@ class serial_coverage extends uvm_component;
     if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
     if (n_outs == 0)   `uvm_warning("FCOV-VACUOUS", "cg_out never sampled")
     if (n_resets == 0) `uvm_info("FCOV-VACUOUS", "cg_reset never sampled (this test applies no mid-run reset)", UVM_NONE)
+    if (n_glitches == 0) `uvm_info("FCOV-VACUOUS", "cg_glitch never sampled (this test drives no short low pulse on an idle line)", UVM_NONE)
     // Measured stimulus mix: shows the error-class distribution the constraints really
     // produced on this simulator (class-level dist weights are solver dependent).
     `uvm_info("FCOV", $sformatf("FCOV-MIX frames=%0d valid=%0d parity_err=%0d stop_err=%0d both_err=%0d resets=%0d",
