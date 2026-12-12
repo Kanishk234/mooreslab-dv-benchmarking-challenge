@@ -1,6 +1,6 @@
 # Local regression summary (serial_dp)
 
-Regression, `mutate.sh`, `amb_check.sh`, `run_x4.sh` and `run_x4.sh --negative` from GitHub Actions run 48737767352 on 2026-12-11 (`.github/workflows/regress.yml`, one job per stage, same toolchain as local); `seed_sweep.sh` from the local run on 2026-12-10 ( the shipped-RTL TS-10 result is the TS-10 run inside the shipped-RTL regression) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
+Regression, `mutate.sh`, `amb_check.sh`, `run_x4.sh` and `run_x4.sh --negative` from GitHub Actions run 49004570878 on 2026-12-12 (`.github/workflows/regress.yml`, one job per stage, same toolchain as local); `seed_sweep.sh` from the local run on 2026-12-10 ( the shipped-RTL TS-10 result is the TS-10 run inside the shipped-RTL regression) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
 Each figure below was produced by the command beside it. Full logs are under `build/` (not shipped); the lines each figure rests on are copied into `results/evidence/` by `scripts/collect_evidence.sh` (per-run verdicts, first failing checks on the shipped RTL, SVA cover hit counts, FCOV lines, mutation and AMB-04 output).
 
 ## Pass/fail
@@ -33,4 +33,4 @@ Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: *
 | cg_fsm (bound in `serial_dp`) | 23996 clocks, 23899 transitions, 1310 STOP decisions | 100.0 |
 
 Outcome mix in that run: 887 valid, 199 parity error, 162 stop error, 62 both, 97 resets.
-The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed. cg_frame and cg_reset close only in the union, since each now has one bin per ones-count and per data-bit reset position: the bin-level union over all fixed-RTL runs is 348/348, with every point at its declared goal-bin count (FCOV-BINCOUNT, 0 mismatches). Per-test sample counts are in the README and in `fcov.txt`.
+The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed. cg_frame and cg_reset close only in the union, since each now has one bin per ones-count and per data-bit reset position: the bin-level union over all fixed-RTL runs is 357/357, with every point at its declared goal-bin count (FCOV-BINCOUNT, 0 mismatches). Per-test sample counts are in the README and in `fcov.txt`.

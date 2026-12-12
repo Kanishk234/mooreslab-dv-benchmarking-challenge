@@ -31,6 +31,7 @@ FAIL  serial_random_test seed=3 rc=1 sva_errors=70  log=./build/baseline/logs/se
 FAIL  serial_random_test seed=4 rc=1 sva_errors=13  log=./build/baseline/logs/serial_random_test_s4.log
 FAIL  serial_random_test seed=5 rc=1 sva_errors=24  log=./build/baseline/logs/serial_random_test_s5.log
 FAIL  ts10_x4state (Icarus 4-state) [baseline]
+VERDICT-SPLIT TOTAL [0 runs]: spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
 REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 32 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)

@@ -100,4 +100,10 @@ python3 scripts/check_cov_table.py . || covtab_bad=1
 # README mutation table against results/evidence/mutation.txt (generated, never hand-edited)
 mut_bad=0
 python3 scripts/gen_mutation_table.py --check || mut_bad=1
+# The shipped coverage evidence must have passed its own bin-count check (cov/fcov_expected.txt).
+if grep -a -q -E 'FCOV-BINCOUNT .* 0 mismatches' results/evidence/fcov_union.txt; then
+  echo "CHECK-BINCOUNT: results/evidence/fcov_union.txt reports 0 bin-count mismatches"
+else
+  echo "CHECK-BINCOUNT: results/evidence/fcov_union.txt has a bin-count mismatch or no FCOV-BINCOUNT line"; mut_bad=1
+fi
 [[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 && $covtab_bad -eq 0 && $mut_bad -eq 0 ]]

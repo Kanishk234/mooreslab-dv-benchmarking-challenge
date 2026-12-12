@@ -66,7 +66,7 @@ fi
 grep -a -h -o 'VERDICT-SPLIT spec_unambiguous=[0-9]* provisional AMB-01=[0-9]* AMB-04=[0-9]* AMB-05=[0-9]*' \
      "$ENTRY/build/$TAG/logs/"*.log 2>/dev/null \
   | awk -F'[= ]' '{s+=$3; a+=$6; b+=$8; c+=$10; n++}
-         END {printf "VERDICT-SPLIT TOTAL [%d runs]: spec_unambiguous=%d provisional AMB-01=%d AMB-04=%d AMB-05=%d\n", n, s, a, b, c}'
+         END {printf "VERDICT-SPLIT TOTAL [%d runs]: spec_unambiguous=%d provisional AMB-01=%d AMB-04=%d AMB-05=%d%s\n", n, s, a, b, c, (n == 0) ? " (no run reached report_phase: each stopped at an illegal coverage bin or $fatal; see the first-failure lines)" : ""}'
 echo "=================================================="
 echo "REGRESSION [$TAG] RTL=$RTL_DIR : $pass passed, $fail failed"
 for f in "${failed[@]}"; do echo "  failed: $f"; done
