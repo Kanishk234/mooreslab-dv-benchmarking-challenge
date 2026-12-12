@@ -12,8 +12,7 @@
 //   CHK-SB-ACCOUNT    every prediction ends as exactly one of matched / data error / missing / pending,
 //                     and every observed done as exactly one of matched / data error / unexpected
 //   CHK-SB-RESET      a reset sample flushes predictions the reset cancelled  (REQ-RST-02)
-//   CHK-SB-HOLD       out_byte changes outside a done cycle, or differs from the predictor's
-//                     last accepted byte between done pulses       (REQ-OUT-04, MAS §7.1, AMB-05)
+//   (CHK-SB-HOLD / CHK-SB-XDONE, the output port between done pulses, are in serial_out_checker.)
 //   CHK-SB-NONVACUOUS at least cfg.min_matches bytes compared (test-specific floor)
 //   CHK-SB-GOLDEN     the bytes the DUT emitted, in order, equal cfg.golden_bytes exactly (when the
 //                     test sets it): hand-derived oracle, independent of the predictor  (TS-06)
@@ -41,30 +40,7 @@ class serial_scoreboard extends uvm_component;
 
   int unsigned n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed, n_resets;
   bit          in_rst;
-  // CHK-SB-HOLD state. hold_ref is the value out_byte must show between done pulses: the
-  // predictor's byte of the last matched done, kept across an unexpected done (reported as
-  // CHK-SB-UNEXPECTED) and across a hold error; after reset, the first out-of-reset value (the
-  // reset value is not specified, AMB-05).
-  logic [7:0]  hold_ref;
-  bit          hold_valid;
   bit          spacing_resync;   // next CHK-SB-SPACING skipped: the previous done was missed or unexpected
-  logic [7:0]  bad_val;     // CHK-SB-HOLD: wrong value already reported (one error per change)
-  bit          bad_valid;
-  bit          pred_done_valid;     // write_act matched a prediction at pred_done_cycle
-  int unsigned pred_done_cycle;
-  logic [7:0]  pred_done_byte;
-  int unsigned n_hold_err, n_hold_checked, n_xdone;
-  // Counted so each is visible in the SB summary line:
-  //   n_hold_seed_rst  first out-of-reset sample after a reset, before any done. The reset value
-  //                    of out_byte is not specified (AMB-05), so it is adopted, not checked.
-  //   n_hold_seed_err  cycles that repeat a wrong out_byte already reported by CHK-SB-HOLD (the
-  //                    reference is not re-seeded from the DUT; one error per wrong change).
-  int unsigned n_hold_seed_rst, n_hold_seed_err;
-  bit          amb05_dontcare = `SER_STUDY_ARG("AMB05_DONTCARE");
-  // +AMB05_ACK acknowledges that a +AMB05_DONTCARE run is an ambiguity study (scripts/amb_check.sh
-  // case F). Without it, +AMB05_DONTCARE is a uvm_error, so a run with CHK-SB-HOLD and
-  // A_OUT_STABLE switched off can never pass (same guard as +AMB04_IDLE / +AMB04_ACK).
-  bit          amb05_ack      = `SER_STUDY_ARG("AMB05_ACK");
   // +TPUT10_ASWRITTEN (scripts/amb_check.sh case G only): MAS §12.1 read literally, "1 byte every
   // 10 cycles". Every back-to-back done (spec spacing 11, a new start bit right after a good stop
   // bit) is also checked against a spacing of at most 10 (TPUT10-ASWRITTEN). The default model
@@ -85,53 +61,14 @@ class serial_scoreboard extends uvm_component;
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    if (amb05_dontcare && !amb05_ack)
-      `uvm_error("AMB05-ALT", "+AMB05_DONTCARE active without +AMB05_ACK: CHK-SB-HOLD and A_OUT_STABLE are off (MAS §17-only reading of out_byte). This run cannot pass; the spec-default verdict needs a run without +AMB05_DONTCARE.")
-    else if (amb05_dontcare)
-      `uvm_warning("AMB05-ALT", "+AMB05_DONTCARE +AMB05_ACK: ambiguity study with the out_byte hold rule (REQ-OUT-04) off. NOT a sign-off run.")
     if (tput10)
       `uvm_warning("TPUT10-ALT", "+TPUT10_ASWRITTEN: MAS §12.1 '1 byte every 10 cycles' checked literally on back-to-back frames (ISSUE-002 study). NOT a sign-off run.")
   endfunction
 
-  // CHK-SB-HOLD (REQ-OUT-04, MAS §7.1 "out_byte latched when STOP bit is verified"): one
-  // output-port sample per edge. In a done cycle out_byte may change (its value is compared by
-  // CHK-SB-DATA), and the reference becomes the predictor's byte for that done. In every other
-  // out-of-reset cycle out_byte must equal the reference. One error per change, not per cycle.
+  // Per-edge output sample: only the edge count is used here (CHK-SB-DRAIN classifies a
+  // prediction still queued at the end as due or not yet due against the last sampled edge).
   function void write_obyte(serial_obyte_item s);
-    last_cycle = s.cycle;   // CHK-SB-DRAIN: the last edge the output monitor sampled
-    // CHK-SB-XDONE (REQ-OUT-03): done must be 0/1 out of reset. The output monitor publishes
-    // the 4-state done of every edge; an X/Z done would otherwise never produce a done item and
-    // pass unseen. (Verilator is 2-state, so this fires only on a 4-state simulator; A_KNOWN_DONE
-    // covers it at the SVA level.)
-    if (s.reset === 1'b0 && $isunknown(s.done)) begin
-      n_xdone++;
-      `uvm_error("CHK-SB-XDONE", $sformatf("cycle %0d: done=%b out of reset", s.cycle, s.done))
-    end
-    if (s.reset !== 1'b0) begin hold_valid = 0; bad_valid = 0; return; end
-    if (s.done === 1'b1) begin
-      // A predicted done: its byte becomes the reference. An unexpected done (no prediction,
-      // already reported by CHK-SB-UNEXPECTED) leaves the reference at the predictor's last
-      // accepted byte, so a byte the spec model never accepted is never adopted as "held".
-      if (pred_done_valid && pred_done_cycle == s.cycle) begin
-        hold_ref = pred_done_byte; hold_valid = 1;
-      end
-      bad_valid = 0;
-      return;
-    end
-    // After reset: REQ-OUT-04 leaves the reset value of out_byte unspecified (AMB-05), so the
-    // first out-of-reset sample is the only legal reference until the next predicted done.
-    if (!hold_valid) begin hold_ref = s.data; hold_valid = 1; n_hold_seed_rst++; return; end
-    n_hold_checked++;
-    if (s.data !== hold_ref && !amb05_dontcare) begin
-      // The reference is not re-seeded from the DUT: it stays the predictor's byte. A wrong
-      // value that persists is reported once (bad_val), a further change is reported again.
-      if (!bad_valid || s.data !== bad_val) begin
-        n_hold_err++;
-        `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte=%02h without done; it must hold %02h, the predictor's last accepted byte (MAS §7.1)",
-                                            s.cycle, s.data, hold_ref))
-      end else n_hold_seed_err++;   // repeat of the value already reported
-      bad_val = s.data; bad_valid = 1;
-    end else bad_valid = 0;
+    last_cycle = s.cycle;
   endfunction
 
   function void write_exp(serial_out_item e);
@@ -207,8 +144,6 @@ class serial_scoreboard extends uvm_component;
         n_match++;
         `uvm_info("CHK-SB-MATCH", a.convert2string(), UVM_HIGH)
       end
-      // the predictor's byte for this done becomes the hold reference (CHK-SB-HOLD)
-      pred_done_valid = 1; pred_done_cycle = a.cycle; pred_done_byte = e.data;
       // CHK-SB-SPACING (secondary diagnostic). The exact-cycle compare above already fails any
       // done on the wrong cycle, so a spacing error normally appears together with a timing
       // error. It is kept because it names the symptom directly (done-to-done cadence, MAS
@@ -298,8 +233,8 @@ class serial_scoreboard extends uvm_component;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d hold_cycles_checked=%0d hold_err=%0d hold_seed_after_reset=%0d hold_err_repeat_cycles=%0d",
+    `uvm_info("SB", $sformatf("predicted=%0d observed=%0d matched=%0d data_err=%0d unexpected=%0d missing=%0d spacing_err=%0d flushed_by_reset=%0d resets=%0d pending=%0d",
                               n_exp, n_act, n_match, n_data_err, n_unexpected, n_missing, n_spacing_err, n_flushed,
-                              n_resets, exp_q.size(), n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err), UVM_NONE)
+                              n_resets, exp_q.size()), UVM_NONE)
   endfunction
 endclass

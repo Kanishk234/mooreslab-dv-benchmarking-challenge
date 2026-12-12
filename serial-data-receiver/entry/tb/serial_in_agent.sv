@@ -1,8 +1,10 @@
-// serial_agent.sv - driver, input-line monitor, output monitor, agent
+// serial_in_agent.sv - input-side agent: driver, input-line monitor, agent (active by default)
 //
-// REQ trace: driver implements the line protocol of MAS §2.1/§5.4 (REQ-FRM-01..04);
-// in monitor observes `in`/`reset` every edge (feeds predictor, REQ-* all);
-// out monitor observes `done`/`out_byte` every edge (REQ-OUT-01..03).
+// REQ trace: the driver implements the line protocol of MAS §2.1/§5.4 (REQ-FRM-01..04); the
+// input monitor observes `in`/`reset` at every edge (line_ap feeds the predictor and the
+// scoreboard's per-edge tick, REQ-* all) and frames bytes for coverage (frame_ap). Passive
+// (UVM_PASSIVE through the config db "is_active" of env.in_agt): only the monitor is built, so
+// the same agent observes a line driven by another block.
 
 //------------------------------------------------------------------------------
 // Driver: one serial bit per clock, LSB first, driven after the edge (drv_cb).
@@ -317,75 +319,19 @@ class serial_in_monitor extends uvm_monitor;
 endclass
 
 //------------------------------------------------------------------------------
-// Output monitor: every edge, reports each cycle in which done is high.
+// Input agent: sequencer + driver when active, input monitor always.
 //------------------------------------------------------------------------------
-class serial_out_monitor extends uvm_monitor;
-  `uvm_component_utils(serial_out_monitor)
-  virtual serial_if vif;
-  uvm_analysis_port #(serial_out_item)   ap;         // one item per done pulse
-  uvm_analysis_port #(serial_obyte_item) obyte_ap;   // one output-port sample per edge (hold rule)
-  int unsigned last_done_cycle;
-  bit          seen_done;
-
-  function new(string name, uvm_component parent);
-    super.new(name, parent);
-    ap = new("ap", this);
-    obyte_ap = new("obyte_ap", this);
-  endfunction
-
-  function void build_phase(uvm_phase phase);
-    super.build_phase(phase);
-    if (!uvm_config_db#(virtual serial_if)::get(this, "", "vif", vif))
-      `uvm_fatal("NOVIF", "serial_out_monitor: no virtual interface")
-  endfunction
-
-  task run_phase(uvm_phase phase);
-    forever begin
-      @(vif.mon_cb);
-      // The monitor only observes. An X/Z done is not reported here: the 4-state sample is
-      // published on obyte_ap below, and the scoreboard judges it (CHK-SB-XDONE).
-      if (vif.mon_cb.done === 1'b1) begin
-        serial_out_item o = serial_out_item::type_id::create("o");
-        o.cycle   = vif.mon_cb.cycle;
-        o.data    = vif.mon_cb.out_byte;
-        o.spacing = seen_done ? (o.cycle - last_done_cycle) : 0;
-        last_done_cycle = o.cycle;
-        seen_done       = 1;
-        ap.write(o);
-      end
-      // A reset sampled at this edge restarts the spacing count for the next done. It is
-      // applied after the done above, which was registered before the reset took effect
-      // (same rule as the predictor: the done of this cycle keeps its spacing).
-      // An X/Z reset restarts it as well, matching the predictor, which clears have_last on
-      // any unknown input (CHK-SB-XIN), so both sides keep the same spacing reference.
-      // Output-port sample for the hold rule (REQ-OUT-04). The monitor only observes; the
-      // scoreboard judges it (CHK-SB-HOLD, against the predictor's last accepted byte). Written
-      // after the done item of the same edge, so the scoreboard has compared that done first.
-      begin
-        serial_obyte_item s = serial_obyte_item::type_id::create("s");
-        s.cycle = vif.mon_cb.cycle; s.data = vif.mon_cb.out_byte;
-        s.done  = vif.mon_cb.done;  s.reset = vif.mon_cb.reset;
-        obyte_ap.write(s);
-      end
-      if (vif.mon_cb.reset !== 1'b0) seen_done = 0;
-    end
-  endtask
-endclass
-
-//------------------------------------------------------------------------------
-class serial_agent extends uvm_agent;
-  `uvm_component_utils(serial_agent)
+class serial_in_agent extends uvm_agent;
+  `uvm_component_utils(serial_in_agent)
   uvm_sequencer #(serial_item) sqr;
   serial_driver                drv;
   serial_in_monitor            in_mon;
-  serial_out_monitor           out_mon;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
-    in_mon  = serial_in_monitor::type_id::create("in_mon", this);
-    out_mon = serial_out_monitor::type_id::create("out_mon", this);
+    in_mon = serial_in_monitor::type_id::create("in_mon", this);
     if (get_is_active() == UVM_ACTIVE) begin
       sqr = uvm_sequencer#(serial_item)::type_id::create("sqr", this);
       drv = serial_driver::type_id::create("drv", this);

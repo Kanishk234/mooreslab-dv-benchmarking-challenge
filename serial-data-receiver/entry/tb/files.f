@@ -12,6 +12,7 @@ tests/serial_tests.sv
 sva/serial_spec_ref.sv
 sva/serial_if_sva.sv
 sva/serial_dp_wb_sva.sv
+sva/serial_dp_datapath_sva.sv
 sva/serial_x_sva.sv
 sva/serial_fsm_probe.sv
 cov/serial_fsm_cov.sv

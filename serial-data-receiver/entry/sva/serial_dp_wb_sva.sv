@@ -1,7 +1,8 @@
-// serial_dp_wb_sva.sv - white-box assertions bound into serial_dp
+// serial_dp_wb_sva.sv - white-box FSM-transition assertions bound into serial_dp
 //
-// Checks the control FSM against the MAS §6 state diagram, and the parity checker against
-// an independent XOR of the line. Bound with `bind serial_dp` at the end of this file, so
+// Checks every arc of the control FSM against the MAS §6 state diagram (reset, IDLE, START,
+// DATA, PARITY, STOP verdict arcs, WAIT_STOP). The datapath rules (spec-timed sampling, bit
+// counter, parity model, done source) are a separate checker, sva/serial_dp_datapath_sva.sv. Bound with `bind serial_dp` at the end of this file, so
 // the shipped RTL is untouched. State encodings follow the declaration order of state_t in
 // serial_dp.sv (IDLE=0 ... WAIT_STOP=5).
 //
@@ -89,46 +90,11 @@ module serial_dp_wb_sva (
   WB_DATA_NEXT: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA |=> (state == S_DATA || state == S_PARITY))
     else `SER_SVA_FAIL("WB_DATA_NEXT", $sformatf("DATA exited to state %0d", $sampled(state)))
 
-  // WB_FRAME_TIMING
-  //   Intent: the DUT FSM samples the parity and stop bits in the same cycles as the spec FSM.
-  //   Spec: MAS §5.4, §6, §9.2, §17, REQ-FRM-02, REQ-TIM-01 (AMB-01)
-  //   How: the frame timing is not restated here. The single SVA golden model
-  //   (sva/serial_spec_ref.sv, shared with Tier 1) is instantiated on the same clk/reset/in,
-  //   and whenever it is in PARITY (or STOP) the DUT must be in PARITY (or STOP) too.
-  //   Fail: the data window is shifted (the shipped RTL's extra START cycle: BUG-001), or the
-  //   DUT framed a different start bit than the spec FSM.   Cover: WC_REF_PARITY, WC_REF_STOP (one per conjunct)
-  logic [2:0] ref_st;
-  logic       ref_exp_done;
-  logic [7:0] ref_exp_byte;
-  bit         ref_seen_rst;
-  serial_spec_ref u_ref (.clk(clk), .reset(reset), .in(in),
-                         .st(ref_st), .exp_done(ref_exp_done), .exp_byte(ref_exp_byte), .seen_rst(ref_seen_rst));
-  localparam logic [2:0] R_PARITY = 3'd2, R_STOP = 3'd3;   // serial_spec_ref state codes
-  WB_FRAME_TIMING: assert property (@(posedge clk) disable iff (!ref_seen_rst)
-                                    (ref_st == R_PARITY |-> state == S_PARITY) and (ref_st == R_STOP |-> state == S_STOP))
-    else `SER_SVA_FAIL("WB_FRAME_TIMING", $sformatf("spec FSM in %s but DUT state=%0d (parity/stop not sampled on the spec cycle)",
-                         ($sampled(ref_st) == R_PARITY) ? "PARITY" : "STOP", $sampled(state)))
-
-  // WB_BITCNT_RANGE [RTL-derived counter]
-  //   Intent: the data-bit counter never passes 7 while in DATA.   Spec: MAS §7.1 (8 data bits)
-  //   How: DATA |-> bit_count <= 7.   Fail: counter overrun (more than 8 data bits).   Cover: WC_BITCNT_MAX
-  WB_BITCNT_RANGE: assert property (@(posedge clk) disable iff (!wb_seen_rst) state == S_DATA |-> bit_count <= 4'd7)
-    else `SER_SVA_FAIL("WB_BITCNT_RANGE", $sformatf("bit_count=%0d in DATA", $sampled(bit_count)))
-
   // WB_PARITY_STOP
   //   Intent: PARITY lasts one clock.   Spec: MAS §6 (PARITY -> STOP)
   //   How: PARITY |=> STOP.   Fail: parity bit sampled twice or STOP skipped.   Cover: WC_PARITY
   WB_PARITY_STOP: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_PARITY |=> state == S_STOP)
     else `SER_SVA_FAIL("WB_PARITY_STOP", $sformatf("PARITY went to state %0d instead of STOP", $sampled(state)))
-
-  // WB_PARITY_MODEL
-  //   Intent: the parity checker sees exactly D0..D7 and P.   Spec: MAS §4.4, §6.3, REQ-PAR-01
-  //   How: at STOP, odd_parity == XOR of the 9 preceding line samples.
-  //   Fail: parity checker mis-windowed or missing the parity bit.   Cover: WC_STOP_GOOD .. WC_STOP_BOTH
-  WB_PARITY_MODEL: assert property (@(posedge clk) disable iff (!wb_seen_rst) state == S_STOP |-> odd_parity == ^{$past(in, 1), $past(in, 2), $past(in, 3),
-                                                                        $past(in, 4), $past(in, 5), $past(in, 6),
-                                                                        $past(in, 7), $past(in, 8), $past(in, 9)})
-    else `SER_SVA_FAIL("WB_PARITY_MODEL", $sformatf("odd_parity=%0b disagrees with the XOR of the 9 sampled bits", $sampled(odd_parity)))
 
   // WB_STOP_GOOD
   //   Intent: stop==1 with odd parity -> back to IDLE (the STOP -> IDLE arc).   Spec: MAS §6, REQ-OUT-01
@@ -173,13 +139,6 @@ module serial_dp_wb_sva (
   WB_WAIT_EXIT: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_WAIT_STOP && in |=> state == S_IDLE)
     else `SER_SVA_FAIL("WB_WAIT_EXIT", $sformatf("stuck in WAIT_STOP with the line high (state=%0d)", $sampled(state)))
 
-  // WB_DONE_SRC
-  //   Intent: done is produced only by the STOP state.   Spec: MAS §6 (done on STOP -> IDLE), REQ-OUT-01
-  //   How: done |-> previous state was STOP, with no reset in between.
-  //   Fail: done from any other state or held over.   Cover: WC_DONE
-  WB_DONE_SRC: assert property (@(posedge clk) disable iff (!wb_seen_rst) done |-> $past(state) == S_STOP && !$past(reset))   // same pre-reset disable as every WB_* rule; the consequent also excludes a done that follows a reset edge
-    else `SER_SVA_FAIL("WB_DONE_SRC", $sformatf("done not preceded by STOP (previous state=%0d)", $past(state)))
-
   // ---------------------------------------------------------------- antecedent coverage
   WC_RST_ANY_STATE: cover property (@(posedge clk) reset && state != S_IDLE)                              `SER_SVA_HIT("WC_RST_ANY_STATE")
   WC_STATE_WAIT:    cover property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP)              `SER_SVA_HIT("WC_STATE_WAIT")
@@ -188,7 +147,6 @@ module serial_dp_wb_sva (
   WC_START:         cover property (@(posedge clk) disable iff (reset) state == S_START)                  `SER_SVA_HIT("WC_START")
   WC_DATA_STAY:     cover property (@(posedge clk) disable iff (reset) state == S_DATA ##1 state == S_DATA) `SER_SVA_HIT("WC_DATA_STAY")
   WC_DATA_EXIT:     cover property (@(posedge clk) disable iff (reset) state == S_DATA ##1 state == S_PARITY) `SER_SVA_HIT("WC_DATA_EXIT")
-  WC_BITCNT_MAX:    cover property (@(posedge clk) disable iff (reset) state == S_DATA && bit_count == 4'd7) `SER_SVA_HIT("WC_BITCNT_MAX")
   WC_PARITY:        cover property (@(posedge clk) disable iff (reset) state == S_PARITY)                 `SER_SVA_HIT("WC_PARITY")
   WC_STOP_GOOD:     cover property (@(posedge clk) disable iff (reset) state == S_STOP &&  in &&  odd_parity) `SER_SVA_HIT("WC_STOP_GOOD")
   WC_STOP_PERR:     cover property (@(posedge clk) disable iff (reset) state == S_STOP &&  in && !odd_parity) `SER_SVA_HIT("WC_STOP_PERR")
@@ -196,10 +154,7 @@ module serial_dp_wb_sva (
   WC_STOP_BOTH:     cover property (@(posedge clk) disable iff (reset) state == S_STOP && !in && !odd_parity) `SER_SVA_HIT("WC_STOP_BOTH")
   WC_WAIT_HOLD:     cover property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP && !in [*3])  `SER_SVA_HIT("WC_WAIT_HOLD")
   WC_WAIT_EXIT:     cover property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP && in)        `SER_SVA_HIT("WC_WAIT_EXIT")
-  WC_DONE:          cover property (@(posedge clk) disable iff (reset) done)                              `SER_SVA_HIT("WC_DONE")
   WC_RST_DATA:      cover property (@(posedge clk) state == S_DATA && reset)                              `SER_SVA_HIT("WC_RST_DATA")
-  WC_REF_PARITY:    cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_PARITY) `SER_SVA_HIT("WC_REF_PARITY")
-  WC_REF_STOP:      cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_STOP)   `SER_SVA_HIT("WC_REF_STOP")
 endmodule
 
 bind serial_dp serial_dp_wb_sva u_wb_sva (

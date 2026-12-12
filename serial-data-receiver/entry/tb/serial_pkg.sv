@@ -7,9 +7,11 @@ package serial_pkg;
 
   `include "serial_items.sv"
   `include "serial_env_cfg.sv"
-  `include "serial_agent.sv"
+  `include "serial_in_agent.sv"
+  `include "serial_out_agent.sv"
   `include "serial_predictor.sv"
   `include "serial_scoreboard.sv"
+  `include "serial_out_checker.sv"
   `include "serial_coverage.sv"     // from ../cov
   `include "serial_env.sv"
 endpackage

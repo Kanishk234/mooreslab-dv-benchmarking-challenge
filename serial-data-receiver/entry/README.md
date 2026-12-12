@@ -16,16 +16,19 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `testplan_tests.csv` | The test table of testplan.md §4 in machine-readable form (TS, test, type, priority, spec, REQ, stimulus, checks, coverage, pass criteria, seeds, owner, related feature, status); `scripts/check_docs.sh` checks its column count |
 | `tb/serial_if.sv` | Interface with driver/monitor clocking blocks (drive 1 ns after posedge, sample at `#1step`) |
 | `tb/serial_items.sv` | Stimulus item (frame / idle / reset / raw line bits) and observation items |
-| `tb/serial_agent.sv` | Driver, input-line monitor, output monitor, agent |
+| `tb/serial_in_agent.sv` | Input agent: driver, input-line monitor (active by default, passive builds the monitor only) |
+| `tb/serial_out_agent.sv` | Output agent: output monitor (always passive) |
 | `tb/serial_predictor.sv` | Reference model, written from the MAS only |
-| `tb/serial_scoreboard.sv` | Exact-cycle compare: data / unexpected / missing / spacing / reset flush / drain / accounting / non-vacuous |
+| `tb/serial_scoreboard.sv` | Exact-cycle compare of each `done`: data / unexpected / missing / spacing / reset flush / drain / accounting / non-vacuous |
+| `tb/serial_out_checker.sv` | Output port between `done` pulses against the predictor: hold rule (CHK-SB-HOLD), X/Z `done` (CHK-SB-XDONE) |
 | `tb/serial_sva_pkg.sv` | SVA failure counter (feeds the UVM verdict) and per-cover hit counts |
 | `tb/serial_env.sv`, `tb/serial_env_cfg.sv`, `tb/serial_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
 | `sva/serial_spec_ref.sv` | The single SVA golden model of the MAS §6 FSM, instantiated by both assertion tiers |
 | `sva/serial_if_sva.sv` | Port-level assertions plus antecedent covers (self-bound to every `serial_dp` instance with `bind`) |
-| `sva/serial_dp_wb_sva.sv` | FSM/parity assertions plus covers, `bind serial_dp` |
+| `sva/serial_dp_wb_sva.sv` | FSM-transition assertions (every MAS §6 arc) plus covers, `bind serial_dp` |
+| `sva/serial_dp_datapath_sva.sv` | Datapath assertions (spec-timed parity/stop sampling, bit counter, parity model, done source) plus covers, `bind serial_dp` |
 | `sva/serial_x_sva.sv` | X/Z assertions on every port (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST); bound in the UVM bench and instantiated in the Icarus TS-10 bench, so the same source runs on both |
-| `cov/serial_coverage.sv` | Frame / reset / output covergroups |
+| `cov/serial_coverage.sv` | Frame / reset / glitch / output covergroups and their three subscriber components (`serial_frame_cov`, `serial_reset_cov`, `serial_out_cov`) |
 | `cov/serial_fsm_cov.sv` | FSM state/transition covergroup (incl. WAIT_STOP dwell by entry cause), `bind serial_dp`; samples only, writes no checker state |
 | `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |
 | `sva/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |

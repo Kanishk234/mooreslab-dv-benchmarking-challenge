@@ -51,7 +51,7 @@ package serial_test_pkg;
         `uvm_fatal("NOSEQ", $sformatf("%s has no stimulus: serial_base_test is abstract, run one of the TS-xx tests (make_seq() returned null)", get_type_name()))
       phase.raise_objection(this);
       `uvm_info("TEST", $sformatf("running %s with min_matches=%0d", seq.get_type_name(), cfg.min_matches), UVM_NONE)
-      seq.start(env.agent.sqr);
+      seq.start(env.in_agt.sqr);
       phase.drop_objection(this);
     endtask
 
@@ -87,7 +87,7 @@ package serial_test_pkg;
       begin
         int p01 = sva_fails("WB_FRAME_TIMING");
         int p04 = sva_fails("WB_STOP_PERR");
-        int p05 = sva_fails("A_OUT_STABLE") + int'(env.sb.n_hold_err);
+        int p05 = sva_fails("A_OUT_STABLE") + int'(env.out_chk.n_hold_err);
         int spec = n_uvm + n_sva - p01 - p04 - p05;
         `uvm_info("VERDICT-SPLIT", $sformatf("VERDICT-SPLIT spec_unambiguous=%0d provisional AMB-01=%0d AMB-04=%0d AMB-05=%0d",
                   spec, p01, p04, p05), UVM_NONE)
@@ -183,13 +183,13 @@ package serial_test_pkg;
     // REQ-RST-01 (synchronous) is not passed vacuously; that each glitched frame was decoded is CHK-SB-*'s job.
     function void check_phase(uvm_phase phase);
       super.check_phase(phase);
-      if (env.agent.drv.n_glitch != 12)
-        `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 12 sub-cycle reset glitches (11 frame bits + 1 idle), driver drove %0d", env.agent.drv.n_glitch))
+      if (env.in_agt.drv.n_glitch != 12)
+        `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 12 sub-cycle reset glitches (11 frame bits + 1 idle), driver drove %0d", env.in_agt.drv.n_glitch))
       // CHK-GLITCH-OBS: the input monitor saw every one of them on the pins (serial_if
       // rst_hi_seen), so cg_glitch is sampled from observation, not from the driver's intent.
-      if (env.agent.in_mon.n_glitch_obs != env.agent.drv.n_glitch)
+      if (env.in_agt.in_mon.n_glitch_obs != env.in_agt.drv.n_glitch)
         `uvm_error("CHK-GLITCH-OBS", $sformatf("driver drove %0d sub-cycle reset glitches, input monitor observed %0d",
-                                                env.agent.drv.n_glitch, env.agent.in_mon.n_glitch_obs))
+                                                env.in_agt.drv.n_glitch, env.in_agt.in_mon.n_glitch_obs))
     endfunction
   endclass
 

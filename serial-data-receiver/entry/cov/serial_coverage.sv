@@ -8,13 +8,13 @@
 // Non-vacuity: each group has its own sample counter, and report_phase prints one
 // "FCOV <name> samples=<n> pct=<p>" line per covergroup (the bound cg_fsm prints its own).
 // The covergroups take their values through sample() arguments, so the coverage
-// subscriber below decides exactly when each group samples.
+// components at the end of this file decide exactly when each group samples.
 // The FSM state/transition model is white-box and lives in cov/serial_fsm_cov.sv.
 // COV-* IDs are referenced from testplan.md.
 //
 // Framer dependence of the exclusions. The three ignore_bins below (cp_prev_gap
 // b2b_after_error, cp_break_gap b2b_after_break, cg_reset.cp_where start_bit) are unreachable
-// because of two conventions of the input monitor's framer (tb/serial_agent.sv), not because of
+// because of two conventions of the input monitor's framer (tb/serial_in_agent.sv), not because of
 // anything the DUT does: (1) the high sample that ends WAIT_STOP is counted as the first idle
 // bit, so no framed byte follows an error class at gap 0; (2) a reset on the start-bit sample is
 // reported as a reset in idle, since the frame had not begun. Changing either convention makes
@@ -214,7 +214,7 @@ endgroup
 // each done classified by what preceded it and by its spacing from the previous done. There is
 // no out_byte value coverpoint here: byte values are covered on the input side (cg_frame
 // cp_data_valid) and compared by the scoreboard.
-// after_spacing is a point-level code (after * 4 + spacing class, see out_code() below), so
+// after_spacing is a point-level code (after * 4 + spacing class, see serial_out_code() below), so
 // the forbidden combinations are illegal_bins on a coverpoint: Verilator 5.049 ignores
 // binsof() selections inside cross-level illegal_bins, which would leave them inert.
 covergroup serial_out_cg with function sample(serial_outcome_e after, int unsigned spacing,
@@ -296,71 +296,98 @@ covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
   }
 endgroup
 
-class serial_coverage extends uvm_component;
-  `uvm_component_utils(serial_coverage)
+// ---------------------------------------------------------------------------------------
+// Coverage components. One subscriber per behaviour area, each with its own sampling event,
+// sample counter, FCOV line and non-vacuity message:
+//   serial_frame_cov : cg_frame  - completed frames (input monitor frame_ap, aborted == 0)
+//   serial_reset_cov : cg_reset, cg_glitch - reset pulses (frame_ap, aborted == 1) and
+//                      sub-cycle reset glitches (glitch_ap)
+//   serial_out_cov   : cg_out    - done pulses (output monitor ap), classified by the outcome of
+//                      the frame before them (it follows frame_ap for that)
+// Each prints "FCOV <instance> samples=<n> pct=<p>" in report_phase; the instance name is the
+// component's full name plus the group, kept by set_inst_name in new().
+// +SB_ONLY (scripts/mutate.sh scoreboard-only rerun, study build only): nothing is sampled, so
+// an illegal bin cannot end the run before the scoreboard has judged the mutant.
+// ---------------------------------------------------------------------------------------
 
-  uvm_analysis_imp_frame #(serial_frame_obs, serial_coverage) frame_imp;
-  uvm_analysis_imp_out   #(serial_out_item,  serial_coverage) out_imp;
-  uvm_analysis_imp_glitch #(int unsigned,    serial_coverage) glitch_imp;
+// Gap class used by the point-level codes of cg_frame.cp_prev_gap / cp_break_gap, same
+// ranges as cg_frame.cp_gap: 0 back-to-back, 1 one, 2 short 2..4, 3 medium 5..15, 4 long 16+.
+function automatic int unsigned serial_gap_class(int unsigned gap);
+  return (gap == 0) ? 0 : (gap == 1) ? 1 : (gap <= 4) ? 2 : (gap <= 15) ? 3 : 4;
+endfunction
 
-  serial_frame_cg  cg_frame;
-  serial_reset_cg  cg_reset;
-  serial_out_cg    cg_out;
-  serial_glitch_cg cg_glitch;
-  int unsigned     n_frames, n_resets, n_outs, n_glitches;
-  int unsigned     n_by_outcome[5];   // indexed by serial_outcome_e (OUT_NONE..OUT_BOTH_ERR)
-  serial_outcome_e last_prev = OUT_NONE;   // prev_outcome of the most recent completed frame
+// Point-level code for cg_out.cp_after_spacing: what preceded the done (enum value 0..4)
+// times 4, plus the spacing class (0 first, 1 = 11, 2 = 12..15, 3 = 16+).
+function automatic int unsigned serial_out_code(serial_outcome_e after, int unsigned spacing);
+  int unsigned cls = (spacing == 0) ? 0 : (spacing == 11) ? 1 : (spacing <= 15) ? 2 : 3;
+  return int'(after) * 4 + cls;
+endfunction
+
+// COV-FRM-*: every completed frame, with its data, parity, outcome and what preceded it.
+class serial_frame_cov extends uvm_component;
+  `uvm_component_utils(serial_frame_cov)
+  uvm_analysis_imp_frame #(serial_frame_obs, serial_frame_cov) frame_imp;
+  serial_frame_cg cg_frame;
+  int unsigned    n_frames, n_xline;
+  int unsigned    n_by_outcome[5];   // indexed by serial_outcome_e (OUT_NONE..OUT_BOTH_ERR)
+  bit sb_only = `SER_STUDY_ARG("SB_ONLY");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
     frame_imp = new("frame_imp", this);
-    out_imp   = new("out_imp", this);
-    glitch_imp = new("glitch_imp", this);
-    cg_glitch = new();
-    cg_glitch.set_inst_name({get_full_name(), ".cg_glitch"});
     cg_frame  = new();
-    cg_reset  = new();
-    cg_out    = new();
     cg_frame.set_inst_name({get_full_name(), ".cg_frame"});
-    cg_reset.set_inst_name({get_full_name(), ".cg_reset"});
-    cg_out.set_inst_name({get_full_name(), ".cg_out"});
   endfunction
-
-  // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun): nothing is sampled, so the
-  // illegal bins below cannot end the run before the scoreboard has judged the mutant.
-  bit sb_only = `SER_STUDY_ARG("SB_ONLY");
-  bit amb04_alt = `SER_STUDY_ARG("AMB04_IDLE");   // alternative AMB-04 reading (cp_after_spacing)
 
   function void write_frame(serial_frame_obs t);
-    if (sb_only) return;
+    if (sb_only || t.aborted) return;
     // A frame with an X/Z line sample is illegal stimulus: it is not a behaviour to cover (the
     // X checks report it), so it is not sampled. Never true on 2-state Verilator.
-    if (!t.aborted && t.line_x) return;
-    if (t.aborted) begin
-      n_resets++;
-      cg_reset.sample(t.abort_bit, t.abort_in, t.rst_len);
-      last_prev = OUT_NONE;
-    end else begin
-      n_frames++;
-      n_by_outcome[int'(t.outcome)]++;
-      cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break, t.prev_wait_low,
-                      int'(t.prev_outcome) * 5 + gap_class(t.gap_before),
-                      (t.prev_break <= 0 ? 0 : t.prev_break <= 3 ? 1 : 2) * 5 + gap_class(t.gap_before));
-      last_prev = t.prev_outcome;
-    end
+    if (t.line_x) begin n_xline++; return; end
+    n_frames++;
+    n_by_outcome[int'(t.outcome)]++;
+    cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break, t.prev_wait_low,
+                    int'(t.prev_outcome) * 5 + serial_gap_class(t.gap_before),
+                    (t.prev_break <= 0 ? 0 : t.prev_break <= 3 ? 1 : 2) * 5 + serial_gap_class(t.gap_before));
   endfunction
 
-  // Gap class used by the point-level codes of cg_frame.cp_prev_gap / cp_break_gap, same
-  // ranges as cg_frame.cp_gap: 0 back-to-back, 1 one, 2 short 2..4, 3 medium 5..15, 4 long 16+.
-  static function int unsigned gap_class(int unsigned gap);
-    return (gap == 0) ? 0 : (gap == 1) ? 1 : (gap <= 4) ? 2 : (gap <= 15) ? 3 : 4;
+  function void report_phase(uvm_phase phase);
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage()), UVM_NONE)
+    if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
+    if (n_xline > 0) `uvm_info("FCOV", $sformatf("FCOV-XLINE %0d frames with an X/Z line sample not sampled", n_xline), UVM_NONE)
+    // Measured stimulus mix: shows the error-class distribution the constraints really
+    // produced on this simulator (class-level dist weights are solver dependent).
+    `uvm_info("FCOV", $sformatf("FCOV-MIX frames=%0d valid=%0d parity_err=%0d stop_err=%0d both_err=%0d",
+              n_frames, n_by_outcome[int'(OUT_VALID)], n_by_outcome[int'(OUT_PARITY_ERR)], n_by_outcome[int'(OUT_STOP_ERR)],
+              n_by_outcome[int'(OUT_BOTH_ERR)]), UVM_NONE)
+  endfunction
+endclass
+
+// COV-RST-*: every reset pulse (where in the frame, line level, width) and every sub-cycle
+// reset glitch (COV-RST-GLITCH).
+class serial_reset_cov extends uvm_component;
+  `uvm_component_utils(serial_reset_cov)
+  uvm_analysis_imp_frame  #(serial_frame_obs, serial_reset_cov) frame_imp;
+  uvm_analysis_imp_glitch #(int unsigned,     serial_reset_cov) glitch_imp;
+  serial_reset_cg  cg_reset;
+  serial_glitch_cg cg_glitch;
+  int unsigned     n_resets, n_glitches;
+  bit sb_only = `SER_STUDY_ARG("SB_ONLY");
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    frame_imp  = new("frame_imp", this);
+    glitch_imp = new("glitch_imp", this);
+    cg_reset   = new();
+    cg_glitch  = new();
+    cg_reset.set_inst_name({get_full_name(), ".cg_reset"});
+    cg_glitch.set_inst_name({get_full_name(), ".cg_glitch"});
   endfunction
 
-  // Point-level code for cg_out.cp_after_spacing: what preceded the done (enum value 0..4)
-  // times 4, plus the spacing class (0 first, 1 = 11, 2 = 12..15, 3 = 16+).
-  static function int unsigned out_code(serial_outcome_e after, int unsigned spacing);
-    int unsigned cls = (spacing == 0) ? 0 : (spacing == 11) ? 1 : (spacing <= 15) ? 2 : 3;
-    return int'(after) * 4 + cls;
+  function void write_frame(serial_frame_obs t);
+    if (sb_only || !t.aborted) return;
+    n_resets++;
+    cg_reset.sample(t.abort_bit, t.abort_in, t.rst_len);
   endfunction
 
   function void write_glitch(int unsigned glitch_bit);
@@ -369,33 +396,49 @@ class serial_coverage extends uvm_component;
     cg_glitch.sample(glitch_bit);
   endfunction
 
-  // The per-outcome frame counts (n_by_outcome) are published in report_phase; the check that
-  // they agree with the DUT FSM's own STOP decisions (CHK-SB-FRAMING) is in serial_scoreboard,
-  // so this component only samples and reports.
+  function void report_phase(uvm_phase phase);
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_reset samples=%0d pct=%0.1f", get_full_name(), n_resets, cg_reset.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_glitch samples=%0d pct=%0.1f", get_full_name(), n_glitches, cg_glitch.get_inst_coverage()), UVM_NONE)
+    if (n_resets == 0) `uvm_info("FCOV-VACUOUS", "cg_reset never sampled (this test applies no mid-run reset)", UVM_NONE)
+    if (n_glitches == 0) `uvm_info("FCOV-VACUOUS", "cg_glitch never sampled (this test drives no short low pulse on an idle line)", UVM_NONE)
+  endfunction
+endclass
+
+// COV-OUT-*: every done pulse, by what preceded it and its spacing from the previous done.
+class serial_out_cov extends uvm_component;
+  `uvm_component_utils(serial_out_cov)
+  uvm_analysis_imp_frame #(serial_frame_obs, serial_out_cov) frame_imp;   // outcome of the frame before each done
+  uvm_analysis_imp_out   #(serial_out_item,  serial_out_cov) out_imp;
+  serial_out_cg    cg_out;
+  int unsigned     n_outs;
+  serial_outcome_e last_prev = OUT_NONE;   // prev_outcome of the most recent completed frame
+  bit sb_only   = `SER_STUDY_ARG("SB_ONLY");
+  bit amb04_alt = `SER_STUDY_ARG("AMB04_IDLE");   // alternative AMB-04 reading (cp_after_spacing)
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    frame_imp = new("frame_imp", this);
+    out_imp   = new("out_imp", this);
+    cg_out    = new();
+    cg_out.set_inst_name({get_full_name(), ".cg_out"});
+  endfunction
+
+  // Tracks the outcome of the frame before the most recent one: a reset restarts it (OUT_NONE).
+  function void write_frame(serial_frame_obs t);
+    if (t.aborted) last_prev = OUT_NONE;
+    else if (!t.line_x) last_prev = t.prev_outcome;
+  endfunction
 
   function void write_out(serial_out_item t);
     if (sb_only) return;
     // The frame that produced this done was published by the input monitor at its stop
     // bit, one cycle before done, so last_prev is the outcome of the frame before it.
     n_outs++;
-    cg_out.sample(last_prev, t.spacing, out_code(last_prev, t.spacing), amb04_alt);
+    cg_out.sample(last_prev, t.spacing, serial_out_code(last_prev, t.spacing), amb04_alt);
   endfunction
 
-  // One canonical line per covergroup, FCOV <instance> samples=<n> pct=<p>, with the full
-  // instance name kept by set_inst_name in new(): sample count (non-vacuity) and coverage.
   function void report_phase(uvm_phase phase);
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage()), UVM_NONE)
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_reset samples=%0d pct=%0.1f", get_full_name(), n_resets, cg_reset.get_inst_coverage()), UVM_NONE)
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_out samples=%0d pct=%0.1f",   get_full_name(), n_outs,   cg_out.get_inst_coverage()),   UVM_NONE)
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_glitch samples=%0d pct=%0.1f", get_full_name(), n_glitches, cg_glitch.get_inst_coverage()), UVM_NONE)
-    if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
-    if (n_outs == 0)   `uvm_warning("FCOV-VACUOUS", "cg_out never sampled")
-    if (n_resets == 0) `uvm_info("FCOV-VACUOUS", "cg_reset never sampled (this test applies no mid-run reset)", UVM_NONE)
-    if (n_glitches == 0) `uvm_info("FCOV-VACUOUS", "cg_glitch never sampled (this test drives no short low pulse on an idle line)", UVM_NONE)
-    // Measured stimulus mix: shows the error-class distribution the constraints really
-    // produced on this simulator (class-level dist weights are solver dependent).
-    `uvm_info("FCOV", $sformatf("FCOV-MIX frames=%0d valid=%0d parity_err=%0d stop_err=%0d both_err=%0d resets=%0d",
-              n_frames, n_by_outcome[int'(OUT_VALID)], n_by_outcome[int'(OUT_PARITY_ERR)], n_by_outcome[int'(OUT_STOP_ERR)],
-              n_by_outcome[int'(OUT_BOTH_ERR)], n_resets), UVM_NONE)
+    `uvm_info("FCOV", $sformatf("FCOV %s.cg_out samples=%0d pct=%0.1f", get_full_name(), n_outs, cg_out.get_inst_coverage()), UVM_NONE)
+    if (n_outs == 0) `uvm_warning("FCOV-VACUOUS", "cg_out never sampled")
   endfunction
 endclass

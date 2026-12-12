@@ -1,6 +1,6 @@
 // serial_seq_lib.sv - stimulus sequences. Each sequence names the test-plan rows it drives.
 //
-// Contract for sequence authors (enforced by the driver, tb/serial_agent.sv):
+// Contract for sequence authors (enforced by the driver, tb/serial_in_agent.sv):
 //   - generate items in zero simulation time: no delays in body() between items. A frame with
 //     idle_before == 0 (gap 0) is then driven on the cycle right after the previous item; if the
 //     driver had to insert an idle cycle first, the gap-0 scenario did not happen and the run
