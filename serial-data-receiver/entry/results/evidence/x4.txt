@@ -1,0 +1,140 @@
+# TS-10 per-seed results (scripts/run_x4.sh output in the regression logs and build/x4.out)
+## build/fixed/logs/ts10_x4state.log
+[seed 1] TS10 phase3: seed=1001447748 items=60 valid=32 parity_err=5 stop_err=5 reset_in_frame=9 x_burst=9
+[seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, failures=0
+[seed 1] TS10 PASSED
+X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
+X4-SEED 1: PASS
+[seed 2] TS10 phase3: seed=378914077 items=60 valid=35 parity_err=5 stop_err=4 reset_in_frame=9 x_burst=7
+[seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, failures=0
+[seed 2] TS10 PASSED
+X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
+X4-SEED 2: PASS
+[seed 3] TS10 phase3: seed=-1427533235 items=60 valid=33 parity_err=9 stop_err=7 reset_in_frame=6 x_burst=5
+[seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, failures=0
+[seed 3] TS10 PASSED
+X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 3: PASS
+[seed 4] TS10 phase3: seed=-695836535 items=60 valid=48 parity_err=5 stop_err=3 reset_in_frame=3 x_burst=1
+[seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, failures=0
+[seed 4] TS10 PASSED
+X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
+X4-SEED 4: PASS
+[seed 5] TS10 phase3: seed=184268346 items=60 valid=30 parity_err=5 stop_err=11 reset_in_frame=9 x_burst=5
+[seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, failures=0
+[seed 5] TS10 PASSED
+X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 5: PASS
+## build/baseline/logs/ts10_x4state.log
+[seed 1] TS10 phase3: seed=1001447748 items=60 valid=32 parity_err=5 stop_err=5 reset_in_frame=9 x_burst=9
+[seed 1] serial_x4_tb: X4_DATA FAILED: 23 bytes observed, 40 expected
+[seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=23/40, failures=1
+[seed 1] TS10 FAILED
+X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
+X4-SEED 1: FAIL
+[seed 2] TS10 phase3: seed=378914077 items=60 valid=35 parity_err=5 stop_err=4 reset_in_frame=9 x_burst=7
+[seed 2] serial_x4_tb: X4_DATA FAILED: 25 bytes observed, 43 expected
+[seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=25/43, failures=1
+[seed 2] TS10 FAILED
+X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
+X4-SEED 2: FAIL
+[seed 3] TS10 phase3: seed=-1427533235 items=60 valid=33 parity_err=9 stop_err=7 reset_in_frame=6 x_burst=5
+[seed 3] serial_x4_tb: X4_DATA FAILED: 23 bytes observed, 41 expected
+[seed 3] TS10 summary: pre-reset X samples=5, checked edges=855, bytes=23/41, failures=1
+[seed 3] TS10 FAILED
+X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 3: FAIL
+[seed 4] TS10 phase3: seed=-695836535 items=60 valid=48 parity_err=5 stop_err=3 reset_in_frame=3 x_burst=1
+[seed 4] serial_x4_tb: X4_DATA FAILED: 28 bytes observed, 56 expected
+[seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=28/56, failures=1
+[seed 4] TS10 FAILED
+X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
+X4-SEED 4: FAIL
+[seed 5] TS10 phase3: seed=184268346 items=60 valid=30 parity_err=5 stop_err=11 reset_in_frame=9 x_burst=5
+[seed 5] serial_x4_tb: X4_DATA FAILED: 24 bytes observed, 38 expected
+[seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=24/38, failures=1
+[seed 5] TS10 FAILED
+X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 5: FAIL
+## build/x4.out
+[seed 1] TS10 phase3: seed=1001447748 items=60 valid=32 parity_err=5 stop_err=5 reset_in_frame=9 x_burst=9
+[seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, failures=0
+[seed 1] TS10 PASSED
+X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
+X4-SEED 1: PASS
+[seed 2] TS10 phase3: seed=378914077 items=60 valid=35 parity_err=5 stop_err=4 reset_in_frame=9 x_burst=7
+[seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, failures=0
+[seed 2] TS10 PASSED
+X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
+X4-SEED 2: PASS
+[seed 3] TS10 phase3: seed=-1427533235 items=60 valid=33 parity_err=9 stop_err=7 reset_in_frame=6 x_burst=5
+[seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, failures=0
+[seed 3] TS10 PASSED
+X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 3: PASS
+[seed 4] TS10 phase3: seed=-695836535 items=60 valid=48 parity_err=5 stop_err=3 reset_in_frame=3 x_burst=1
+[seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, failures=0
+[seed 4] TS10 PASSED
+X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
+X4-SEED 4: PASS
+[seed 5] TS10 phase3: seed=184268346 items=60 valid=30 parity_err=5 stop_err=11 reset_in_frame=9 x_burst=5
+[seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, failures=0
+[seed 5] TS10 PASSED
+X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 5: PASS
+[seed 1] 15000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 1] 15000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 1] 25000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 1] 25000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 1] 35000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 1] 35000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 1] TS10 phase3: seed=1001447748 items=60 valid=32 parity_err=5 stop_err=5 reset_in_frame=9 x_burst=9
+[seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, failures=6
+[seed 1] TS10 FAILED
+X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
+X4-SEED 1: FAIL
+[seed 2] 15000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 2] 15000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 2] 25000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 2] 25000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 2] 35000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 2] 35000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 2] TS10 phase3: seed=378914077 items=60 valid=35 parity_err=5 stop_err=4 reset_in_frame=9 x_burst=7
+[seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, failures=6
+[seed 2] TS10 FAILED
+X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
+X4-SEED 2: FAIL
+[seed 3] 15000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 3] 15000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 3] 25000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 3] 25000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 3] 35000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 3] 35000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 3] TS10 phase3: seed=-1427533235 items=60 valid=33 parity_err=9 stop_err=7 reset_in_frame=6 x_burst=5
+[seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, failures=6
+[seed 3] TS10 FAILED
+X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 3: FAIL
+[seed 4] 15000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 4] 15000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 4] 25000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 4] 25000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 4] 35000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 4] 35000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 4] TS10 phase3: seed=-695836535 items=60 valid=48 parity_err=5 stop_err=3 reset_in_frame=3 x_burst=1
+[seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, failures=6
+[seed 4] TS10 FAILED
+X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
+X4-SEED 4: FAIL
+[seed 5] 15000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 5] 15000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 5] 25000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 5] 25000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 5] 35000 serial_x4_tb: X4_KNOWN FAILED: done=x out_byte=00000000 after reset
+[seed 5] 35000 serial_x4_tb: X4_RST_DONE FAILED: done=x in the cycle after reset
+[seed 5] TS10 phase3: seed=184268346 items=60 valid=30 parity_err=5 stop_err=11 reset_in_frame=9 x_burst=5
+[seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, failures=6
+[seed 5] TS10 FAILED
+X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-SEED 5: FAIL
+NEGATIVE CONTROL: M9 caught by TS-10 (expected)

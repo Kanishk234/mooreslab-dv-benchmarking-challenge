@@ -1,410 +1,485 @@
 # Per-test record of every fixed-RTL UVM run (build/fixed/logs/*.log): verdict, [SB] totals, [DRV] totals,
+# [TIMCHK] timing-checker totals (tim:), [OUTCHK] output-checker totals (oc:),
 # FCOV sample counts and UVM severity counts, copied line by line from each log
 ## serial_all_data_test_s1
  verdict: serial_all_data_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
-  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=257, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=256 latency_owed=256 latency_ok=256 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=256 spacing_err=0 minspace_err=0 b2b_spacing11=60 reset_events=1
+  oc: samples=3222 hold_cycles_checked=2960 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=256 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=42.7
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=3217 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_all_data_test_s2
  verdict: serial_all_data_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
-  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=257, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=256 latency_owed=256 latency_ok=256 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=256 spacing_err=0 minspace_err=0 b2b_spacing11=75 reset_events=1
+  oc: samples=3198 hold_cycles_checked=2936 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=256 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=42.7
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=3193 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_all_data_test_s3
  verdict: serial_all_data_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
-  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=257, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=256 latency_owed=256 latency_ok=256 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=256 spacing_err=0 minspace_err=0 b2b_spacing11=64 reset_events=1
+  oc: samples=3222 hold_cycles_checked=2960 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=256 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=42.7
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=3217 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_b2b_test_s1
  verdict: serial_b2b_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=64)
-  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=66, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=64 latency_owed=64 latency_ok=64 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=64 spacing_err=0 minspace_err=0 b2b_spacing11=63 reset_events=1
+  oc: samples=727 hold_cycles_checked=657 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=64 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=24.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=64 pct=31.6
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=722 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_b2b_test_s2
  verdict: serial_b2b_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=64)
-  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=66, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=64 latency_owed=64 latency_ok=64 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=64 spacing_err=0 minspace_err=0 b2b_spacing11=63 reset_events=1
+  oc: samples=727 hold_cycles_checked=657 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=64 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=26.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=64 pct=31.6
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=722 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_b2b_test_s3
  verdict: serial_b2b_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=64)
-  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=64 observed=64 matched=64 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=66, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=64 latency_owed=64 latency_ok=64 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=64 spacing_err=0 minspace_err=0 b2b_spacing11=63 reset_events=1
+  oc: samples=727 hold_cycles_checked=657 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=64 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=27.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=64 pct=31.6
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=722 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_err_recovery_test_s1
  verdict: serial_err_recovery_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=13)
-  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=25, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=13 latency_owed=13 latency_ok=13 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=13 spacing_err=0 minspace_err=0 b2b_spacing11=1 reset_events=1
+  oc: samples=441 hold_cycles_checked=422 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=13 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=24 pct=40.7
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=13 pct=78.9
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=436 pct=77.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_err_recovery_test_s2
  verdict: serial_err_recovery_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=13)
-  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=25, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=13 latency_owed=13 latency_ok=13 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=13 spacing_err=0 minspace_err=0 b2b_spacing11=1 reset_events=1
+  oc: samples=441 hold_cycles_checked=422 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=13 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=24 pct=40.7
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=13 pct=78.9
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=436 pct=77.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_err_recovery_test_s3
  verdict: serial_err_recovery_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=13)
-  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=13 observed=13 matched=13 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=25, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=13 latency_owed=13 latency_ok=13 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=13 spacing_err=0 minspace_err=0 b2b_spacing11=1 reset_events=1
+  oc: samples=441 hold_cycles_checked=422 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=13 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=24 pct=40.7
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=13 pct=78.9
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=436 pct=77.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_line_noise_test_s1
  verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=101)
-  sb: predicted=101 observed=101 matched=101 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=34 pending=0
+  sb: predicted=101 observed=101 matched=101 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=34 reset_events=34 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=101 latency_owed=101 latency_ok=101 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=101 spacing_err=0 minspace_err=0 b2b_spacing11=10 reset_events=34
+  oc: samples=5552 hold_cycles_checked=5078 hold_err=0 hold_seed_after_reset=34 hold_err_repeat_cycles=0 ref_from_prediction=97 done_on_reset_edge=4 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=34 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=356 pct=86.9
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=101 pct=94.7
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=34 pct=56.6
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=5209 pct=95.5
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_line_noise_test_s2
  verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=101)
-  sb: predicted=101 observed=101 matched=101 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=31 pending=0
+  sb: predicted=101 observed=101 matched=101 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=31 reset_events=31 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=101 latency_owed=101 latency_ok=101 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=101 spacing_err=0 minspace_err=0 b2b_spacing11=15 reset_events=31
+  oc: samples=5974 hold_cycles_checked=5498 hold_err=0 hold_seed_after_reset=31 hold_err_repeat_cycles=0 ref_from_prediction=99 done_on_reset_edge=2 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=31 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=373 pct=86.4
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=101 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=31 pct=57.8
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=5628 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_line_noise_test_s3
  verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=109)
-  sb: predicted=109 observed=109 matched=109 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=27 pending=0
+  sb: predicted=109 observed=109 matched=109 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=27 reset_events=27 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=109 latency_owed=109 latency_ok=109 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=109 spacing_err=0 minspace_err=0 b2b_spacing11=15 reset_events=27
+  oc: samples=5902 hold_cycles_checked=5538 hold_err=0 hold_seed_after_reset=27 hold_err_repeat_cycles=0 ref_from_prediction=106 done_on_reset_edge=3 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=27 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=385 pct=86.9
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=109 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=27 pct=57.8
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=5671 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_line_noise_test_s4
  verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=111)
-  sb: predicted=111 observed=111 matched=111 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=27 pending=0
+  sb: predicted=111 observed=111 matched=111 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=27 reset_events=27 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=111 latency_owed=111 latency_ok=111 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=111 spacing_err=0 minspace_err=0 b2b_spacing11=16 reset_events=27
+  oc: samples=5523 hold_cycles_checked=5091 hold_err=0 hold_seed_after_reset=27 hold_err_repeat_cycles=0 ref_from_prediction=108 done_on_reset_edge=3 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=27 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=352 pct=86.9
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=111 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=27 pct=50.6
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=5226 pct=97.7
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_line_noise_test_s5
  verdict: serial_line_noise_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=114)
-  sb: predicted=114 observed=114 matched=114 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=23 pending=0
+  sb: predicted=114 observed=114 matched=114 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=23 reset_events=23 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=201, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=114 latency_owed=114 latency_ok=114 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=114 spacing_err=0 minspace_err=0 b2b_spacing11=13 reset_events=23
+  oc: samples=5875 hold_cycles_checked=5411 hold_err=0 hold_seed_after_reset=23 hold_err_repeat_cycles=0 ref_from_prediction=113 done_on_reset_edge=1 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=23 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=377 pct=83.4
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=114 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=23 pct=55.4
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=5547 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_parity_err_test_s1
  verdict: serial_parity_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
-  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=513, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=256 latency_owed=256 latency_ok=256 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=256 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=6695 hold_cycles_checked=6433 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=256 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=50.8
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=26.3
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=6690 pct=52.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_parity_err_test_s2
  verdict: serial_parity_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
-  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=513, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=256 latency_owed=256 latency_ok=256 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=256 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=6673 hold_cycles_checked=6411 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=256 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=50.8
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=26.3
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=6668 pct=52.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_parity_err_test_s3
  verdict: serial_parity_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=256)
-  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=256 observed=256 matched=256 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=513, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=256 latency_owed=256 latency_ok=256 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=256 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=6701 hold_cycles_checked=6439 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=256 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=50.8
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=26.3
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=6696 pct=52.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_random_test_s1
  verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=888)
-  sb: predicted=888 observed=888 matched=888 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=97 pending=0
+  sb: predicted=888 observed=888 matched=888 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=97 reset_events=97 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=34, gap-0 frames broken by an inserted idle=0
+  tim: dones=888 latency_owed=888 latency_ok=888 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=888 spacing_err=0 minspace_err=0 b2b_spacing11=163 reset_events=97
+  oc: samples=24292 hold_cycles_checked=22975 hold_err=0 hold_seed_after_reset=97 hold_err_repeat_cycles=0 ref_from_prediction=865 done_on_reset_edge=23 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=97 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=1319 pct=99.0
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=34 pct=91.7
   FCOV uvm_test_top.env.out_cov.cg_out samples=888 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=97 pct=88.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=34 pct=91.7
   FCOV cg_fsm samples=23937 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_random_test_s2
  verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=881)
-  sb: predicted=881 observed=881 matched=881 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=114 pending=0
+  sb: predicted=881 observed=881 matched=881 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=114 reset_events=114 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=26, gap-0 frames broken by an inserted idle=0
+  tim: dones=881 latency_owed=881 latency_ok=881 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=881 spacing_err=0 minspace_err=0 b2b_spacing11=172 reset_events=114
+  oc: samples=23390 hold_cycles_checked=21973 hold_err=0 hold_seed_after_reset=114 hold_err_repeat_cycles=0 ref_from_prediction=859 done_on_reset_edge=22 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=114 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=1294 pct=98.0
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=26 pct=100.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=881 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=114 pct=94.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=26 pct=100.0
   FCOV cg_fsm samples=22946 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_random_test_s3
  verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=915)
-  sb: predicted=915 observed=915 matched=915 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=116 pending=0
+  sb: predicted=915 observed=915 matched=915 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=116 reset_events=116 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=27, gap-0 frames broken by an inserted idle=0
+  tim: dones=915 latency_owed=915 latency_ok=915 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=915 spacing_err=0 minspace_err=0 b2b_spacing11=160 reset_events=116
+  oc: samples=24557 hold_cycles_checked=23117 hold_err=0 hold_seed_after_reset=116 hold_err_repeat_cycles=0 ref_from_prediction=892 done_on_reset_edge=23 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=116 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=1300 pct=98.0
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=27 pct=66.7
   FCOV uvm_test_top.env.out_cov.cg_out samples=915 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=116 pct=92.8
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=27 pct=66.7
   FCOV cg_fsm samples=24125 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_random_test_s4
  verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=865)
-  sb: predicted=865 observed=865 matched=865 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=124 pending=0
+  sb: predicted=865 observed=865 matched=865 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=124 reset_events=124 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=26, gap-0 frames broken by an inserted idle=0
+  tim: dones=865 latency_owed=865 latency_ok=865 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=865 spacing_err=0 minspace_err=0 b2b_spacing11=153 reset_events=124
+  oc: samples=24120 hold_cycles_checked=22671 hold_err=0 hold_seed_after_reset=124 hold_err_repeat_cycles=0 ref_from_prediction=840 done_on_reset_edge=25 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=124 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=1280 pct=97.5
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=26 pct=83.3
   FCOV uvm_test_top.env.out_cov.cg_out samples=865 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=124 pct=97.6
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=26 pct=83.3
   FCOV cg_fsm samples=23635 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_random_test_s5
  verdict: serial_random_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=890)
-  sb: predicted=890 observed=890 matched=890 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=118 pending=0
+  sb: predicted=890 observed=890 matched=890 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=118 reset_events=118 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=1501, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=28, gap-0 frames broken by an inserted idle=0
+  tim: dones=890 latency_owed=890 latency_ok=890 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=890 spacing_err=0 minspace_err=0 b2b_spacing11=175 reset_events=118
+  oc: samples=24882 hold_cycles_checked=23442 hold_err=0 hold_seed_after_reset=118 hold_err_repeat_cycles=0 ref_from_prediction=864 done_on_reset_edge=26 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=118 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=1300 pct=96.0
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=28 pct=91.7
   FCOV uvm_test_top.env.out_cov.cg_out samples=890 pct=100.0
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=118 pct=96.4
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=28 pct=91.7
   FCOV cg_fsm samples=24424 pct=100.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_glitch_test_s1
  verdict: serial_reset_glitch_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=12)
-  sb: predicted=12 observed=12 matched=12 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=12 observed=12 matched=12 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=13, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=12, gap-0 frames broken by an inserted idle=0
+  tim: dones=12 latency_owed=12 latency_ok=12 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=12 spacing_err=0 minspace_err=0 b2b_spacing11=10 reset_events=1
+  oc: samples=158 hold_cycles_checked=140 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=12 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=14.1
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=12 pct=100.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=12 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=12 pct=100.0
   FCOV cg_fsm samples=153 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_glitch_test_s2
  verdict: serial_reset_glitch_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=12)
-  sb: predicted=12 observed=12 matched=12 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=12 observed=12 matched=12 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=13, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=12, gap-0 frames broken by an inserted idle=0
+  tim: dones=12 latency_owed=12 latency_ok=12 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=12 spacing_err=0 minspace_err=0 b2b_spacing11=10 reset_events=1
+  oc: samples=158 hold_cycles_checked=140 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=12 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=14.1
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=12 pct=100.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=12 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=12 pct=100.0
   FCOV cg_fsm samples=153 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_glitch_test_s3
  verdict: serial_reset_glitch_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=12)
-  sb: predicted=12 observed=12 matched=12 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=12 observed=12 matched=12 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=13, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=12, gap-0 frames broken by an inserted idle=0
+  tim: dones=12 latency_owed=12 latency_ok=12 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=12 spacing_err=0 minspace_err=0 b2b_spacing11=10 reset_events=1
+  oc: samples=158 hold_cycles_checked=140 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=12 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=14.1
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=12 pct=100.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=12 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=12 pct=100.0
   FCOV cg_fsm samples=153 pct=36.4
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_test_s1
  verdict: serial_reset_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=18)
-  sb: predicted=18 observed=18 matched=18 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=17 pending=0
+  sb: predicted=18 observed=18 matched=18 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=17 reset_events=17 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=35, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=18 latency_owed=18 latency_ok=18 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=18 spacing_err=0 minspace_err=0 b2b_spacing11=1 reset_events=17
+  oc: samples=367 hold_cycles_checked=288 hold_err=0 hold_seed_after_reset=17 hold_err_repeat_cycles=0 ref_from_prediction=14 done_on_reset_edge=4 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=17 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=18 pct=19.1
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=18 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=17 pct=50.6
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=319 pct=47.7
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_test_s2
  verdict: serial_reset_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=18)
-  sb: predicted=18 observed=18 matched=18 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=17 pending=0
+  sb: predicted=18 observed=18 matched=18 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=17 reset_events=17 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=35, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=18 latency_owed=18 latency_ok=18 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=18 spacing_err=0 minspace_err=0 b2b_spacing11=1 reset_events=17
+  oc: samples=362 hold_cycles_checked=283 hold_err=0 hold_seed_after_reset=17 hold_err_repeat_cycles=0 ref_from_prediction=14 done_on_reset_edge=4 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=17 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=18 pct=19.1
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=18 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=17 pct=50.6
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=314 pct=47.7
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_test_s3
  verdict: serial_reset_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=18)
-  sb: predicted=18 observed=18 matched=18 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=17 pending=0
+  sb: predicted=18 observed=18 matched=18 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=17 reset_events=17 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=35, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=18 latency_owed=18 latency_ok=18 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=18 spacing_err=0 minspace_err=0 b2b_spacing11=1 reset_events=17
+  oc: samples=366 hold_cycles_checked=287 hold_err=0 hold_seed_after_reset=17 hold_err_repeat_cycles=0 ref_from_prediction=14 done_on_reset_edge=4 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=17 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=18 pct=19.1
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=18 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=17 pct=50.6
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=318 pct=47.7
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_wait_test_s1
  verdict: serial_reset_wait_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=6)
-  sb: predicted=6 observed=6 matched=6 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=7 pending=0
+  sb: predicted=6 observed=6 matched=6 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=7 reset_events=7 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=26, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=6 latency_owed=6 latency_ok=6 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=6 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=7
+  oc: samples=199 hold_cycles_checked=165 hold_err=0 hold_seed_after_reset=7 hold_err_repeat_cycles=0 ref_from_prediction=6 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=7 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=16.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=6 pct=15.8
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=7 pct=24.1
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=178 pct=54.5
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_wait_test_s2
  verdict: serial_reset_wait_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=6)
-  sb: predicted=6 observed=6 matched=6 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=7 pending=0
+  sb: predicted=6 observed=6 matched=6 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=7 reset_events=7 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=26, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=6 latency_owed=6 latency_ok=6 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=6 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=7
+  oc: samples=199 hold_cycles_checked=165 hold_err=0 hold_seed_after_reset=7 hold_err_repeat_cycles=0 ref_from_prediction=6 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=7 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=16.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=6 pct=15.8
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=7 pct=24.1
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=178 pct=54.5
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_reset_wait_test_s3
  verdict: serial_reset_wait_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=6)
-  sb: predicted=6 observed=6 matched=6 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=7 pending=0
+  sb: predicted=6 observed=6 matched=6 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=7 reset_events=7 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=26, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=6 latency_owed=6 latency_ok=6 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=6 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=7
+  oc: samples=199 hold_cycles_checked=165 hold_err=0 hold_seed_after_reset=7 hold_err_repeat_cycles=0 ref_from_prediction=6 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=7 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=16.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=6 pct=15.8
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=7 pct=24.1
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=178 pct=54.5
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_smoke_test_s1
  verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=3)
-  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=6, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=3 latency_owed=3 latency_ok=3 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=3 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=84 hold_cycles_checked=75 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=3 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=4 pct=13.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=3 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=79 pct=52.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_smoke_test_s2
  verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=3)
-  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=6, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=3 latency_owed=3 latency_ok=3 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=3 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=84 hold_cycles_checked=75 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=3 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=4 pct=13.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=3 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=79 pct=52.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_smoke_test_s3
  verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=3)
-  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=6, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=3 latency_owed=3 latency_ok=3 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=3 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=84 hold_cycles_checked=75 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=3 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=4 pct=13.6
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=3 pct=42.1
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=79 pct=52.3
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_stop_err_test_s1
  verdict: serial_stop_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=43)
-  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=89, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=43 latency_owed=43 latency_ok=43 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=43 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=1396 hold_cycles_checked=1347 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=43 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=45.2
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=43 pct=36.8
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=1391 pct=75.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_stop_err_test_s2
  verdict: serial_stop_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=43)
-  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=89, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=43 latency_owed=43 latency_ok=43 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=43 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=1397 hold_cycles_checked=1348 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=43 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=46.7
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=43 pct=36.8
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=1392 pct=75.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_stop_err_test_s3
  verdict: serial_stop_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=43)
-  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 spacing_err=0 flushed_by_reset=0 resets=1 pending=0
+  sb: predicted=43 observed=43 matched=43 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
   drv: items driven=89, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0
+  tim: dones=43 latency_owed=43 latency_ok=43 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_checked=43 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1
+  oc: samples=1397 hold_cycles_checked=1348 hold_err=0 hold_seed_after_reset=1 hold_err_repeat_cycles=0 ref_from_prediction=43 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
   FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=46.2
+  FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
   FCOV uvm_test_top.env.out_cov.cg_out samples=43 pct=36.8
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
-  FCOV uvm_test_top.env.reset_cov.cg_glitch samples=0 pct=0.0
   FCOV cg_fsm samples=1392 pct=75.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## ts10_x4state

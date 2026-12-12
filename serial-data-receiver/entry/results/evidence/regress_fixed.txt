@@ -78,4 +78,4 @@ serial_smoke_test_s3: serial_smoke_test: TEST PASSED                            
 serial_stop_err_test_s1: serial_stop_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=43)
 serial_stop_err_test_s2: serial_stop_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=43)
 serial_stop_err_test_s3: serial_stop_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=43)
-ts10_x4state: TS10 PASSED
+ts10_x4state: [seed 5] TS10 PASSED
