@@ -1,0 +1,9 @@
+# quiet-PSLVERR build: scripts/run_quiet.sh dut_bugs/fixed_rtl (M_PSLVERR_QUIET enabled) (build/quiet.out)
+[build] RTL_DIR=./dut_bugs/fixed_rtl TAG=quiet DEFINES=+define+BR_APB_QUIET -> ./build/quiet
+Verilator 5.049 devel rev v5.048-343-g276f2f344 (mod)
+[build] OK: ./build/quiet/simv
+PASS  br_smoke_test seed=1 [quiet]
+PASS  br_apb_rw_test seed=1 [quiet]
+PASS  br_strobe_test seed=1 [quiet]
+PASS  br_error_test seed=1 [quiet]
+QUIET [quiet] RTL=dut_bugs/fixed_rtl : all passed

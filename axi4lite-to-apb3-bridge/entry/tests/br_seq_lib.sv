@@ -501,10 +501,11 @@ class br_ordering_seq extends br_base_seq;
     // no write presented (A_WRITE_FIRST / CHK-WRITE-FIRST each IDLE cycle, CHK-ACCEPT-BUSY,
     // A_RESP_ORDER; A_REQ_ACCEPT_LIVENESS bounds the hold-off).
     if (fam("race"))
-    for (int i = 0; i < 3; i++) begin
-      int unsigned n = (i == 0) ? 4 : (i == 1) ? 8 : 16;
-      storm(32'h1000_0400 + 32'(i * 32'h100), pool_addr(), n, (i == 0) ? 0 : (i == 1) ? 1 : 3);
-      storm(32'h1000_0800 + 32'(i * 32'h100), pool_addr(), n, 0, 1);   // B / R READY late (back-pressure)
+    // Stream lengths 2 and 3 (COV-REQ cp_overtaken few) as well as 4, 8 and 16 (stream).
+    for (int i = 0; i < 5; i++) begin
+      int unsigned n = (i == 0) ? 2 : (i == 1) ? 3 : (i == 2) ? 4 : (i == 3) ? 8 : 16;
+      storm(32'h1000_0400 + 32'(i * 32'h100), pool_addr(), n, (i % 3 == 0) ? 0 : (i % 3 == 1) ? 1 : 3);
+      storm(32'h1000_0A00 + 32'(i * 32'h100), pool_addr(), n, 0, 1);   // B / R READY late (back-pressure)
     end
     // A write presented while a read is in service (read into 4-6 wait states, write 1-4
     // cycles later), and a read presented while a write (full or RMW) is in service.

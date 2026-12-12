@@ -1,7 +1,7 @@
 # FCOV lines per fixed-RTL log: sample counts per covergroup, and FCOV-GOAL goal-only bin percentages of that run
 ## br_apb_rw_test_s1
-FCOV br_apb_phase_cg samples=4215
-FCOV br_apb_phase_cg samples=4215 pct=100.0
+FCOV br_apb_phase_cg samples=4411
+FCOV br_apb_phase_cg samples=4411 pct=100.0
 FCOV br_apb_xfer_cg samples=394
 FCOV br_apb_xfer_cg samples=394 pct=70.3
 FCOV br_csr_cg samples=0
@@ -17,9 +17,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=384
-FCOV br_lat_cg samples=384 pct=95.7
+FCOV br_lat_cg samples=384 pct=91.3
 FCOV br_req_cg samples=590
-FCOV br_req_cg samples=590 pct=46.4
+FCOV br_req_cg samples=590 pct=31.2
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=206
@@ -29,26 +29,26 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=384
 FCOV br_to_off_cg samples=384 pct=66.7
 FCOV br_txn_cg samples=384
-FCOV br_txn_cg samples=384 pct=33.2
-FCOV-GOAL fixed ALL              bins_hit=295/680 pct=43.4 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=384 pct=32.7
+FCOV-GOAL fixed ALL              bins_hit=290/684 pct=42.4 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=45/64 pct=70.3 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=0/73 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=91/91 pct=100.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=7/14 pct=50.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=22/23 pct=95.7 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=10/32 pct=31.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=23/30 pct=76.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=75/226 pct=33.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=74/226 pct=32.7 (excluded: illegal 22, ignore 87)
 ## br_apb_rw_test_s2
-FCOV br_apb_phase_cg samples=4350
-FCOV br_apb_phase_cg samples=4350 pct=100.0
+FCOV br_apb_phase_cg samples=4431
+FCOV br_apb_phase_cg samples=4431 pct=100.0
 FCOV br_apb_xfer_cg samples=394
 FCOV br_apb_xfer_cg samples=394 pct=68.8
 FCOV br_csr_cg samples=0
@@ -66,7 +66,7 @@ FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=384
 FCOV br_lat_cg samples=384 pct=95.7
 FCOV br_req_cg samples=600
-FCOV br_req_cg samples=600 pct=46.4
+FCOV br_req_cg samples=600 pct=31.2
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=216
@@ -76,28 +76,28 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=384
 FCOV br_to_off_cg samples=384 pct=66.7
 FCOV br_txn_cg samples=384
-FCOV br_txn_cg samples=384 pct=33.2
-FCOV-GOAL fixed ALL              bins_hit=296/680 pct=43.5 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=384 pct=32.7
+FCOV-GOAL fixed ALL              bins_hit=292/684 pct=42.7 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=44/64 pct=68.8 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=0/73 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=91/91 pct=100.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=7/14 pct=50.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=22/23 pct=95.7 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=10/32 pct=31.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=25/30 pct=83.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=75/226 pct=33.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=74/226 pct=32.7 (excluded: illegal 22, ignore 87)
 ## br_apb_rw_test_s3
-FCOV br_apb_phase_cg samples=4353
-FCOV br_apb_phase_cg samples=4353 pct=100.0
+FCOV br_apb_phase_cg samples=4331
+FCOV br_apb_phase_cg samples=4331 pct=100.0
 FCOV br_apb_xfer_cg samples=394
-FCOV br_apb_xfer_cg samples=394 pct=68.8
+FCOV br_apb_xfer_cg samples=394 pct=70.3
 FCOV br_csr_cg samples=0
 FCOV br_csr_cg samples=0 pct=0.0
 FCOV br_ctrl_cg samples=0
@@ -111,9 +111,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=384
-FCOV br_lat_cg samples=384 pct=95.7
+FCOV br_lat_cg samples=384 pct=91.3
 FCOV br_req_cg samples=575
-FCOV br_req_cg samples=575 pct=46.4
+FCOV br_req_cg samples=575 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=191
@@ -123,26 +123,26 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=384
 FCOV br_to_off_cg samples=384 pct=66.7
 FCOV br_txn_cg samples=384
-FCOV br_txn_cg samples=384 pct=33.2
-FCOV-GOAL fixed ALL              bins_hit=296/680 pct=43.5 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=384 pct=32.7
+FCOV-GOAL fixed ALL              bins_hit=296/684 pct=43.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=44/64 pct=68.8 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=45/64 pct=70.3 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=0/73 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=91/91 pct=100.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=7/14 pct=50.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=22/23 pct=95.7 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=25/30 pct=83.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=75/226 pct=33.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=74/226 pct=32.7 (excluded: illegal 22, ignore 87)
 ## br_apb_rw_test_s4
-FCOV br_apb_phase_cg samples=4268
-FCOV br_apb_phase_cg samples=4268 pct=100.0
+FCOV br_apb_phase_cg samples=4291
+FCOV br_apb_phase_cg samples=4291 pct=100.0
 FCOV br_apb_xfer_cg samples=394
 FCOV br_apb_xfer_cg samples=394 pct=68.8
 FCOV br_csr_cg samples=0
@@ -158,9 +158,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=384
-FCOV br_lat_cg samples=384 pct=91.3
+FCOV br_lat_cg samples=384 pct=95.7
 FCOV br_req_cg samples=593
-FCOV br_req_cg samples=593 pct=32.1
+FCOV br_req_cg samples=593 pct=31.2
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=209
@@ -170,28 +170,28 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=384
 FCOV br_to_off_cg samples=384 pct=66.7
 FCOV br_txn_cg samples=384
-FCOV br_txn_cg samples=384 pct=32.7
-FCOV-GOAL fixed ALL              bins_hit=290/680 pct=42.6 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=384 pct=33.2
+FCOV-GOAL fixed ALL              bins_hit=293/684 pct=42.8 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=44/64 pct=68.8 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=0/73 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=91/91 pct=100.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=7/14 pct=50.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=9/28 pct=32.1 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=22/23 pct=95.7 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=10/32 pct=31.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=25/30 pct=83.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=74/226 pct=32.7 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=75/226 pct=33.2 (excluded: illegal 22, ignore 87)
 ## br_apb_rw_test_s5
-FCOV br_apb_phase_cg samples=4443
-FCOV br_apb_phase_cg samples=4443 pct=100.0
+FCOV br_apb_phase_cg samples=4219
+FCOV br_apb_phase_cg samples=4219 pct=100.0
 FCOV br_apb_xfer_cg samples=394
-FCOV br_apb_xfer_cg samples=394 pct=67.2
+FCOV br_apb_xfer_cg samples=394 pct=70.3
 FCOV br_csr_cg samples=0
 FCOV br_csr_cg samples=0 pct=0.0
 FCOV br_ctrl_cg samples=0
@@ -205,9 +205,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=384
-FCOV br_lat_cg samples=384 pct=95.7
+FCOV br_lat_cg samples=384 pct=91.3
 FCOV br_req_cg samples=596
-FCOV br_req_cg samples=596 pct=39.3
+FCOV br_req_cg samples=596 pct=37.5
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=212
@@ -217,34 +217,34 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=384
 FCOV br_to_off_cg samples=384 pct=66.7
 FCOV br_txn_cg samples=384
-FCOV br_txn_cg samples=384 pct=33.2
-FCOV-GOAL fixed ALL              bins_hit=292/680 pct=42.9 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=384 pct=32.7
+FCOV-GOAL fixed ALL              bins_hit=293/684 pct=42.8 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=43/64 pct=67.2 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=45/64 pct=70.3 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=0/73 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=91/91 pct=100.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=7/14 pct=50.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=22/23 pct=95.7 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=11/28 pct=39.3 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=12/32 pct=37.5 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=24/30 pct=80.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=75/226 pct=33.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=74/226 pct=32.7 (excluded: illegal 22, ignore 87)
 ## br_csr_test_s1
-FCOV br_apb_phase_cg samples=826
-FCOV br_apb_phase_cg samples=826 pct=100.0
+FCOV br_apb_phase_cg samples=824
+FCOV br_apb_phase_cg samples=824 pct=100.0
 FCOV br_apb_xfer_cg samples=8
-FCOV br_apb_xfer_cg samples=8 pct=35.9
+FCOV br_apb_xfer_cg samples=8 pct=37.5
 FCOV br_csr_cg samples=184
 FCOV br_csr_cg samples=184 pct=98.6
 FCOV br_ctrl_cg samples=10
 FCOV br_ctrl_cg samples=10 pct=80.0
-FCOV br_data_cg samples=26
-FCOV br_data_cg samples=26 pct=6.6
+FCOV br_data_cg samples=218
+FCOV br_data_cg samples=218 pct=38.5
 FCOV br_err_cg samples=6
 FCOV br_err_cg samples=6 pct=21.4
 FCOV br_erraddr_cg samples=6
@@ -254,7 +254,7 @@ FCOV br_errrec_cg samples=20 pct=33.3
 FCOV br_lat_cg samples=6
 FCOV br_lat_cg samples=6 pct=43.5
 FCOV br_req_cg samples=280
-FCOV br_req_cg samples=280 pct=46.4
+FCOV br_req_cg samples=280 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=4
@@ -265,33 +265,33 @@ FCOV br_to_off_cg samples=6
 FCOV br_to_off_cg samples=6 pct=50.0
 FCOV br_txn_cg samples=196
 FCOV br_txn_cg samples=196 pct=48.7
-FCOV-GOAL fixed ALL              bins_hit=280/680 pct=41.2 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=311/684 pct=45.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=23/64 pct=35.9 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=24/64 pct=37.5 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=72/73 pct=98.6 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=6/91 pct=6.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=35/91 pct=38.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=3/14 pct=21.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=6/18 pct=33.3 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=10/23 pct=43.5 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=110/226 pct=48.7 (excluded: illegal 22, ignore 87)
 ## br_csr_test_s2
-FCOV br_apb_phase_cg samples=835
-FCOV br_apb_phase_cg samples=835 pct=100.0
+FCOV br_apb_phase_cg samples=832
+FCOV br_apb_phase_cg samples=832 pct=100.0
 FCOV br_apb_xfer_cg samples=8
-FCOV br_apb_xfer_cg samples=8 pct=37.5
+FCOV br_apb_xfer_cg samples=8 pct=39.1
 FCOV br_csr_cg samples=184
 FCOV br_csr_cg samples=184 pct=98.6
 FCOV br_ctrl_cg samples=10
 FCOV br_ctrl_cg samples=10 pct=80.0
-FCOV br_data_cg samples=26
-FCOV br_data_cg samples=26 pct=6.6
+FCOV br_data_cg samples=209
+FCOV br_data_cg samples=209 pct=31.9
 FCOV br_err_cg samples=6
 FCOV br_err_cg samples=6 pct=21.4
 FCOV br_erraddr_cg samples=7
@@ -299,9 +299,9 @@ FCOV br_erraddr_cg samples=7 pct=28.6
 FCOV br_errrec_cg samples=19
 FCOV br_errrec_cg samples=19 pct=33.3
 FCOV br_lat_cg samples=6
-FCOV br_lat_cg samples=6 pct=56.5
+FCOV br_lat_cg samples=6 pct=47.8
 FCOV br_req_cg samples=276
-FCOV br_req_cg samples=276 pct=46.4
+FCOV br_req_cg samples=276 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=4
@@ -312,33 +312,33 @@ FCOV br_to_off_cg samples=6
 FCOV br_to_off_cg samples=6 pct=50.0
 FCOV br_txn_cg samples=196
 FCOV br_txn_cg samples=196 pct=49.1
-FCOV-GOAL fixed ALL              bins_hit=285/680 pct=41.9 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=308/684 pct=45.0 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=24/64 pct=37.5 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=72/73 pct=98.6 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=6/91 pct=6.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=29/91 pct=31.9 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=3/14 pct=21.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=6/18 pct=33.3 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=13/23 pct=56.5 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=11/23 pct=47.8 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=111/226 pct=49.1 (excluded: illegal 22, ignore 87)
 ## br_csr_test_s3
-FCOV br_apb_phase_cg samples=822
-FCOV br_apb_phase_cg samples=822 pct=100.0
+FCOV br_apb_phase_cg samples=823
+FCOV br_apb_phase_cg samples=823 pct=100.0
 FCOV br_apb_xfer_cg samples=8
 FCOV br_apb_xfer_cg samples=8 pct=34.4
 FCOV br_csr_cg samples=184
 FCOV br_csr_cg samples=184 pct=98.6
 FCOV br_ctrl_cg samples=13
 FCOV br_ctrl_cg samples=13 pct=100.0
-FCOV br_data_cg samples=26
-FCOV br_data_cg samples=26 pct=6.6
+FCOV br_data_cg samples=220
+FCOV br_data_cg samples=220 pct=39.6
 FCOV br_err_cg samples=6
 FCOV br_err_cg samples=6 pct=21.4
 FCOV br_erraddr_cg samples=11
@@ -348,7 +348,7 @@ FCOV br_errrec_cg samples=17 pct=33.3
 FCOV br_lat_cg samples=6
 FCOV br_lat_cg samples=6 pct=39.1
 FCOV br_req_cg samples=278
-FCOV br_req_cg samples=278 pct=46.4
+FCOV br_req_cg samples=278 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=4
@@ -359,33 +359,33 @@ FCOV br_to_off_cg samples=6
 FCOV br_to_off_cg samples=6 pct=50.0
 FCOV br_txn_cg samples=196
 FCOV br_txn_cg samples=196 pct=48.2
-FCOV-GOAL fixed ALL              bins_hit=278/680 pct=40.9 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=309/684 pct=45.2 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=22/64 pct=34.4 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=72/73 pct=98.6 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=6/91 pct=6.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=36/91 pct=39.6 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=3/14 pct=21.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=6/18 pct=33.3 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=9/23 pct=39.1 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=109/226 pct=48.2 (excluded: illegal 22, ignore 87)
 ## br_csr_test_s4
-FCOV br_apb_phase_cg samples=822
-FCOV br_apb_phase_cg samples=822 pct=100.0
+FCOV br_apb_phase_cg samples=825
+FCOV br_apb_phase_cg samples=825 pct=100.0
 FCOV br_apb_xfer_cg samples=8
-FCOV br_apb_xfer_cg samples=8 pct=34.4
+FCOV br_apb_xfer_cg samples=8 pct=35.9
 FCOV br_csr_cg samples=184
 FCOV br_csr_cg samples=184 pct=100.0
 FCOV br_ctrl_cg samples=10
 FCOV br_ctrl_cg samples=10 pct=80.0
-FCOV br_data_cg samples=26
-FCOV br_data_cg samples=26 pct=6.6
+FCOV br_data_cg samples=218
+FCOV br_data_cg samples=218 pct=27.5
 FCOV br_err_cg samples=6
 FCOV br_err_cg samples=6 pct=21.4
 FCOV br_erraddr_cg samples=11
@@ -393,9 +393,9 @@ FCOV br_erraddr_cg samples=11 pct=28.6
 FCOV br_errrec_cg samples=19
 FCOV br_errrec_cg samples=19 pct=33.3
 FCOV br_lat_cg samples=6
-FCOV br_lat_cg samples=6 pct=39.1
+FCOV br_lat_cg samples=6 pct=43.5
 FCOV br_req_cg samples=282
-FCOV br_req_cg samples=282 pct=46.4
+FCOV br_req_cg samples=282 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=4
@@ -405,34 +405,34 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=6
 FCOV br_to_off_cg samples=6 pct=50.0
 FCOV br_txn_cg samples=196
-FCOV br_txn_cg samples=196 pct=48.2
-FCOV-GOAL fixed ALL              bins_hit=278/680 pct=40.9 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=196 pct=48.7
+FCOV-GOAL fixed ALL              bins_hit=301/684 pct=44.0 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=22/64 pct=34.4 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=23/64 pct=35.9 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=73/73 pct=100.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=6/91 pct=6.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=25/91 pct=27.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=3/14 pct=21.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=6/18 pct=33.3 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=9/23 pct=39.1 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=10/23 pct=43.5 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=109/226 pct=48.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=110/226 pct=48.7 (excluded: illegal 22, ignore 87)
 ## br_csr_test_s5
-FCOV br_apb_phase_cg samples=823
-FCOV br_apb_phase_cg samples=823 pct=100.0
+FCOV br_apb_phase_cg samples=830
+FCOV br_apb_phase_cg samples=830 pct=100.0
 FCOV br_apb_xfer_cg samples=8
-FCOV br_apb_xfer_cg samples=8 pct=34.4
+FCOV br_apb_xfer_cg samples=8 pct=35.9
 FCOV br_csr_cg samples=184
 FCOV br_csr_cg samples=184 pct=100.0
 FCOV br_ctrl_cg samples=11
 FCOV br_ctrl_cg samples=11 pct=100.0
-FCOV br_data_cg samples=26
-FCOV br_data_cg samples=26 pct=6.6
+FCOV br_data_cg samples=225
+FCOV br_data_cg samples=225 pct=31.9
 FCOV br_err_cg samples=6
 FCOV br_err_cg samples=6 pct=21.4
 FCOV br_erraddr_cg samples=10
@@ -440,9 +440,9 @@ FCOV br_erraddr_cg samples=10 pct=28.6
 FCOV br_errrec_cg samples=22
 FCOV br_errrec_cg samples=22 pct=33.3
 FCOV br_lat_cg samples=6
-FCOV br_lat_cg samples=6 pct=39.1
+FCOV br_lat_cg samples=6 pct=43.5
 FCOV br_req_cg samples=285
-FCOV br_req_cg samples=285 pct=46.4
+FCOV br_req_cg samples=285 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=4
@@ -452,34 +452,34 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=6
 FCOV br_to_off_cg samples=6 pct=50.0
 FCOV br_txn_cg samples=196
-FCOV br_txn_cg samples=196 pct=48.2
-FCOV-GOAL fixed ALL              bins_hit=279/680 pct=41.0 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=196 pct=48.7
+FCOV-GOAL fixed ALL              bins_hit=306/684 pct=44.7 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=22/64 pct=34.4 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=23/64 pct=35.9 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=73/73 pct=100.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=6/91 pct=6.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=29/91 pct=31.9 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=3/14 pct=21.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=6/21 pct=28.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=6/18 pct=33.3 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=9/23 pct=39.1 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=10/23 pct=43.5 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=109/226 pct=48.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=110/226 pct=48.7 (excluded: illegal 22, ignore 87)
 ## br_error_test_s1
-FCOV br_apb_phase_cg samples=1934
-FCOV br_apb_phase_cg samples=1934 pct=100.0
-FCOV br_apb_xfer_cg samples=159
-FCOV br_apb_xfer_cg samples=159 pct=90.6
+FCOV br_apb_phase_cg samples=1921
+FCOV br_apb_phase_cg samples=1921 pct=100.0
+FCOV br_apb_xfer_cg samples=161
+FCOV br_apb_xfer_cg samples=161 pct=90.6
 FCOV br_csr_cg samples=170
 FCOV br_csr_cg samples=170 pct=39.7
 FCOV br_ctrl_cg samples=5
 FCOV br_ctrl_cg samples=5 pct=80.0
-FCOV br_data_cg samples=475
-FCOV br_data_cg samples=475 pct=45.1
+FCOV br_data_cg samples=525
+FCOV br_data_cg samples=525 pct=51.6
 FCOV br_err_cg samples=84
 FCOV br_err_cg samples=84 pct=92.9
 FCOV br_erraddr_cg samples=54
@@ -487,9 +487,9 @@ FCOV br_erraddr_cg samples=54 pct=95.2
 FCOV br_errrec_cg samples=108
 FCOV br_errrec_cg samples=108 pct=83.3
 FCOV br_lat_cg samples=138
-FCOV br_lat_cg samples=138 pct=87.0
+FCOV br_lat_cg samples=138 pct=82.6
 FCOV br_req_cg samples=414
-FCOV br_req_cg samples=414 pct=46.4
+FCOV br_req_cg samples=414 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=85
@@ -500,129 +500,129 @@ FCOV br_to_off_cg samples=134
 FCOV br_to_off_cg samples=134 pct=66.7
 FCOV br_txn_cg samples=317
 FCOV br_txn_cg samples=317 pct=57.5
-FCOV-GOAL fixed ALL              bins_hit=390/680 pct=57.4 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=396/684 pct=57.9 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=29/73 pct=39.7 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=41/91 pct=45.1 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=47/91 pct=51.6 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=13/14 pct=92.9 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=15/18 pct=83.3 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=20/23 pct=87.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=19/23 pct=82.6 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=25/30 pct=83.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=3/26 pct=11.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=130/226 pct=57.5 (excluded: illegal 22, ignore 87)
 ## br_error_test_s2
-FCOV br_apb_phase_cg samples=1976
-FCOV br_apb_phase_cg samples=1976 pct=100.0
-FCOV br_apb_xfer_cg samples=144
-FCOV br_apb_xfer_cg samples=144 pct=90.6
+FCOV br_apb_phase_cg samples=1997
+FCOV br_apb_phase_cg samples=1997 pct=100.0
+FCOV br_apb_xfer_cg samples=146
+FCOV br_apb_xfer_cg samples=146 pct=90.6
 FCOV br_csr_cg samples=206
 FCOV br_csr_cg samples=206 pct=39.7
 FCOV br_ctrl_cg samples=5
 FCOV br_ctrl_cg samples=5 pct=80.0
-FCOV br_data_cg samples=444
-FCOV br_data_cg samples=444 pct=42.9
-FCOV br_err_cg samples=73
-FCOV br_err_cg samples=73 pct=92.9
+FCOV br_data_cg samples=474
+FCOV br_data_cg samples=474 pct=50.5
+FCOV br_err_cg samples=74
+FCOV br_err_cg samples=74 pct=92.9
 FCOV br_erraddr_cg samples=66
 FCOV br_erraddr_cg samples=66 pct=95.2
 FCOV br_errrec_cg samples=132
 FCOV br_errrec_cg samples=132 pct=83.3
 FCOV br_lat_cg samples=126
-FCOV br_lat_cg samples=126 pct=78.3
+FCOV br_lat_cg samples=126 pct=87.0
 FCOV br_req_cg samples=433
-FCOV br_req_cg samples=433 pct=46.4
+FCOV br_req_cg samples=433 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=80
-FCOV br_strb_cg samples=80 pct=93.3
+FCOV br_strb_cg samples=80 pct=96.7
 FCOV br_to_cg samples=4
 FCOV br_to_cg samples=4 pct=11.5
 FCOV br_to_off_cg samples=122
 FCOV br_to_off_cg samples=122 pct=66.7
 FCOV br_txn_cg samples=341
 FCOV br_txn_cg samples=341 pct=57.5
-FCOV-GOAL fixed ALL              bins_hit=389/680 pct=57.2 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=400/684 pct=58.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=29/73 pct=39.7 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=39/91 pct=42.9 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=46/91 pct=50.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=13/14 pct=92.9 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=15/18 pct=83.3 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=18/23 pct=78.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=20/23 pct=87.0 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=28/30 pct=93.3 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=3/26 pct=11.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=130/226 pct=57.5 (excluded: illegal 22, ignore 87)
 ## br_error_test_s3
-FCOV br_apb_phase_cg samples=1918
-FCOV br_apb_phase_cg samples=1918 pct=100.0
+FCOV br_apb_phase_cg samples=1931
+FCOV br_apb_phase_cg samples=1931 pct=100.0
 FCOV br_apb_xfer_cg samples=150
 FCOV br_apb_xfer_cg samples=150 pct=90.6
 FCOV br_csr_cg samples=173
 FCOV br_csr_cg samples=173 pct=39.7
 FCOV br_ctrl_cg samples=5
 FCOV br_ctrl_cg samples=5 pct=80.0
-FCOV br_data_cg samples=451
-FCOV br_data_cg samples=451 pct=40.7
-FCOV br_err_cg samples=70
-FCOV br_err_cg samples=70 pct=92.9
+FCOV br_data_cg samples=489
+FCOV br_data_cg samples=489 pct=50.5
+FCOV br_err_cg samples=71
+FCOV br_err_cg samples=71 pct=92.9
 FCOV br_erraddr_cg samples=55
 FCOV br_erraddr_cg samples=55 pct=95.2
 FCOV br_errrec_cg samples=110
 FCOV br_errrec_cg samples=110 pct=83.3
 FCOV br_lat_cg samples=137
-FCOV br_lat_cg samples=137 pct=78.3
+FCOV br_lat_cg samples=137 pct=87.0
 FCOV br_req_cg samples=413
-FCOV br_req_cg samples=413 pct=46.4
+FCOV br_req_cg samples=413 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=82
-FCOV br_strb_cg samples=82 pct=90.0
+FCOV br_strb_cg samples=82 pct=93.3
 FCOV br_to_cg samples=4
 FCOV br_to_cg samples=4 pct=11.5
 FCOV br_to_off_cg samples=133
 FCOV br_to_off_cg samples=133 pct=66.7
 FCOV br_txn_cg samples=319
 FCOV br_txn_cg samples=319 pct=57.5
-FCOV-GOAL fixed ALL              bins_hit=386/680 pct=56.8 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=399/684 pct=58.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=29/73 pct=39.7 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=37/91 pct=40.7 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=46/91 pct=50.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=13/14 pct=92.9 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=15/18 pct=83.3 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=18/23 pct=78.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=20/23 pct=87.0 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=27/30 pct=90.0 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=28/30 pct=93.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=3/26 pct=11.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=130/226 pct=57.5 (excluded: illegal 22, ignore 87)
 ## br_error_test_s4
-FCOV br_apb_phase_cg samples=1914
-FCOV br_apb_phase_cg samples=1914 pct=100.0
-FCOV br_apb_xfer_cg samples=154
-FCOV br_apb_xfer_cg samples=154 pct=90.6
+FCOV br_apb_phase_cg samples=1935
+FCOV br_apb_phase_cg samples=1935 pct=100.0
+FCOV br_apb_xfer_cg samples=152
+FCOV br_apb_xfer_cg samples=152 pct=90.6
 FCOV br_csr_cg samples=176
 FCOV br_csr_cg samples=176 pct=39.7
 FCOV br_ctrl_cg samples=5
 FCOV br_ctrl_cg samples=5 pct=80.0
-FCOV br_data_cg samples=463
-FCOV br_data_cg samples=463 pct=37.4
-FCOV br_err_cg samples=69
-FCOV br_err_cg samples=69 pct=92.9
+FCOV br_data_cg samples=497
+FCOV br_data_cg samples=497 pct=45.1
+FCOV br_err_cg samples=76
+FCOV br_err_cg samples=76 pct=92.9
 FCOV br_erraddr_cg samples=56
 FCOV br_erraddr_cg samples=56 pct=95.2
 FCOV br_errrec_cg samples=112
@@ -630,46 +630,46 @@ FCOV br_errrec_cg samples=112 pct=83.3
 FCOV br_lat_cg samples=136
 FCOV br_lat_cg samples=136 pct=78.3
 FCOV br_req_cg samples=418
-FCOV br_req_cg samples=418 pct=46.4
+FCOV br_req_cg samples=418 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=85
-FCOV br_strb_cg samples=85 pct=96.7
+FCOV br_strb_cg samples=85 pct=93.3
 FCOV br_to_cg samples=4
 FCOV br_to_cg samples=4 pct=11.5
 FCOV br_to_off_cg samples=132
 FCOV br_to_off_cg samples=132 pct=66.7
 FCOV br_txn_cg samples=321
 FCOV br_txn_cg samples=321 pct=57.5
-FCOV-GOAL fixed ALL              bins_hit=385/680 pct=56.6 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=392/684 pct=57.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=29/73 pct=39.7 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=34/91 pct=37.4 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=41/91 pct=45.1 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=13/14 pct=92.9 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=15/18 pct=83.3 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=18/23 pct=78.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=28/30 pct=93.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=3/26 pct=11.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=130/226 pct=57.5 (excluded: illegal 22, ignore 87)
 ## br_error_test_s5
-FCOV br_apb_phase_cg samples=1892
-FCOV br_apb_phase_cg samples=1892 pct=100.0
-FCOV br_apb_xfer_cg samples=164
-FCOV br_apb_xfer_cg samples=164 pct=90.6
+FCOV br_apb_phase_cg samples=1890
+FCOV br_apb_phase_cg samples=1890 pct=100.0
+FCOV br_apb_xfer_cg samples=166
+FCOV br_apb_xfer_cg samples=166 pct=90.6
 FCOV br_csr_cg samples=158
 FCOV br_csr_cg samples=158 pct=39.7
 FCOV br_ctrl_cg samples=5
 FCOV br_ctrl_cg samples=5 pct=80.0
-FCOV br_data_cg samples=475
-FCOV br_data_cg samples=475 pct=39.6
-FCOV br_err_cg samples=79
-FCOV br_err_cg samples=79 pct=92.9
+FCOV br_data_cg samples=541
+FCOV br_data_cg samples=541 pct=47.3
+FCOV br_err_cg samples=78
+FCOV br_err_cg samples=78 pct=92.9
 FCOV br_erraddr_cg samples=50
 FCOV br_erraddr_cg samples=50 pct=95.2
 FCOV br_errrec_cg samples=100
@@ -677,36 +677,36 @@ FCOV br_errrec_cg samples=100 pct=83.3
 FCOV br_lat_cg samples=142
 FCOV br_lat_cg samples=142 pct=87.0
 FCOV br_req_cg samples=412
-FCOV br_req_cg samples=412 pct=46.4
+FCOV br_req_cg samples=412 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=91
-FCOV br_strb_cg samples=91 pct=100.0
+FCOV br_strb_cg samples=91 pct=96.7
 FCOV br_to_cg samples=4
 FCOV br_to_cg samples=4 pct=11.5
 FCOV br_to_off_cg samples=138
 FCOV br_to_off_cg samples=138 pct=66.7
 FCOV br_txn_cg samples=309
 FCOV br_txn_cg samples=309 pct=57.5
-FCOV-GOAL fixed ALL              bins_hit=390/680 pct=57.4 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=397/684 pct=58.0 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=29/73 pct=39.7 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=4/5 pct=80.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=36/91 pct=39.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=43/91 pct=47.3 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=13/14 pct=92.9 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=20/21 pct=95.2 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=15/18 pct=83.3 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=20/23 pct=87.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=30/30 pct=100.0 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=3/26 pct=11.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=130/226 pct=57.5 (excluded: illegal 22, ignore 87)
 ## br_ordering_bp_test_s1
-FCOV br_apb_phase_cg samples=533
-FCOV br_apb_phase_cg samples=533 pct=100.0
+FCOV br_apb_phase_cg samples=530
+FCOV br_apb_phase_cg samples=530 pct=100.0
 FCOV br_apb_xfer_cg samples=80
 FCOV br_apb_xfer_cg samples=80 pct=39.1
 FCOV br_csr_cg samples=7
@@ -722,9 +722,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=72
-FCOV br_lat_cg samples=72 pct=65.2
+FCOV br_lat_cg samples=72 pct=69.6
 FCOV br_req_cg samples=116
-FCOV br_req_cg samples=116 pct=42.9
+FCOV br_req_cg samples=116 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=37
@@ -734,26 +734,26 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=72
 FCOV br_to_off_cg samples=72 pct=50.0
 FCOV br_txn_cg samples=79
-FCOV br_txn_cg samples=79 pct=29.6
-FCOV-GOAL fixed ALL              bins_hit=189/680 pct=27.8 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=79 pct=29.2
+FCOV-GOAL fixed ALL              bins_hit=190/684 pct=27.8 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=28/91 pct=30.8 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=16/23 pct=69.6 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=20/30 pct=66.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=67/226 pct=29.6 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=66/226 pct=29.2 (excluded: illegal 22, ignore 87)
 ## br_ordering_bp_test_s2
-FCOV br_apb_phase_cg samples=523
-FCOV br_apb_phase_cg samples=523 pct=100.0
+FCOV br_apb_phase_cg samples=510
+FCOV br_apb_phase_cg samples=510 pct=100.0
 FCOV br_apb_xfer_cg samples=78
 FCOV br_apb_xfer_cg samples=78 pct=39.1
 FCOV br_csr_cg samples=7
@@ -769,9 +769,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=72
-FCOV br_lat_cg samples=72 pct=65.2
+FCOV br_lat_cg samples=72 pct=60.9
 FCOV br_req_cg samples=112
-FCOV br_req_cg samples=112 pct=42.9
+FCOV br_req_cg samples=112 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=33
@@ -781,26 +781,26 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=72
 FCOV br_to_off_cg samples=72 pct=50.0
 FCOV br_txn_cg samples=79
-FCOV br_txn_cg samples=79 pct=29.6
-FCOV-GOAL fixed ALL              bins_hit=169/680 pct=24.9 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=79 pct=29.2
+FCOV-GOAL fixed ALL              bins_hit=168/684 pct=24.6 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=15/91 pct=16.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=13/30 pct=43.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=67/226 pct=29.6 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=66/226 pct=29.2 (excluded: illegal 22, ignore 87)
 ## br_ordering_bp_test_s3
-FCOV br_apb_phase_cg samples=510
-FCOV br_apb_phase_cg samples=510 pct=100.0
+FCOV br_apb_phase_cg samples=508
+FCOV br_apb_phase_cg samples=508 pct=100.0
 FCOV br_apb_xfer_cg samples=76
 FCOV br_apb_xfer_cg samples=76 pct=39.1
 FCOV br_csr_cg samples=7
@@ -816,9 +816,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=72
-FCOV br_lat_cg samples=72 pct=60.9
+FCOV br_lat_cg samples=72 pct=65.2
 FCOV br_req_cg samples=111
-FCOV br_req_cg samples=111 pct=42.9
+FCOV br_req_cg samples=111 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=32
@@ -828,26 +828,26 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=72
 FCOV br_to_off_cg samples=72 pct=50.0
 FCOV br_txn_cg samples=79
-FCOV br_txn_cg samples=79 pct=29.2
-FCOV-GOAL fixed ALL              bins_hit=177/680 pct=26.0 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=79 pct=29.6
+FCOV-GOAL fixed ALL              bins_hit=180/684 pct=26.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=25/91 pct=27.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=13/30 pct=43.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=66/226 pct=29.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=67/226 pct=29.6 (excluded: illegal 22, ignore 87)
 ## br_ordering_bp_test_s4
-FCOV br_apb_phase_cg samples=501
-FCOV br_apb_phase_cg samples=501 pct=100.0
+FCOV br_apb_phase_cg samples=514
+FCOV br_apb_phase_cg samples=514 pct=100.0
 FCOV br_apb_xfer_cg samples=80
 FCOV br_apb_xfer_cg samples=80 pct=39.1
 FCOV br_csr_cg samples=7
@@ -865,7 +865,7 @@ FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=72
 FCOV br_lat_cg samples=72 pct=65.2
 FCOV br_req_cg samples=117
-FCOV br_req_cg samples=117 pct=42.9
+FCOV br_req_cg samples=117 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=38
@@ -876,25 +876,25 @@ FCOV br_to_off_cg samples=72
 FCOV br_to_off_cg samples=72 pct=50.0
 FCOV br_txn_cg samples=79
 FCOV br_txn_cg samples=79 pct=29.6
-FCOV-GOAL fixed ALL              bins_hit=187/680 pct=27.5 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=188/684 pct=27.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=30/91 pct=33.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=16/30 pct=53.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=67/226 pct=29.6 (excluded: illegal 22, ignore 87)
 ## br_ordering_bp_test_s5
-FCOV br_apb_phase_cg samples=522
-FCOV br_apb_phase_cg samples=522 pct=100.0
+FCOV br_apb_phase_cg samples=503
+FCOV br_apb_phase_cg samples=503 pct=100.0
 FCOV br_apb_xfer_cg samples=81
 FCOV br_apb_xfer_cg samples=81 pct=39.1
 FCOV br_csr_cg samples=7
@@ -912,7 +912,7 @@ FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=72
 FCOV br_lat_cg samples=72 pct=65.2
 FCOV br_req_cg samples=117
-FCOV br_req_cg samples=117 pct=42.9
+FCOV br_req_cg samples=117 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=38
@@ -923,27 +923,27 @@ FCOV br_to_off_cg samples=72
 FCOV br_to_off_cg samples=72 pct=50.0
 FCOV br_txn_cg samples=79
 FCOV br_txn_cg samples=79 pct=29.6
-FCOV-GOAL fixed ALL              bins_hit=185/680 pct=27.2 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=186/684 pct=27.2 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=28/91 pct=30.8 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=16/30 pct=53.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=67/226 pct=29.6 (excluded: illegal 22, ignore 87)
 ## br_ordering_busy_test_s1
-FCOV br_apb_phase_cg samples=141
-FCOV br_apb_phase_cg samples=141 pct=100.0
+FCOV br_apb_phase_cg samples=142
+FCOV br_apb_phase_cg samples=142 pct=100.0
 FCOV br_apb_xfer_cg samples=18
-FCOV br_apb_xfer_cg samples=18 pct=40.6
+FCOV br_apb_xfer_cg samples=18 pct=43.8
 FCOV br_csr_cg samples=1
 FCOV br_csr_cg samples=1 pct=6.8
 FCOV br_ctrl_cg samples=0
@@ -957,9 +957,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=16
-FCOV br_lat_cg samples=16 pct=52.2
+FCOV br_lat_cg samples=16 pct=60.9
 FCOV br_req_cg samples=25
-FCOV br_req_cg samples=25 pct=64.3
+FCOV br_req_cg samples=25 pct=62.5
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=8
@@ -969,26 +969,26 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=16
 FCOV br_to_off_cg samples=16 pct=50.0
 FCOV br_txn_cg samples=17
-FCOV br_txn_cg samples=17 pct=26.1
-FCOV-GOAL fixed ALL              bins_hit=165/680 pct=24.3 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=17 pct=27.0
+FCOV-GOAL fixed ALL              bins_hit=173/684 pct=25.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=26/64 pct=40.6 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=28/64 pct=43.8 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=18/91 pct=19.8 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=12/23 pct=52.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=18/28 pct=64.3 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=20/32 pct=62.5 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=59/226 pct=26.1 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=61/226 pct=27.0 (excluded: illegal 22, ignore 87)
 ## br_ordering_order_test_s1
-FCOV br_apb_phase_cg samples=137
-FCOV br_apb_phase_cg samples=137 pct=100.0
+FCOV br_apb_phase_cg samples=135
+FCOV br_apb_phase_cg samples=135 pct=100.0
 FCOV br_apb_xfer_cg samples=16
 FCOV br_apb_xfer_cg samples=16 pct=39.1
 FCOV br_csr_cg samples=1
@@ -1004,9 +1004,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=12
-FCOV br_lat_cg samples=12 pct=52.2
+FCOV br_lat_cg samples=12 pct=47.8
 FCOV br_req_cg samples=25
-FCOV br_req_cg samples=25 pct=46.4
+FCOV br_req_cg samples=25 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=12
@@ -1017,33 +1017,33 @@ FCOV br_to_off_cg samples=12
 FCOV br_to_off_cg samples=12 pct=50.0
 FCOV br_txn_cg samples=13
 FCOV br_txn_cg samples=13 pct=22.1
-FCOV-GOAL fixed ALL              bins_hit=147/680 pct=21.6 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=147/684 pct=21.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=15/91 pct=16.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=12/23 pct=52.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=11/23 pct=47.8 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=50/226 pct=22.1 (excluded: illegal 22, ignore 87)
 ## br_ordering_pipe_test_s1
-FCOV br_apb_phase_cg samples=504
-FCOV br_apb_phase_cg samples=504 pct=100.0
+FCOV br_apb_phase_cg samples=494
+FCOV br_apb_phase_cg samples=494 pct=100.0
 FCOV br_apb_xfer_cg samples=75
 FCOV br_apb_xfer_cg samples=75 pct=39.1
 FCOV br_csr_cg samples=12
 FCOV br_csr_cg samples=12 pct=11.0
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=249
-FCOV br_data_cg samples=249 pct=16.5
+FCOV br_data_cg samples=251
+FCOV br_data_cg samples=251 pct=16.5
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
@@ -1051,9 +1051,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=11
 FCOV br_errrec_cg samples=11 pct=11.1
 FCOV br_lat_cg samples=54
-FCOV br_lat_cg samples=54 pct=60.9
+FCOV br_lat_cg samples=54 pct=73.9
 FCOV br_req_cg samples=94
-FCOV br_req_cg samples=94 pct=96.4
+FCOV br_req_cg samples=94 pct=90.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=28
@@ -1063,34 +1063,34 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=54
 FCOV br_to_off_cg samples=54 pct=50.0
 FCOV br_txn_cg samples=66
-FCOV br_txn_cg samples=66 pct=32.3
-FCOV-GOAL fixed ALL              bins_hit=204/680 pct=30.0 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=66 pct=31.4
+FCOV-GOAL fixed ALL              bins_hit=207/684 pct=30.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=8/73 pct=11.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=15/91 pct=16.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=2/18 pct=11.1 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=27/28 pct=96.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=17/23 pct=73.9 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=29/32 pct=90.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=23/30 pct=76.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=73/226 pct=32.3 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=71/226 pct=31.4 (excluded: illegal 22, ignore 87)
 ## br_ordering_pipe_test_s2
-FCOV br_apb_phase_cg samples=516
-FCOV br_apb_phase_cg samples=516 pct=100.0
-FCOV br_apb_xfer_cg samples=81
-FCOV br_apb_xfer_cg samples=81 pct=37.5
+FCOV br_apb_phase_cg samples=545
+FCOV br_apb_phase_cg samples=545 pct=100.0
+FCOV br_apb_xfer_cg samples=80
+FCOV br_apb_xfer_cg samples=80 pct=39.1
 FCOV br_csr_cg samples=6
 FCOV br_csr_cg samples=6 pct=11.0
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=271
-FCOV br_data_cg samples=271 pct=28.6
+FCOV br_data_cg samples=273
+FCOV br_data_cg samples=273 pct=24.2
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
@@ -1098,46 +1098,46 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=5
 FCOV br_errrec_cg samples=5 pct=11.1
 FCOV br_lat_cg samples=57
-FCOV br_lat_cg samples=57 pct=60.9
+FCOV br_lat_cg samples=57 pct=69.6
 FCOV br_req_cg samples=90
-FCOV br_req_cg samples=90 pct=89.3
+FCOV br_req_cg samples=90 pct=87.5
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=27
-FCOV br_strb_cg samples=27 pct=76.7
+FCOV br_strb_cg samples=27 pct=63.3
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=57
 FCOV br_to_off_cg samples=57 pct=50.0
 FCOV br_txn_cg samples=63
-FCOV br_txn_cg samples=63 pct=31.9
-FCOV-GOAL fixed ALL              bins_hit=211/680 pct=31.0 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=63 pct=31.4
+FCOV-GOAL fixed ALL              bins_hit=208/684 pct=30.4 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=24/64 pct=37.5 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=8/73 pct=11.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=26/91 pct=28.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=22/91 pct=24.2 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=2/18 pct=11.1 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=25/28 pct=89.3 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=16/23 pct=69.6 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=28/32 pct=87.5 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=23/30 pct=76.7 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=19/30 pct=63.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=72/226 pct=31.9 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=71/226 pct=31.4 (excluded: illegal 22, ignore 87)
 ## br_ordering_pipe_test_s3
-FCOV br_apb_phase_cg samples=549
-FCOV br_apb_phase_cg samples=549 pct=100.0
-FCOV br_apb_xfer_cg samples=85
-FCOV br_apb_xfer_cg samples=85 pct=39.1
+FCOV br_apb_phase_cg samples=550
+FCOV br_apb_phase_cg samples=550 pct=100.0
+FCOV br_apb_xfer_cg samples=84
+FCOV br_apb_xfer_cg samples=84 pct=39.1
 FCOV br_csr_cg samples=9
 FCOV br_csr_cg samples=9 pct=11.0
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=290
-FCOV br_data_cg samples=290 pct=22.0
+FCOV br_data_cg samples=282
+FCOV br_data_cg samples=282 pct=18.7
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
@@ -1145,9 +1145,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=8
 FCOV br_errrec_cg samples=8 pct=11.1
 FCOV br_lat_cg samples=58
-FCOV br_lat_cg samples=58 pct=69.6
+FCOV br_lat_cg samples=58 pct=73.9
 FCOV br_req_cg samples=100
-FCOV br_req_cg samples=100 pct=96.4
+FCOV br_req_cg samples=100 pct=90.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=33
@@ -1157,34 +1157,34 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=58
 FCOV br_to_off_cg samples=58 pct=50.0
 FCOV br_txn_cg samples=67
-FCOV br_txn_cg samples=67 pct=31.0
-FCOV-GOAL fixed ALL              bins_hit=208/680 pct=30.6 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=67 pct=31.9
+FCOV-GOAL fixed ALL              bins_hit=210/684 pct=30.7 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=8/73 pct=11.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=20/91 pct=22.0 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=17/91 pct=18.7 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=2/18 pct=11.1 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=16/23 pct=69.6 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=27/28 pct=96.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=17/23 pct=73.9 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=29/32 pct=90.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=23/30 pct=76.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=70/226 pct=31.0 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=72/226 pct=31.9 (excluded: illegal 22, ignore 87)
 ## br_ordering_pipe_test_s4
-FCOV br_apb_phase_cg samples=505
-FCOV br_apb_phase_cg samples=505 pct=100.0
-FCOV br_apb_xfer_cg samples=79
-FCOV br_apb_xfer_cg samples=79 pct=39.1
+FCOV br_apb_phase_cg samples=524
+FCOV br_apb_phase_cg samples=524 pct=100.0
+FCOV br_apb_xfer_cg samples=80
+FCOV br_apb_xfer_cg samples=80 pct=39.1
 FCOV br_csr_cg samples=8
 FCOV br_csr_cg samples=8 pct=11.0
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=277
-FCOV br_data_cg samples=277 pct=19.8
+FCOV br_data_cg samples=281
+FCOV br_data_cg samples=281 pct=16.5
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
@@ -1192,46 +1192,46 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=7
 FCOV br_errrec_cg samples=7 pct=11.1
 FCOV br_lat_cg samples=62
-FCOV br_lat_cg samples=62 pct=65.2
+FCOV br_lat_cg samples=62 pct=73.9
 FCOV br_req_cg samples=97
-FCOV br_req_cg samples=97 pct=85.7
+FCOV br_req_cg samples=97 pct=87.5
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=27
-FCOV br_strb_cg samples=27 pct=76.7
+FCOV br_strb_cg samples=27 pct=63.3
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=62
 FCOV br_to_off_cg samples=62 pct=50.0
 FCOV br_txn_cg samples=70
-FCOV br_txn_cg samples=70 pct=31.4
-FCOV-GOAL fixed ALL              bins_hit=203/680 pct=29.9 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=70 pct=31.9
+FCOV-GOAL fixed ALL              bins_hit=203/684 pct=29.7 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=8/73 pct=11.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=18/91 pct=19.8 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=15/91 pct=16.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=2/18 pct=11.1 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=24/28 pct=85.7 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=17/23 pct=73.9 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=28/32 pct=87.5 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=23/30 pct=76.7 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=19/30 pct=63.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=71/226 pct=31.4 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=72/226 pct=31.9 (excluded: illegal 22, ignore 87)
 ## br_ordering_pipe_test_s5
-FCOV br_apb_phase_cg samples=520
-FCOV br_apb_phase_cg samples=520 pct=100.0
+FCOV br_apb_phase_cg samples=491
+FCOV br_apb_phase_cg samples=491 pct=100.0
 FCOV br_apb_xfer_cg samples=74
 FCOV br_apb_xfer_cg samples=74 pct=39.1
 FCOV br_csr_cg samples=14
 FCOV br_csr_cg samples=14 pct=11.0
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=248
-FCOV br_data_cg samples=248 pct=23.1
+FCOV br_data_cg samples=251
+FCOV br_data_cg samples=251 pct=18.7
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
@@ -1239,9 +1239,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=13
 FCOV br_errrec_cg samples=13 pct=11.1
 FCOV br_lat_cg samples=55
-FCOV br_lat_cg samples=55 pct=60.9
+FCOV br_lat_cg samples=55 pct=69.6
 FCOV br_req_cg samples=98
-FCOV br_req_cg samples=98 pct=96.4
+FCOV br_req_cg samples=98 pct=84.4
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=29
@@ -1251,504 +1251,504 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=55
 FCOV br_to_off_cg samples=55 pct=50.0
 FCOV br_txn_cg samples=69
-FCOV br_txn_cg samples=69 pct=33.2
-FCOV-GOAL fixed ALL              bins_hit=212/680 pct=31.2 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=69 pct=33.6
+FCOV-GOAL fixed ALL              bins_hit=211/684 pct=30.8 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=8/73 pct=11.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=21/91 pct=23.1 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=17/91 pct=18.7 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=2/18 pct=11.1 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=27/28 pct=96.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=16/23 pct=69.6 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=27/32 pct=84.4 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=23/30 pct=76.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=75/226 pct=33.2 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=76/226 pct=33.6 (excluded: illegal 22, ignore 87)
 ## br_ordering_race_test_s1
-FCOV br_apb_phase_cg samples=844
-FCOV br_apb_phase_cg samples=844 pct=100.0
-FCOV br_apb_xfer_cg samples=125
-FCOV br_apb_xfer_cg samples=125 pct=39.1
+FCOV br_apb_phase_cg samples=1228
+FCOV br_apb_phase_cg samples=1228 pct=100.0
+FCOV br_apb_xfer_cg samples=187
+FCOV br_apb_xfer_cg samples=187 pct=39.1
 FCOV br_csr_cg samples=1
 FCOV br_csr_cg samples=1 pct=6.8
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=459
-FCOV br_data_cg samples=459 pct=36.3
+FCOV br_data_cg samples=707
+FCOV br_data_cg samples=707 pct=46.2
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
 FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
-FCOV br_lat_cg samples=104
-FCOV br_lat_cg samples=104 pct=65.2
-FCOV br_req_cg samples=157
-FCOV br_req_cg samples=157 pct=71.4
+FCOV br_lat_cg samples=166
+FCOV br_lat_cg samples=166 pct=65.2
+FCOV br_req_cg samples=275
+FCOV br_req_cg samples=275 pct=78.1
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
-FCOV br_strb_cg samples=52
-FCOV br_strb_cg samples=52 pct=53.3
+FCOV br_strb_cg samples=108
+FCOV br_strb_cg samples=108 pct=53.3
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=104
-FCOV br_to_off_cg samples=104 pct=50.0
-FCOV br_txn_cg samples=105
-FCOV br_txn_cg samples=105 pct=36.3
-FCOV-GOAL fixed ALL              bins_hit=213/680 pct=31.3 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=166
+FCOV br_to_off_cg samples=166 pct=50.0
+FCOV br_txn_cg samples=167
+FCOV br_txn_cg samples=167 pct=36.3
+FCOV-GOAL fixed ALL              bins_hit=227/684 pct=33.2 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=33/91 pct=36.3 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=42/91 pct=46.2 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=20/28 pct=71.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=25/32 pct=78.1 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=16/30 pct=53.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=82/226 pct=36.3 (excluded: illegal 22, ignore 87)
 ## br_ordering_race_test_s2
-FCOV br_apb_phase_cg samples=796
-FCOV br_apb_phase_cg samples=796 pct=100.0
-FCOV br_apb_xfer_cg samples=123
-FCOV br_apb_xfer_cg samples=123 pct=39.1
+FCOV br_apb_phase_cg samples=1224
+FCOV br_apb_phase_cg samples=1224 pct=100.0
+FCOV br_apb_xfer_cg samples=185
+FCOV br_apb_xfer_cg samples=185 pct=39.1
 FCOV br_csr_cg samples=1
 FCOV br_csr_cg samples=1 pct=6.8
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=450
-FCOV br_data_cg samples=450 pct=36.3
+FCOV br_data_cg samples=698
+FCOV br_data_cg samples=698 pct=51.6
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
 FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
-FCOV br_lat_cg samples=104
-FCOV br_lat_cg samples=104 pct=65.2
-FCOV br_req_cg samples=157
-FCOV br_req_cg samples=157 pct=78.6
+FCOV br_lat_cg samples=166
+FCOV br_lat_cg samples=166 pct=65.2
+FCOV br_req_cg samples=275
+FCOV br_req_cg samples=275 pct=78.1
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
-FCOV br_strb_cg samples=52
-FCOV br_strb_cg samples=52 pct=76.7
+FCOV br_strb_cg samples=108
+FCOV br_strb_cg samples=108 pct=76.7
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=104
-FCOV br_to_off_cg samples=104 pct=50.0
-FCOV br_txn_cg samples=105
-FCOV br_txn_cg samples=105 pct=36.3
-FCOV-GOAL fixed ALL              bins_hit=222/680 pct=32.6 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=166
+FCOV br_to_off_cg samples=166 pct=50.0
+FCOV br_txn_cg samples=167
+FCOV br_txn_cg samples=167 pct=36.3
+FCOV-GOAL fixed ALL              bins_hit=239/684 pct=34.9 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=33/91 pct=36.3 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=47/91 pct=51.6 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=22/28 pct=78.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=25/32 pct=78.1 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=23/30 pct=76.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=82/226 pct=36.3 (excluded: illegal 22, ignore 87)
 ## br_ordering_race_test_s3
-FCOV br_apb_phase_cg samples=841
-FCOV br_apb_phase_cg samples=841 pct=100.0
-FCOV br_apb_xfer_cg samples=125
-FCOV br_apb_xfer_cg samples=125 pct=39.1
+FCOV br_apb_phase_cg samples=1249
+FCOV br_apb_phase_cg samples=1249 pct=100.0
+FCOV br_apb_xfer_cg samples=187
+FCOV br_apb_xfer_cg samples=187 pct=39.1
 FCOV br_csr_cg samples=1
 FCOV br_csr_cg samples=1 pct=6.8
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=458
-FCOV br_data_cg samples=458 pct=31.9
+FCOV br_data_cg samples=706
+FCOV br_data_cg samples=706 pct=48.4
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
 FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
-FCOV br_lat_cg samples=104
-FCOV br_lat_cg samples=104 pct=65.2
-FCOV br_req_cg samples=157
-FCOV br_req_cg samples=157 pct=78.6
+FCOV br_lat_cg samples=166
+FCOV br_lat_cg samples=166 pct=73.9
+FCOV br_req_cg samples=275
+FCOV br_req_cg samples=275 pct=78.1
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
-FCOV br_strb_cg samples=52
-FCOV br_strb_cg samples=52 pct=53.3
+FCOV br_strb_cg samples=108
+FCOV br_strb_cg samples=108 pct=53.3
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=104
-FCOV br_to_off_cg samples=104 pct=50.0
-FCOV br_txn_cg samples=105
-FCOV br_txn_cg samples=105 pct=36.3
-FCOV-GOAL fixed ALL              bins_hit=211/680 pct=31.0 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=166
+FCOV br_to_off_cg samples=166 pct=50.0
+FCOV br_txn_cg samples=167
+FCOV br_txn_cg samples=167 pct=36.3
+FCOV-GOAL fixed ALL              bins_hit=231/684 pct=33.8 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=29/91 pct=31.9 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=44/91 pct=48.4 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=22/28 pct=78.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=17/23 pct=73.9 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=25/32 pct=78.1 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=16/30 pct=53.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=82/226 pct=36.3 (excluded: illegal 22, ignore 87)
 ## br_ordering_race_test_s4
-FCOV br_apb_phase_cg samples=829
-FCOV br_apb_phase_cg samples=829 pct=100.0
-FCOV br_apb_xfer_cg samples=125
-FCOV br_apb_xfer_cg samples=125 pct=39.1
+FCOV br_apb_phase_cg samples=1226
+FCOV br_apb_phase_cg samples=1226 pct=100.0
+FCOV br_apb_xfer_cg samples=187
+FCOV br_apb_xfer_cg samples=187 pct=39.1
 FCOV br_csr_cg samples=1
 FCOV br_csr_cg samples=1 pct=6.8
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=457
-FCOV br_data_cg samples=457 pct=39.6
+FCOV br_data_cg samples=705
+FCOV br_data_cg samples=705 pct=50.5
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
 FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
-FCOV br_lat_cg samples=104
-FCOV br_lat_cg samples=104 pct=73.9
-FCOV br_req_cg samples=157
-FCOV br_req_cg samples=157 pct=78.6
+FCOV br_lat_cg samples=166
+FCOV br_lat_cg samples=166 pct=73.9
+FCOV br_req_cg samples=275
+FCOV br_req_cg samples=275 pct=78.1
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
-FCOV br_strb_cg samples=52
-FCOV br_strb_cg samples=52 pct=63.3
+FCOV br_strb_cg samples=108
+FCOV br_strb_cg samples=108 pct=63.3
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=104
-FCOV br_to_off_cg samples=104 pct=50.0
-FCOV br_txn_cg samples=105
-FCOV br_txn_cg samples=105 pct=36.3
-FCOV-GOAL fixed ALL              bins_hit=223/680 pct=32.8 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=166
+FCOV br_to_off_cg samples=166 pct=50.0
+FCOV br_txn_cg samples=167
+FCOV br_txn_cg samples=167 pct=36.3
+FCOV-GOAL fixed ALL              bins_hit=236/684 pct=34.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=36/91 pct=39.6 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=46/91 pct=50.5 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=17/23 pct=73.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=22/28 pct=78.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=25/32 pct=78.1 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=19/30 pct=63.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=82/226 pct=36.3 (excluded: illegal 22, ignore 87)
 ## br_ordering_race_test_s5
-FCOV br_apb_phase_cg samples=863
-FCOV br_apb_phase_cg samples=863 pct=100.0
-FCOV br_apb_xfer_cg samples=121
-FCOV br_apb_xfer_cg samples=121 pct=39.1
+FCOV br_apb_phase_cg samples=1247
+FCOV br_apb_phase_cg samples=1247 pct=100.0
+FCOV br_apb_xfer_cg samples=183
+FCOV br_apb_xfer_cg samples=183 pct=39.1
 FCOV br_csr_cg samples=1
 FCOV br_csr_cg samples=1 pct=6.8
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=448
-FCOV br_data_cg samples=448 pct=30.8
+FCOV br_data_cg samples=696
+FCOV br_data_cg samples=696 pct=42.9
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
 FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
-FCOV br_lat_cg samples=104
-FCOV br_lat_cg samples=104 pct=73.9
-FCOV br_req_cg samples=157
-FCOV br_req_cg samples=157 pct=78.6
+FCOV br_lat_cg samples=166
+FCOV br_lat_cg samples=166 pct=73.9
+FCOV br_req_cg samples=275
+FCOV br_req_cg samples=275 pct=78.1
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
-FCOV br_strb_cg samples=52
-FCOV br_strb_cg samples=52 pct=63.3
+FCOV br_strb_cg samples=108
+FCOV br_strb_cg samples=108 pct=63.3
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=104
-FCOV br_to_off_cg samples=104 pct=50.0
-FCOV br_txn_cg samples=105
-FCOV br_txn_cg samples=105 pct=36.3
-FCOV-GOAL fixed ALL              bins_hit=215/680 pct=31.6 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=166
+FCOV br_to_off_cg samples=166 pct=50.0
+FCOV br_txn_cg samples=167
+FCOV br_txn_cg samples=167 pct=36.3
+FCOV-GOAL fixed ALL              bins_hit=229/684 pct=33.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=25/64 pct=39.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=5/73 pct=6.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=28/91 pct=30.8 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=39/91 pct=42.9 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=17/23 pct=73.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=22/28 pct=78.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=25/32 pct=78.1 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=19/30 pct=63.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=82/226 pct=36.3 (excluded: illegal 22, ignore 87)
 ## br_random_test_s1
-FCOV br_apb_phase_cg samples=6104
-FCOV br_apb_phase_cg samples=6104 pct=100.0
-FCOV br_apb_xfer_cg samples=687
-FCOV br_apb_xfer_cg samples=687 pct=92.2
+FCOV br_apb_phase_cg samples=6036
+FCOV br_apb_phase_cg samples=6036 pct=100.0
+FCOV br_apb_xfer_cg samples=690
+FCOV br_apb_xfer_cg samples=690 pct=89.1
 FCOV br_csr_cg samples=99
 FCOV br_csr_cg samples=99 pct=56.2
 FCOV br_ctrl_cg samples=30
 FCOV br_ctrl_cg samples=30 pct=100.0
-FCOV br_data_cg samples=2239
-FCOV br_data_cg samples=2239 pct=69.2
-FCOV br_err_cg samples=119
-FCOV br_err_cg samples=119 pct=85.7
-FCOV br_erraddr_cg samples=4
-FCOV br_erraddr_cg samples=4 pct=42.9
-FCOV br_errrec_cg samples=11
-FCOV br_errrec_cg samples=11 pct=44.4
-FCOV br_lat_cg samples=492
-FCOV br_lat_cg samples=492 pct=91.3
-FCOV br_req_cg samples=1027
-FCOV br_req_cg samples=1027 pct=100.0
-FCOV br_rst_cg samples=14
-FCOV br_rst_cg samples=14 pct=55.8
-FCOV br_strb_cg samples=244
-FCOV br_strb_cg samples=244 pct=96.7
-FCOV br_to_cg samples=70
-FCOV br_to_cg samples=70 pct=38.5
-FCOV br_to_off_cg samples=422
-FCOV br_to_off_cg samples=422 pct=75.0
-FCOV br_txn_cg samples=668
-FCOV br_txn_cg samples=668 pct=83.6
-FCOV-GOAL fixed ALL              bins_hit=513/680 pct=75.4 (excluded: illegal 34, ignore 220)
-FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=59/64 pct=92.2 (excluded: illegal 2, ignore 1)
-FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
-FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=63/91 pct=69.2 (excluded: illegal 0, ignore 77)
-FCOV-GOAL fixed br_err_cg        bins_hit=12/14 pct=85.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=9/21 pct=42.9 (excluded: illegal 1, ignore 6)
-FCOV-GOAL fixed br_errrec_cg     bins_hit=8/18 pct=44.4 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=28/28 pct=100.0 (excluded: illegal 0, ignore 6)
-FCOV-GOAL fixed br_rst_cg        bins_hit=24/43 pct=55.8 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
-FCOV-GOAL fixed br_to_cg         bins_hit=10/26 pct=38.5 (excluded: illegal 0, ignore 1)
-FCOV-GOAL fixed br_to_off_cg     bins_hit=9/12 pct=75.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=189/226 pct=83.6 (excluded: illegal 22, ignore 87)
-## br_random_test_s2
-FCOV br_apb_phase_cg samples=5728
-FCOV br_apb_phase_cg samples=5728 pct=100.0
-FCOV br_apb_xfer_cg samples=575
-FCOV br_apb_xfer_cg samples=575 pct=89.1
-FCOV br_csr_cg samples=94
-FCOV br_csr_cg samples=94 pct=56.2
-FCOV br_ctrl_cg samples=33
-FCOV br_ctrl_cg samples=33 pct=100.0
-FCOV br_data_cg samples=1878
-FCOV br_data_cg samples=1878 pct=67.0
-FCOV br_err_cg samples=192
-FCOV br_err_cg samples=192 pct=100.0
-FCOV br_erraddr_cg samples=6
-FCOV br_erraddr_cg samples=6 pct=61.9
-FCOV br_errrec_cg samples=10
-FCOV br_errrec_cg samples=10 pct=55.6
-FCOV br_lat_cg samples=410
-FCOV br_lat_cg samples=410 pct=91.3
-FCOV br_req_cg samples=1034
-FCOV br_req_cg samples=1034 pct=100.0
-FCOV br_rst_cg samples=14
-FCOV br_rst_cg samples=14 pct=51.2
-FCOV br_strb_cg samples=209
-FCOV br_strb_cg samples=209 pct=93.3
-FCOV br_to_cg samples=17
-FCOV br_to_cg samples=17 pct=26.9
-FCOV br_to_off_cg samples=393
-FCOV br_to_off_cg samples=393 pct=75.0
-FCOV br_txn_cg samples=668
-FCOV br_txn_cg samples=668 pct=84.5
-FCOV-GOAL fixed ALL              bins_hit=513/680 pct=75.4 (excluded: illegal 34, ignore 220)
-FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=57/64 pct=89.1 (excluded: illegal 2, ignore 1)
-FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
-FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=61/91 pct=67.0 (excluded: illegal 0, ignore 77)
-FCOV-GOAL fixed br_err_cg        bins_hit=14/14 pct=100.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=13/21 pct=61.9 (excluded: illegal 1, ignore 6)
-FCOV-GOAL fixed br_errrec_cg     bins_hit=10/18 pct=55.6 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=28/28 pct=100.0 (excluded: illegal 0, ignore 6)
-FCOV-GOAL fixed br_rst_cg        bins_hit=22/43 pct=51.2 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=28/30 pct=93.3 (excluded: illegal 0, ignore 10)
-FCOV-GOAL fixed br_to_cg         bins_hit=7/26 pct=26.9 (excluded: illegal 0, ignore 1)
-FCOV-GOAL fixed br_to_off_cg     bins_hit=9/12 pct=75.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=191/226 pct=84.5 (excluded: illegal 22, ignore 87)
-## br_random_test_s3
-FCOV br_apb_phase_cg samples=6137
-FCOV br_apb_phase_cg samples=6137 pct=100.0
-FCOV br_apb_xfer_cg samples=689
-FCOV br_apb_xfer_cg samples=689 pct=92.2
-FCOV br_csr_cg samples=99
-FCOV br_csr_cg samples=99 pct=56.2
-FCOV br_ctrl_cg samples=36
-FCOV br_ctrl_cg samples=36 pct=100.0
-FCOV br_data_cg samples=2202
-FCOV br_data_cg samples=2202 pct=67.0
-FCOV br_err_cg samples=136
-FCOV br_err_cg samples=136 pct=100.0
+FCOV br_data_cg samples=2559
+FCOV br_data_cg samples=2559 pct=72.5
+FCOV br_err_cg samples=116
+FCOV br_err_cg samples=116 pct=71.4
 FCOV br_erraddr_cg samples=4
 FCOV br_erraddr_cg samples=4 pct=52.4
-FCOV br_errrec_cg samples=8
-FCOV br_errrec_cg samples=8 pct=50.0
-FCOV br_lat_cg samples=492
-FCOV br_lat_cg samples=492 pct=91.3
-FCOV br_req_cg samples=1032
-FCOV br_req_cg samples=1032 pct=96.4
-FCOV br_rst_cg samples=11
-FCOV br_rst_cg samples=11 pct=53.5
-FCOV br_strb_cg samples=252
-FCOV br_strb_cg samples=252 pct=96.7
-FCOV br_to_cg samples=74
-FCOV br_to_cg samples=74 pct=42.3
-FCOV br_to_off_cg samples=418
-FCOV br_to_off_cg samples=418 pct=50.0
-FCOV br_txn_cg samples=671
-FCOV br_txn_cg samples=671 pct=83.2
-FCOV-GOAL fixed ALL              bins_hit=511/680 pct=75.1 (excluded: illegal 34, ignore 220)
-FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=59/64 pct=92.2 (excluded: illegal 2, ignore 1)
-FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
-FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=61/91 pct=67.0 (excluded: illegal 0, ignore 77)
-FCOV-GOAL fixed br_err_cg        bins_hit=14/14 pct=100.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=11/21 pct=52.4 (excluded: illegal 1, ignore 6)
-FCOV-GOAL fixed br_errrec_cg     bins_hit=9/18 pct=50.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=27/28 pct=96.4 (excluded: illegal 0, ignore 6)
-FCOV-GOAL fixed br_rst_cg        bins_hit=23/43 pct=53.5 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
-FCOV-GOAL fixed br_to_cg         bins_hit=11/26 pct=42.3 (excluded: illegal 0, ignore 1)
-FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=188/226 pct=83.2 (excluded: illegal 22, ignore 87)
-## br_random_test_s4
-FCOV br_apb_phase_cg samples=6040
-FCOV br_apb_phase_cg samples=6040 pct=100.0
-FCOV br_apb_xfer_cg samples=681
-FCOV br_apb_xfer_cg samples=681 pct=89.1
-FCOV br_csr_cg samples=101
-FCOV br_csr_cg samples=101 pct=56.2
-FCOV br_ctrl_cg samples=35
-FCOV br_ctrl_cg samples=35 pct=100.0
-FCOV br_data_cg samples=2171
-FCOV br_data_cg samples=2171 pct=72.5
-FCOV br_err_cg samples=145
-FCOV br_err_cg samples=145 pct=92.9
-FCOV br_erraddr_cg samples=9
-FCOV br_erraddr_cg samples=9 pct=71.4
-FCOV br_errrec_cg samples=8
-FCOV br_errrec_cg samples=8 pct=50.0
-FCOV br_lat_cg samples=475
-FCOV br_lat_cg samples=475 pct=91.3
-FCOV br_req_cg samples=1055
-FCOV br_req_cg samples=1055 pct=100.0
-FCOV br_rst_cg samples=8
-FCOV br_rst_cg samples=8 pct=51.2
+FCOV br_errrec_cg samples=11
+FCOV br_errrec_cg samples=11 pct=61.1
+FCOV br_lat_cg samples=496
+FCOV br_lat_cg samples=496 pct=91.3
+FCOV br_req_cg samples=1028
+FCOV br_req_cg samples=1028 pct=93.8
+FCOV br_rst_cg samples=13
+FCOV br_rst_cg samples=13 pct=39.5
 FCOV br_strb_cg samples=248
 FCOV br_strb_cg samples=248 pct=96.7
-FCOV br_to_cg samples=41
-FCOV br_to_cg samples=41 pct=42.3
-FCOV br_to_off_cg samples=434
-FCOV br_to_off_cg samples=434 pct=75.0
-FCOV br_txn_cg samples=682
-FCOV br_txn_cg samples=682 pct=85.0
-FCOV-GOAL fixed ALL              bins_hit=524/680 pct=77.1 (excluded: illegal 34, ignore 220)
+FCOV br_to_cg samples=70
+FCOV br_to_cg samples=70 pct=19.2
+FCOV br_to_off_cg samples=426
+FCOV br_to_off_cg samples=426 pct=75.0
+FCOV br_txn_cg samples=672
+FCOV br_txn_cg samples=672 pct=83.6
+FCOV-GOAL fixed ALL              bins_hit=507/684 pct=74.1 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=57/64 pct=89.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=66/91 pct=72.5 (excluded: illegal 0, ignore 77)
-FCOV-GOAL fixed br_err_cg        bins_hit=13/14 pct=92.9 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=15/21 pct=71.4 (excluded: illegal 1, ignore 6)
-FCOV-GOAL fixed br_errrec_cg     bins_hit=9/18 pct=50.0 (excluded: illegal 4, ignore 0)
+FCOV-GOAL fixed br_err_cg        bins_hit=10/14 pct=71.4 (excluded: illegal 0, ignore 5)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=11/21 pct=52.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_errrec_cg     bins_hit=11/18 pct=61.1 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=28/28 pct=100.0 (excluded: illegal 0, ignore 6)
-FCOV-GOAL fixed br_rst_cg        bins_hit=22/43 pct=51.2 (excluded: illegal 0, ignore 26)
+FCOV-GOAL fixed br_req_cg        bins_hit=30/32 pct=93.8 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_rst_cg        bins_hit=17/43 pct=39.5 (excluded: illegal 0, ignore 26)
+FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_to_cg         bins_hit=5/26 pct=19.2 (excluded: illegal 0, ignore 1)
+FCOV-GOAL fixed br_to_off_cg     bins_hit=9/12 pct=75.0 (excluded: illegal 1, ignore 0)
+FCOV-GOAL fixed br_txn_cg        bins_hit=189/226 pct=83.6 (excluded: illegal 22, ignore 87)
+## br_random_test_s2
+FCOV br_apb_phase_cg samples=5876
+FCOV br_apb_phase_cg samples=5876 pct=100.0
+FCOV br_apb_xfer_cg samples=613
+FCOV br_apb_xfer_cg samples=613 pct=90.6
+FCOV br_csr_cg samples=94
+FCOV br_csr_cg samples=94 pct=56.2
+FCOV br_ctrl_cg samples=33
+FCOV br_ctrl_cg samples=33 pct=100.0
+FCOV br_data_cg samples=2384
+FCOV br_data_cg samples=2384 pct=80.2
+FCOV br_err_cg samples=164
+FCOV br_err_cg samples=164 pct=100.0
+FCOV br_erraddr_cg samples=6
+FCOV br_erraddr_cg samples=6 pct=61.9
+FCOV br_errrec_cg samples=10
+FCOV br_errrec_cg samples=10 pct=55.6
+FCOV br_lat_cg samples=436
+FCOV br_lat_cg samples=436 pct=91.3
+FCOV br_req_cg samples=1035
+FCOV br_req_cg samples=1035 pct=93.8
+FCOV br_rst_cg samples=16
+FCOV br_rst_cg samples=16 pct=74.4
+FCOV br_strb_cg samples=222
+FCOV br_strb_cg samples=222 pct=93.3
+FCOV br_to_cg samples=17
+FCOV br_to_cg samples=17 pct=34.6
+FCOV br_to_off_cg samples=419
+FCOV br_to_off_cg samples=419 pct=75.0
+FCOV br_txn_cg samples=664
+FCOV br_txn_cg samples=664 pct=84.5
+FCOV-GOAL fixed ALL              bins_hit=540/684 pct=78.9 (excluded: illegal 33, ignore 220)
+FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
+FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_data_cg       bins_hit=73/91 pct=80.2 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_err_cg        bins_hit=14/14 pct=100.0 (excluded: illegal 0, ignore 5)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=13/21 pct=61.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_errrec_cg     bins_hit=10/18 pct=55.6 (excluded: illegal 4, ignore 0)
+FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=30/32 pct=93.8 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_rst_cg        bins_hit=32/43 pct=74.4 (excluded: illegal 0, ignore 26)
+FCOV-GOAL fixed br_strb_cg       bins_hit=28/30 pct=93.3 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_to_cg         bins_hit=9/26 pct=34.6 (excluded: illegal 0, ignore 1)
+FCOV-GOAL fixed br_to_off_cg     bins_hit=9/12 pct=75.0 (excluded: illegal 1, ignore 0)
+FCOV-GOAL fixed br_txn_cg        bins_hit=191/226 pct=84.5 (excluded: illegal 22, ignore 87)
+## br_random_test_s3
+FCOV br_apb_phase_cg samples=6003
+FCOV br_apb_phase_cg samples=6003 pct=100.0
+FCOV br_apb_xfer_cg samples=678
+FCOV br_apb_xfer_cg samples=678 pct=92.2
+FCOV br_csr_cg samples=99
+FCOV br_csr_cg samples=99 pct=56.2
+FCOV br_ctrl_cg samples=36
+FCOV br_ctrl_cg samples=36 pct=100.0
+FCOV br_data_cg samples=2501
+FCOV br_data_cg samples=2501 pct=76.9
+FCOV br_err_cg samples=146
+FCOV br_err_cg samples=146 pct=100.0
+FCOV br_erraddr_cg samples=4
+FCOV br_erraddr_cg samples=4 pct=52.4
+FCOV br_errrec_cg samples=8
+FCOV br_errrec_cg samples=8 pct=55.6
+FCOV br_lat_cg samples=481
+FCOV br_lat_cg samples=481 pct=91.3
+FCOV br_req_cg samples=1033
+FCOV br_req_cg samples=1033 pct=90.6
+FCOV br_rst_cg samples=10
+FCOV br_rst_cg samples=10 pct=53.5
+FCOV br_strb_cg samples=247
+FCOV br_strb_cg samples=247 pct=96.7
+FCOV br_to_cg samples=74
+FCOV br_to_cg samples=74 pct=38.5
+FCOV br_to_off_cg samples=407
+FCOV br_to_off_cg samples=407 pct=50.0
+FCOV br_txn_cg samples=675
+FCOV br_txn_cg samples=675 pct=83.2
+FCOV-GOAL fixed ALL              bins_hit=522/684 pct=76.3 (excluded: illegal 33, ignore 220)
+FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=59/64 pct=92.2 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
+FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_data_cg       bins_hit=70/91 pct=76.9 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_err_cg        bins_hit=14/14 pct=100.0 (excluded: illegal 0, ignore 5)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=11/21 pct=52.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_errrec_cg     bins_hit=10/18 pct=55.6 (excluded: illegal 4, ignore 0)
+FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=29/32 pct=90.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_rst_cg        bins_hit=23/43 pct=53.5 (excluded: illegal 0, ignore 26)
+FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_to_cg         bins_hit=10/26 pct=38.5 (excluded: illegal 0, ignore 1)
+FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
+FCOV-GOAL fixed br_txn_cg        bins_hit=188/226 pct=83.2 (excluded: illegal 22, ignore 87)
+## br_random_test_s4
+FCOV br_apb_phase_cg samples=5853
+FCOV br_apb_phase_cg samples=5853 pct=100.0
+FCOV br_apb_xfer_cg samples=652
+FCOV br_apb_xfer_cg samples=652 pct=90.6
+FCOV br_csr_cg samples=101
+FCOV br_csr_cg samples=101 pct=56.2
+FCOV br_ctrl_cg samples=35
+FCOV br_ctrl_cg samples=35 pct=100.0
+FCOV br_data_cg samples=2459
+FCOV br_data_cg samples=2459 pct=74.7
+FCOV br_err_cg samples=162
+FCOV br_err_cg samples=162 pct=78.6
+FCOV br_erraddr_cg samples=9
+FCOV br_erraddr_cg samples=9 pct=71.4
+FCOV br_errrec_cg samples=8
+FCOV br_errrec_cg samples=8 pct=38.9
+FCOV br_lat_cg samples=451
+FCOV br_lat_cg samples=451 pct=91.3
+FCOV br_req_cg samples=1053
+FCOV br_req_cg samples=1053 pct=93.8
+FCOV br_rst_cg samples=8
+FCOV br_rst_cg samples=8 pct=41.9
+FCOV br_strb_cg samples=235
+FCOV br_strb_cg samples=235 pct=96.7
+FCOV br_to_cg samples=40
+FCOV br_to_cg samples=40 pct=42.3
+FCOV br_to_off_cg samples=411
+FCOV br_to_off_cg samples=411 pct=75.0
+FCOV br_txn_cg samples=679
+FCOV br_txn_cg samples=679 pct=82.7
+FCOV-GOAL fixed ALL              bins_hit=516/684 pct=75.4 (excluded: illegal 33, ignore 220)
+FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
+FCOV-GOAL fixed br_ctrl_cg       bins_hit=5/5 pct=100.0 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_data_cg       bins_hit=68/91 pct=74.7 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_err_cg        bins_hit=11/14 pct=78.6 (excluded: illegal 0, ignore 5)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=15/21 pct=71.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_errrec_cg     bins_hit=7/18 pct=38.9 (excluded: illegal 4, ignore 0)
+FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=30/32 pct=93.8 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_rst_cg        bins_hit=18/43 pct=41.9 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=29/30 pct=96.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=11/26 pct=42.3 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=9/12 pct=75.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=192/226 pct=85.0 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=187/226 pct=82.7 (excluded: illegal 22, ignore 87)
 ## br_random_test_s5
-FCOV br_apb_phase_cg samples=5759
-FCOV br_apb_phase_cg samples=5759 pct=100.0
-FCOV br_apb_xfer_cg samples=606
-FCOV br_apb_xfer_cg samples=606 pct=87.5
+FCOV br_apb_phase_cg samples=5823
+FCOV br_apb_phase_cg samples=5823 pct=100.0
+FCOV br_apb_xfer_cg samples=608
+FCOV br_apb_xfer_cg samples=608 pct=90.6
 FCOV br_csr_cg samples=91
 FCOV br_csr_cg samples=91 pct=56.2
 FCOV br_ctrl_cg samples=30
 FCOV br_ctrl_cg samples=30 pct=60.0
-FCOV br_data_cg samples=1999
-FCOV br_data_cg samples=1999 pct=71.4
-FCOV br_err_cg samples=176
-FCOV br_err_cg samples=176 pct=71.4
+FCOV br_data_cg samples=2370
+FCOV br_data_cg samples=2370 pct=80.2
+FCOV br_err_cg samples=175
+FCOV br_err_cg samples=175 pct=71.4
 FCOV br_erraddr_cg samples=4
 FCOV br_erraddr_cg samples=4 pct=47.6
 FCOV br_errrec_cg samples=9
 FCOV br_errrec_cg samples=9 pct=38.9
-FCOV br_lat_cg samples=434
-FCOV br_lat_cg samples=434 pct=91.3
-FCOV br_req_cg samples=1012
-FCOV br_req_cg samples=1012 pct=100.0
+FCOV br_lat_cg samples=439
+FCOV br_lat_cg samples=439 pct=91.3
+FCOV br_req_cg samples=1016
+FCOV br_req_cg samples=1016 pct=93.8
 FCOV br_rst_cg samples=7
 FCOV br_rst_cg samples=7 pct=44.2
-FCOV br_strb_cg samples=212
-FCOV br_strb_cg samples=212 pct=86.7
+FCOV br_strb_cg samples=213
+FCOV br_strb_cg samples=213 pct=86.7
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=434
-FCOV br_to_off_cg samples=434 pct=75.0
-FCOV br_txn_cg samples=671
-FCOV br_txn_cg samples=671 pct=81.9
-FCOV-GOAL fixed ALL              bins_hit=486/680 pct=71.5 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=439
+FCOV br_to_off_cg samples=439 pct=75.0
+FCOV br_txn_cg samples=674
+FCOV br_txn_cg samples=674 pct=81.9
+FCOV-GOAL fixed ALL              bins_hit=498/684 pct=72.8 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=56/64 pct=87.5 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=58/64 pct=90.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=41/73 pct=56.2 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=65/91 pct=71.4 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=73/91 pct=80.2 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=10/14 pct=71.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=7/18 pct=38.9 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=21/23 pct=91.3 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=28/28 pct=100.0 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=30/32 pct=93.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=19/43 pct=44.2 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=26/30 pct=86.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=9/12 pct=75.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=185/226 pct=81.9 (excluded: illegal 22, ignore 87)
 ## br_reset_test_s1
-FCOV br_apb_phase_cg samples=1570
-FCOV br_apb_phase_cg samples=1570 pct=100.0
-FCOV br_apb_xfer_cg samples=69
-FCOV br_apb_xfer_cg samples=69 pct=51.6
+FCOV br_apb_phase_cg samples=1560
+FCOV br_apb_phase_cg samples=1560 pct=100.0
+FCOV br_apb_xfer_cg samples=70
+FCOV br_apb_xfer_cg samples=70 pct=51.6
 FCOV br_csr_cg samples=176
 FCOV br_csr_cg samples=176 pct=31.5
 FCOV br_ctrl_cg samples=12
 FCOV br_ctrl_cg samples=12 pct=60.0
-FCOV br_data_cg samples=248
-FCOV br_data_cg samples=248 pct=27.5
+FCOV br_data_cg samples=590
+FCOV br_data_cg samples=590 pct=44.0
 FCOV br_err_cg samples=2
 FCOV br_err_cg samples=2 pct=35.7
 FCOV br_erraddr_cg samples=4
@@ -1758,91 +1758,91 @@ FCOV br_errrec_cg samples=8 pct=38.9
 FCOV br_lat_cg samples=47
 FCOV br_lat_cg samples=47 pct=56.5
 FCOV br_req_cg samples=382
-FCOV br_req_cg samples=382 pct=53.6
+FCOV br_req_cg samples=382 pct=50.0
 FCOV br_rst_cg samples=81
 FCOV br_rst_cg samples=81 pct=97.7
-FCOV br_strb_cg samples=2
-FCOV br_strb_cg samples=2 pct=26.7
+FCOV br_strb_cg samples=3
+FCOV br_strb_cg samples=3 pct=26.7
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=47
 FCOV br_to_off_cg samples=47 pct=66.7
 FCOV br_txn_cg samples=223
-FCOV br_txn_cg samples=223 pct=33.6
-FCOV-GOAL fixed ALL              bins_hit=274/680 pct=40.3 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=223 pct=31.9
+FCOV-GOAL fixed ALL              bins_hit=286/684 pct=41.8 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=33/64 pct=51.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=23/73 pct=31.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=25/91 pct=27.5 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=40/91 pct=44.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=5/14 pct=35.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=7/18 pct=38.9 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=13/23 pct=56.5 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=15/28 pct=53.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=16/32 pct=50.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=42/43 pct=97.7 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=8/30 pct=26.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=76/226 pct=33.6 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=72/226 pct=31.9 (excluded: illegal 22, ignore 87)
 ## br_reset_test_s2
-FCOV br_apb_phase_cg samples=1574
-FCOV br_apb_phase_cg samples=1574 pct=100.0
-FCOV br_apb_xfer_cg samples=65
-FCOV br_apb_xfer_cg samples=65 pct=53.1
+FCOV br_apb_phase_cg samples=1577
+FCOV br_apb_phase_cg samples=1577 pct=100.0
+FCOV br_apb_xfer_cg samples=64
+FCOV br_apb_xfer_cg samples=64 pct=54.7
 FCOV br_csr_cg samples=176
 FCOV br_csr_cg samples=176 pct=31.5
 FCOV br_ctrl_cg samples=12
 FCOV br_ctrl_cg samples=12 pct=60.0
-FCOV br_data_cg samples=238
-FCOV br_data_cg samples=238 pct=24.2
+FCOV br_data_cg samples=572
+FCOV br_data_cg samples=572 pct=39.6
 FCOV br_err_cg samples=2
 FCOV br_err_cg samples=2 pct=35.7
 FCOV br_erraddr_cg samples=4
 FCOV br_erraddr_cg samples=4 pct=47.6
 FCOV br_errrec_cg samples=8
 FCOV br_errrec_cg samples=8 pct=38.9
-FCOV br_lat_cg samples=48
-FCOV br_lat_cg samples=48 pct=69.6
+FCOV br_lat_cg samples=47
+FCOV br_lat_cg samples=47 pct=69.6
 FCOV br_req_cg samples=385
-FCOV br_req_cg samples=385 pct=53.6
+FCOV br_req_cg samples=385 pct=50.0
 FCOV br_rst_cg samples=81
 FCOV br_rst_cg samples=81 pct=100.0
 FCOV br_strb_cg samples=3
 FCOV br_strb_cg samples=3 pct=40.0
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=48
-FCOV br_to_off_cg samples=48 pct=66.7
-FCOV br_txn_cg samples=224
-FCOV br_txn_cg samples=224 pct=36.3
-FCOV-GOAL fixed ALL              bins_hit=286/680 pct=42.1 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=47
+FCOV br_to_off_cg samples=47 pct=66.7
+FCOV br_txn_cg samples=223
+FCOV br_txn_cg samples=223 pct=35.8
+FCOV-GOAL fixed ALL              bins_hit=301/684 pct=44.0 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=34/64 pct=53.1 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=35/64 pct=54.7 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=23/73 pct=31.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=22/91 pct=24.2 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=36/91 pct=39.6 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=5/14 pct=35.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=7/18 pct=38.9 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=16/23 pct=69.6 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=15/28 pct=53.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=16/32 pct=50.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=43/43 pct=100.0 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=12/30 pct=40.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=82/226 pct=36.3 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=81/226 pct=35.8 (excluded: illegal 22, ignore 87)
 ## br_reset_test_s3
-FCOV br_apb_phase_cg samples=1576
-FCOV br_apb_phase_cg samples=1576 pct=100.0
-FCOV br_apb_xfer_cg samples=64
-FCOV br_apb_xfer_cg samples=64 pct=50.0
+FCOV br_apb_phase_cg samples=1578
+FCOV br_apb_phase_cg samples=1578 pct=100.0
+FCOV br_apb_xfer_cg samples=67
+FCOV br_apb_xfer_cg samples=67 pct=51.6
 FCOV br_csr_cg samples=176
 FCOV br_csr_cg samples=176 pct=31.5
 FCOV br_ctrl_cg samples=12
 FCOV br_ctrl_cg samples=12 pct=60.0
-FCOV br_data_cg samples=240
-FCOV br_data_cg samples=240 pct=27.5
+FCOV br_data_cg samples=596
+FCOV br_data_cg samples=596 pct=39.6
 FCOV br_err_cg samples=2
 FCOV br_err_cg samples=2 pct=35.7
 FCOV br_erraddr_cg samples=4
@@ -1852,7 +1852,7 @@ FCOV br_errrec_cg samples=8 pct=38.9
 FCOV br_lat_cg samples=47
 FCOV br_lat_cg samples=47 pct=56.5
 FCOV br_req_cg samples=386
-FCOV br_req_cg samples=386 pct=53.6
+FCOV br_req_cg samples=386 pct=50.0
 FCOV br_rst_cg samples=80
 FCOV br_rst_cg samples=80 pct=100.0
 FCOV br_strb_cg samples=1
@@ -1863,33 +1863,33 @@ FCOV br_to_off_cg samples=47
 FCOV br_to_off_cg samples=47 pct=66.7
 FCOV br_txn_cg samples=223
 FCOV br_txn_cg samples=223 pct=30.1
-FCOV-GOAL fixed ALL              bins_hit=264/680 pct=38.8 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=277/684 pct=40.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=32/64 pct=50.0 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=33/64 pct=51.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=23/73 pct=31.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=25/91 pct=27.5 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=36/91 pct=39.6 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=5/14 pct=35.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=7/18 pct=38.9 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=13/23 pct=56.5 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=15/28 pct=53.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=16/32 pct=50.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=43/43 pct=100.0 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=6/30 pct=20.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=68/226 pct=30.1 (excluded: illegal 22, ignore 87)
 ## br_reset_test_s4
-FCOV br_apb_phase_cg samples=1573
-FCOV br_apb_phase_cg samples=1573 pct=100.0
+FCOV br_apb_phase_cg samples=1571
+FCOV br_apb_phase_cg samples=1571 pct=100.0
 FCOV br_apb_xfer_cg samples=68
 FCOV br_apb_xfer_cg samples=68 pct=53.1
 FCOV br_csr_cg samples=176
 FCOV br_csr_cg samples=176 pct=31.5
 FCOV br_ctrl_cg samples=12
 FCOV br_ctrl_cg samples=12 pct=60.0
-FCOV br_data_cg samples=248
-FCOV br_data_cg samples=248 pct=27.5
+FCOV br_data_cg samples=586
+FCOV br_data_cg samples=586 pct=41.8
 FCOV br_err_cg samples=2
 FCOV br_err_cg samples=2 pct=35.7
 FCOV br_erraddr_cg samples=4
@@ -1897,82 +1897,82 @@ FCOV br_erraddr_cg samples=4 pct=47.6
 FCOV br_errrec_cg samples=8
 FCOV br_errrec_cg samples=8 pct=38.9
 FCOV br_lat_cg samples=48
-FCOV br_lat_cg samples=48 pct=60.9
+FCOV br_lat_cg samples=48 pct=56.5
 FCOV br_req_cg samples=381
-FCOV br_req_cg samples=381 pct=53.6
+FCOV br_req_cg samples=381 pct=50.0
 FCOV br_rst_cg samples=80
 FCOV br_rst_cg samples=80 pct=100.0
-FCOV br_strb_cg samples=2
-FCOV br_strb_cg samples=2 pct=26.7
+FCOV br_strb_cg samples=1
+FCOV br_strb_cg samples=1 pct=20.0
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=48
 FCOV br_to_off_cg samples=48 pct=66.7
 FCOV br_txn_cg samples=224
-FCOV br_txn_cg samples=224 pct=31.9
-FCOV-GOAL fixed ALL              bins_hit=273/680 pct=40.1 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=224 pct=31.4
+FCOV-GOAL fixed ALL              bins_hit=283/684 pct=41.4 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=34/64 pct=53.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=23/73 pct=31.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=25/91 pct=27.5 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=38/91 pct=41.8 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=5/14 pct=35.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=7/18 pct=38.9 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=15/28 pct=53.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=13/23 pct=56.5 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=16/32 pct=50.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=43/43 pct=100.0 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=8/30 pct=26.7 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=6/30 pct=20.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=72/226 pct=31.9 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=71/226 pct=31.4 (excluded: illegal 22, ignore 87)
 ## br_reset_test_s5
-FCOV br_apb_phase_cg samples=1592
-FCOV br_apb_phase_cg samples=1592 pct=100.0
-FCOV br_apb_xfer_cg samples=74
-FCOV br_apb_xfer_cg samples=74 pct=53.1
+FCOV br_apb_phase_cg samples=1575
+FCOV br_apb_phase_cg samples=1575 pct=100.0
+FCOV br_apb_xfer_cg samples=72
+FCOV br_apb_xfer_cg samples=72 pct=51.6
 FCOV br_csr_cg samples=176
 FCOV br_csr_cg samples=176 pct=31.5
 FCOV br_ctrl_cg samples=12
 FCOV br_ctrl_cg samples=12 pct=60.0
-FCOV br_data_cg samples=254
-FCOV br_data_cg samples=254 pct=35.2
+FCOV br_data_cg samples=592
+FCOV br_data_cg samples=592 pct=51.6
 FCOV br_err_cg samples=2
 FCOV br_err_cg samples=2 pct=35.7
 FCOV br_erraddr_cg samples=4
 FCOV br_erraddr_cg samples=4 pct=47.6
 FCOV br_errrec_cg samples=8
 FCOV br_errrec_cg samples=8 pct=38.9
-FCOV br_lat_cg samples=47
-FCOV br_lat_cg samples=47 pct=65.2
+FCOV br_lat_cg samples=48
+FCOV br_lat_cg samples=48 pct=65.2
 FCOV br_req_cg samples=387
-FCOV br_req_cg samples=387 pct=53.6
+FCOV br_req_cg samples=387 pct=50.0
 FCOV br_rst_cg samples=81
 FCOV br_rst_cg samples=81 pct=100.0
-FCOV br_strb_cg samples=2
-FCOV br_strb_cg samples=2 pct=36.7
+FCOV br_strb_cg samples=3
+FCOV br_strb_cg samples=3 pct=40.0
 FCOV br_to_cg samples=0
 FCOV br_to_cg samples=0 pct=0.0
-FCOV br_to_off_cg samples=47
-FCOV br_to_off_cg samples=47 pct=66.7
-FCOV br_txn_cg samples=223
-FCOV br_txn_cg samples=223 pct=34.5
-FCOV-GOAL fixed ALL              bins_hit=290/680 pct=42.6 (excluded: illegal 34, ignore 220)
+FCOV br_to_off_cg samples=48
+FCOV br_to_off_cg samples=48 pct=66.7
+FCOV br_txn_cg samples=224
+FCOV br_txn_cg samples=224 pct=36.7
+FCOV-GOAL fixed ALL              bins_hit=311/684 pct=45.5 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=34/64 pct=53.1 (excluded: illegal 2, ignore 1)
+FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=33/64 pct=51.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=23/73 pct=31.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=32/91 pct=35.2 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=47/91 pct=51.6 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=5/14 pct=35.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=10/21 pct=47.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=7/18 pct=38.9 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=15/23 pct=65.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=15/28 pct=53.6 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=16/32 pct=50.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=43/43 pct=100.0 (excluded: illegal 0, ignore 26)
-FCOV-GOAL fixed br_strb_cg       bins_hit=11/30 pct=36.7 (excluded: illegal 0, ignore 10)
+FCOV-GOAL fixed br_strb_cg       bins_hit=12/30 pct=40.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=8/12 pct=66.7 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=78/226 pct=34.5 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=83/226 pct=36.7 (excluded: illegal 22, ignore 87)
 ## br_smoke_test_s1
 FCOV br_apb_phase_cg samples=80
 FCOV br_apb_phase_cg samples=80 pct=100.0
@@ -1982,8 +1982,8 @@ FCOV br_csr_cg samples=5
 FCOV br_csr_cg samples=5 pct=20.5
 FCOV br_ctrl_cg samples=0
 FCOV br_ctrl_cg samples=0 pct=0.0
-FCOV br_data_cg samples=29
-FCOV br_data_cg samples=29 pct=16.5
+FCOV br_data_cg samples=33
+FCOV br_data_cg samples=33 pct=23.1
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
@@ -1993,7 +1993,7 @@ FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=7
 FCOV br_lat_cg samples=7 pct=43.5
 FCOV br_req_cg samples=16
-FCOV br_req_cg samples=16 pct=46.4
+FCOV br_req_cg samples=16 pct=43.8
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=3
@@ -2004,25 +2004,25 @@ FCOV br_to_off_cg samples=7
 FCOV br_to_off_cg samples=7 pct=50.0
 FCOV br_txn_cg samples=12
 FCOV br_txn_cg samples=12 pct=27.9
-FCOV-GOAL fixed ALL              bins_hit=166/680 pct=24.4 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=173/684 pct=25.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=23/64 pct=35.9 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=15/73 pct=20.5 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=15/91 pct=16.5 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=21/91 pct=23.1 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=10/23 pct=43.5 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=13/28 pct=46.4 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=14/32 pct=43.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=63/226 pct=27.9 (excluded: illegal 22, ignore 87)
 ## br_strobe_test_s1
-FCOV br_apb_phase_cg samples=1099
-FCOV br_apb_phase_cg samples=1099 pct=100.0
+FCOV br_apb_phase_cg samples=1116
+FCOV br_apb_phase_cg samples=1116 pct=100.0
 FCOV br_apb_xfer_cg samples=213
 FCOV br_apb_xfer_cg samples=213 pct=53.1
 FCOV br_csr_cg samples=0
@@ -2040,7 +2040,7 @@ FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=168
 FCOV br_lat_cg samples=168 pct=73.9
 FCOV br_req_cg samples=276
-FCOV br_req_cg samples=276 pct=42.9
+FCOV br_req_cg samples=276 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=108
@@ -2051,17 +2051,17 @@ FCOV br_to_off_cg samples=168
 FCOV br_to_off_cg samples=168 pct=50.0
 FCOV br_txn_cg samples=168
 FCOV br_txn_cg samples=168 pct=22.1
-FCOV-GOAL fixed ALL              bins_hit=256/680 pct=37.6 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=257/684 pct=37.6 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=34/64 pct=53.1 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=0/73 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=0/5 pct=0.0 (excluded: illegal 0, ignore 0)
 FCOV-GOAL fixed br_data_cg       bins_hit=91/91 pct=100.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=5/14 pct=35.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=17/23 pct=73.9 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=30/30 pct=100.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
@@ -2076,8 +2076,8 @@ FCOV br_csr_cg samples=44
 FCOV br_csr_cg samples=44 pct=28.8
 FCOV br_ctrl_cg samples=7
 FCOV br_ctrl_cg samples=7 pct=60.0
-FCOV br_data_cg samples=118
-FCOV br_data_cg samples=118 pct=23.1
+FCOV br_data_cg samples=174
+FCOV br_data_cg samples=174 pct=33.0
 FCOV br_err_cg samples=30
 FCOV br_err_cg samples=30 pct=50.0
 FCOV br_erraddr_cg samples=10
@@ -2087,7 +2087,7 @@ FCOV br_errrec_cg samples=20 pct=22.2
 FCOV br_lat_cg samples=42
 FCOV br_lat_cg samples=42 pct=100.0
 FCOV br_req_cg samples=126
-FCOV br_req_cg samples=126 pct=42.9
+FCOV br_req_cg samples=126 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=26
@@ -2098,17 +2098,17 @@ FCOV br_to_off_cg samples=0
 FCOV br_to_off_cg samples=0 pct=0.0
 FCOV br_txn_cg samples=86
 FCOV br_txn_cg samples=86 pct=34.5
-FCOV-GOAL fixed ALL              bins_hit=245/680 pct=36.0 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=255/684 pct=37.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=32/64 pct=50.0 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=21/73 pct=28.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=21/91 pct=23.1 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=30/91 pct=33.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=7/14 pct=50.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=5/21 pct=23.8 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=5/21 pct=23.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=4/18 pct=22.2 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=23/23 pct=100.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=12/30 pct=40.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=16/26 pct=61.5 (excluded: illegal 0, ignore 1)
@@ -2123,8 +2123,8 @@ FCOV br_csr_cg samples=6
 FCOV br_csr_cg samples=6 pct=15.1
 FCOV br_ctrl_cg samples=3
 FCOV br_ctrl_cg samples=3 pct=20.0
-FCOV br_data_cg samples=34
-FCOV br_data_cg samples=34 pct=16.5
+FCOV br_data_cg samples=58
+FCOV br_data_cg samples=58 pct=28.6
 FCOV br_err_cg samples=0
 FCOV br_err_cg samples=0 pct=0.0
 FCOV br_erraddr_cg samples=0
@@ -2134,7 +2134,7 @@ FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=8
 FCOV br_lat_cg samples=8 pct=56.5
 FCOV br_req_cg samples=24
-FCOV br_req_cg samples=24 pct=42.9
+FCOV br_req_cg samples=24 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=4
@@ -2145,17 +2145,17 @@ FCOV br_to_off_cg samples=8
 FCOV br_to_off_cg samples=8 pct=83.3
 FCOV br_txn_cg samples=14
 FCOV br_txn_cg samples=14 pct=24.8
-FCOV-GOAL fixed ALL              bins_hit=165/680 pct=24.3 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=177/684 pct=25.9 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=26/64 pct=40.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=11/73 pct=15.1 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=1/5 pct=20.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=15/91 pct=16.5 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=26/91 pct=28.6 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=0/14 pct=0.0 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=13/23 pct=56.5 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=10/30 pct=33.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
@@ -2170,8 +2170,8 @@ FCOV br_csr_cg samples=19
 FCOV br_csr_cg samples=19 pct=28.8
 FCOV br_ctrl_cg samples=5
 FCOV br_ctrl_cg samples=5 pct=60.0
-FCOV br_data_cg samples=42
-FCOV br_data_cg samples=42 pct=22.0
+FCOV br_data_cg samples=82
+FCOV br_data_cg samples=82 pct=33.0
 FCOV br_err_cg samples=3
 FCOV br_err_cg samples=3 pct=21.4
 FCOV br_erraddr_cg samples=3
@@ -2181,7 +2181,7 @@ FCOV br_errrec_cg samples=6 pct=22.2
 FCOV br_lat_cg samples=9
 FCOV br_lat_cg samples=9 pct=52.2
 FCOV br_req_cg samples=44
-FCOV br_req_cg samples=44 pct=42.9
+FCOV br_req_cg samples=44 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=6
@@ -2192,17 +2192,17 @@ FCOV br_to_off_cg samples=0
 FCOV br_to_off_cg samples=0 pct=0.0
 FCOV br_txn_cg samples=28
 FCOV br_txn_cg samples=28 pct=27.0
-FCOV-GOAL fixed ALL              bins_hit=192/680 pct=28.2 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=203/684 pct=29.7 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=24/64 pct=37.5 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=21/73 pct=28.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=20/91 pct=22.0 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=30/91 pct=33.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=3/14 pct=21.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=5/21 pct=23.8 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=5/21 pct=23.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=4/18 pct=22.2 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=12/23 pct=52.2 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=8/30 pct=26.7 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=8/26 pct=30.8 (excluded: illegal 0, ignore 1)
@@ -2217,8 +2217,8 @@ FCOV br_csr_cg samples=9
 FCOV br_csr_cg samples=9 pct=28.8
 FCOV br_ctrl_cg samples=3
 FCOV br_ctrl_cg samples=3 pct=60.0
-FCOV br_data_cg samples=20
-FCOV br_data_cg samples=20 pct=12.1
+FCOV br_data_cg samples=44
+FCOV br_data_cg samples=44 pct=26.4
 FCOV br_err_cg samples=2
 FCOV br_err_cg samples=2 pct=35.7
 FCOV br_erraddr_cg samples=1
@@ -2228,7 +2228,7 @@ FCOV br_errrec_cg samples=2 pct=16.7
 FCOV br_lat_cg samples=6
 FCOV br_lat_cg samples=6 pct=21.7
 FCOV br_req_cg samples=22
-FCOV br_req_cg samples=22 pct=42.9
+FCOV br_req_cg samples=22 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=1
@@ -2239,33 +2239,33 @@ FCOV br_to_off_cg samples=0
 FCOV br_to_off_cg samples=0 pct=0.0
 FCOV br_txn_cg samples=15
 FCOV br_txn_cg samples=15 pct=24.3
-FCOV-GOAL fixed ALL              bins_hit=164/680 pct=24.1 (excluded: illegal 34, ignore 220)
+FCOV-GOAL fixed ALL              bins_hit=178/684 pct=26.0 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=5/6 pct=83.3 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=17/64 pct=26.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=21/73 pct=28.8 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=11/91 pct=12.1 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=24/91 pct=26.4 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=5/14 pct=35.7 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=5/21 pct=23.8 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=5/21 pct=23.8 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=3/18 pct=16.7 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_lat_cg        bins_hit=5/23 pct=21.7 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=6/30 pct=20.0 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=11/26 pct=42.3 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=0/12 pct=0.0 (excluded: illegal 1, ignore 0)
 FCOV-GOAL fixed br_txn_cg        bins_hit=55/226 pct=24.3 (excluded: illegal 22, ignore 87)
 ## br_unaligned_test_s1
-FCOV br_apb_phase_cg samples=377
-FCOV br_apb_phase_cg samples=377 pct=100.0
+FCOV br_apb_phase_cg samples=376
+FCOV br_apb_phase_cg samples=376 pct=100.0
 FCOV br_apb_xfer_cg samples=35
 FCOV br_apb_xfer_cg samples=35 pct=51.6
 FCOV br_csr_cg samples=35
 FCOV br_csr_cg samples=35 pct=38.4
 FCOV br_ctrl_cg samples=3
 FCOV br_ctrl_cg samples=3 pct=60.0
-FCOV br_data_cg samples=122
-FCOV br_data_cg samples=122 pct=27.5
+FCOV br_data_cg samples=196
+FCOV br_data_cg samples=196 pct=33.0
 FCOV br_err_cg samples=16
 FCOV br_err_cg samples=16 pct=21.4
 FCOV br_erraddr_cg samples=0
@@ -2273,9 +2273,9 @@ FCOV br_erraddr_cg samples=0 pct=0.0
 FCOV br_errrec_cg samples=0
 FCOV br_errrec_cg samples=0 pct=0.0
 FCOV br_lat_cg samples=28
-FCOV br_lat_cg samples=28 pct=56.5
+FCOV br_lat_cg samples=28 pct=60.9
 FCOV br_req_cg samples=116
-FCOV br_req_cg samples=116 pct=42.9
+FCOV br_req_cg samples=116 pct=40.6
 FCOV br_rst_cg samples=1
 FCOV br_rst_cg samples=1 pct=11.6
 FCOV br_strb_cg samples=14
@@ -2285,20 +2285,20 @@ FCOV br_to_cg samples=0 pct=0.0
 FCOV br_to_off_cg samples=28
 FCOV br_to_off_cg samples=28 pct=50.0
 FCOV br_txn_cg samples=79
-FCOV br_txn_cg samples=79 pct=62.4
-FCOV-GOAL fixed ALL              bins_hit=288/680 pct=42.4 (excluded: illegal 34, ignore 220)
+FCOV br_txn_cg samples=79 pct=62.8
+FCOV-GOAL fixed ALL              bins_hit=296/684 pct=43.3 (excluded: illegal 33, ignore 220)
 FCOV-GOAL fixed br_apb_phase_cg  bins_hit=6/6 pct=100.0 (excluded: illegal 4, ignore 0)
 FCOV-GOAL fixed br_apb_xfer_cg   bins_hit=33/64 pct=51.6 (excluded: illegal 2, ignore 1)
 FCOV-GOAL fixed br_csr_cg        bins_hit=28/73 pct=38.4 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_ctrl_cg       bins_hit=3/5 pct=60.0 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_data_cg       bins_hit=25/91 pct=27.5 (excluded: illegal 0, ignore 77)
+FCOV-GOAL fixed br_data_cg       bins_hit=30/91 pct=33.0 (excluded: illegal 0, ignore 77)
 FCOV-GOAL fixed br_err_cg        bins_hit=3/14 pct=21.4 (excluded: illegal 0, ignore 5)
-FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 1, ignore 6)
+FCOV-GOAL fixed br_erraddr_cg    bins_hit=0/21 pct=0.0 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_errrec_cg     bins_hit=0/18 pct=0.0 (excluded: illegal 4, ignore 0)
-FCOV-GOAL fixed br_lat_cg        bins_hit=13/23 pct=56.5 (excluded: illegal 0, ignore 0)
-FCOV-GOAL fixed br_req_cg        bins_hit=12/28 pct=42.9 (excluded: illegal 0, ignore 6)
+FCOV-GOAL fixed br_lat_cg        bins_hit=14/23 pct=60.9 (excluded: illegal 0, ignore 0)
+FCOV-GOAL fixed br_req_cg        bins_hit=13/32 pct=40.6 (excluded: illegal 0, ignore 6)
 FCOV-GOAL fixed br_rst_cg        bins_hit=5/43 pct=11.6 (excluded: illegal 0, ignore 26)
 FCOV-GOAL fixed br_strb_cg       bins_hit=13/30 pct=43.3 (excluded: illegal 0, ignore 10)
 FCOV-GOAL fixed br_to_cg         bins_hit=0/26 pct=0.0 (excluded: illegal 0, ignore 1)
 FCOV-GOAL fixed br_to_off_cg     bins_hit=6/12 pct=50.0 (excluded: illegal 1, ignore 0)
-FCOV-GOAL fixed br_txn_cg        bins_hit=141/226 pct=62.4 (excluded: illegal 22, ignore 87)
+FCOV-GOAL fixed br_txn_cg        bins_hit=142/226 pct=62.8 (excluded: illegal 22, ignore 87)
