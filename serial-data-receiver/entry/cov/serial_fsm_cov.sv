@@ -41,18 +41,20 @@ module serial_fsm_cov (
   int unsigned n_cause_dwell[4][3];
   always @(posedge clk) begin
     wait_run   <= (reset || state != 3'd5) ? 0 : wait_run + 1;
-    if (!reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
+    if (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
       n_dwell[(wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0]++;
-    if (reset && reset_q === 1'b0 && state <= 3'd5) n_rst_in[state]++;
-    if (reset && reset_q === 1'b0 && done === 1'b1) n_rst_done++;
+    if (!sb_only && reset && reset_q === 1'b0 && state <= 3'd5) n_rst_in[state]++;
+    if (!sb_only && reset && reset_q === 1'b0 && done === 1'b1) n_rst_done++;
     prev_state <= state;
     reset_q    <= reset;
     stop_dec_q <= {in, odd_parity};
-    if (!reset)                    n_samples++;
-    if (!reset && !reset_q)        n_trans++;
-    if (!reset && state == 3'd4)   n_stop_dec++;
+    // The FCOV counters follow the same +SB_ONLY gate as the coverpoints, so the FCOV line
+    // reports what was really sampled (zero in a scoreboard-only rerun).
+    if (!sb_only && !reset)                    n_samples++;
+    if (!sb_only && !reset && !reset_q)        n_trans++;
+    if (!sb_only && !reset && state == 3'd4)   n_stop_dec++;
     if (!reset && !reset_q && prev_state == 3'd4 && state == 3'd5) wait_cause <= stop_dec_q;
-    if (!reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
+    if (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
       n_cause_dwell[wait_cause][(wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0]++;
   end
 
@@ -85,7 +87,7 @@ module serial_fsm_cov (
                                 6'o51, 6'o52, 6'o53, 6'o54};
     }
     // COV-FSM-STOPDEC: the four STOP-state decisions (stop bit x parity verdict)
-    cp_stop_decision: coverpoint {in, odd_parity} iff (!reset && state == 3'd4) {
+    cp_stop_decision: coverpoint {in, odd_parity} iff (!sb_only && !reset && state == 3'd4) {
       bins valid      = {2'b11};
       bins parity_err = {2'b10};
       bins stop_err   = {2'b01};

@@ -8,8 +8,12 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
                                                 int prev_break, int prev_wait_low,
                                                 int unsigned prev_gap_code, int unsigned break_gap_code);
   option.per_instance = 1;
-  // COV-FRM-DATA: data corners for an LSB-first shift register (bit ordering, stuck bits)
-  cp_data: coverpoint data {
+  // COV-FRM-DATA: data corners for an LSB-first shift register (bit ordering, stuck bits) on
+  // frames the line verdict rejects (parity and/or stop error). Split from cp_data_valid by
+  // outcome, so the two points count disjoint frames: every corner offered on a frame that
+  // must be discarded (REQ-ERR-01/02, no done, out_byte held) as well as on one that must be
+  // accepted.
+  cp_data: coverpoint data iff (outcome != OUT_VALID) {
     bins zero      = {8'h00};
     bins all_ones  = {8'hFF};
     bins alt_55    = {8'h55};
@@ -26,9 +30,9 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     bins high_q    = {[8'h81:8'hA9], [8'hAB:8'hBE]};
     bins top_q     = {[8'hC0:8'hDE], [8'hE0:8'hEE], [8'hF0:8'hF6], [8'hF8:8'hFA], 8'hFC};
   }
-  // COV-FRM-DATAV: the bit-order corners on frames whose line verdict is valid. cp_data also
-  // counts errored frames; this point counts only frames the input monitor classifies as
-  // valid, which the spec FSM must accept (MAS §2.1 LSB first, §3.2). It is a stimulus-side
+  // COV-FRM-DATAV: the bit-order corners on frames whose line verdict is valid (cp_data counts
+  // only the errored ones): frames the input monitor classifies as valid, which the spec FSM
+  // must accept (MAS §2.1 LSB first, §3.2). It is a stimulus-side
   // (predicted) verdict: it says the corner was offered as an acceptable frame, not that the
   // DUT emitted it. There is deliberately no result-value coverpoint on out_byte: whether
   // each emitted byte is right is checked by CHK-SB-DATA (every done, exact value and cycle),

@@ -32,13 +32,9 @@ module serial_if_sva (
   input logic       done,
   input logic [7:0] out_byte
 );
-  // Samples since the last reset edge (saturating); seen_rst gates the undefined pre-reset cycles.
-  int unsigned since_rst = 0;
-  bit          seen_rst  = 0;
-  always @(posedge clk) begin
-    if (reset) begin since_rst <= 0; seen_rst <= 1; end
-    else if (since_rst < 1000) since_rst <= since_rst + 1;
-  end
+  // seen_rst gates the undefined pre-reset cycles.
+  bit seen_rst = 0;   // first reset seen (the cycle count since reset lives in serial_rst_sva)
+  always @(posedge clk) if (reset) seen_rst <= 1;
 
   // Spec-FSM reference (sva/serial_spec_ref.sv): which cycle the spec accepts a byte, and the byte.
   localparam logic [2:0] T_IDLE = 3'd0, T_DATA = 3'd1, T_PARITY = 3'd2, T_STOP = 3'd3, T_WAIT = 3'd4;   // serial_spec_ref codes

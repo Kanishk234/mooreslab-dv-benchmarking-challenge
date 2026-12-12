@@ -14,6 +14,10 @@
 //                               defined with done)
 //   X4_RST_DONE (= A_RST_DONE)  reset sampled high |=> done == 0 (checked with ===)
 //   X4_DATA     (= CHK-SB-DATA) the §17 frames give exactly the expected bytes, in order
+//   X4_TIME     (= CHK-SB-MISSING/UNEXPECTED exact cycle, REQ-TIM-01) each expected byte's done
+//                               is sampled on the 11th rising edge after the edge that sampled
+//                               its start bit (MAS §5.4/§9.2/§17: done in the cycle after the
+//                               stop bit); the edge index is counted from time 0
 //   X4_PRE_X    (non-vacuity)   before the first reset the outputs really are X, so the
 //                               test proves that reset, not power-up luck, makes them known
 //
@@ -55,6 +59,11 @@ module serial_x4_tb;
   bit          seen_rst = 1'b0;
   logic        rst_q    = 1'b0;     // reset as sampled at the previous edge
   logic [7:0]  got [$];             // bytes observed on done
+  int unsigned exp_cyc [$], got_cyc [$];   // X4_TIME: edge index of each expected / observed done
+  int unsigned cyc = 0;                    // rising edges so far; read at a negedge = index of the next edge
+  int unsigned last_start;                 // edge index that samples the start bit of the last frame
+  always @(posedge clk) cyc <= cyc + 1;
+  localparam int unsigned DONE_AFTER_START = 11;   // start sampled at edge S, done sampled at edge S+11
 
   always @(posedge clk) begin
     // Values read here are the pre-edge (sampled) values, like $sampled in SVA.
@@ -70,7 +79,7 @@ module serial_x4_tb;
         n_err++;
         $display("%0t %m: X4_RST_DONE FAILED: done=%b in the cycle after reset", $time, done);
       end
-      if (done === 1'b1) got.push_back(out_byte);
+      if (done === 1'b1) begin got.push_back(out_byte); got_cyc.push_back(cyc); end
     end
     // A_KNOWN_DONE/DATA applies once a real reset has been sampled. An unknown reset line re-arms it
     // (phase 2): the outputs may legitimately go X until the next real reset.
@@ -87,7 +96,7 @@ module serial_x4_tb;
     logic p;
     p = ~(^d);                        // odd parity over D0..D7 and P (MAS §4.4)
     if (!good_par) p = ~p;
-    in = 1'b0; tick();
+    in = 1'b0; last_start = cyc; tick();
     for (int i = 0; i < 8; i++) begin in = d[i]; tick(); end
     in = p;    tick();
     in = stop; tick();
@@ -95,6 +104,10 @@ module serial_x4_tb;
   endtask
 
   logic [7:0] exp [$];
+  task automatic expect_byte(input logic [7:0] d);
+    exp.push_back(d);
+    exp_cyc.push_back(last_start + DONE_AFTER_START);
+  endtask
   integer     seed = 1;            // phase 3 ($random(seed) is portable across 4-state simulators)
   int         n_rand = 60;
   int unsigned n_kind [5];         // phase-3 item mix: valid, parity err, stop err, reset in frame, X burst
@@ -103,7 +116,7 @@ module serial_x4_tb;
     int          kind = ($random(seed) & 32'h7fffffff) % 10;
     logic [7:0]  d    = $random(seed);
     int          k;
-    if (kind <= 5) begin frame(d); exp.push_back(d); n_kind[0]++; end
+    if (kind <= 5) begin frame(d); expect_byte(d); n_kind[0]++; end
     else if (kind == 6) begin frame(d, 0); n_kind[1]++; end
     else if (kind == 7) begin frame(d, 1, 0); n_kind[2]++; end
     else if (kind == 8) begin
@@ -129,23 +142,23 @@ module serial_x4_tb;
     in = 1'b1; tick(1);
     reset = 1'b0; tick(3);
     // MAS §17 waveforms and data corners
-    frame(8'h4B);             exp.push_back(8'h4B); tick(2);
-    frame(8'h62);             exp.push_back(8'h62); tick(2);
-    frame(8'h4B);             exp.push_back(8'h4B); tick(2);
+    frame(8'h4B);             expect_byte(8'h4B); tick(2);
+    frame(8'h62);             expect_byte(8'h62); tick(2);
+    frame(8'h4B);             expect_byte(8'h4B); tick(2);
     frame(8'h62, 0);          tick(4);              // bad parity: no done (MAS §17 case 2)
-    frame(8'h00);             exp.push_back(8'h00);
-    frame(8'hFF);             exp.push_back(8'hFF); tick(2);
+    frame(8'h00);             expect_byte(8'h00);
+    frame(8'hFF);             expect_byte(8'hFF); tick(2);
     // reset in the middle of a frame, then one more byte
     in = 1'b0; tick(4); reset = 1'b1; in = 1'b1; tick(1); reset = 1'b0; tick(2);
-    frame(8'hA5);             exp.push_back(8'hA5); tick(4);
+    frame(8'hA5);             expect_byte(8'hA5); tick(4);
     // Phase 2 (SER_LATE_RST): reset and line go X for 5 cycles in mid-run, which may
     // corrupt the state; then a real 2-cycle reset must bring the outputs back to known
     // values and the receiver back to a working state.
     reset = 1'bx; in = 1'bx; tick(5);
     reset = 1'b1; in = 1'b1; tick(2);
     reset = 1'b0; tick(3);
-    frame(8'h4B);             exp.push_back(8'h4B);
-    frame(8'h3C);             exp.push_back(8'h3C); tick(4);
+    frame(8'h4B);             expect_byte(8'h4B);
+    frame(8'h3C);             expect_byte(8'h3C); tick(4);
     // Phase 3: seeded random frames, errors, resets in a frame and X bursts.
     void'($value$plusargs("X4_SEED=%d", seed));
     void'($value$plusargs("X4_N=%d", n_rand));
@@ -162,12 +175,19 @@ module serial_x4_tb;
       n_err++;
       $display("%m: X4_DATA FAILED: byte %0d = %02h, expected %02h", i, got[i], exp[i]);
     end
+    // X4_TIME: the i-th observed done on the cycle the i-th expected byte owes (only meaningful
+    // when the byte lists line up; a count mismatch is already an X4_DATA failure).
+    if (got_cyc.size() == exp_cyc.size()) foreach (exp_cyc[i]) if (got_cyc[i] != exp_cyc[i]) begin
+      n_err++;
+      $display("%m: X4_TIME FAILED: byte %0d (%02h) done at edge %0d, expected edge %0d (%0d edges after its start bit)",
+               i, exp[i], got_cyc[i], exp_cyc[i], DONE_AFTER_START);
+    end
     if (n_pre_x == 0) begin
       n_err++;
       $display("%m: X4_PRE_X FAILED: outputs were never X before reset (test would be vacuous)");
     end
-    $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, bytes=%0d/%0d, failures=%0d",
-             n_pre_x, n_checked, got.size(), exp.size(), n_err);
+    $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, bytes=%0d/%0d, done cycles checked=%0d, failures=%0d",
+             n_pre_x, n_checked, got.size(), exp.size(), (got_cyc.size() == exp_cyc.size()) ? exp_cyc.size() : 0, n_err);
     if (n_err == 0) $display("TS10 PASSED");
     else begin $display("TS10 FAILED"); $fatal(1, "TS-10 failed"); end
     $finish;

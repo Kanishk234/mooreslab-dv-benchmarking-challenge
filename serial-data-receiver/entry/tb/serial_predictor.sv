@@ -21,7 +21,7 @@
 // "next clock" after in==0 is seen in IDLE, but §5.4/§9.2/§17 make every bit one
 // cycle wide with done 10 cycles after the start bit. The model therefore treats the
 // 8 samples immediately after the start-bit sample as D0..D7.
-class serial_predictor extends uvm_subscriber #(serial_line_item);
+class serial_predictor extends uvm_subscriber #(serial_line_item) implements serial_reset_listener;
   `uvm_component_utils(serial_predictor)
 
   uvm_analysis_port #(serial_out_item) exp_ap;
@@ -45,6 +45,15 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
   bit          have_last;
   bit          seen_known_rst;   // a reset sampled as 1 (not X) has happened
 
+  // Global reset_asserted event (serial_in_monitor, before that edge's line sample): the
+  // model aborts the frame in flight from the event, like the scoreboard, timing checker and
+  // output checker, so every reset consumer reacts to the same source. The in-band reset
+  // field then holds the model in IDLE for the rest of the pulse.
+  int unsigned n_rst_evt;           // events received
+  int unsigned n_rst_inband;        // first edges of a known reset pulse seen in-band
+  int unsigned last_evt_cycle = '1; // cycle of the last event
+  bit          prev_rst_zero  = 1;  // previous sample had reset == 0
+
   // statistics, printed in report_phase (PRED line)
   int unsigned n_frames_valid, n_parity_err, n_stop_err, n_resets, n_wait_exits;
 
@@ -53,7 +62,34 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
     exp_ap = new("exp_ap", this);
   endfunction
 
+  function void build_phase(uvm_phase phase);
+    super.build_phase(phase);
+    serial_reset_evt_cb::attach(this);
+  endfunction
+
+  virtual function void on_reset_asserted(serial_line_item t);
+    n_rst_evt++;
+    last_evt_cycle = t.cycle;
+    if (t.reset === 1'b1) abort_frame();   // an X reset is handled in write() (P_UNKNOWN)
+  endfunction
+
+  // REQ-RST-01/02: sync reset returns to IDLE, an in-flight frame is discarded.
+  function void abort_frame();
+    if (st != P_IDLE) n_resets++;
+    st = P_IDLE;
+    have_last = 0;
+  endfunction
+
   function void write(serial_line_item t);
+    // CHK-PRED-RSTEVT: the first edge of every reset pulse (reset !== 0 after a 0) must have
+    // delivered the global event for this same cycle before its line sample arrives here.
+    if (t.reset !== 1'b0 && prev_rst_zero) begin
+      n_rst_inband++;
+      if (last_evt_cycle != t.cycle)
+        `uvm_error("CHK-PRED-RSTEVT", $sformatf("cycle %0d: reset pulse starts in-band but no reset_asserted event for this cycle (last event @%0d)",
+                                                t.cycle, last_evt_cycle))
+    end
+    prev_rst_zero = (t.reset === 1'b0);
     // CHK-SB-XIN (REQ-RST-01, MAS §10): the model is only defined for 0/1 inputs. An X/Z
     // on reset or on the line (4-state simulators; Verilator is 2-state) is reported, and the
     // model enters P_UNKNOWN: whatever the DUT does with an unknown bit is undefined, so no
@@ -73,13 +109,7 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
       return;
     end
     if (t.reset) seen_known_rst = 1;
-    if (t.reset) begin
-      // REQ-RST-01/02: sync reset returns to IDLE, an in-flight frame is discarded.
-      if (st != P_IDLE) n_resets++;
-      st = P_IDLE;
-      have_last = 0;
-      return;
-    end
+    if (t.reset) begin abort_frame(); return; end   // already done by the event on the first edge
     if (st == P_UNKNOWN) return;        // waiting for a known reset after an X/Z input
     case (st)
       P_IDLE: if (!t.in) begin          // start bit (REQ-FRM-01)
@@ -124,7 +154,9 @@ class serial_predictor extends uvm_subscriber #(serial_line_item);
       `uvm_error("AMB04-ALT", "+AMB04_IDLE active without +AMB04_ACK: golden model follows the alternative AMB-04 reading (parity error with good stop -> IDLE). This run cannot pass; the spec-default verdict needs a run without +AMB04_IDLE.")
     else if (amb04_idle)
       `uvm_warning("AMB04-ALT", "+AMB04_IDLE +AMB04_ACK: ambiguity study on the alternative AMB-04 reading (parity error with good stop -> IDLE). NOT a sign-off run.")
-    `uvm_info("PRED", $sformatf("valid_bytes=%0d parity_errors=%0d stop_errors=%0d wait_stop_exits=%0d frames_cut_by_reset=%0d",
-                                n_frames_valid, n_parity_err, n_stop_err, n_wait_exits, n_resets), UVM_NONE)
+    if (n_rst_evt != n_rst_inband)
+      `uvm_error("CHK-PRED-RSTEVT", $sformatf("global reset_asserted events=%0d but in-band reset pulses=%0d", n_rst_evt, n_rst_inband))
+    `uvm_info("PRED", $sformatf("valid_bytes=%0d parity_errors=%0d stop_errors=%0d wait_stop_exits=%0d frames_cut_by_reset=%0d reset_events=%0d",
+                                n_frames_valid, n_parity_err, n_stop_err, n_wait_exits, n_resets, n_rst_evt), UVM_NONE)
   endfunction
 endclass

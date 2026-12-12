@@ -26,7 +26,9 @@
 //   TPUT10-ASWRITTEN study only (+TPUT10_ASWRITTEN, scripts/amb_check.sh case G): MAS §12.1 "1
 //                    byte every 10 cycles" read literally on back-to-back dones (ISSUE-002).
 //   CHK-TIM-ACCOUNT  every latency expectation ends as met / missed / flushed by reset / pending,
-//                    and every observed done as on-time / unexplained.
+//                    every observed done as on-time / unexplained, and every spacing prediction
+//                    (exp_q) as spacing-checked / matched while resyncing / passed without a done /
+//                    flushed by reset / pending at the end (pending ones must not be due).
 //   CHK-TIM-NONVACUOUS at least cfg.min_matches dones latency-checked, and at least one spacing
 //                    compared when the test produced two dones in a row.
 //   CHK-SB-RSTEVT    the global reset_asserted event and the in-band reset field agree.
@@ -55,6 +57,8 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   bit             in_rst;
   int unsigned    n_spacing_chk, n_spacing_err, n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed;
   int unsigned    n_act, n_act_unexplained, n_minspace_err, n_b2b_seen, n_resets, n_rst_evt;
+  int unsigned    n_exp, n_exp_resync, n_exp_passed, n_exp_flushed;   // exp_q accounting
+  int unsigned    last_cycle;       // last line-sample edge (classifies exp_q left at the end)
   // +TPUT10_ASWRITTEN (scripts/amb_check.sh case G only): MAS §12.1 read literally, "1 byte every
   // 10 cycles". Every back-to-back done (spec spacing 11, a new start bit right after a good stop
   // bit) is also checked against a spacing of at most 10. The default model (AMB-02 / W-02) keeps
@@ -81,7 +85,8 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
 
   // Reset (both paths): drop what a synchronous reset at rcycle cancels.
   function void flush_after(int unsigned rcycle);
-    for (int i = exp_q.size() - 1; i >= 0; i--) if (exp_q[i].cycle > rcycle) exp_q.delete(i);
+    for (int i = exp_q.size() - 1; i >= 0; i--)
+      if (exp_q[i].cycle > rcycle) begin exp_q.delete(i); n_exp_flushed++; end
     for (int i = lat_q.size() - 1; i >= 0; i--)
       if (lat_q[i] > rcycle) begin lat_q.delete(i); n_lat_flushed++; end
   endfunction
@@ -92,6 +97,7 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   endfunction
 
   function void write_tc_tick(serial_line_item t);
+    last_cycle = t.cycle;
     if (t.reset !== 1'b0) begin
       if (!in_rst) n_resets++;
       in_rst = 1;
@@ -107,6 +113,7 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   endfunction
 
   function void write_tc_exp(serial_out_item e);
+    n_exp++;
     exp_q.push_back(e);
   endfunction
 
@@ -143,11 +150,12 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
                                               a.cycle, SER_DONE_AFTER_START))
     end
     // CHK-SB-SPACING against the predictor.
-    while (exp_q.size() && exp_q[0].cycle < a.cycle) begin void'(exp_q.pop_front()); spacing_resync = 1; end
+    while (exp_q.size() && exp_q[0].cycle < a.cycle) begin void'(exp_q.pop_front()); n_exp_passed++; spacing_resync = 1; end
     if (exp_q.size() && exp_q[0].cycle == a.cycle) begin
       serial_out_item e = exp_q.pop_front();
       matched = 1;
-      if (!spacing_resync) begin
+      if (spacing_resync) n_exp_resync++;
+      else begin
         n_spacing_chk++;
         if (e.spacing != a.spacing) begin
           n_spacing_err++;
@@ -179,6 +187,16 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
     if (n_act != n_lat_ok + n_act_unexplained)
       `uvm_error("CHK-TIM-ACCOUNT", $sformatf("observed done=%0d but on_time=%0d unexplained=%0d",
                                               n_act, n_lat_ok, n_act_unexplained))
+    // Spacing predictions: each one checked, matched while resyncing, passed without a done
+    // (the scoreboard reports that as CHK-SB-MISSING), flushed by reset, or still pending.
+    // A pending one that was due (cycle at or before the last edge) never met its done.
+    foreach (exp_q[i])
+      if (exp_q[i].cycle <= last_cycle)
+        `uvm_error("CHK-TIM-ACCOUNT", $sformatf("end of test with spacing prediction done@%0d due (last edge %0d) and never matched",
+                                                exp_q[i].cycle, last_cycle))
+    if (n_exp != n_spacing_chk + n_exp_resync + n_exp_passed + n_exp_flushed + exp_q.size())
+      `uvm_error("CHK-TIM-ACCOUNT", $sformatf("spacing predictions=%0d but checked=%0d resync=%0d passed=%0d flushed=%0d pending=%0d",
+                                              n_exp, n_spacing_chk, n_exp_resync, n_exp_passed, n_exp_flushed, exp_q.size()))
     if (cfg != null && n_lat_ok < cfg.min_matches)
       `uvm_error("CHK-TIM-NONVACUOUS", $sformatf("only %0d dones latency-checked, test requires >= %0d", n_lat_ok, cfg.min_matches))
     if (n_act >= 2 && n_spacing_chk == 0)
@@ -188,8 +206,8 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("TIMCHK", $sformatf("dones=%0d latency_owed=%0d latency_ok=%0d latency_missed=%0d flushed_by_reset=%0d unexplained=%0d spacing_checked=%0d spacing_err=%0d minspace_err=%0d b2b_spacing11=%0d reset_events=%0d",
-                                  n_act, n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed, n_act_unexplained, n_spacing_chk,
-                                  n_spacing_err, n_minspace_err, n_b2b_seen, n_rst_evt), UVM_NONE)
+    `uvm_info("TIMCHK", $sformatf("dones=%0d latency_owed=%0d latency_ok=%0d latency_missed=%0d flushed_by_reset=%0d unexplained=%0d spacing_predicted=%0d spacing_checked=%0d spacing_resync=%0d spacing_passed=%0d spacing_flushed=%0d spacing_pending=%0d spacing_err=%0d minspace_err=%0d b2b_spacing11=%0d reset_events=%0d",
+                                  n_act, n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed, n_act_unexplained, n_exp, n_spacing_chk,
+                                  n_exp_resync, n_exp_passed, n_exp_flushed, exp_q.size(), n_spacing_err, n_minspace_err, n_b2b_seen, n_rst_evt), UVM_NONE)
   endfunction
 endclass

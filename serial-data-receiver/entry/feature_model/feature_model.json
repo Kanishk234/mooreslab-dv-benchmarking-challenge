@@ -211,7 +211,7 @@
           ],
           "tests_text": "TS-02, TS-05, TS-09; also TS-01, TS-10",
           "checks": "CHK-SB-DATA, A_DONE_DATA, WB_FRAME_TIMING, WB_DATA_NEXT, WB_BITCNT_RANGE",
-          "coverage": "cg_frame.cp_data (walk1/walk0, lsb_only/msb_only, 00/FF/55/AA)"
+          "coverage": "cg_frame.cp_data_valid (walk1/walk0, lsb_only/msb_only, 00/FF/55/AA on accepted frames), cg_frame.cp_data (the same on rejected frames)"
         },
         {
           "id": "REQ-FRM-03",
@@ -390,10 +390,11 @@
             "TS-06",
             "TS-07",
             "TS-08",
-            "TS-09"
+            "TS-09",
+            "TS-10"
           ],
-          "tests_text": "TS-01..TS-09 (every byte is checked at its exact cycle)",
-          "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), A_DONE_START (11-cycle window), A_VALID_FRAME_DONE, WB_FRAME_TIMING, CHK-TIM-LATENCY (pin-framed second oracle)",
+          "tests_text": "TS-01..TS-09 (every byte is checked at its exact cycle); also TS-10 (4-state, X4_TIME)",
+          "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), X4_TIME (TS-10), A_DONE_START (11-cycle window), A_VALID_FRAME_DONE, WB_FRAME_TIMING, CHK-TIM-LATENCY (pin-framed second oracle)",
           "coverage": "cg_out.cp_spacing"
         },
         {
@@ -419,7 +420,8 @@
         "TS-06",
         "TS-07",
         "TS-08",
-        "TS-09"
+        "TS-09",
+        "TS-10"
       ]
     },
     {
@@ -976,7 +978,7 @@
       "id": "TS-10",
       "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
       "type": "Sign-off (directed)",
-      "seeds": "n/a (deterministic)",
+      "seeds": "1-5",
       "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL on X4_DATA only (4/8 bytes, BUG-001/BUG-002), as in §4.1",
       "features": [
         {
@@ -992,6 +994,12 @@
           "feature": "FEAT-OUT",
           "requirements": [
             "REQ-OUT-03"
+          ]
+        },
+        {
+          "feature": "FEAT-TIM",
+          "requirements": [
+            "REQ-TIM-01"
           ]
         },
         {

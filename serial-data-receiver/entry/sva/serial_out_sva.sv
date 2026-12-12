@@ -33,12 +33,8 @@ module serial_out_sva (
   input logic [7:0] out_byte
 );
   // seen_rst gates the undefined pre-reset cycles (the reset value of out_byte is not specified).
-  int unsigned since_rst = 0;
-  bit          seen_rst  = 0;
-  always @(posedge clk) begin
-    if (reset) begin since_rst <= 0; seen_rst <= 1; end
-    else if (since_rst < 1000) since_rst <= since_rst + 1;
-  end
+  bit seen_rst = 0;   // first reset seen (the cycle count since reset lives in serial_rst_sva)
+  always @(posedge clk) if (reset) seen_rst <= 1;
 
   // Spec-FSM reference: lets C_OUT_HELD_INVALID see an invalid frame end (WAIT_STOP).
   localparam logic [2:0] T_IDLE = 3'd0, T_DATA = 3'd1, T_PARITY = 3'd2, T_STOP = 3'd3, T_WAIT = 3'd4;   // serial_spec_ref codes
@@ -52,7 +48,8 @@ module serial_out_sva (
   // A_DONE_PULSE
   //   Intent: done is a single-cycle pulse, at most one per frame time.   Spec: MAS §3.2, §5.4, REQ-OUT-02
   //   How: done |=> !done for the next 10 cycles (a frame is 11 bit times, AMB-02).
-  //   Fail: stretched or duplicated done.   Cover: C_DONE_B2B (two dones exactly 11 apart)
+  //   Fail: stretched or duplicated done.   Cover: C_OUT_DONE (the antecedent itself, local to this
+  //   checker), C_DONE_B2B (the boundary: two dones exactly 11 apart)
   A_DONE_PULSE: assert property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset) |=> !done [*10])
     else `SER_SVA_FAIL("A_DONE_PULSE", $sformatf("done re-asserted within 10 cycles (out_byte=%02h)", $sampled(out_byte)))
 
@@ -78,6 +75,8 @@ module serial_out_sva (
                                                  $past(out_byte), $sampled(out_byte)))
 
   // ---------------------------------------------------------------- antecedent coverage
+  // C_OUT_DONE: antecedent of A_DONE_PULSE under the same gating (done out of reset).
+  C_OUT_DONE:            cover property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset)) `SER_SVA_HIT("C_OUT_DONE")
   C_DONE_B2B:            cover property (@(posedge clk) disable iff (reset) done ##11 done)    `SER_SVA_HIT("C_DONE_B2B")
   // C_OUT_CHANGED: antecedent of A_OUT_STABLE under the same disable iff (out_byte loaded
   // with a new byte; on a correct receiver only on a done edge).

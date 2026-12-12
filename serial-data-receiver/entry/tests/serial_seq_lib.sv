@@ -265,7 +265,7 @@ class serial_line_noise_seq extends serial_base_seq;
     repeat (n_items) begin
       serial_item   it = serial_item::type_id::create("it");
       serial_kind_e k_kind;
-      int           r_bit;
+      int           r_bit, g_bit;
       bit           r_tog = $urandom_range(0, 1);   // SER_RESET: line toggling under reset in half of them
       randcase
         5: k_kind = SER_RAW;     // arbitrary bit patterns: glitches, short lows, partial frames
@@ -277,8 +277,14 @@ class serial_line_noise_seq extends serial_base_seq;
         5: r_bit = -1;
         1: r_bit = $urandom_range(0, 10);
       endcase
+      // 1 well-formed frame in 10 that no reset cuts carries a sub-cycle reset glitch in bit
+      // 0..10 or in the idle cycle before it (code 11): REQ-RST-01 between line noise, so
+      // cg_glitch is also sampled by TS-08, not only by TS-07c and TS-09.
+      g_bit = -1;
+      if (k_kind == SER_FRAME && r_bit < 0) randcase 9: g_bit = -1; 1: g_bit = $urandom_range(0, 11); endcase
       start_item(it);
-      if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; reset_at_bit == r_bit; reset_toggle == r_tog; })
+      if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; reset_at_bit == r_bit; reset_toggle == r_tog;
+                                 glitch_at_bit == g_bit; })
         `uvm_fatal("RAND", "randomize failed")
       finish_item(it);
     end

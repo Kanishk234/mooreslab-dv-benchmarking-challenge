@@ -21,6 +21,12 @@
 #                     TS = TS-nn, Owner = DV, Seeds = a seed range or "n/a (...)",
 #                     Status = "Pass on ...", and Related_Feature names only FEAT-* and
 #                     REQ-* IDs that testplan.md defines (§1.4 and the §1 requirement table).
+#                     Content drift: the first ten columns must equal the testplan.md §4 test
+#                     table row with the same TS, cell for cell, and both must list the same tests.
+# Scope locations   : every `scope::member` in README.md / testplan.md names a class or
+#                     package that declares that member, and on a check-table row that scope
+#                     must also raise the row's check ID (a check credited to the wrong class
+#                     fails, CHECK-SCOPE).
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ENTRY"
@@ -85,10 +91,34 @@ for line, row in enumerate(rows[1:], 2):
         for i in ids:
             if i not in feats and i not in reqs:
                 report(line, row, f"Related_Feature names {i}, which testplan.md does not define")
+# Content drift: the first ten CSV columns are the testplan.md §4 test table (TS .. Pass
+# criteria), cell for cell, so a row edited in one file and not the other fails here.
+md = {}
+for l in plan.split("\n"):
+    if re.match(r"^\| TS-\d\d[a-z]? \| `", l):
+        c = [x.strip() for x in l.strip().strip("|").split(" | ")]
+        md[c[0]] = c
+for line, row in enumerate(rows[1:], 2):
+    if not row or len(row) != want:
+        continue
+    m = md.get(row[0])
+    if m is None:
+        report(line, row, "no row with this TS in the testplan.md §4 table")
+        continue
+    if len(m) != 10:
+        report(line, row, f"testplan.md §4 row has {len(m)} cells, expected 10")
+        continue
+    for i in range(10):
+        if m[i] != row[i].strip():
+            report(line, row, f"column '{head[i]}' differs from testplan.md §4 (CSV '{row[i][:50]}' vs plan '{m[i][:50]}')")
+for ts in md:
+    if ts not in [r[0] for r in rows[1:] if r]:
+        print(f"CSV-CELL: {ts} is in testplan.md §4 but not in testplan_tests.csv", file=sys.stderr)
+        bad += 1
 print(bad)
 PY
   )
-  echo "CHECK-CSV: testplan_tests.csv column-count and cell-content errors: $csv_bad"
+  echo "CHECK-CSV: testplan_tests.csv column-count, cell-content and testplan.md §4 drift errors: $csv_bad"
 fi
 # Traceability: testplan.md §5 (REQ -> tests), the §4 test table and testplan_tests.csv
 # (test -> REQs) must name the same pairs in both directions (scripts/check_trace.py).
@@ -97,6 +127,44 @@ python3 scripts/check_trace.py || trace_bad=1
 # Coverage closure table (testplan §6.1) and every quoted bin total against results/evidence/fcov_union.txt
 covtab_bad=0
 python3 scripts/check_cov_table.py . || covtab_bad=1
+# Locations written as `scope::member` in the documents: the scope must be a class or package in
+# tb/ tests/ sva/ cov/, and the member a function, task or variable declared inside that scope's
+# body, so a check credited to the wrong class (e.g. after a test split) fails here.
+scope_bad=0
+python3 - <<'PY' || scope_bad=1
+import glob, re, sys
+src = {f: open(f, encoding="utf-8").read() for d in ("tb", "tests", "sva", "cov") for f in glob.glob(d + "/**/*.sv*", recursive=True)}
+docs = "".join(open(f, encoding="utf-8").read() for f in ("README.md", "testplan.md"))
+refs = sorted(set(re.findall(r"`(\w+)::(\w+)`", docs)))
+bad = 0
+for scope, member in refs:
+    body = None
+    for text in src.values():
+        m = re.search(r"^\s*(?:virtual\s+)?(class|package)\s+%s\b(.*?)^\s*end\1\b" % scope, text, re.M | re.S)
+        if m:
+            body = m.group(2); break
+    if body is None:
+        print(f"SCOPE: `{scope}::{member}`: no class or package {scope} in tb/ tests/ sva/ cov/", file=sys.stderr); bad += 1
+    elif not re.search(r"\b(?:function|task)\b[^;(]*\b%s\s*\(|^\s*[\w\s\[\]:$]*\b%s\b\s*(?:\[[^\]]*\]\s*)*[;=]" % (member, member), body, re.M):
+        print(f"SCOPE: `{scope}::{member}`: {scope} declares no {member}", file=sys.stderr); bad += 1
+# A check-table row "| CHK-... | ... | ... `scope::member` ... |" must name the scope that raises
+# that check ID: the ID has to appear in the scope's body.
+rows_chk = 0
+for line in open("testplan.md", encoding="utf-8"):
+    m = re.match(r"^\| ((?:CHK|X4)[-_][A-Z0-9_-]+) \|", line)
+    if not m:
+        continue
+    for scope, member in re.findall(r"`(\w+)::(\w+)`", line):
+        rows_chk += 1
+        for text in src.values():
+            mm = re.search(r"^\s*(?:virtual\s+)?(class|package)\s+%s\b(.*?)^\s*end\1\b" % scope, text, re.M | re.S)
+            if mm:
+                if m.group(1) not in mm.group(2):
+                    print(f"SCOPE: {m.group(1)} is located at `{scope}::{member}`, but {scope} never raises it", file=sys.stderr); bad += 1
+                break
+print(f"CHECK-SCOPE: {len(refs)} scope::member locations in README.md / testplan.md ({rows_chk} on check rows), {bad} not found or wrong scope")
+sys.exit(1 if bad else 0)
+PY
 # README mutation table against results/evidence/mutation.txt (generated, never hand-edited)
 mut_bad=0
 python3 scripts/gen_mutation_table.py --check || mut_bad=1
@@ -106,4 +174,4 @@ if grep -a -q -E 'FCOV-BINCOUNT .* 0 mismatches' results/evidence/fcov_union.txt
 else
   echo "CHECK-BINCOUNT: results/evidence/fcov_union.txt has a bin-count mismatch or no FCOV-BINCOUNT line"; mut_bad=1
 fi
-[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 && $covtab_bad -eq 0 && $mut_bad -eq 0 ]]
+[[ $missing -eq 0 && $csv_bad -eq 0 && $cov_missing -eq 0 && $feat_bad -eq 0 && $trace_bad -eq 0 && $covtab_bad -eq 0 && $mut_bad -eq 0 && $scope_bad -eq 0 ]]
