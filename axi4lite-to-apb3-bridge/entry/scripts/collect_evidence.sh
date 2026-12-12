@@ -78,6 +78,7 @@ for tag in fixed dw64 baseline baseline_dw64; do
 done
 
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
+[[ -f build/quiet.out ]] && { echo "# quiet-PSLVERR build: scripts/run_quiet.sh dut_bugs/fixed_rtl (M_PSLVERR_QUIET enabled) (build/quiet.out)"; cat build/quiet.out; } | trim > "$E/quiet.txt"
 [[ -f build/x4.out ]] && { echo "# TS-11 4-state X run: scripts/run_x4.sh dut_bugs/fixed_rtl (gating), then ../sample/rtl (informational: BUG-001) (build/x4.out)"; cat build/x4.out; } | trim > "$E/x4.txt"
 [[ -f build/mutate_sb.out ]] && { echo "# SB_ONLY=1 scripts/mutate.sh output (build/mutate_sb.out): assertions compiled silent (+define+BR_SVA_MUTE), kills counted from scoreboard [CHK-*] errors only"; cat build/mutate_sb.out; } | trim > "$E/mutation_sb_only.txt"
 

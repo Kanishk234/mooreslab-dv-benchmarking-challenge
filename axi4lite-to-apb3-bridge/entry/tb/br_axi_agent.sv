@@ -55,6 +55,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     if (!uvm_config_db#(br_env_cfg)::get(this, "", "cfg", cfg))       `uvm_fatal("NOCFG", "cfg")
     void'($value$plusargs("READY_TIMEOUT=%d", cfg.ready_timeout));
     void'($value$plusargs("RESP_TIMEOUT=%d", cfg.resp_timeout));
+    if ($test$plusargs("TIMEOUT_FATAL")) cfg.timeout_fatal = 1;
   endfunction
 
   task run_phase(uvm_phase phase);
@@ -74,8 +75,8 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   task tick(); @(posedge ctl.clk); #1; endtask
 
   function void idle_bus();
-    vif.AWVALID = 0; vif.WVALID = 0; vif.ARVALID = 0; vif.BREADY = 0; vif.RREADY = 0;
-    vif.AWADDR = $urandom; vif.ARADDR = $urandom; vif.WDATA = {$urandom, $urandom}; vif.WSTRB = $urandom;
+    vif.AWVALID <= 0; vif.WVALID <= 0; vif.ARVALID <= 0; vif.BREADY <= 0; vif.RREADY <= 0;
+    vif.AWADDR <= $urandom; vif.ARADDR <= $urandom; vif.WDATA <= {$urandom, $urandom}; vif.WSTRB <= $urandom;
   endfunction
 
   // Assert reset now: bus idle, response FIFOs flushed, collectors released.
@@ -135,6 +136,14 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
                           issue_write(it.addr, it.data, it.strb, it.aw_delay, it.w_delay, it.resp_delay);
                           issue_read(it.raddr, it.ar_delay, it.resp_delay);
                         join
+              // Sustained write contention (AMB-17): the AR stays VALID while idle_cycles full
+              // writes are issued back to back, each AW / W presented right after the previous
+              // write's handshakes, so a write is presented in every IDLE cycle of the stream.
+              BR_STORM: fork
+                          issue_read(it.raddr, it.ar_delay, it.resp_delay);
+                          for (int k = 0; k < int'(it.idle_cycles) && !abort; k++)
+                            issue_write(it.addr + 32'(k * SW), {DW/32{$urandom}}, '1, 0, 0, it.resp_delay);
+                        join
               default: ;
               endcase
             end
@@ -179,10 +188,15 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   // Bounded handshake wait: counts the cycles a VALID has waited for its READY and reports
   // once when cfg.ready_timeout is reached (a hung DUT then fails with a named error instead
   // of the global UVM timeout). Returns 0, so the waits themselves are unchanged.
+  // Timeout report: an error by default, a fatal (stop now) with cfg.timeout_fatal.
+  function void timeout_report(string id, string msg);
+    if (cfg.timeout_fatal) `uvm_fatal(id, msg)
+    else                   `uvm_error(id, msg)
+  endfunction
+
   function bit ready_overdue(string ch, ref int unsigned n);
     n++;
-    if (n == cfg.ready_timeout)
-      `uvm_error("DRV-READY-TIMEOUT", $sformatf("%s: VALID held %0d cycles without READY (cfg.ready_timeout)", ch, n))
+    if (n == cfg.ready_timeout) timeout_report("DRV-READY-TIMEOUT", $sformatf("%s: VALID held %0d cycles without READY (cfg.ready_timeout)", ch, n));
     return 0;
   endfunction
 
@@ -190,18 +204,18 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     int unsigned n = 0;
     repeat (dly) begin if (abort) return; tick(); end
     if (abort) return;
-    vif.AWADDR = a; vif.AWVALID = 1;
+    vif.AWADDR <= a; vif.AWVALID <= 1;
     do @(posedge ctl.clk); while (!vif.AWREADY && !abort && !ready_overdue("AWVALID", n));
-    #1 if (!abort) begin vif.AWVALID = 0; vif.AWADDR = $urandom; end
+    #1 if (!abort) begin vif.AWVALID <= 0; vif.AWADDR <= $urandom; end
   endtask
 
   task drive_w(bit [DW-1:0] d, bit [SW-1:0] s, int unsigned dly);
     int unsigned n = 0;
     repeat (dly) begin if (abort) return; tick(); end
     if (abort) return;
-    vif.WDATA = d; vif.WSTRB = s; vif.WVALID = 1;
+    vif.WDATA <= d; vif.WSTRB <= s; vif.WVALID <= 1;
     do @(posedge ctl.clk); while (!vif.WREADY && !abort && !ready_overdue("WVALID", n));
-    #1 if (!abort) begin vif.WVALID = 0; vif.WDATA = {$urandom, $urandom}; vif.WSTRB = $urandom; end
+    #1 if (!abort) begin vif.WVALID <= 0; vif.WDATA <= {$urandom, $urandom}; vif.WSTRB <= $urandom; end
   endtask
 
   // W channel issue process (pipelined mode): drives the queued W beats in order, each after
@@ -216,10 +230,10 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
         repeat (j.wd) if (j.g == gen) tick();
         if (j.g == gen) begin
           int unsigned n = 0;
-          vif.WDATA = j.d; vif.WSTRB = j.s; vif.WVALID = 1;
+          vif.WDATA <= j.d; vif.WSTRB <= j.s; vif.WVALID <= 1;
           do @(posedge ctl.clk); while (!vif.WREADY && j.g == gen && !ready_overdue("WVALID (pipelined)", n));
           #1 if (j.g == gen) begin
-            vif.WVALID = 0; vif.WDATA = {$urandom, $urandom}; vif.WSTRB = $urandom;
+            vif.WVALID <= 0; vif.WDATA <= {$urandom, $urandom}; vif.WSTRB <= $urandom;
             j.w_done = 1;
             if (j.aw_done) b_dly_q.push_back(j.rdl);
           end
@@ -233,9 +247,9 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
     int unsigned n = 0;
     repeat (dly) begin if (abort) return; tick(); end
     if (abort) return;
-    vif.ARADDR = a; vif.ARVALID = 1;
+    vif.ARADDR <= a; vif.ARVALID <= 1;
     do @(posedge ctl.clk); while (!vif.ARREADY && !abort && !ready_overdue("ARVALID", n));
-    #1 if (!abort) begin vif.ARVALID = 0; vif.ARADDR = $urandom; end
+    #1 if (!abort) begin vif.ARVALID <= 0; vif.ARADDR <= $urandom; end
   endtask
 
   // Response collector for B (is_b = 1) or R. Policy rd < 0: READY high before VALID
@@ -259,8 +273,8 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
         // DRV-RESP-TIMEOUT: the response this collector waits for has not arrived within
         // cfg.resp_timeout edges of the request's handshake (reported once, per channel)
         if (!(is_b ? vif.BVALID : vif.RVALID) && ++waited == cfg.resp_timeout)
-          `uvm_error("DRV-RESP-TIMEOUT", $sformatf("%s: request accepted, no %s within %0d cycles (cfg.resp_timeout)",
-                                                   is_b ? "B" : "R", is_b ? "BVALID" : "RVALID", waited))
+          timeout_report("DRV-RESP-TIMEOUT", $sformatf("%s: request accepted, no %s within %0d cycles (cfg.resp_timeout)",
+                                                       is_b ? "B" : "R", is_b ? "BVALID" : "RVALID", waited));
         if (is_b ? (vif.BVALID && vif.BREADY) : (vif.RVALID && vif.RREADY)) break;
         if (is_b ? vif.BVALID : vif.RVALID) begin
           if (left == 0) begin #1 if (gen == g) set_ready(is_b, 1); end
@@ -276,7 +290,7 @@ class br_axi_driver extends uvm_driver #(br_axi_item);
   endtask
 
   function void set_ready(bit is_b, bit v);
-    if (is_b) vif.BREADY = v; else vif.RREADY = v;
+    if (is_b) vif.BREADY <= v; else vif.RREADY <= v;
   endfunction
 endclass
 

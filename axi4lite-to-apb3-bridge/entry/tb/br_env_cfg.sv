@@ -30,6 +30,10 @@ class br_env_cfg extends uvm_object;
   // service is a partial write of two legs, each up to a 0xFFFF + 1 timeout);
   // +RESP_TIMEOUT=<n> overrides it.
   int unsigned resp_timeout = 200000;
+  // What a DRV-READY-TIMEOUT / DRV-RESP-TIMEOUT does: 0 = report and keep waiting (the run
+  // still fails on the error; reset or the global watchdog ends the wait), 1 = UVM_FATAL, so
+  // the run stops at the first hung handshake (+TIMEOUT_FATAL).
+  bit          timeout_fatal = 0;
   // Non-vacuity floors checked at the end of the test (CHK-NONVACUOUS)
   int unsigned min_resp     = 1;    // AXI responses checked
   int unsigned min_apb      = 0;    // APB transfers checked

@@ -13,6 +13,9 @@
 // Failure messages name the instance (%m) and print the sampled operands.
 `timescale 1ns/1ps
 module br_sva #(
+  // Address width of the bound bridge (ADDR_WIDTH). The MAS address map is 32 bits (§5,
+  // §9.1); a narrower bus is zero-extended to 32 bits for the decode rules below.
+  parameter int AW       = 32,
   parameter int DW       = 32,
   // Upper bound on cycles an accepted request may wait for its response VALID while the
   // timeout is disabled. The APB responder inserts at most 255 wait states per transfer
@@ -24,9 +27,10 @@ module br_sva #(
   // wait indefinitely"), so no liveness bound follows from the spec then. ENV_LIVE = 1 states
   // that THIS environment bounds the wait (the APB responder answers within 255 wait states
   // whenever TO_EN = 0), which enables A_RESP_LIVENESS_TO_OFF / A_REQ_ACCEPT_LIVENESS_TO_OFF.
-  // Set ENV_LIVE = 0 for a slave that may legally never answer; in formal (BR_SVA_FORMAL) the
+  // The default is 0 (a slave that may legally never answer: only what the MAS guarantees is
+  // checked); sva/br_sva_bind.sv sets ENV_LIVE = 1 for this environment; in formal (BR_SVA_FORMAL) the
   // bounded checks are replaced by s_eventually properties under a PREADY fairness assumption.
-  parameter bit ENV_LIVE = 1'b1,
+  parameter bit ENV_LIVE = 1'b0,
   // Edges after ARESETn is released before the request READYs must be pre-asserted in IDLE:
   // the MAS §4.1 two-flop release synchronizer (the FSM leaves reset on the 2nd edge, READY
   // is driven from the 3rd sampled edge on).
@@ -36,18 +40,20 @@ module br_sva #(
   input logic           aresetn,
   input logic           presetn,   // APB reset as seen by the DUT's APB port (AMB-13)
   // AXI4-Lite
-  input logic [31:0]    awaddr,  input logic awvalid, input logic awready,
+  input logic [AW-1:0]  awaddr_p,  input logic awvalid, input logic awready,
   input logic [DW-1:0]  wdata,   input logic [DW/8-1:0] wstrb, input logic wvalid, input logic wready,
   input logic [1:0]     bresp,   input logic bvalid,  input logic bready,
-  input logic [31:0]    araddr,  input logic arvalid, input logic arready,
+  input logic [AW-1:0]  araddr_p,  input logic arvalid, input logic arready,
   input logic [DW-1:0]  rdata,   input logic [1:0] rresp, input logic rvalid, input logic rready,
   // APB3
-  input logic [31:0]    paddr,   input logic psel, input logic penable, input logic pwrite,
+  input logic [AW-1:0]  paddr_p,   input logic psel, input logic penable, input logic pwrite,
   input logic [DW-1:0]  pwdata,  input logic [DW-1:0] prdata, input logic pready, input logic pslverr
 );
 `ifdef BR_SVA_UVM
   import uvm_pkg::*;
 `endif
+  wire [31:0] awaddr = 32'(awaddr_p), araddr = 32'(araddr_p), paddr = 32'(paddr_p);
+  initial if (AW > 32 || AW < 13) $error("%m: br_sva needs 13 <= AW <= 32 (MAS 32-bit address map), got AW=%0d", AW);
   localparam int LSB = $clog2(DW / 8);
 
   // Every assertion failure is reported as a simulator error ($error, counted by
@@ -240,28 +246,9 @@ module br_sva #(
   // =====================================================================================
   // APB master behaviour (MAS §6, §7.3, §7.4, §11; APB §3)
   // =====================================================================================
-  // Intent: PENABLE only inside a selected transfer | Spec: §6, APB §3 | Failure: PENABLE driven while PSEL is low (an unselected ACCESS) |
-  // Cover: C_ACCESS
-  // How: PENABLE sampled high implies PSEL sampled high, every edge.
-  A_PENABLE_PSEL: assert property (disable iff (!aresetn) penable |-> psel)
-    else fail($sformatf("%m A_PENABLE_PSEL: PENABLE=1 with PSEL=0 (paddr=%h)", $sampled(paddr)));
-
-  // Intent: ACCESS is always entered from a one-cycle SETUP | Spec: §6, APB §3.1 |
-  // Failure: ACCESS without SETUP | Cover: C_ACCESS
-  // How: on a PENABLE rise, the previous edge sampled PSEL=1, PENABLE=0.
-  A_ACCESS_AFTER_SETUP: assert property (disable iff (!aresetn) $rose(penable) |-> $past(psel && !penable))
-    else fail($sformatf("%m A_ACCESS_AFTER_SETUP: PENABLE rose without a SETUP cycle (past psel=%0b penable=%0b)",
-                $past(psel), $past(penable)));
-
-  // Intent: SETUP lasts one cycle, then ACCESS with the same controls | Spec: §6, §7.3, §11 |
-  // Failure: SETUP longer than one cycle, or PADDR/PWRITE/PWDATA changed between SETUP and ACCESS |
-  // Cover: C_SETUP
-  // How: a SETUP edge is followed by an ACCESS edge with PADDR, PWRITE (and PWDATA on writes) unchanged.
-  A_SETUP_ACCESS: assert property (disable iff (!aresetn)
-      psel && !penable |=> psel && penable && $stable(paddr) && $stable(pwrite) && (!pwrite || $stable(pwdata)))
-    else fail($sformatf("%m A_SETUP_ACCESS: SETUP not followed by ACCESS with stable controls (paddr %h->%h pwrite %0b->%0b)",
-                $past(paddr), $sampled(paddr), $past(pwrite), $sampled(pwrite)));
-
+  // The interface-level APB requester rules (A_PENABLE_PSEL, A_ACCESS_AFTER_SETUP,
+  // A_SETUP_ACCESS, A_ACCESS_END) live in sva/apb3_proto_sva.sv, bound to every apb3_if;
+  // this checker keeps the bridge-specific APB rules.
   // Intent: during a wait state the controls are held. The only other exit is a timeout
   // abort, which is legal only while the observed CTRL.TO_EN is 1 | Spec: §6, §7.4, §9.3 |
   // Failure: controls changed in a wait state, or PSEL dropped with the timeout disabled |
@@ -319,13 +306,6 @@ module br_sva #(
       abort_now |-> ##[0:2] ((bvalid && bresp == 2'b10) || (rvalid && rresp == 2'b10)))
     else fail($sformatf("%m A_ABORT_SLVERR: aborted APB transfer (paddr=%h pwrite=%0b) not answered with SLVERR within 2 edges (bvalid=%0b bresp=%0d rvalid=%0b rresp=%0d)",
                 $past(paddr), $past(pwrite), $sampled(bvalid), $sampled(bresp), $sampled(rvalid), $sampled(rresp)));
-
-  // Intent: the transfer ends in the cycle PREADY is sampled high | Spec: §6, APB §3 |
-  // Failure: PENABLE still high on the edge after the completing (PREADY = 1) ACCESS cycle |
-  // Cover: C_ACCESS_DONE
-  // How: the edge after PREADY=1 in ACCESS samples PENABLE low.
-  A_ACCESS_END: assert property (disable iff (!aresetn) psel && penable && pready |=> !penable)
-    else fail($sformatf("%m A_ACCESS_END: PENABLE still high after the completing ACCESS cycle (paddr=%h)", $sampled(paddr)));
 
   // Intent: PADDR is word aligned (low log2(DW/8) bits 0) | Spec: §5 | Failure: BUG-004 |
   // Cover: C_UNALIGNED
@@ -399,17 +379,9 @@ module br_sva #(
   // =====================================================================================
   // AXI slave behaviour (AXI A3.2, A3.3; MAS §2, §7.3, §8.1, §11)
   // =====================================================================================
-  // Intent: response held until READY | Spec: AXI A3.2.1, §11 | Failure: BVALID dropped or BRESP changed before BREADY |
-  // Cover: C_B_BACKPRESS / C_R_BACKPRESS
-  // How: BVALID with BREADY low is followed by BVALID with unchanged BRESP.
-  A_BVALID_HOLD: assert property (disable iff (!aresetn) bvalid && !bready |=> bvalid && $stable(bresp))
-    else fail($sformatf("%m A_BVALID_HOLD: BVALID/BRESP changed before BREADY (bvalid=%0b bresp %0d->%0d)",
-                $sampled(bvalid), $past(bresp), $sampled(bresp)));
-  // How: RVALID with RREADY low is followed by RVALID with unchanged RRESP/RDATA.
-  A_RVALID_HOLD: assert property (disable iff (!aresetn) rvalid && !rready |=> rvalid && $stable(rresp) && $stable(rdata))
-    else fail($sformatf("%m A_RVALID_HOLD: RVALID/RRESP/RDATA changed before RREADY (rvalid=%0b rresp %0d->%0d)",
-                $sampled(rvalid), $past(rresp), $sampled(rresp)));
-
+  // The AXI4-Lite handshake-hold rules for both sides (A_BVALID_HOLD, A_RVALID_HOLD and the
+  // master-side M_AWVALID_HOLD, M_WVALID_HOLD, M_ARVALID_HOLD) live in
+  // sva/axi4lite_proto_sva.sv, bound to every axi4lite_if.
   // Intent: a write response only after both its AW and W handshakes, never for a write
   // already answered (no orphan, no duplicate) | Spec: AXI A3.3.1 (BVALID after AWVALID/
   // AWREADY and WVALID/WREADY), §2 | Failure: a write response before both handshakes of its write (orphan or early B) |
@@ -646,24 +618,6 @@ module br_sva #(
   // Testbench-side rules (AXI master, APB slave): a failing DUT check is never caused by
   // an illegal driver.
   // =====================================================================================
-  // Intent: the AXI master driver holds AWVALID and AWADDR until AWREADY | Spec: AXI A3.2.1 |
-  // Failure: testbench driver bug (not a DUT bug) | Cover: C_AW_STALL
-  // How: AWVALID with AWREADY low is followed by AWVALID with AWADDR unchanged.
-  M_AWVALID_HOLD: assert property (disable iff (!aresetn) awvalid && !awready |=> awvalid && $stable(awaddr))
-    else fail($sformatf("%m M_AWVALID_HOLD: driver dropped AWVALID or changed AWADDR (awvalid=%0b awaddr %h->%h)",
-                $sampled(awvalid), $past(awaddr), $sampled(awaddr)));
-  // Intent: the driver holds WVALID, WDATA and WSTRB until WREADY | Spec: AXI A3.2.1 |
-  // Failure: testbench driver bug | Cover: C_W_STALL
-  // How: WVALID with WREADY low is followed by WVALID with WDATA/WSTRB unchanged.
-  M_WVALID_HOLD:  assert property (disable iff (!aresetn) wvalid && !wready |=> wvalid && $stable(wdata) && $stable(wstrb))
-    else fail($sformatf("%m M_WVALID_HOLD: driver dropped WVALID or changed WDATA/WSTRB (wvalid=%0b wdata %h->%h wstrb %b->%b)",
-                $sampled(wvalid), $past(wdata), $sampled(wdata), $past(wstrb), $sampled(wstrb)));
-  // Intent: the driver holds ARVALID and ARADDR until ARREADY | Spec: AXI A3.2.1 |
-  // Failure: testbench driver bug | Cover: C_AR_STALL
-  // How: ARVALID with ARREADY low is followed by ARVALID with ARADDR unchanged.
-  M_ARVALID_HOLD: assert property (disable iff (!aresetn) arvalid && !arready |=> arvalid && $stable(araddr))
-    else fail($sformatf("%m M_ARVALID_HOLD: driver dropped ARVALID or changed ARADDR (arvalid=%0b araddr %h->%h)",
-                $sampled(arvalid), $past(araddr), $sampled(araddr)));
   // Intent: the AXI master driver presents known payload with every VALID, and known VALID /
   // READY controls (4-state simulators; under 2-state Verilator X cannot occur) | Spec: AXI
   // A3.1 (payload valid while VALID is high) | Failure: testbench driver bug that would make a

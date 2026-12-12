@@ -54,6 +54,11 @@ class br_base_seq extends uvm_sequence #(br_axi_item);
                  int unsigned awd, int unsigned wd, int unsigned ard, int rdl = -1);
     send(BR_RACE, wa, d, s, awd, wd, rdl, ra, -1, 0, 1, int'(ard));
   endtask
+  // Sustained write contention (AMB-17): read ra presented ard cycles after a stream of n
+  // back-to-back full writes starting at wa.
+  task storm(bit [31:0] wa, bit [31:0] ra, int unsigned n, int unsigned ard = 0, int rdl = -1);
+    send(BR_STORM, wa, '0, '1, 0, 0, rdl, ra, -1, 0, n, int'(ard));
+  endtask
   // Constrained-random item: the item's own constraints (br_axi_item c_*) pick delays, response
   // READY policy, data and (unless the caller fixes it) strobes; the caller pins the kind and
   // address, and optionally an in-flight reset.
@@ -489,6 +494,18 @@ class br_ordering_seq extends br_base_seq;
         for (int ard = 0; ard <= 2; ard++)
           race_skew(pool_addr(), rnd_data(), (awd + wd + ard) % 3 ? '1 : SW'(4'b0101), pool_addr(),
                     awd, wd, ard, $urandom_range(0, 2) - 1);
+    // Sustained write contention beside a pending read (AMB-17, TS-07b): the AR is presented
+    // with the first write (ard = 0) or while it is in service (ard = 1, 3), and every IDLE
+    // cycle of the stream sees a new write. The MAS has write priority (§8.2) and no fairness
+    // rule, so the read is held for the whole stream and accepted in the first IDLE cycle with
+    // no write presented (A_WRITE_FIRST / CHK-WRITE-FIRST each IDLE cycle, CHK-ACCEPT-BUSY,
+    // A_RESP_ORDER; A_REQ_ACCEPT_LIVENESS bounds the hold-off).
+    if (fam("race"))
+    for (int i = 0; i < 3; i++) begin
+      int unsigned n = (i == 0) ? 4 : (i == 1) ? 8 : 16;
+      storm(32'h1000_0400 + 32'(i * 32'h100), pool_addr(), n, (i == 0) ? 0 : (i == 1) ? 1 : 3);
+      storm(32'h1000_0800 + 32'(i * 32'h100), pool_addr(), n, 0, 1);   // B / R READY late (back-pressure)
+    end
     // A write presented while a read is in service (read into 4-6 wait states, write 1-4
     // cycles later), and a read presented while a write (full or RMW) is in service.
     if (fam("busy"))                              // TS-07d: request presented while busy

@@ -52,11 +52,22 @@ class br_apb_responder extends uvm_component;
     endcase
   endfunction
 
+  // PSLVERR outside the completing ACCESS cycle: random noise (legal, APB §3.4: only valid in
+  // the last cycle), or held low in the quiet build (+define+BR_APB_QUIET), where
+  // apb3_proto_sva's M_PSLVERR_QUIET checks that recommended practice.
+  function bit idle_pslverr();
+`ifdef BR_APB_QUIET
+    return 1'b0;
+`else
+    return 1'($urandom);
+`endif
+  endfunction
+
   function void drive_noise();
     if (cfg.noise) begin
-      vif.PREADY = $urandom; vif.PSLVERR = $urandom; vif.PRDATA = {$urandom, $urandom};
+      vif.PREADY <= $urandom; vif.PSLVERR <= idle_pslverr(); vif.PRDATA <= {$urandom, $urandom};
     end else begin
-      vif.PREADY = 0; vif.PSLVERR = 0; vif.PRDATA = '0;
+      vif.PREADY <= 0; vif.PSLVERR <= 0; vif.PRDATA <= '0;
     end
   endfunction
 
@@ -84,9 +95,9 @@ class br_apb_responder extends uvm_component;
       end else active = 0;                                    // PSEL dropped (timeout abort)
       #1;
       if (active && left == 0) begin
-        vif.PREADY = 1; vif.PSLVERR = err; vif.PRDATA = wr ? {$urandom, $urandom} : read_word(a);
+        vif.PREADY <= 1; vif.PSLVERR <= err; vif.PRDATA <= wr ? {$urandom, $urandom} : read_word(a);
       end else if (active) begin
-        vif.PREADY = 0; vif.PSLVERR = $urandom; vif.PRDATA = {$urandom, $urandom};
+        vif.PREADY <= 0; vif.PSLVERR <= idle_pslverr(); vif.PRDATA <= {$urandom, $urandom};
       end else drive_noise();
     end
   endtask

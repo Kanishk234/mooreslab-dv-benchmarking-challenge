@@ -39,7 +39,8 @@
             "TS-07e",
             "TS-08",
             "TS-09",
-            "TS-10"
+            "TS-10",
+            "TS-11"
           ],
           "checks": "A_RST_OUTPUTS, A_RST_ASYNC (incl. PADDR/PWRITE/PWDATA = 0), A_APB_RESET_EQ",
           "coverage": "COV-RST"
@@ -84,7 +85,8 @@
         "TS-07e",
         "TS-08",
         "TS-09",
-        "TS-10"
+        "TS-10",
+        "TS-11"
       ]
     },
     {
@@ -284,6 +286,7 @@
           "statement": "Single outstanding: no request (AW, W or AR) is accepted while an earlier accepted request is unanswered; a request presented meanwhile is held off with READY low.",
           "mas_sections": "§2, §5.1, §11",
           "tests": [
+            "TS-07b",
             "TS-07d",
             "TS-07e",
             "TS-10"
@@ -372,7 +375,8 @@
           "tests": [
             "TS-03",
             "TS-04",
-            "TS-10"
+            "TS-10",
+            "TS-11"
           ],
           "checks": "CHK-RDATA, CHK-APB-WDATA (RMW merge), CHK-RESP",
           "coverage": "COV-TXN x_kind_waits"
@@ -421,7 +425,8 @@
         "TS-07e",
         "TS-08",
         "TS-09",
-        "TS-10"
+        "TS-10",
+        "TS-11"
       ]
     },
     {
@@ -446,9 +451,11 @@
           "mas_sections": "§5.1",
           "tests": [
             "TS-01",
+            "TS-03",
             "TS-04",
             "TS-07d",
-            "TS-10"
+            "TS-10",
+            "TS-11"
           ],
           "checks": "CHK-APB-DIR (read then write), CHK-APB-WDATA (merge), CHK-APB-TIMING (write leg), A_PWRITE_MAP, A_PWDATA_MAP",
           "coverage": "COV-STRB all bins, C_RMW"
@@ -476,7 +483,8 @@
         "TS-06b",
         "TS-07a",
         "TS-07d",
-        "TS-10"
+        "TS-10",
+        "TS-11"
       ]
     },
     {
@@ -490,7 +498,8 @@
             "TS-01",
             "TS-03",
             "TS-04",
-            "TS-10"
+            "TS-10",
+            "TS-11"
           ],
           "checks": "CHK-RDATA, CHK-RESP, A_RDATA_MAP",
           "coverage": "COV-TXN apb_rd; COV-DATA x_lane_class_dir (read)"
@@ -500,7 +509,8 @@
         "TS-01",
         "TS-03",
         "TS-04",
-        "TS-10"
+        "TS-10",
+        "TS-11"
       ]
     },
     {
@@ -568,6 +578,7 @@
           "statement": "PSLVERR maps to SLVERR (2'b10).",
           "mas_sections": "§2, §8.1",
           "tests": [
+            "TS-03",
             "TS-04",
             "TS-05",
             "TS-10"
@@ -600,6 +611,7 @@
       ],
       "tests": [
         "TS-02",
+        "TS-03",
         "TS-04",
         "TS-05",
         "TS-10"
@@ -616,6 +628,7 @@
             "TS-06a",
             "TS-06b",
             "TS-06d",
+            "TS-08",
             "TS-10"
           ],
           "checks": "CHK-TO, CHK-RESP, CHK-RESP-TIMING, A_ABORT_ONLY_ON_TIMEOUT, A_ABORT_DEADLINE, A_ABORT_SLVERR, A_RESP_LATENCY",
@@ -648,6 +661,7 @@
         "TS-06b",
         "TS-06c",
         "TS-06d",
+        "TS-08",
         "TS-10"
       ]
     },
@@ -780,7 +794,7 @@
       "name": "br_apb_rw_test",
       "type": "R",
       "priority": "P1",
-      "requirements_text": "RST-02, AXI-01/02/03/04/05/07, APB-01/02/03/04, WR-01, RD-01, PERF-01"
+      "requirements_text": "RST-02, AXI-01/02/03/04/05/07, APB-01/02/03/04, WR-01/02, RD-01, ERR-01, PERF-01"
     },
     {
       "id": "TS-04",
@@ -836,7 +850,7 @@
       "name": "br_ordering_race_test",
       "type": "D+R",
       "priority": "P1",
-      "requirements_text": "RST-02, AXI-01/03/04/05/07, ORD-01/02, APB-01/02/04, PERF-01"
+      "requirements_text": "RST-02, AXI-01/03/04/05/07, ORD-01/02/03, APB-01/02/04, PERF-01"
     },
     {
       "id": "TS-07c",
@@ -864,7 +878,7 @@
       "name": "br_reset_test",
       "type": "D+R",
       "priority": "P1",
-      "requirements_text": "RST-01/02/03/04, AXI-03/04/05/07/08, APB-01/02/04, CSR-01/02/03, PERF-01"
+      "requirements_text": "RST-01/02/03/04, AXI-03/04/05/07/08, APB-01/02/04, TO-01, CSR-01/02/03, PERF-01"
     },
     {
       "id": "TS-09",
@@ -879,6 +893,13 @@
       "type": "R",
       "priority": "P2",
       "requirements_text": "RST-02/03/04, AXI-01/03/04/05/06/07/08, ORD-01/02/03, APB-01/02/03/04, WR-02, RD-01, ADDR-01/02/03/04, ERR-01/02, TO-01, CSR-03, PERF-01/02"
+    },
+    {
+      "id": "TS-11",
+      "name": "br_x4_tb (scripts/run_x4.sh, Icarus 4-state)",
+      "type": "D",
+      "priority": "P1",
+      "requirements_text": "APB-03, RD-01, RST-02, WR-02"
     }
   ],
   "untraced_requirements": []

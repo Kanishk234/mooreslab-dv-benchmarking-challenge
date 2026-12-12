@@ -10,7 +10,10 @@ typedef enum {
   BR_READ,    // AR, then R
   BR_RACE,    // write and read presented in the same cycle (MAS §8.2 write-first)
   BR_IDLE,    // no AXI activity for idle_cycles
-  BR_RESET    // ARESETn low for rst_cycles (sync to an edge, or mid-cycle)
+  BR_RESET,   // ARESETn low for rst_cycles (sync to an edge, or mid-cycle)
+  BR_STORM    // a read (raddr) held pending beside idle_cycles back-to-back full writes from addr
+              // (one per data word), each presented as soon as the previous one is accepted
+              // (sustained write contention, AMB-17); directed use only
 } br_kind_e;
 
 class br_axi_item extends uvm_sequence_item;
@@ -44,6 +47,8 @@ class br_axi_item extends uvm_sequence_item;
   constraint c_rst       { rst_at inside {[-1:9]}; soft rst_at == -1; }
   // Byte strobes: full words half of the time, any pattern (incl. none) otherwise (§5.1).
   constraint c_strb      { strb dist {{SW{1'b1}} := 1, [0:{SW{1'b1}} - 1] := 1}; }
+  // The write-storm item is built procedurally by br_base_seq::storm, never randomized.
+  constraint c_kind      { kind != BR_STORM; }
 
   `uvm_object_utils_begin(br_axi_item)
     `uvm_field_enum(br_kind_e, kind, UVM_ALL_ON)
@@ -146,6 +151,14 @@ class br_txn extends uvm_object;
   bit               enabled;       // CTRL.ENABLE when the transaction was planned
   `uvm_object_utils(br_txn)
   function new(string name = "br_txn"); super.new(name); endfunction
+  function void copy_fields(br_txn o);
+    is_write = o.is_write; addr = o.addr; data = o.data; strb = o.strb; accept_cycle = o.accept_cycle;
+    start_ref = o.start_ref; order = o.order; queued = o.queued; kind = o.kind; exp_resp = o.exp_resp;
+    exp_rdata = o.exp_rdata; rdata_known = o.rdata_known; err_src = o.err_src; err_leg = o.err_leg;
+    max_waits = o.max_waits; rd_leg_waits = o.rd_leg_waits; resp_wait = o.resp_wait; to_en = o.to_en;
+    to_cycles = o.to_cycles; to_boundary = o.to_boundary; obs_resp = o.obs_resp; obs_rdata = o.obs_rdata;
+    latency = o.latency; gap = o.gap; enabled = o.enabled;
+  endfunction
   function string convert2string();
     return $sformatf("%s addr=%h data=%h strb=%b accept@%0d", kind.name(), addr, data, strb, accept_cycle);
   endfunction

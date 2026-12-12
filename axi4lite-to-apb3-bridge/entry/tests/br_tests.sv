@@ -75,7 +75,7 @@ package br_test_pkg;
   `BR_TEST(br_timeout_wide_test,     br_timeout_seq, c.ts_case = "wide";     c.need_cov = "timeout_reset_thr timeout_max_thr limit_reset_thr limit_max_thr"; c.min_resp = 8; c.min_err = 2; c.noise = 1;) // TS-06d
   // TS-07 scenario families (testplan §5, TS-07a..e), likewise without an umbrella test.
   `BR_TEST(br_ordering_order_test, br_ordering_seq, c.ts_case = "order"; c.need_cov = "aw_first w_first"; c.min_resp = 12; c.min_apb = 12;)          // TS-07a
-  `BR_TEST(br_ordering_race_test,  br_ordering_seq, c.ts_case = "race";  c.need_cov = "ar_stall ar_held_write_first"; c.min_resp = 50; c.min_apb = 40;)                  // TS-07b
+  `BR_TEST(br_ordering_race_test,  br_ordering_seq, c.ts_case = "race";  c.need_cov = "ar_stall ar_held_write_first ar_held_by_write_stream"; c.min_resp = 50; c.min_apb = 40;)                  // TS-07b
   `BR_TEST(br_ordering_bp_test,    br_ordering_seq, c.ts_case = "bp";    c.need_cov = "resp_backpressure"; c.min_resp = 70; c.min_apb = 50;)         // TS-07c
   `BR_TEST(br_ordering_busy_test,  br_ordering_seq, c.ts_case = "busy";  c.need_cov = "queued ar_held_busy"; c.min_resp = 12; c.min_apb = 8;)                     // TS-07d
   `BR_TEST(br_ordering_pipe_test,  br_ordering_seq, c.ts_case = "pipe";  c.need_cov = "queued"; c.min_resp = 50; c.min_apb = 30;)                    // TS-07e

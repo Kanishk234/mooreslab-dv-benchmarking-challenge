@@ -58,7 +58,19 @@ def build():
             row = dict(zip(header, c))
             tests.append({"id": c[0], "name": row.get("Test", "").strip("`"), "type": row.get("Type", ""),
                           "priority": row.get("Priority", ""), "requirements_text": row.get("REQ (REQ-)", "")})
-    all_ts = [t["id"] for t in tests]
+    # TS-11 (section 5.3) is the 4-state X/Z bench outside the UVM suite: it has no row in the
+    # section 5 test table, so it is added here with the requirements section 5.3 names.
+    x4, in53 = [], False
+    for line in sec.get("5", []):
+        if line.startswith("### "):
+            in53 = line.startswith("### 5.3")
+        elif in53:
+            x4 += re.findall(r"REQ-[A-Z]+-\d+", line)
+    x4 = sorted(set(x4))
+    if x4:
+        tests.append({"id": "TS-11", "name": "br_x4_tb (scripts/run_x4.sh, Icarus 4-state)", "type": "D",
+                      "priority": "P1", "requirements_text": ", ".join(r[4:] for r in x4)})
+    all_ts = [t["id"] for t in tests if t["id"] != "TS-11"]   # "all" in section 6 means the UVM tests
     errors = []
     for line in sec.get("6", []):
         if not line.startswith("| REQ-"):
@@ -73,6 +85,11 @@ def build():
                 continue
             reqs[i].update({"tests": sorted(set(ts)), "checks": c[2] if len(c) > 2 else "",
                             "coverage": c[3] if len(c) > 3 else ""})
+    for i in x4:
+        if i in reqs:
+            reqs[i]["tests"] = sorted(set(reqs[i]["tests"]) | {"TS-11"})
+        else:
+            errors.append(f"section 5.3 names {i}, which section 1 does not define")
     untraced = [i for i, r in reqs.items() if not r["tests"]]
     errors += [f"{i} has no test in section 6" for i in untraced]
     fam = {}

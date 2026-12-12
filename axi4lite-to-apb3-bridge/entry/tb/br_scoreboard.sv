@@ -263,6 +263,7 @@ class br_scoreboard extends uvm_component;
     br_step_t s;
     bit [DW-1:0] exp_wd;
     bit last;
+    bit exp_timeout;   // predicted: PREADY held low for more than TO_CYCLES with TO_EN = 1
     n_apb++;
     if (cur == null || step_idx >= steps.size()) begin
       err("CHK-APB-UNEXPECTED", $sformatf("%s with no planned APB transfer (in service: %s)",
@@ -288,7 +289,13 @@ class br_scoreboard extends uvm_component;
     end
     if (x.waits > cur.max_waits) cur.max_waits = x.waits;
 
-    // Timeout rule (MAS §7.4, §9.3, §9.4; AMB-03)
+    // Timeout rule (MAS §7.4, §9.3, §9.4; AMB-03). The outcome is predicted from the plan, not
+    // taken from the bridge: with TO_EN = 1 the transfer must be abandoned exactly when its
+    // ACCESS phase has seen TO_CYCLES + 1 not-ready cycles, so a timeout is expected iff the
+    // responder held PREADY low for more than TO_CYCLES cycles (x.waits counts the not-ready
+    // ACCESS cycles the APB monitor saw, whether or not PREADY came). The expected response and
+    // error record below follow this prediction; CHK-TO flags any difference in the abort.
+    exp_timeout = cur.to_en && x.waits > cur.to_cycles;
     if (x.aborted) begin
       if (!cur.to_en)
         err("CHK-TO", $sformatf("%s: ACCESS abandoned without PREADY while CTRL.TO_EN = 0", x.convert2string()));
@@ -300,9 +307,9 @@ class br_scoreboard extends uvm_component;
           x.convert2string(), x.waits, cur.to_cycles));
     if (!x.aborted && cur.to_en && x.waits == cur.to_cycles) cur.to_boundary = 1;
 
-    if (x.aborted || x.slverr) begin
+    if (exp_timeout || (x.slverr && !x.aborted)) begin
       cur.exp_resp = 2'b10;
-      cur.err_src  = x.aborted ? E_TIMEOUT : E_PSLVERR;
+      cur.err_src  = exp_timeout ? E_TIMEOUT : E_PSLVERR;
       cur.err_leg  = s.write ? L_WRITE : (cur.kind == K_APB_WR_PART ? L_RMW_READ : L_READ);
       step_idx = steps.size();                // abort the rest (§5.1: no write-back)
       resp_cycle_exp = x.end_cycle + 1; resp_cycle_known = 1;
@@ -328,6 +335,12 @@ class br_scoreboard extends uvm_component;
     end
     if (is_b != cur.is_write) begin
       err("CHK-RESP", $sformatf("%s on the wrong channel for %s", e.convert2string(), cur.convert2string()));
+      // Step accounting still applies: a response (on either channel) before the planned APB
+      // steps are done is also an early response.
+      cmp("CHK-RESP-EARLY");
+      if (step_idx < steps.size())
+        err("CHK-RESP-EARLY", $sformatf("%s (wrong channel) before APB step %0d of %0d for %s", e.convert2string(),
+            step_idx + 1, steps.size(), cur.convert2string()));
       // Retire it (one wrong-channel response is one error, not a cascade), but keep the
       // register model in step: an expected error response still updates the error record
       // (MAS §9.5/§9.6), so later STATUS / ERR_* reads are not flagged as follow-on noise.
