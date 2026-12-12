@@ -212,7 +212,7 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
   }
   // Every phase with both line levels. wait_stop_* x high is reachable: reset lands on the
   // first high sample of the WAIT_STOP dwell, after a bad stop bit or after a parity error
-  // (TS-07 drives both directly).
+  // (TS-07 and TS-07b drive both directly).
   x_where_line: cross cp_where, cp_line;
   // COV-X-RST-LEN: every phase hit by short and long resets
   x_where_len: cross cp_where, cp_rst_len;
@@ -297,7 +297,7 @@ covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
     bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};
     bins parity = {9};
     bins stop   = {10};
-    // 11: the pulse landed outside a frame (idle line, or the WAIT_STOP dwell); TS-07 drives
+    // 11: the pulse landed outside a frame (idle line, or the WAIT_STOP dwell); TS-07c drives
     // one in the idle cycle before a start bit. 12+ cannot occur.
     bins outside_frame = {11};
     illegal_bins bad_code = {[12:$]};

@@ -1,6 +1,6 @@
 # Functional coverage, union over all fixed-RTL runs (bin level, every coverpoint and cross)
 # scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins
-## configuration build/fixed: 31 runs merged
+## configuration build/fixed: 37 runs merged
 FCOV-UNION fixed cg_fsm           bins_hit=44/44 pct=100.0 (excluded illegal/ignore: 5)
 FCOV-UNION fixed serial_frame_cg  bins_hit=199/199 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed serial_glitch_cg bins_hit=12/12 pct=100.0 (excluded illegal/ignore: 1)
@@ -40,6 +40,4 @@ FCOV-POINT fixed serial_reset_cg.cp_rst_len                   goal=3 hit=3 exclu
 FCOV-POINT fixed serial_reset_cg.cp_where                     goal=13 hit=13 excluded=1
 FCOV-POINT fixed serial_reset_cg.x_where_len                  goal=39 hit=39 excluded=0
 FCOV-POINT fixed serial_reset_cg.x_where_line                 goal=26 hit=26 excluded=0
-   BIN-COUNT: cg_fsm.cp_wait_cause_dwell is not listed in cov/fcov_expected.txt
-FCOV-BINCOUNT fixed 32 points/crosses checked, sum of declared goal bins 348, 1 mismatches
-FCOV-UNION-STATUS: scripts/fcov_union.py exited non-zero (bin-count mismatch, see above)
+FCOV-BINCOUNT fixed 33 points/crosses checked, sum of declared goal bins 357, 0 mismatches

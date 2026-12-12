@@ -57,10 +57,10 @@ Status values: **Closed (DV decision)** = the conflict is decided by the rule be
 *Checks:* the exact latency is checked on every frame (CHK-SB-DATA timing, A_VALID_FRAME_DONE, WB_FRAME_TIMING). The 11-clock minimum `done` spacing is checked by A_DONE_PULSE and CHK-SB-SPACING and covered by cp_spacing (TS-05 runs frames back to back at exactly 11 clocks).
 
 **AMB-04: parity error with a good stop bit.** §8.3 and §13.3 say only that the data is discarded, which both readings satisfy; no text says which state follows. The §6 diagram is the only statement: STOP → WAIT_STOP on `in == 0 or odd_parity == 0`. *Decision (rule 3):* the diagram is normative, so the frame goes to WAIT_STOP, which exits on the next high line. *Observable effect:* with any idle bit after the frame both readings behave the same; they differ only when the next start bit follows the stop bit with no gap (TS-06, TS-09 back-to-back items), where the spec FSM does not take that start bit. *Evidence that the decision is the whole story:* `bash scripts/amb_check.sh` runs all 9 tests (seed 1) four ways. Measured:
-- **A.** Fixed RTL, diagram reading: **9/9 pass**.
-- **B.** Fixed RTL, `+AMB04_IDLE`: **6 fail** (smoke, parity_err, err_recovery, reset, line_noise, random). The tests distinguish the two readings.
+- **A.** Fixed RTL, diagram reading: **11/11 pass**.
+- **B.** Fixed RTL, `+AMB04_IDLE`: **6 fail** (smoke, parity_err, err_recovery, reset_wait, line_noise, random). The tests distinguish the two readings.
 - **C.** Fixed RTL with BUG-002 re-inserted, diagram reading: **the same 6 fail**.
-- **D.** Fixed RTL with BUG-002 re-inserted, `+AMB04_IDLE`: **zero checker failures** in all 9 tests (no scoreboard, timing or SVA error; every byte matched). The one non-pass is TS-03's required-cover gate: `WC_WAIT_EXIT` is never hit, because under that reading a parity error with a good stop bit never enters WAIT_STOP.
+- **D.** Fixed RTL with BUG-002 re-inserted, `+AMB04_IDLE`: **zero checker failures** in all 11 tests (no scoreboard, timing or SVA error; every byte matched). The one non-pass is TS-03's required-cover gate: `WC_WAIT_EXIT` is never hit, because under that reading a parity error with a good stop bit never enters WAIT_STOP.
 
 So BUG-002 differs from the spec model on this one arc and nowhere else.
 
@@ -367,7 +367,7 @@ Cross cells. Total = product of the coverpoint bins; excluded = `ignore_bins`/`i
 | `x_where_len` | 39 | 0 | 39 | none |
 | `cp_after_spacing` (point-level code) | 20 | 10 | 10 | `illegal_bins`: reset_only_first (3), valid_never_first (1), error_frame_between (6) |
 
-Closure status: **every coverpoint and cross bin is closed, 357 / 357 goal bins (100%)**, union over the 31 fixed-RTL UVM runs of the default regression (`results/evidence/fcov_union.txt`, GitHub Actions run 49004570878 on 2026-12-12): cg_fsm 35/35, serial_frame_cg 199/199, serial_glitch_cg 12/12, serial_out_cg 19/19, serial_reset_cg 83/83. Each coverpoint and cross matches its declared goal-bin count in `cov/fcov_expected.txt` (FCOV-BINCOUNT, 0 mismatches). Verilator 5.049 has no per-coverpoint query API, so each run writes its bin-level coverage file (`+verilator+coverage+file+`) and `scripts/fcov_union.py` merges them bin by bin; illegal_bins / ignore_bins (13) are not goals, and `cov/fcov_exclusions.txt` lists any extra exclusion (none are needed for this model).
+Closure status: **every coverpoint and cross bin is closed, 357 / 357 goal bins (100%)**, union over the 37 fixed-RTL UVM runs of the default regression (`results/evidence/fcov_union.txt`, GitHub Actions run 49017093262 on 2026-12-12): cg_fsm 35/35, serial_frame_cg 199/199, serial_glitch_cg 12/12, serial_out_cg 19/19, serial_reset_cg 83/83. Each coverpoint and cross matches its declared goal-bin count in `cov/fcov_expected.txt` (FCOV-BINCOUNT, 0 mismatches). Verilator 5.049 has no per-coverpoint query API, so each run writes its bin-level coverage file (`+verilator+coverage+file+`) and `scripts/fcov_union.py` merges them bin by bin; illegal_bins / ignore_bins (13) are not goals, and `cov/fcov_exclusions.txt` lists any extra exclusion (none are needed for this model).
 
 Seed budget: the regression runs TS-08 and TS-09 on seeds 1–5 (`SEEDS` in scripts/regress.sh). If a group is below target after 5 seeds, add seeds in steps of 5, up to 25; a cell still missing after 25 seeds gets a directed sequence or a documented exclusion in this section, not more seeds. Merged coverage is read from the per-run `coverage.dat` files with `verilator_coverage`.
 

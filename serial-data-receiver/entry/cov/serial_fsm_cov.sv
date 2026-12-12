@@ -143,7 +143,7 @@ module serial_fsm_cov (
     // COV-FSM-RSTDONE: whether that first reset edge fell in a done cycle (the cycle right after
     // a valid stop bit, DUT already back in IDLE). The byte is already delivered, so done must
     // still be seen exactly once (CHK-SB-MISSING / CHK-SB-UNEXPECTED) and the reset must clear
-    // the FSM as usual (WB_RST_IDLE); TS-07 drives the with_done case.
+    // the FSM as usual (WB_RST_IDLE); TS-07 drives the with_done case (reset in the done cycle).
     cp_rst_done: coverpoint done iff (!sb_only && reset && !reset_q) {
       bins no_done   = {1'b0};
       bins with_done = {1'b1};

@@ -1,36 +1,36 @@
 # Local regression summary (serial_dp)
 
-Regression, `mutate.sh`, `amb_check.sh`, `run_x4.sh` and `run_x4.sh --negative` from GitHub Actions run 49004570878 on 2026-12-12 (`.github/workflows/regress.yml`, one job per stage, same toolchain as local); `seed_sweep.sh` from the local run on 2026-12-10 ( the shipped-RTL TS-10 result is the TS-10 run inside the shipped-RTL regression) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
+Regression, `mutate.sh`, `amb_check.sh`, `run_x4.sh` and `run_x4.sh --negative` from GitHub Actions run 49017093262 on 2026-12-12 (`.github/workflows/regress.yml`, one job per stage, same toolchain as local); `seed_sweep.sh` from the local run on 2026-12-10 ( the shipped-RTL TS-10 result is the TS-10 run inside the shipped-RTL regression) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
 Each figure below was produced by the command beside it. Full logs are under `build/` (not shipped); the lines each figure rests on are copied into `results/evidence/` by `scripts/collect_evidence.sh` (per-run verdicts, first failing checks on the shipped RTL, SVA cover hit counts, FCOV lines, mutation and AMB-04 output).
 
 ## Pass/fail
 
 | Command | DUT | Runs | Result |
 |---|---|---|---|
-| `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | reference-fixed RTL | 7 directed × seeds 1–3, 2 random × seeds 1–5, TS-10 | **32 passed, 0 failed** |
-| `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 32 | **0 passed, 32 failed** (BUG-001 and BUG-003 in every run; BUG-002 where a parity error is followed by a frame) |
-| `bash scripts/mutate.sh` | 12 single-fault mutants of fixed_rtl | 9 tests per mutant | **12 killed, 0 survived**; 12 of 12 also caught by the scoreboard alone with SVA and coverage muted (`+SB_ONLY`, `CHK-SB-*`, README table) |
+| `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | reference-fixed RTL | 9 directed × seeds 1–3, 2 random × seeds 1–5, TS-10 | **38 passed, 0 failed** |
+| `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 38 | **0 passed, 38 failed** (BUG-001 and BUG-003 in every run; BUG-002 where a parity error is followed by a frame) |
+| `bash scripts/mutate.sh` | 12 single-fault mutants of fixed_rtl | 11 tests per mutant | **12 killed, 0 survived**; 12 of 12 also caught by the scoreboard alone with SVA and coverage muted (`+SB_ONLY`, `CHK-SB-*`, README table) |
 | `bash scripts/run_x4.sh` | reference-fixed RTL, Icarus 4-state | TS-10 | **PASS**: pre-reset X seen, 8/8 bytes, zero X4_* failures; `serial_x_sva` zero A_KNOWN_DONE/DATA/HOLD failures (C_X_HOLD 82 hits), A_KNOWN_IN / A_KNOWN_RST each fire in the deliberate X window |
 | TS-10 inside `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | TS-10 | **FAIL** on X4_DATA (BUG-001: 4 bytes observed, 8 expected), as expected (`results/evidence/regress_baseline.txt`) |
 | `bash scripts/run_x4.sh --negative` | fixed RTL with M9 (reset does not clear `done`) | TS-10 | **caught** by A_KNOWN_DONE (the authored assertion), X4_KNOWN and X4_RST_DONE |
 | `bash scripts/seed_sweep.sh` | reference-fixed RTL | 2 random tests × seeds 6–20 | **30 passed, 0 failed**: every required cover and the min_matches floor hold beyond the regression seeds (lowest valid-byte count TS-08 86, TS-09 834; `results/evidence/seed_sweep.txt`) |
-| `bash scripts/amb_check.sh` | fixed RTL and fixed RTL + BUG-002 under both AMB-04 readings; fixed RTL + BUG-003 under both AMB-05 readings; fixed RTL under the MAS §12.1 10-cycle reading (AMB-02) | 9 tests × 6 + `serial_b2b_test` | **as expected**: A 9/9 pass; B 6 fail; C the same 6 fail; D zero checker failures (one required-cover gate, WC_WAIT_EXIT, unreachable under that reading); E 9 fail, only A_OUT_STABLE / CHK-SB-HOLD fire; F 9/9 pass with `+AMB05_DONTCARE`; G `serial_b2b_test` with `+TPUT10_ASWRITTEN` fails with only TPUT10-ASWRITTEN firing (63 lines, no other check), so the 10-cycle figure is unsatisfiable by a spec-correct receiver (ISSUE-002). See testplan §1.2. |
+| `bash scripts/amb_check.sh` | fixed RTL and fixed RTL + BUG-002 under both AMB-04 readings; fixed RTL + BUG-003 under both AMB-05 readings; fixed RTL under the MAS §12.1 10-cycle reading (AMB-02) | 11 tests × 6 + `serial_b2b_test` | **as expected**: A 11/11 pass; B 6 fail; C the same 6 fail; D zero checker failures (one required-cover gate, WC_WAIT_EXIT, unreachable under that reading); E 11 fail, only A_OUT_STABLE / CHK-SB-HOLD fire; F 11/11 pass with `+AMB05_DONTCARE`; G `serial_b2b_test` with `+TPUT10_ASWRITTEN` fails with only TPUT10-ASWRITTEN firing (63 lines, no other check), so the 10-cycle figure is unsatisfiable by a spec-correct receiver (ISSUE-002). See testplan §1.2. |
 
 A run passes only with exit status 0, `TEST PASSED`, and no `%Error`. `TEST PASSED` requires zero UVM errors, zero SVA failures (counted through `serial_sva_pkg`), the per-test non-vacuity floor, no pending predictions at end of test, and every required SVA cover of that test hit (CHK-COVER-REQ).
 
 ## Assertion antecedent coverage
 
-Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: **34 of 34** cover labels in `sva/` hit at least once (`results/evidence/sva_covers.txt`).
+Union of the `SVA-COVER <label> hits=<n>` lines over the fixed-RTL regression: **35 of 35** cover labels in `sva/` hit at least once (`results/evidence/sva_covers.txt`).
 
 ## Functional coverage (`serial_random_test`, seed 1)
 
 | Group | Samples | Local % |
 |---|---|---|
-| cg_frame | 1310 | 98.5 |
-| cg_reset | 97 | 89.2 |
-| cg_out | 887 | 100.0 |
-| cg_glitch | 34 | 100.0 |
-| cg_fsm (bound in `serial_dp`) | 23996 clocks, 23899 transitions, 1310 STOP decisions | 100.0 |
+| cg_frame | 1319 | 99.0 |
+| cg_reset | 97 | 88.0 |
+| cg_out | 888 | 100.0 |
+| cg_glitch | 34 | 91.7 |
+| cg_fsm (bound in `serial_dp`) | 23937 clocks, 23840 transitions, 1319 STOP decisions | 100.0 |
 
-Outcome mix in that run: 887 valid, 199 parity error, 162 stop error, 62 both, 97 resets.
-The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed. cg_frame and cg_reset close only in the union, since each now has one bin per ones-count and per data-bit reset position: the bin-level union over all fixed-RTL runs is 357/357, with every point at its declared goal-bin count (FCOV-BINCOUNT, 0 mismatches). Per-test sample counts are in the README and in `fcov.txt`.
+Outcome mix in that run: 888 valid, 209 parity error, 147 stop error, 75 both, 97 resets.
+The percentages are from Verilator (`results/evidence/fcov.txt`, copied from the regression logs). cg_out and cg_fsm reach 100% in this seed; cg_glitch closes in the union (TS-07c drives every glitch position). cg_frame and cg_reset close only in the union, since each now has one bin per ones-count and per data-bit reset position: the bin-level union over all fixed-RTL runs is 357/357, with every point at its declared goal-bin count (FCOV-BINCOUNT, 0 mismatches). Per-test sample counts are in the README and in `fcov.txt`.

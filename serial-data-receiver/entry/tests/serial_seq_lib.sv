@@ -320,7 +320,7 @@ class serial_random_seq extends serial_base_seq;
       randcase 3: l_level = 1; 1: l_level = 0; endcase   // idle high vs stuck-low / reset with line low
       randcase 4: c_hi = 4; 1: c_hi = 20; endcase
       // 2% of frames without a mid-frame reset carry a sub-cycle reset glitch in bit 0..10
-      // (REQ-RST-01: never sampled, so the frame must still be received; TS-07 drives one
+      // (REQ-RST-01: never sampled, so the frame must still be received; TS-07c drives one
       // glitch per bit position, this mixes them into random traffic)
       g_bit = -1;
       if (r_bit < 0) randcase 98: g_bit = -1; 2: g_bit = $urandom_range(0, 10); endcase

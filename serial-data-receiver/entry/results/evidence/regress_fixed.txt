@@ -20,6 +20,12 @@ PASS  serial_err_recovery_test seed=3
 PASS  serial_reset_test seed=1
 PASS  serial_reset_test seed=2
 PASS  serial_reset_test seed=3
+PASS  serial_reset_wait_test seed=1
+PASS  serial_reset_wait_test seed=2
+PASS  serial_reset_wait_test seed=3
+PASS  serial_reset_glitch_test seed=1
+PASS  serial_reset_glitch_test seed=2
+PASS  serial_reset_glitch_test seed=3
 PASS  serial_line_noise_test seed=1
 PASS  serial_line_noise_test seed=2
 PASS  serial_line_noise_test seed=3
@@ -31,8 +37,8 @@ PASS  serial_random_test seed=3
 PASS  serial_random_test seed=4
 PASS  serial_random_test seed=5
 PASS  ts10_x4state (Icarus 4-state) [fixed]
-VERDICT-SPLIT TOTAL [31 runs]: spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
-REGRESSION [fixed] RTL=dut_bugs/fixed_rtl : 32 passed, 0 failed
+VERDICT-SPLIT TOTAL [37 runs]: spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0
+REGRESSION [fixed] RTL=dut_bugs/fixed_rtl : 38 passed, 0 failed
 
 # Final TEST line of every UVM log (build/fixed/logs/*.log)
 serial_all_data_test_s1: serial_all_data_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=256)
@@ -44,22 +50,28 @@ serial_b2b_test_s3: serial_b2b_test: TEST PASSED                                
 serial_err_recovery_test_s1: serial_err_recovery_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=13)
 serial_err_recovery_test_s2: serial_err_recovery_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=13)
 serial_err_recovery_test_s3: serial_err_recovery_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=13)
-serial_line_noise_test_s1: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=117)
-serial_line_noise_test_s2: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=109)
-serial_line_noise_test_s3: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=107)
-serial_line_noise_test_s4: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=108)
-serial_line_noise_test_s5: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=105)
+serial_line_noise_test_s1: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=101)
+serial_line_noise_test_s2: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=101)
+serial_line_noise_test_s3: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=109)
+serial_line_noise_test_s4: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=111)
+serial_line_noise_test_s5: serial_line_noise_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=114)
 serial_parity_err_test_s1: serial_parity_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=256)
 serial_parity_err_test_s2: serial_parity_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=256)
 serial_parity_err_test_s3: serial_parity_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=256)
-serial_random_test_s1: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=887)
-serial_random_test_s2: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=869)
-serial_random_test_s3: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=903)
-serial_random_test_s4: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=868)
-serial_random_test_s5: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=879)
-serial_reset_test_s1: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=36)
-serial_reset_test_s2: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=36)
-serial_reset_test_s3: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=36)
+serial_random_test_s1: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=888)
+serial_random_test_s2: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=881)
+serial_random_test_s3: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=915)
+serial_random_test_s4: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=865)
+serial_random_test_s5: serial_random_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=890)
+serial_reset_glitch_test_s1: serial_reset_glitch_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=12)
+serial_reset_glitch_test_s2: serial_reset_glitch_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=12)
+serial_reset_glitch_test_s3: serial_reset_glitch_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=12)
+serial_reset_test_s1: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=18)
+serial_reset_test_s2: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=18)
+serial_reset_test_s3: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=18)
+serial_reset_wait_test_s1: serial_reset_wait_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=6)
+serial_reset_wait_test_s2: serial_reset_wait_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=6)
+serial_reset_wait_test_s3: serial_reset_wait_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=6)
 serial_smoke_test_s1: serial_smoke_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=3)
 serial_smoke_test_s2: serial_smoke_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=3)
 serial_smoke_test_s3: serial_smoke_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=3)
