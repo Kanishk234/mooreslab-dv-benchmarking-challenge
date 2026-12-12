@@ -1,11 +1,21 @@
-// nic_coverage.sv - functional coverage on completed, checked transactions (MAS §12.2).
-// Package-scope covergroups with sample() arguments. Every group is sampled by
-// nic_coverage::write() when the scoreboard has finished checking a transaction (its B, or
-// its last R beat, at the subordinate port), so each bin records a behaviour that was both
-// exercised and checked. The reset group (nic_reset_cg) is sampled at each reset edge from the
-// nic_rst_info snapshot the scoreboard publishes on rst_ap (write_rst), so every covergroup lives
-// here and the checker only reports what it saw. report_phase prints one "FCOV <group> samples=<n> pct=<p>" line per group.
-// Coverage IDs (COV-*) are the ones used in testplan.md.
+// nic_coverage.sv - functional coverage model (MAS §12.2): package-scope covergroups with sample()
+// arguments, and the four components that sample them, each at its own event:
+//   nic_req_cov   - every request handshake at a subordinate port (AW / AR events of the
+//                   subordinate-side monitors): COV-ROUTE, COV-BURST, COV-WIDTH, COV-ATTR,
+//                   COV-EXCL. Request shape is a property of the request, so it is sampled when
+//                   the request is accepted, whatever happens to the transaction afterwards.
+//   nic_wdata_cov - every W beat of every completed, checked write (scoreboard done_ap, which
+//                   carries the beat's address so its valid lanes are known): COV-WSTRB,
+//                   COV-WSTRB-CHUNK, COV-STRB.
+//   nic_coverage  - every completed, checked transaction (scoreboard done_ap: its B, or its last R
+//                   beat, at the subordinate port): COV-RESP / COV-ID*, COV-LOCK-RESP,
+//                   COV-MGR-CONT, COV-ERR, COV-ERR-MGR, COV-TIME, COV-MTIME, COV-UPSIZE, COV-MGRW,
+//                   COV-OUT; it also owns the per-test goals (CHK-COV-GOAL) over all groups.
+//   nic_rst_cov   - every reset edge, from the nic_rst_info snapshot the scoreboard publishes on
+//                   rst_ap: COV-RST.
+// Every component prints one "FCOV <group> samples=<n> pct=<p>" line per group in report_phase.
+// The COV-* tags in this file are the coverage IDs of testplan.md §6 (one row per ID); scripts/
+// check_docs.sh fails on a tag that has no §6 row.
 
 // COV-ROUTE: every subordinate port to every manager and to the unmapped region, both
 // directions, including the first and last byte of each manager window and of the unmapped
@@ -217,8 +227,9 @@ endgroup
 //   w_order   : writes only: first W beat after (0), with (1) or before (2) the AW handshake
 //   ilv       : reads only: R beats interleaved with another read (AXI A5.3)
 //   resp_stall: cycles BVALID (largest over the R beats: RVALID) waited for the initiator's READY
+//   issue_gap : cycles since the previous same-direction request handshake on the port (0: first)
 covergroup nic_time_cg with function sample(bit is_write, int latency, int req_stall, int beat_gap, bit ooo, int w_order,
-                                            int ilv, int beats, int resp_stall, bit [1:0] burst);
+                                            int ilv, int beats, int resp_stall, bit [1:0] burst, int issue_gap);
   option.per_instance = 1;
   cp_dir     : coverpoint is_write { bins rd = {0}; bins wr = {1}; }
   cp_latency : coverpoint latency { bins fast = {[0:4]}; bins short_lat = {[5:16]}; bins mid_lat = {[17:64]};
@@ -248,6 +259,11 @@ covergroup nic_time_cg with function sample(bit is_write, int latency, int req_s
   // Intent: every burst type accepted at once, after a short hold-off and after a long one.
   cp_btype      : coverpoint burst { bins fixed_b = {2'b00}; bins incr_b = {2'b01}; bins wrap_b = {2'b10}; }
   x_burst_stall : cross cp_btype, cp_stall;
+  // Intent (MAS §12.3 throughput): how closely requests follow each other on a port, against the
+  // burst length: a long burst issued right behind the previous request (pipelined), after a short
+  // pause and after a long idle. issue_gap 0 is the first request since reset (no previous one).
+  cp_issue_gap : coverpoint issue_gap iff (issue_gap > 0) { bins back_to_back = {1}; bins short_gap = {[2:8]}; bins long_gap = {[9:$]}; }
+  x_gap_len    : cross cp_issue_gap, cp_len;
 endgroup
 
 // COV-MTIME (MAS §12.3): the manager side of each forwarded transaction, sampled at completion:
@@ -331,8 +347,6 @@ covergroup nic_out_cg with function sample(int port, bit is_write, int depth, in
   x_dir_xdir : cross cp_dir, cp_xdir;                        // a read overtaking a write and a write overtaking a read
 endgroup
 
-`uvm_analysis_imp_decl(_rst)
-
 // COV-RST: what was in flight when reset hit (MAS §5.4), sampled at each reset edge that
 // interrupts traffic or follows it. Counts are over all six subordinate ports.
 // Intent per point: cp_wr / cp_rd how much was in flight (MAS §12.3 "reset mid-transaction"),
@@ -356,127 +370,243 @@ covergroup nic_reset_cg with function sample(int wr_out, int rd_out, bit w_mid_b
   x_wmid_rmid : cross cp_wmid, cp_rmid;
 endgroup
 
+
+// COV-EXCL (AXI A7.2.4, MAS §8): shape of every exclusive request at a subordinate port. An
+// exclusive must be at most 16 beats, at most 128 bytes in total (a power of two) and aligned to
+// its total size; the initiators only issue legal ones (nic_txn::excl_ok), so an illegal shape is
+// a stimulus bug and the illegal bins end the run. Sampled only for AxLOCK requests (iff lock).
+covergroup nic_excl_cg with function sample(bit lock, bit is_write, int beats, int bytes, bit aligned, bit pow2);
+  option.per_instance = 1;
+  cp_dir   : coverpoint is_write iff (lock) { bins rd = {0}; bins wr = {1}; }
+  cp_beats : coverpoint beats iff (lock) { bins single = {1}; bins multi = {[2:16]}; illegal_bins over_16_beats = {[17:$]}; }
+  cp_bytes : coverpoint bytes iff (lock) { bins upto_8 = {[1:8]}; bins upto_128 = {[9:128]}; illegal_bins over_128_bytes = {[129:$]}; }
+  cp_align : coverpoint aligned iff (lock) { bins aligned_to_total = {1}; illegal_bins misaligned = {0}; }
+  cp_pow2  : coverpoint pow2 iff (lock) { bins power_of_two = {1}; illegal_bins not_power_of_two = {0}; }
+  x_dir_beats : cross cp_dir, cp_beats;           // single- and multi-beat exclusives in both directions
+endgroup
+
+// COV-WSTRB-CHUNK (AXI A3.4.3, MAS §9): WSTRB per 4-lane chunk, by the chunk's position on the
+// port's data bus (chunk 0 = lanes 0..3 ... chunk 15 = lanes 60..63), one sample per chunk that
+// holds at least one valid lane of the beat. nic_wstrb_cg keeps the beat's worst chunk; this
+// group shows that every lane group was seen full, partial and empty, so a lane-steering fault
+// confined to one chunk position cannot hide behind a beat classified by another chunk.
+covergroup nic_wstrb_chunk_cg with function sample(int port, int chunk, int cls);
+  option.per_instance = 1;
+  cp_port  : coverpoint port { `NIC_PORT_BINS }
+  cp_chunk : coverpoint chunk { bins c0 = {0}; bins c1 = {1}; bins c2 = {2}; bins c3 = {3}; bins c4 = {4}; bins c5 = {5};
+                                bins c6 = {6}; bins c7 = {7}; bins c8 = {8}; bins c9 = {9}; bins c10 = {10}; bins c11 = {11};
+                                bins c12 = {12}; bins c13 = {13}; bins c14 = {14}; bins c15 = {15}; }
+  cp_cls   : coverpoint cls { bins full = {0}; bins partial = {1}; bins none = {2}; }
+  x_chunk_cls : cross cp_chunk, cp_cls;   // every chunk position full, partial and empty (64-byte ports reach c4..c15)
+  x_port_cls  : cross cp_port, cp_cls;    // every class on every port
+endgroup
+
+// One canonical "FCOV <group> samples=<n> pct=<p>" line (all four components).
+function automatic void nic_cov_line(string name, int unsigned n, real pct);
+  `uvm_info("COV", $sformatf("FCOV %-9s samples=%0d pct=%0.1f", name, n, pct), UVM_NONE)
+endfunction
+
+// Shared helpers (package scope, used by nic_wdata_cov).
+// Per-4-lane-chunk class of one W beat over its valid lanes [lo, lo + cnt) (see nic_wstrb_cg).
+function automatic void nic_chunk_class(bit [63:0] s, int lo, int cnt, output int worst, output bit has_full, output bit has_partial, output bit has_none);
+  int nlanes = 0, nset = 0;
+  has_full = 0; has_partial = 0; has_none = 0;
+  for (int c = lo / 4; c <= (lo + cnt - 1) / 4; c++) begin
+    nlanes = 0; nset = 0;
+    for (int k = c * 4; k < c * 4 + 4; k++) if (k >= lo && k < lo + cnt) begin nlanes++; if (s[k]) nset++; end
+    if (nset == nlanes) has_full = 1; else if (nset == 0) has_none = 1; else has_partial = 1;
+  end
+  worst = has_partial ? 2 : (has_full && has_none) ? 1 : has_full ? 0 : 3;
+endfunction
+
+// WSTRB shape over the port's lanes (see nic_strb_cg).
+function automatic int nic_strb_shape(bit [63:0] s, int nb);
+  int lo = -1, hi = -1, n = 0;
+  for (int k = 0; k < nb; k++) if (s[k]) begin if (lo < 0) lo = k; hi = k; n++; end
+  if (n == nb) return 0;
+  if (n == 0)  return 1;
+  if (n == 1)  return 2;
+  if (hi - lo + 1 != n) return 6;
+  if (lo == 0) return 3;
+  if (hi == nb - 1) return 4;
+  return 5;
+endfunction
+
+// ------------------------------------------------------------------------------------------
+// nic_req_cov: request shape at every subordinate-port request handshake (monitor AW / AR events).
+// ------------------------------------------------------------------------------------------
+class nic_req_cov extends uvm_subscriber #(nic_beat_evt);
+  `uvm_component_utils(nic_req_cov)
+  nic_route_cg route_cg;
+  nic_burst_cg burst_cg;
+  nic_width_cg width_cg;
+  nic_attr_cg  attr_cg;
+  nic_excl_cg  excl_cg;
+  int          prev_burst [2][int];   // [is_write][port]: burst type of the previous request
+  int unsigned n_route, n_burst, n_width, n_attr, n_excl;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    route_cg = new(); burst_cg = new(); width_cg = new(); attr_cg = new(); excl_cg = new();
+  endfunction
+
+  function void write(nic_beat_evt e);
+    bit is_write;
+    int mgr, size_rel, pos = 0;
+    longint unsigned bytes;
+    bit [39:0] last_byte, al_start;
+    bit lo, hi, partial, x4k, wunal;
+    if (e.kind == EV_RST) begin prev_burst[0].delete(); prev_burst[1].delete(); return; end   // a reset starts a new burst sequence
+    if (e.mgr_side || !(e.kind inside {EV_AW, EV_AR})) return;
+    is_write  = (e.kind == EV_AW);
+    mgr       = route(e.addr);
+    bytes     = (longint'(e.len) + 1) << e.size;
+    last_byte = e.addr + bytes - 1;
+    size_rel  = $clog2(S_BYTES[e.port]) - e.size;
+    lo = (mgr >= 0) ? (e.addr == M_BASE[mgr]) : (e.addr == 40'hC0_0000_0000);
+    hi = (mgr >= 0) ? (last_byte == M_BASE[mgr] + WIN_SIZE - 1) : (last_byte == 40'hFF_FFFF_FFFF);
+    partial  = (e.addr % (1 << e.size)) != 0 || e.burst == B_FIXED;
+    al_start = e.addr & ~((40'd1 << e.size) - 1);           // INCR beats are size-aligned after the first
+    x4k   = (e.burst == B_INCR) && (al_start >> 12) != ((al_start + bytes - 1) >> 12);
+    wunal = (e.burst == B_WRAP) && (e.addr % (1 << e.size)) != 0;
+    if (e.burst == B_INCR) begin
+      bit s4 = (e.addr[11:0] == 0), e4 = (last_byte[11:0] == 12'hFFF);
+      pos = (s4 && e4) ? 3 : s4 ? 1 : e4 ? 2 : 0;
+    end
+    route_cg.sample(e.port, mgr, is_write, lo, hi); n_route++;
+    begin
+      int pb = prev_burst[is_write].exists(e.port) ? prev_burst[is_write][e.port] : -1;
+      burst_cg.sample(e.port, e.burst, e.len + 1, size_rel, e.cache[1], pos, x4k, wunal, pb); n_burst++;
+      prev_burst[is_write][e.port] = int'(e.burst);
+    end
+    if (S_BYTES[e.port] != M_BYTES) begin
+      width_cg.sample(e.port, (e.addr % S_BYTES[e.port]) != 0, partial, e.cache[1], size_rel, e.burst); n_width++;
+    end
+    attr_cg.sample(e.port, is_write, e.lock, e.prot, e.qos, e.cache); n_attr++;
+    if (e.lock) begin
+      excl_cg.sample(1'b1, is_write, e.len + 1, int'(bytes), (e.addr % bytes) == 0, (bytes & (bytes - 1)) == 0); n_excl++;
+    end
+  endfunction
+
+  function void report_phase(uvm_phase phase);
+    nic_cov_line("route", n_route, route_cg.get_inst_coverage());
+    nic_cov_line("burst", n_burst, burst_cg.get_inst_coverage());
+    nic_cov_line("width", n_width, width_cg.get_inst_coverage());
+    nic_cov_line("attr",  n_attr,  attr_cg.get_inst_coverage());
+    nic_cov_line("excl",  n_excl,  excl_cg.get_inst_coverage());
+  endfunction
+endclass
+
+// ------------------------------------------------------------------------------------------
+// nic_wdata_cov: write strobes of every W beat of every completed, checked write.
+// ------------------------------------------------------------------------------------------
+class nic_wdata_cov extends uvm_subscriber #(nic_txn);
+  `uvm_component_utils(nic_wdata_cov)
+  nic_wstrb_cg       wstrb_cg;
+  nic_wstrb_chunk_cg chunk_cg;
+  nic_strb_cg        strb_cg;
+  int unsigned n_wstrb, n_chunk, n_strb;
+
+  function new(string name, uvm_component parent);
+    super.new(name, parent);
+    wstrb_cg = new(); chunk_cg = new(); strb_cg = new();
+  endfunction
+
+  function void write(nic_txn t);
+    if (!t.is_write) return;
+    foreach (t.obs_strb[i]) begin
+      bit [39:0] first; int cnt, worst, lo; bit hf, hp, hn;
+      beat_bytes(t.addr, t.len, t.size, t.burst, i, first, cnt);
+      lo = int'(first % S_BYTES[t.port]);
+      nic_chunk_class(t.obs_strb[i], lo, cnt, worst, hf, hp, hn);
+      wstrb_cg.sample(t.port, worst, hf, hp, hn); n_wstrb++;
+      // per chunk position: 0 full, 1 partial, 2 none, over the chunk's valid lanes
+      for (int c = lo / 4; c <= (lo + cnt - 1) / 4; c++) begin
+        int nl = 0, ns = 0;
+        for (int k = c * 4; k < c * 4 + 4; k++) if (k >= lo && k < lo + cnt) begin nl++; if (t.obs_strb[i][k]) ns++; end
+        chunk_cg.sample(t.port, c, (ns == nl) ? 0 : (ns == 0) ? 2 : 1); n_chunk++;
+      end
+      if (S_BYTES[t.port] != M_BYTES) begin
+        strb_cg.sample(t.port, nic_strb_shape(t.obs_strb[i], S_BYTES[t.port]), i == t.obs_strb.size() - 1); n_strb++;
+      end
+    end
+  endfunction
+
+  function void report_phase(uvm_phase phase);
+    nic_cov_line("wstrb", n_wstrb, wstrb_cg.get_inst_coverage());
+    nic_cov_line("chunk", n_chunk, chunk_cg.get_inst_coverage());
+    nic_cov_line("strb",  n_strb,  strb_cg.get_inst_coverage());
+  endfunction
+endclass
+
+// ------------------------------------------------------------------------------------------
+// nic_rst_cov: what was in flight at every reset edge (scoreboard rst_ap snapshots).
+// ------------------------------------------------------------------------------------------
+class nic_rst_cov extends uvm_subscriber #(nic_rst_info);
+  `uvm_component_utils(nic_rst_cov)
+  nic_reset_cg rst_cg;
+  int unsigned n_rst;
+  function new(string name, uvm_component parent); super.new(name, parent); rst_cg = new(); endfunction
+  function void write(nic_rst_info r);
+    rst_cg.sample(r.wr_out, r.rd_out, r.w_mid, r.r_mid, r.err_pend, r.port_cls); n_rst++;
+  endfunction
+  function void report_phase(uvm_phase phase);
+    nic_cov_line("reset", n_rst, rst_cg.get_inst_coverage());
+  endfunction
+endclass
+
+// ------------------------------------------------------------------------------------------
+// nic_coverage: completion-time behaviour of every completed, checked transaction, and the
+// per-test coverage goals over every group of the four components.
+// ------------------------------------------------------------------------------------------
 class nic_coverage extends uvm_subscriber #(nic_txn);
   `uvm_component_utils(nic_coverage)
   nic_scoreboard sb;
   nic_env_cfg    cfg;
-  nic_route_cg route_cg;
-  nic_burst_cg burst_cg;
-  nic_width_cg width_cg;
-  nic_strb_cg  strb_cg;
-  nic_attr_cg  attr_cg;
-  nic_resp_cg  resp_cg;
-  nic_err_cg   err_cg;
-  nic_time_cg  time_cg;
-  nic_wstrb_cg  wstrb_cg;
+  nic_req_cov    req_cov;     // set by nic_env: the goal check reads every group
+  nic_wdata_cov  wdata_cov;
+  nic_rst_cov    rst_cov;
+  nic_resp_cg   resp_cg;
+  nic_err_cg    err_cg;
+  nic_time_cg   time_cg;
   nic_upsize_cg upsize_cg;
   nic_mgr_w_cg  mgrw_cg;
   nic_out_cg    out_cg;
   nic_mgr_time_cg mtime_cg;
-  nic_reset_cg    rst_cg;
-  uvm_analysis_imp_rst #(nic_rst_info, nic_coverage) rst_imp;   // reset snapshots from the scoreboard
-  int             prev_burst [2][int];   // [is_write][port]: burst type of the previous transaction
-  int unsigned n_route, n_burst, n_width, n_strb, n_attr, n_resp, n_err, n_time, n_wstrb, n_upsize, n_mgrw, n_out, n_mtime, n_rst;
+  int unsigned n_resp, n_err, n_time, n_upsize, n_mgrw, n_out, n_mtime;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
-    route_cg = new(); burst_cg = new(); width_cg = new(); strb_cg = new();
-    attr_cg = new(); resp_cg = new(); err_cg = new(); time_cg = new();
-    wstrb_cg = new(); upsize_cg = new(); mgrw_cg = new(); out_cg = new(); mtime_cg = new();
-    rst_cg = new(); rst_imp = new("rst_imp", this);
-  endfunction
-
-  // Per-4-lane-chunk class of one W beat over its valid lanes [lo, lo + cnt) (see nic_wstrb_cg).
-  static function void chunk_class(bit [63:0] s, int lo, int cnt, output int worst, output bit has_full, output bit has_partial, output bit has_none);
-    int nlanes = 0, nset = 0;
-    has_full = 0; has_partial = 0; has_none = 0;
-    for (int c = lo / 4; c <= (lo + cnt - 1) / 4; c++) begin
-      nlanes = 0; nset = 0;
-      for (int k = c * 4; k < c * 4 + 4; k++) if (k >= lo && k < lo + cnt) begin nlanes++; if (s[k]) nset++; end
-      if (nset == nlanes) has_full = 1; else if (nset == 0) has_none = 1; else has_partial = 1;
-    end
-    worst = has_partial ? 2 : (has_full && has_none) ? 1 : has_full ? 0 : 3;
-  endfunction
-
-  // WSTRB shape over the port's lanes (see nic_strb_cg).
-  static function int strb_shape(bit [63:0] s, int nb);
-    int lo = -1, hi = -1, n = 0;
-    for (int k = 0; k < nb; k++) if (s[k]) begin if (lo < 0) lo = k; hi = k; n++; end
-    if (n == nb) return 0;
-    if (n == 0)  return 1;
-    if (n == 1)  return 2;
-    if (hi - lo + 1 != n) return 6;
-    if (lo == 0) return 3;
-    if (hi == nb - 1) return 4;
-    return 5;
-  endfunction
-
-  function void write_rst(nic_rst_info r);
-    rst_cg.sample(r.wr_out, r.rd_out, r.w_mid, r.r_mid, r.err_pend, r.port_cls); n_rst++;
-    prev_burst[0].delete(); prev_burst[1].delete();   // a reset starts a new burst sequence
+    resp_cg = new(); err_cg = new(); time_cg = new();
+    upsize_cg = new(); mgrw_cg = new(); out_cg = new(); mtime_cg = new();
   endfunction
 
   function void write(nic_txn t);
-    longint unsigned bytes = (longint'(t.len) + 1) << t.size;
-    bit [39:0] last_byte = t.addr + bytes - 1;
-    int size_rel = $clog2(S_BYTES[t.port]) - t.size;
-    bit lo = (t.mgr >= 0) ? (t.addr == M_BASE[t.mgr]) : (t.addr == 40'hC0_0000_0000);
-    bit hi = (t.mgr >= 0) ? (last_byte == M_BASE[t.mgr] + WIN_SIZE - 1) : (last_byte == 40'hFF_FFFF_FFFF);
-    bit partial = (t.addr % (1 << t.size)) != 0 || t.burst == B_FIXED;
-    int pos = 0;
-    bit [39:0] al_start = t.addr & ~((40'd1 << t.size) - 1);           // INCR beats are size-aligned after the first
-    bit x4k = (t.burst == B_INCR) && (al_start >> 12) != ((al_start + bytes - 1) >> 12);
-    bit wunal = (t.burst == B_WRAP) && (t.addr % (1 << t.size)) != 0;
-    if (t.burst == B_INCR) begin
-      bit s4 = (t.addr[11:0] == 0), e4 = (last_byte[11:0] == 12'hFFF);
-      pos = (s4 && e4) ? 3 : s4 ? 1 : e4 ? 2 : 0;
-    end
-    route_cg.sample(t.port, t.mgr, t.is_write, lo, hi); n_route++;
-    begin
-      int pb = prev_burst[t.is_write].exists(t.port) ? prev_burst[t.is_write][t.port] : -1;
-      burst_cg.sample(t.port, t.burst, t.len + 1, size_rel, t.cache[1], pos, x4k, wunal, pb); n_burst++;
-      prev_burst[t.is_write][t.port] = int'(t.burst);
-    end
-    if (t.is_write) foreach (t.obs_strb[i]) begin
-      bit [39:0] first; int cnt, worst; bit hf, hp, hn;
-      beat_bytes(t.addr, t.len, t.size, t.burst, i, first, cnt);
-      chunk_class(t.obs_strb[i], int'(first % S_BYTES[t.port]), cnt, worst, hf, hp, hn);
-      wstrb_cg.sample(t.port, worst, hf, hp, hn); n_wstrb++;
-    end
     if (S_BYTES[t.port] != M_BYTES && t.mgr >= 0 && t.fwd_seen) begin
       upsize_cg.sample(t.port, t.fwd_len != t.len || t.fwd_size != t.size, t.is_write); n_upsize++;
     end
     if (t.is_write && t.mgr >= 0 && t.fwd_seen) begin mgrw_cg.sample(t.mgr, t.mgr_w_early); n_mgrw++; end
     out_cg.sample(t.port, t.is_write, t.depth, t.opp_out, t.xdir_pass); n_out++;
-    if (S_BYTES[t.port] != M_BYTES) begin
-      width_cg.sample(t.port, (t.addr % S_BYTES[t.port]) != 0, partial, t.cache[1], size_rel, t.burst); n_width++;
-      if (t.is_write) foreach (t.obs_strb[i]) begin
-        strb_cg.sample(t.port, strb_shape(t.obs_strb[i], S_BYTES[t.port]), i == t.obs_strb.size() - 1); n_strb++;
-      end
-    end
-    attr_cg.sample(t.port, t.is_write, t.lock, t.prot, t.qos, t.cache); n_attr++;
     resp_cg.sample(t.port, t.is_write, t.obs_resp, t.n_same_out, t.n_diff_out, t.n_active, t.mgr, t.n_xport_same,
                    int'(t.id), t.lock, t.n_mgr_req); n_resp++;
     err_cg.sample(t.mgr < 0, t.obs_resp, t.mixed_resp, t.is_write, t.len + 1, t.port, t.mgr); n_err++;
     time_cg.sample(t.is_write, t.done_cycle - t.accept_cycle, t.req_stall, t.max_beat_gap, t.ooo, t.w_order,
-                   t.ilv_depth, t.len + 1, t.resp_stall, 2'(t.burst)); n_time++;
+                   t.ilv_depth, t.len + 1, t.resp_stall, 2'(t.burst), t.issue_gap); n_time++;
     if (t.mgr >= 0 && t.fwd_seen && t.tgt_rsp_cycle != 0) begin
       mtime_cg.sample(t.mgr, t.is_write, t.mgr_req_stall, t.tgt_rsp_cycle - t.fwd_cycle); n_mtime++;
     end
   endfunction
 
-  function void line(string name, int unsigned n, real pct);
-    `uvm_info("COV", $sformatf("FCOV %-9s samples=%0d pct=%0.1f", name, n, pct), UVM_NONE)
-  endfunction
-
   function real pct_of(string g);
     case (g)
-      "route": return route_cg.get_inst_coverage();  "burst": return burst_cg.get_inst_coverage();
-      "width": return width_cg.get_inst_coverage();  "strb":  return strb_cg.get_inst_coverage();
-      "attr":  return attr_cg.get_inst_coverage();   "resp":  return resp_cg.get_inst_coverage();
-      "err":   return err_cg.get_inst_coverage();    "time":  return time_cg.get_inst_coverage();
-      "reset": return rst_cg.get_inst_coverage();
-      "wstrb": return wstrb_cg.get_inst_coverage();  "upsize": return upsize_cg.get_inst_coverage();
+      "route": return req_cov.route_cg.get_inst_coverage();   "burst": return req_cov.burst_cg.get_inst_coverage();
+      "width": return req_cov.width_cg.get_inst_coverage();   "attr":  return req_cov.attr_cg.get_inst_coverage();
+      "excl":  return req_cov.excl_cg.get_inst_coverage();
+      "wstrb": return wdata_cov.wstrb_cg.get_inst_coverage(); "chunk": return wdata_cov.chunk_cg.get_inst_coverage();
+      "strb":  return wdata_cov.strb_cg.get_inst_coverage();
+      "reset": return rst_cov.rst_cg.get_inst_coverage();
+      "resp":  return resp_cg.get_inst_coverage();   "err":   return err_cg.get_inst_coverage();
+      "time":  return time_cg.get_inst_coverage();   "upsize": return upsize_cg.get_inst_coverage();
       "mgrw":  return mgrw_cg.get_inst_coverage();   "out":   return out_cg.get_inst_coverage();
       "mtime": return mtime_cg.get_inst_coverage();
       default: begin `uvm_error("CHK-COV-GOAL", $sformatf("unknown covergroup '%s'", g)) return 0; end
@@ -493,19 +623,12 @@ class nic_coverage extends uvm_subscriber #(nic_txn);
   endfunction
 
   function void report_phase(uvm_phase phase);
-    line("route", n_route, route_cg.get_inst_coverage());
-    line("burst", n_burst, burst_cg.get_inst_coverage());
-    line("width", n_width, width_cg.get_inst_coverage());
-    line("strb",  n_strb,  strb_cg.get_inst_coverage());
-    line("attr",  n_attr,  attr_cg.get_inst_coverage());
-    line("resp",  n_resp,  resp_cg.get_inst_coverage());
-    line("err",   n_err,   err_cg.get_inst_coverage());
-    line("time",  n_time,  time_cg.get_inst_coverage());
-    line("reset", n_rst, rst_cg.get_inst_coverage());
-    line("wstrb", n_wstrb, wstrb_cg.get_inst_coverage());
-    line("upsize", n_upsize, upsize_cg.get_inst_coverage());
-    line("mgrw",  n_mgrw,  mgrw_cg.get_inst_coverage());
-    line("out",   n_out,   out_cg.get_inst_coverage());
-    line("mtime", n_mtime, mtime_cg.get_inst_coverage());
+    nic_cov_line("resp",  n_resp,  resp_cg.get_inst_coverage());
+    nic_cov_line("err",   n_err,   err_cg.get_inst_coverage());
+    nic_cov_line("time",  n_time,  time_cg.get_inst_coverage());
+    nic_cov_line("upsize", n_upsize, upsize_cg.get_inst_coverage());
+    nic_cov_line("mgrw",  n_mgrw,  mgrw_cg.get_inst_coverage());
+    nic_cov_line("out",   n_out,   out_cg.get_inst_coverage());
+    nic_cov_line("mtime", n_mtime, mtime_cg.get_inst_coverage());
   endfunction
 endclass

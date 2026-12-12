@@ -1,5 +1,8 @@
 // nic_env.sv - six initiator agents (subordinate ports), three responder agents (manager
-// ports), shared target memory, scoreboard, coverage.
+// ports), shared target memory, scoreboard, and four coverage components:
+//   ini[p].mon.ap (subordinate AW / AR / RST events) -> req_cov   (request shape at acceptance)
+//   sb.done_ap (completed, checked transactions)     -> wdata_cov (W strobes), cov (completion)
+//   sb.rst_ap  (reset snapshots)                     -> rst_cov
 class nic_env extends uvm_env;
   `uvm_component_utils(nic_env)
   nic_env_cfg    cfg;
@@ -8,6 +11,9 @@ class nic_env extends uvm_env;
   nic_rsp_agent  rsp[M_COUNT];
   nic_scoreboard sb;
   nic_coverage   cov;
+  nic_req_cov    req_cov;
+  nic_wdata_cov  wdata_cov;
+  nic_rst_cov    rst_cov;
   nic_ctl_vif_t  ctl;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
@@ -22,6 +28,9 @@ class nic_env extends uvm_env;
     foreach (rsp[m]) rsp[m] = nic_rsp_agent::type_id::create($sformatf("rsp%0d", m), this);
     sb  = nic_scoreboard::type_id::create("sb", this);
     cov = nic_coverage::type_id::create("cov", this);
+    req_cov   = nic_req_cov::type_id::create("req_cov", this);
+    wdata_cov = nic_wdata_cov::type_id::create("wdata_cov", this);
+    rst_cov   = nic_rst_cov::type_id::create("rst_cov", this);
   endfunction
 
   function void connect_phase(uvm_phase phase);
@@ -31,6 +40,7 @@ class nic_env extends uvm_env;
       ini[p].drv.vif = v; ini[p].drv.cfg = cfg; ini[p].drv.port = p;
       ini[p].mon.vif = v; ini[p].mon.port = p; ini[p].mon.mgr_side = 0;
       ini[p].mon.ap.connect(sb.evt_imp);
+      ini[p].mon.ap.connect(req_cov.analysis_export);
     end
     foreach (rsp[m]) begin
       nic_vif_t v;
@@ -41,7 +51,9 @@ class nic_env extends uvm_env;
     end
     sb.cfg = cfg; sb.mem = mem; sb.ctl = ctl;
     sb.done_ap.connect(cov.analysis_export);
-    sb.rst_ap.connect(cov.rst_imp);
+    sb.done_ap.connect(wdata_cov.analysis_export);
+    sb.rst_ap.connect(rst_cov.analysis_export);
     cov.sb = sb; cov.cfg = cfg;
+    cov.req_cov = req_cov; cov.wdata_cov = wdata_cov; cov.rst_cov = rst_cov;
   endfunction
 endclass

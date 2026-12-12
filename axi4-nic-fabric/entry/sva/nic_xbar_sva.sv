@@ -234,8 +234,7 @@ bind axi_crossbar_addr nic_xaddr_sva #(.S_ACCEPT(S_ACCEPT), .S(S), .THREADS(S_IN
 //   older DECERR slot | Fail: a B / R from a manager the transaction never went to, a response with
 //   nothing outstanding, a DECERR overtaking an older same-ID transaction or overtaken by one |
 //   Cover: C_XB_B_BEHIND / C_XB_R_BEHIND (a younger same-ID transaction queued at the same
-//   destination), C_XB_B_XDEST / C_XB_R_XDEST (same ID outstanding at two destinations),
-//   C_XB_B_DECERR / C_XB_R_DECERR
+//   destination), C_XB_B_DECERR / C_XB_R_DECERR
 //   A_XB_R_LEN | Intent: the oldest same-ID read at the granting destination gets exactly ARLEN+1
 //   beats | Spec: AXI A3.4.1, MAS §8.3 | How: beat counter per ID and destination; RLAST exactly on
 //   beat ARLEN | Fail: a burst cut short or run long, or beats of a younger same-ID read at that
@@ -317,7 +316,6 @@ module nic_xb_order_sva #(parameter int K = 0, parameter bit RD = 0, parameter i
                                                  $sampled(gnt) == DEC ? "the DECERR responder" : $sformatf("M%0d", $sampled(gnt)),
                                                  $sampled(h) < 0 ? "no write of that ID is outstanding there" : "an older same-ID write is still owed across the DECERR boundary"))
     C_XB_B_BEHIND: cover property (r_hs && h >= 0 && n_out(r_id, gnt, 1'b0) >= 2) hit("C_XB_B_BEHIND");
-    C_XB_B_XDEST:  cover property (r_hs && two_dest(r_id)) hit("C_XB_B_XDEST");
     C_XB_B_DECERR: cover property (r_hs && gnt == DEC) hit("C_XB_B_DECERR");
   end else begin : g_r
     A_XB_R_ORDER: assert property (r_hs |-> ord_ok)
@@ -328,12 +326,103 @@ module nic_xb_order_sva #(parameter int K = 0, parameter bit RD = 0, parameter i
       else `NIC_SVA_FAIL("A_XB_R_LEN", $sformatf("[xbar S%0d] R id %0h from dest %0d: RLAST=%0b on beat %0d of the oldest read there (%0d beats)", K,
                                                $sampled(r_id), $sampled(gnt), $sampled(r_last), $sampled(bt[r_id][gnt]), int'($sampled(sl[r_id][h])) + 1))
     C_XB_R_BEHIND: cover property (r_hs && r_last && h >= 0 && n_out(r_id, gnt, 1'b0) >= 2) hit("C_XB_R_BEHIND");
-    C_XB_R_XDEST:  cover property (r_hs && r_last && two_dest(r_id)) hit("C_XB_R_XDEST");
     C_XB_R_DECERR: cover property (r_hs && r_last && gnt == DEC) hit("C_XB_R_DECERR");
   end
+  // A_XB_ORD_DEPTH | Intent: the checker's own per-ID slot table never overflows, so A_XB_B_ORDER /
+  // A_XB_R_ORDER / A_XB_R_LEN never judge with a transaction silently dropped from the table |
+  // Spec: checker integrity (bounded by MAS §8.3: S_ACCEPT = 16 per port, well under DEPTH = 24) |
+  // How: at every push (mapped or DECERR transaction handed on), fewer than DEPTH slots of that ID
+  // are already in use | Fail: more same-ID transactions outstanding than the table holds - either
+  // the fabric accepted beyond its limit (also A_XB_CNT_OVERFLOW) or the table leaks slots
+  // (retire missed) | Cover: C_XB_ORD_PUSH (a push), C_XB_ORD_PUSH_DEEP (a push with >= 4 of that
+  // ID already outstanding, the deepest the regression drives per ID)
+  C_XB_ORD_PUSH:      cover property (push) hit("C_XB_ORD_PUSH");
+  C_XB_ORD_PUSH_DEEP: cover property (push && n_out(a_id, 4'd0, 1'b1) >= 4) hit("C_XB_ORD_PUSH_DEEP");
+  // A_XB_ID_ONE_DEST [RTL-derived: axi_crossbar_addr thread policy] | Intent: a mapped transaction
+  // is handed to a manager only if every outstanding transaction of its ID went to that same
+  // manager, so same-ID responses can only come from one manager and the order rule above never
+  // needs cross-manager reordering | Spec: MAS §8.3 (same-ID order), AXI A5.3; the policy itself
+  // is the crossbar's (axi_crossbar_addr: accept on thread_match_dest, or on a free thread when no
+  // thread holds the ID) | How: at a mapped push (a_hs), no slot of that ID is outstanding at a
+  // different manager (DECERR slots excluded: the DECERR order is A_XB_B_ORDER / A_XB_R_ORDER) |
+  // Fail: an ID split across two managers (thread match lost) | Cover: C_XB_ID_NEWDEST (an ID moves
+  // to a different manager once its earlier transactions have retired), C_XB_B_BEHIND /
+  // C_XB_R_BEHIND (same manager, several outstanding)
+  // (Same ID at two managers is therefore unreachable on this fabric: the former covers
+  // C_XB_B_XDEST / C_XB_R_XDEST were replaced by this assertion.)
+  function automatic bit other_mgr(logic [IDW-1:0] i, logic [3:0] d);
+    for (int k = 0; k < DEPTH; k++) if (sv[i][k] && sd[i][k] != d && sd[i][k] != DEC) return 1;
+    return 0;
+  endfunction
+  logic [3:0] last_dst [NID];
+  bit         dst_seen [NID];
+  always_ff @(posedge clk)
+    if (rst) for (int i = 0; i < NID; i++) dst_seen[i] <= 1'b0;
+    else if (a_hs) begin last_dst[a_id] <= a_sel; dst_seen[a_id] <= 1'b1; end
+  A_XB_ID_ONE_DEST: assert property (a_hs |-> !other_mgr(a_id, a_sel))
+    else `NIC_SVA_FAIL("A_XB_ID_ONE_DEST", $sformatf("[xbar S%0d] id %0h handed to M%0d while still outstanding at another manager", K, $sampled(a_id), $sampled(a_sel)))
+  C_XB_ID_NEWDEST: cover property (a_hs && dst_seen[a_id] && last_dst[a_id] != a_sel) hit("C_XB_ID_NEWDEST");
   A_XB_ORD_DEPTH: assert property (push |-> n_out(a_id, 4'd0, 1'b1) < DEPTH)
     else `NIC_SVA_FAIL("A_XB_ORD_DEPTH", $sformatf("[xbar S%0d] checker table full: %0d transactions of id %0h outstanding", K, DEPTH, $sampled(a_id)))
 endmodule
+
+// nic_xb_idtag_sva - Tier 2, one instance per manager interface of each crossbar (write: AW,
+// read: AR), bound into axi_crossbar_wr / axi_crossbar_rd.
+//   A_XB_ID_TAG | Intent: the ID forwarded to a manager names the subordinate port whose request
+//   was granted | Spec: MAS §10 (manager ID = {port index, subordinate ID}), §11 (one grant per
+//   manager per handshake) | How: at the manager-side mux handshake (m_ifaces[N]
+//   s_axi_a*valid_mux && s_axi_a*ready_mux), exactly one subordinate interface k handshakes with
+//   manager N in that cycle (int_axi_a*valid[k*M_COUNT+N] && int_axi_a*ready[N*S_COUNT+k]), and the
+//   forwarded ID is {zeros, k, that interface's own ID}; conversely, no subordinate handshakes with
+//   manager N without the mux handshake. Observed on the crossbar's own per-port handshake wires,
+//   not on the mux select, so a select / tag mismatch (ID tagged with one port, request taken
+//   from another) fails | Fail: response routed back to the wrong port (B / R steering uses
+//   ID[6:4]), lost or duplicated request | Cover: C_XB_ID_TAG_S0 .. C_XB_ID_TAG_S5 (a tagged
+//   handshake from every subordinate port at this manager)
+module nic_xb_idtag_sva #(parameter int N = 0, parameter int S_COUNT = 6, parameter int M_COUNT = 3,
+                          parameter int SIDW = 4, parameter int MIDW = 7) (
+  input logic clk, rst,
+  input logic mux_hs,                              // manager-side mux handshake (AW or AR)
+  input logic [MIDW-1:0] mux_id,                   // the ID forwarded with it
+  input logic [S_COUNT*M_COUNT-1:0] s_valid,       // int_axi_a*valid
+  input logic [M_COUNT*S_COUNT-1:0] s_ready,       // int_axi_a*ready
+  input logic [S_COUNT*SIDW-1:0] s_id              // int_s_axi_a*id
+);
+  default clocking cb @(posedge clk); endclocking
+  default disable iff (rst);
+  function automatic void hit(string k); nic_sva_cov_pkg::sva_hit_at(k, $sformatf("%m")); endfunction
+  localparam int CL = $clog2(S_COUNT);
+  logic [S_COUNT-1:0] s_hs;
+  always_comb for (int k = 0; k < S_COUNT; k++) s_hs[k] = s_valid[k*M_COUNT+N] && s_ready[N*S_COUNT+k];
+  wire [CL-1:0]   tag  = mux_id[SIDW +: CL];
+  wire [SIDW-1:0] low  = mux_id[SIDW-1:0];
+  wire tag_ok = int'(tag) < S_COUNT && s_hs == (S_COUNT'(1) << tag) && low == s_id[int'(tag)*SIDW +: SIDW]
+                && (MIDW == SIDW + CL || mux_id[MIDW-1:SIDW+CL] == '0);
+  A_XB_ID_TAG: assert property ((mux_hs |-> tag_ok) and (s_hs != '0 |-> mux_hs))
+    else `NIC_SVA_FAIL("A_XB_ID_TAG", $sformatf("[xbar M%0d] forwarded id %0h, subordinate handshakes %b (tag %0d)", N,
+                                              $sampled(mux_id), $sampled(s_hs), $sampled(tag)))
+  for (genvar k = 0; k < S_COUNT; k++) begin : g_cov
+    C_XB_ID_TAG: cover property (mux_hs && tag == k) hit($sformatf("C_XB_ID_TAG_S%0d", k));
+  end
+endmodule
+bind axi_crossbar_wr nic_xb_idtag_sva #(.N(0), .S_COUNT(S_COUNT), .M_COUNT(M_COUNT), .SIDW(S_ID_WIDTH), .MIDW(M_ID_WIDTH)) u_xb_awtag0_sva (.clk(clk), .rst(rst),
+  .mux_hs(m_ifaces[0].s_axi_awvalid_mux && m_ifaces[0].s_axi_awready_mux), .mux_id(m_ifaces[0].s_axi_awid_mux),
+  .s_valid(int_axi_awvalid), .s_ready(int_axi_awready), .s_id(int_s_axi_awid));
+bind axi_crossbar_wr nic_xb_idtag_sva #(.N(1), .S_COUNT(S_COUNT), .M_COUNT(M_COUNT), .SIDW(S_ID_WIDTH), .MIDW(M_ID_WIDTH)) u_xb_awtag1_sva (.clk(clk), .rst(rst),
+  .mux_hs(m_ifaces[1].s_axi_awvalid_mux && m_ifaces[1].s_axi_awready_mux), .mux_id(m_ifaces[1].s_axi_awid_mux),
+  .s_valid(int_axi_awvalid), .s_ready(int_axi_awready), .s_id(int_s_axi_awid));
+bind axi_crossbar_wr nic_xb_idtag_sva #(.N(2), .S_COUNT(S_COUNT), .M_COUNT(M_COUNT), .SIDW(S_ID_WIDTH), .MIDW(M_ID_WIDTH)) u_xb_awtag2_sva (.clk(clk), .rst(rst),
+  .mux_hs(m_ifaces[2].s_axi_awvalid_mux && m_ifaces[2].s_axi_awready_mux), .mux_id(m_ifaces[2].s_axi_awid_mux),
+  .s_valid(int_axi_awvalid), .s_ready(int_axi_awready), .s_id(int_s_axi_awid));
+bind axi_crossbar_rd nic_xb_idtag_sva #(.N(0), .S_COUNT(S_COUNT), .M_COUNT(M_COUNT), .SIDW(S_ID_WIDTH), .MIDW(M_ID_WIDTH)) u_xb_artag0_sva (.clk(clk), .rst(rst),
+  .mux_hs(m_ifaces[0].s_axi_arvalid_mux && m_ifaces[0].s_axi_arready_mux), .mux_id(m_ifaces[0].s_axi_arid_mux),
+  .s_valid(int_axi_arvalid), .s_ready(int_axi_arready), .s_id(int_s_axi_arid));
+bind axi_crossbar_rd nic_xb_idtag_sva #(.N(1), .S_COUNT(S_COUNT), .M_COUNT(M_COUNT), .SIDW(S_ID_WIDTH), .MIDW(M_ID_WIDTH)) u_xb_artag1_sva (.clk(clk), .rst(rst),
+  .mux_hs(m_ifaces[1].s_axi_arvalid_mux && m_ifaces[1].s_axi_arready_mux), .mux_id(m_ifaces[1].s_axi_arid_mux),
+  .s_valid(int_axi_arvalid), .s_ready(int_axi_arready), .s_id(int_s_axi_arid));
+bind axi_crossbar_rd nic_xb_idtag_sva #(.N(2), .S_COUNT(S_COUNT), .M_COUNT(M_COUNT), .SIDW(S_ID_WIDTH), .MIDW(M_ID_WIDTH)) u_xb_artag2_sva (.clk(clk), .rst(rst),
+  .mux_hs(m_ifaces[2].s_axi_arvalid_mux && m_ifaces[2].s_axi_arready_mux), .mux_id(m_ifaces[2].s_axi_arid_mux),
+  .s_valid(int_axi_arvalid), .s_ready(int_axi_arready), .s_id(int_s_axi_arid));
 
 // nic_wdrop_rst_sva - live reset check on the decode-error W-drop flag of every crossbar
 // subordinate interface (axi_crossbar_wr s_ifaces[*].w_drop_reg).

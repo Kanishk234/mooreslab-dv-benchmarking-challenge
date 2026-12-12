@@ -36,7 +36,28 @@ class nic_env_cfg extends uvm_object;
   int unsigned min_exokay  = 0;    // EXOKAY responses passed through
   int unsigned min_xfail   = 0;    // exclusive writes refused by the target (OKAY, no update)
   int unsigned min_ilv     = 0;    // reads whose R beats interleaved with another burst
-  int unsigned min_w_early = 0;    // writes whose first W beat was accepted before their AW
+  int unsigned min_w_early = 0;
+  real         min_util [int];       // per subordinate port: PERF utilisation floor in % (CHK-PERF-FLOOR, TS-07d)
+  string       util_phase = "single";  // the PERF phase min_util is judged on
+  // Per-phase floors (CHK-PHASE, TS-05c): completions per port, and the deepest same-direction
+  // outstanding level per port (minimum and maximum), each judged on its own phase window.
+  int unsigned ph_min_n     [string][int];
+  int unsigned ph_min_depth [string][int];
+  int unsigned ph_max_depth [string][int];
+  // TS-05c floors, one set per phase (a..e); numbers from the phase stimulus in nic_out_vseq.
+  function void set_out_phase_floors();
+    int dp[3] = '{0, 1, 5};
+    int ap[3] = '{2, 3, 4};
+    foreach (dp[i]) begin
+      ph_min_n["out_a"][dp[i]] = 32; ph_min_depth["out_a"][dp[i]] = 8;   // 16 wr + 16 rd; fills to S_THREADS x M_ISSUE = 8
+      ph_min_n["out_d"][dp[i]] = 36; ph_min_depth["out_d"][dp[i]] = 8;   // (8 mapped + 10 DECERR) x 2 directions
+      ph_min_n["out_e"][dp[i]] = 12; ph_min_depth["out_e"][dp[i]] = 6;   // 8 writes held by BREADY, then 4 reads
+    end
+    foreach (ap[i]) begin
+      ph_min_n["out_b"][ap[i]] = 12; ph_max_depth["out_b"][ap[i]] = 1;   // 6 wr + 6 rd, never two outstanding (MAS §9)
+    end
+    for (int p = 0; p < 6; p++) ph_min_n["out_c"][p] = 8;                // 4 wr + 4 rd interleaved
+  endfunction    // writes whose first W beat was accepted before their AW
   int unsigned min_req_held = 0;   // transactions whose AxVALID waited >= 4 cycles for AxREADY (back-pressure reached the port)
   int unsigned min_rsp_held = 0;   // transactions whose BVALID / an RVALID waited >= 4 cycles for the initiator's READY
   // Coverage closure goals: minimum pct per covergroup name (as printed on the FCOV lines). A

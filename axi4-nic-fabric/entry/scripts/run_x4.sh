@@ -12,11 +12,15 @@
 #                same checks (ASIC synthesis ignores initializers: reset alone must define VALIDs)
 #   no_reset     initializers removed and reset never asserted      -> must print X4 FAIL
 #                (negative control: proves the checker sees X on the DUT's outputs)
-#   contain      TS-12: port 2 issues requests the MAS forbids      -> must print X4 PASS
-#                (AxSIZE wider than the port, modifiable WRAP / FIXED); the other five ports must
+#   contain_p<p> TS-12, one run per port p = 2,3,4,0,1,5: port p    -> must print X4 PASS (shipped RTL:
+#                FAIL expected for p = 0/1/5, see the note at the loop below)
+#                issues requests the MAS forbids (adapted 2/3/4: AxSIZE wider than the port,
+#                modifiable WRAP read / FIXED; direct 0/1/5: AxSIZE = 7); the other five ports must
 #                complete all their traffic with known outputs (the forbidden requests are not judged)
+#   contain_wrap_wr  TS-12 on port 2 with a modifiable WRAP write,   -> must print X4 PASS
+#                idle payload 0
 # Each PASS/FAIL line reports the READY-X port-cycles (see the note in the generated bench).
-# Exit status 0 only if all five verdicts are as expected. Logs: build/x4/<tag>/*.log
+# Exit status 0 only if all eleven verdicts are as expected. Logs: build/x4/<tag>/*.log
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 RTL_DIR="$(cd "${1:-$ENTRY/../sample/rtl}" && pwd)"
@@ -48,6 +52,18 @@ run strict     "$RTL_DIR"       "-DX4_IDLE_ZERO -DX4_STRICT_READY" PASS
 run as_shipped "$RTL_DIR"       ""                PASS
 run reset_only "$OUT/stripped"  ""                PASS
 run no_reset   "$OUT/stripped"  "-DX4_NO_RESET"   FAIL
-run contain    "$RTL_DIR"       "-DX4_CONTAIN"    PASS
-echo "X4 [$TAG] $([[ $rc == 0 ]] && echo 'all five verdicts as expected' || echo 'UNEXPECTED VERDICT')"
+# TS-12 containment, one run per port: adapted ports 2/3/4 (AxSIZE wider than the port, modifiable
+# WRAP read, modifiable FIXED) and direct 512-bit ports 0/1/5 (AxSIZE = 7); then the modifiable WRAP
+# write on port 2 with idle payload 0 (gated: with X idle payload the 4-state B steer turns X, a
+# simulator artefact, see testplan TS-12).
+# Shipped RTL only: an AxSIZE = 7 read on a direct port 0/1/5 drives that port's own RVALID to X
+# (shipped axi_crossbar_rd.v R mux; the fixed RTL with only that file reverted reproduces it, and the
+# BUG-005 / BUG-010 fixes in that file clear it). Recorded as an expected FAIL on the shipped RTL,
+# not as a separate bug; on any other RTL directory every containment run must PASS.
+for p in 2 3 4 0 1 5; do
+  want=PASS; [[ $TAG == shipped && $p =~ ^[015]$ ]] && want=FAIL
+  run "contain_p$p" "$RTL_DIR" "-DX4_CONTAIN -DX4_CONTAIN_PORT=$p" $want
+done
+run contain_wrap_wr "$RTL_DIR" "-DX4_CONTAIN -DX4_CONTAIN_PORT=2 -DX4_CONTAIN_WRAP_WR -DX4_IDLE_ZERO" PASS
+echo "X4 [$TAG] $([[ $rc == 0 ]] && echo 'all eleven verdicts as expected' || echo 'UNEXPECTED VERDICT')"
 exit $rc

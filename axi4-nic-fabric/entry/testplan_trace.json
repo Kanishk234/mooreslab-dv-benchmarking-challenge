@@ -16,7 +16,7 @@
     "A_IN_WINDOW_AW",
     "CHK-ROUTE"
    ],
-   "coverage": "nic_route_cg.x_route_dir, x_mgr_edge"
+   "coverage": "COV-ROUTE: nic_route_cg.x_route_dir, x_mgr_edge"
   },
   {
    "feature_id": "F-RT-02",
@@ -34,7 +34,7 @@
     "CHK-RESP",
     "CHK-RLAST"
    ],
-   "coverage": "nic_route_cg.cp_mgr unmapped, x_mgr_edge; nic_err_cg.x_class_dir, x_class_beats; C_DECERR_B/R"
+   "coverage": "COV-ROUTE, COV-ERR: nic_route_cg.cp_mgr unmapped, x_mgr_edge; nic_err_cg.x_class_dir, x_class_beats; C_DECERR_B/R"
   },
   {
    "feature_id": "F-RT-03",
@@ -53,7 +53,7 @@
     "CHK-R",
     "CHK-ROUTE"
    ],
-   "coverage": "nic_route_cg.x_route_dir"
+   "coverage": "COV-ROUTE: nic_route_cg.x_route_dir"
   },
   {
    "feature_id": "F-RT-04",
@@ -67,12 +67,14 @@
    ],
    "checks": [
     "A_B_LIVE",
+    "A_RD_AGE",
     "A_R_LIVE",
+    "A_WR_AGE",
     "A_XB_CNT_UNDERFLOW",
     "CHK-DRAIN",
     "SEQ-TIMEOUT"
    ],
-   "coverage": "nic_err_cg.x_class_port; nic_resp_cg.x_port_resp"
+   "coverage": "COV-ERR, COV-RESP: nic_err_cg.x_class_port; nic_resp_cg.x_port_resp; AC_WR_AGE, AC_RD_AGE"
   },
   {
    "feature_id": "F-RT-05",
@@ -86,7 +88,7 @@
    "checks": [
     "CHK-DECERR-ORDER"
    ],
-   "coverage": "nic_resp_cg.cp_decerr_same (behind_older); nic_err_cg.x_class_port"
+   "coverage": "COV-RESP, COV-ERR: nic_resp_cg.cp_decerr_same (behind_older); nic_err_cg.x_class_port"
   },
   {
    "feature_id": "F-ATTR-01",
@@ -104,7 +106,7 @@
     "CHK-ATTR",
     "CHK-MERGE"
    ],
-   "coverage": "nic_attr_cg (cp_lock, cp_prot, cp_qos, cp_cache); nic_burst_cg.x_port_mod; nic_upsize_cg.x_port_merge, x_merge_dir (merged vs passed through, AMB-01)"
+   "coverage": "COV-ATTR, COV-BURST, COV-UPSIZE: nic_attr_cg (cp_lock, cp_prot, cp_qos, cp_cache); nic_burst_cg.x_port_mod; nic_upsize_cg.x_port_merge, x_merge_dir (merged vs passed through, AMB-01)"
   },
   {
    "feature_id": "F-ID-01",
@@ -117,10 +119,11 @@
    ],
    "checks": [
     "A_ID_EXT_AW",
+    "A_XB_ID_TAG",
     "CHK-ID-EXT",
     "CHK-MGR-RSP"
    ],
-   "coverage": "nic_resp_cg.cp_port, C_MULTI_SRC, nic_resp_cg.cp_xport_id; C_RSP_ID_UPPER"
+   "coverage": "COV-RESP: nic_resp_cg.cp_port, C_XB_ID_TAG_S0..S5, C_MULTI_SRC, nic_resp_cg.cp_xport_id; C_RSP_ID_UPPER"
   },
   {
    "feature_id": "F-ID-02",
@@ -139,7 +142,7 @@
     "CHK-R",
     "CHK-RDATA"
    ],
-   "coverage": "nic_resp_cg.x_same_diff"
+   "coverage": "COV-RESP: nic_resp_cg.x_same_diff"
   },
   {
    "feature_id": "F-ORD-01",
@@ -154,12 +157,13 @@
    "checks": [
     "A_R_ORDER",
     "A_XB_B_ORDER",
+    "A_XB_ID_ONE_DEST",
     "A_XB_R_LEN",
     "A_XB_R_ORDER",
     "CHK-ORDER",
     "CHK-RDATA"
    ],
-   "coverage": "nic_resp_cg.cp_same; nic_time_cg.cp_ooo, x_dir_ooo; nic_out_cg.x_dir_xdir (a read overtaking an older write and vice versa), x_dir_opp"
+   "coverage": "COV-RESP, COV-TIME, COV-OUT: nic_resp_cg.cp_same; C_XB_ID_NEWDEST; nic_time_cg.cp_ooo, x_dir_ooo; nic_out_cg.x_dir_xdir (a read overtaking an older write and vice versa), x_dir_opp"
   },
   {
    "feature_id": "F-ORD-02",
@@ -167,6 +171,7 @@
    "statement": "R beats of different IDs that a target interleaves are each routed to the right port with the right ID; beats of one burst stay in order and RLAST closes the right burst.",
    "spec": "AXI A5.3, MAS §8.3, §11",
    "tests": [
+    "TS-05",
     "TS-05b",
     "TS-09"
    ],
@@ -176,7 +181,7 @@
     "CHK-RDATA",
     "CHK-RLAST"
    ],
-   "coverage": "nic_time_cg.cp_ilv; C_R_ILV (both sides)"
+   "coverage": "COV-TIME: nic_time_cg.cp_ilv; C_R_ILV (both sides)"
   },
   {
    "feature_id": "F-DATA-01",
@@ -197,7 +202,7 @@
     "CHK-WDATA-FWD",
     "CHK-WSTRB-KEEP"
    ],
-   "coverage": "nic_wstrb_cg.x_port_worst (every port), nic_width_cg (all crosses), nic_strb_cg.x_port_shape, nic_burst_cg.x_port_size"
+   "coverage": "COV-WSTRB, COV-WSTRB-CHUNK, COV-WIDTH, COV-STRB, COV-BURST: nic_wstrb_cg.x_port_worst (every port), nic_wstrb_chunk_cg.x_chunk_cls (every lane group full / partial / none), nic_width_cg (all crosses), nic_strb_cg.x_port_shape, nic_burst_cg.x_port_size"
   },
   {
    "feature_id": "F-RESP-01",
@@ -213,7 +218,7 @@
     "CHK-NOWRITE",
     "CHK-RESP"
    ],
-   "coverage": "nic_resp_cg.x_port_resp, x_dir_resp; nic_err_cg.cp_class, cp_mixed (illegal: unmapped answered ≠ DECERR); C_SLVERR_B/R, C_TDECERR_B, nic_err_cg.cp_class_mgr"
+   "coverage": "COV-RESP, COV-ERR: nic_resp_cg.x_port_resp, x_dir_resp; nic_err_cg.cp_class, cp_mixed (illegal: unmapped answered ≠ DECERR); C_SLVERR_B/R, C_TDECERR_B, nic_err_cg.cp_class_mgr"
   },
   {
    "feature_id": "F-EXCL-01",
@@ -231,7 +236,7 @@
     "CHK-NOWRITE",
     "CHK-RESP"
    ],
-   "coverage": "nic_err_cg.cp_class exokay; nic_attr_cg.x_lock_dir, x_port_lock; C_XW_REFUSED_RETIRED, C_EXOKAY_B/R, C_EXCL_AR"
+   "coverage": "COV-ERR, COV-ATTR, COV-EXCL: nic_err_cg.cp_class exokay; nic_excl_cg.x_dir_beats (illegal shapes as illegal bins); nic_attr_cg.x_lock_dir, x_port_lock; C_XW_REFUSED_RETIRED, C_EXOKAY_B/R, C_EXCL_AR"
   },
   {
    "feature_id": "F-BURST-01",
@@ -241,6 +246,7 @@
    "tests": [
     "TS-03",
     "TS-07",
+    "TS-07d",
     "TS-09"
    ],
    "checks": [
@@ -255,7 +261,7 @@
     "CHK-M-WLAST",
     "CHK-RLAST"
    ],
-   "coverage": "nic_burst_cg.cp_incr_beats, cp_wrap_len, cp_fixed_len, cp_4kb, x_port_4kb"
+   "coverage": "COV-BURST: nic_burst_cg.cp_incr_beats, cp_wrap_len, cp_fixed_len, cp_4kb, x_port_4kb"
   },
   {
    "feature_id": "F-HS-01",
@@ -263,7 +269,9 @@
    "statement": "Every channel follows the VALID/READY rules. Fabric outputs hold their payload while VALID is high and READY is low; payload is never X while VALID is high.",
    "spec": "MAS §8.1, AXI A3.2",
    "tests": [
+    "TS-07",
     "TS-07b",
+    "TS-07d",
     "TS-09",
     "TS-11",
     "TS-12"
@@ -275,7 +283,7 @@
     "A_W_ACC_LIVE",
     "A_X_"
    ],
-   "coverage": "nic_time_cg.x_dir_rsp_stall; C_<ch>_HS, C_<ch>_STALL (both sides); nic_time_cg.cp_stall"
+   "coverage": "COV-TIME: nic_time_cg.x_dir_rsp_stall; C_<ch>_HS, C_<ch>_STALL (both sides); nic_time_cg.cp_stall"
   },
   {
    "feature_id": "F-HS-02",
@@ -313,7 +321,7 @@
     "CHK-M-W-ORPHAN",
     "CHK-WDATA"
    ],
-   "coverage": "nic_time_cg.cp_w_order; nic_mgr_w_cg.x_mgr_order (manager side); C_W_BEFORE_AW (both sides)"
+   "coverage": "COV-TIME, COV-MGRW: nic_time_cg.cp_w_order; nic_mgr_w_cg.x_mgr_order (manager side); C_W_BEFORE_AW (both sides)"
   },
   {
    "feature_id": "F-HS-04",
@@ -321,6 +329,7 @@
    "statement": "The fabric never waits for READY before asserting VALID on the channels it drives (AW/W/AR at a manager port, B/R at a subordinate port), so it makes progress against agents that raise READY only after seeing VALID.",
    "spec": "MAS §8.1 (\"never waits on READY to assert VALID\"), AXI A3.2.1",
    "tests": [
+    "TS-07",
     "TS-07b",
     "TS-09"
    ],
@@ -354,7 +363,7 @@
     "CHK-DRAIN",
     "CHK-ORDER"
    ],
-   "coverage": "nic_out_cg.cp_depth_direct (rd/wr up to eff_limit), cp_depth_adapted (depth 0; illegal over_limit from depth 1); C_ONE_WR_HELD, C_ONE_RD_HELD, C_ONE_WR_BPEND, C_ONE_RD_RPEND, C_XB_CNT_EFF_LIMIT; C_XB_CNT_FULL (waived, AMB-13)"
+   "coverage": "COV-OUT: nic_out_cg.cp_depth_direct (rd/wr up to eff_limit), cp_depth_adapted (depth 0; illegal over_limit from depth 1); C_ONE_WR_HELD, C_ONE_RD_HELD, C_ONE_WR_BPEND, C_ONE_RD_RPEND, C_XB_CNT_EFF_LIMIT; C_XB_CNT_FULL (waived, AMB-13)"
   },
   {
    "feature_id": "F-RST-01",
@@ -377,7 +386,7 @@
     "CHK-RDATA",
     "CHK-RST-RESYNC"
    ],
-   "coverage": "nic_reset_cg (x_wr_rd, cp_wmid, cp_rmid, x_wmid_err, x_rmid_err); C_RST_HELD, C_RST_W_MID, AC_ARB_RST_BUSY, AC_XB_RST_BUSY, nic_reset_cg.cp_cls, x_wmid_rmid"
+   "coverage": "COV-RST: nic_reset_cg (x_wr_rd, cp_wmid, cp_rmid, x_wmid_err, x_rmid_err); C_RST_HELD, C_RST_W_MID, AC_ARB_RST_BUSY, AC_XB_RST_BUSY, nic_reset_cg.cp_cls, x_wmid_rmid"
   },
   {
    "feature_id": "F-PERF-01",
@@ -386,7 +395,8 @@
    "spec": "MAS §12.3, §12.5",
    "tests": [
     "TS-07",
-    "TS-07b"
+    "TS-07b",
+    "TS-07d"
    ],
    "checks": [
     "A_WLAST_FRAME",
@@ -395,7 +405,7 @@
     "CHK-RLAST",
     "CHK-WDATA"
    ],
-   "coverage": "C_LEN256; nic_burst_cg.cp_incr_beats max_len; nic_time_cg.x_len_stall (long_len × none), x_len_gap (long_len × back_to_back), nic_mgr_time_cg; nic_time_cg.x_burst_stall; C_W_STREAM"
+   "coverage": "COV-BURST, COV-TIME, COV-MTIME: C_LEN256; nic_burst_cg.cp_incr_beats max_len; nic_time_cg.x_len_stall (long_len × none), x_len_gap (long_len × back_to_back), x_gap_len (a long burst issued right behind the previous request), nic_mgr_time_cg; nic_time_cg.x_burst_stall; C_W_STREAM"
   },
   {
    "feature_id": "F-ARB-01",
@@ -416,7 +426,7 @@
     "A_ARB_RR_ORDER",
     "CHK-DRAIN"
    ],
-   "coverage": "C_ARB_CONTEND, C_ARB_CONTEND3, C_ARB_ALL, C_ARB_RR_PASS, C_ARB_WAITED; nic_resp_cg.cp_act"
+   "coverage": "COV-RESP: C_ARB_CONTEND, C_ARB_CONTEND3, C_ARB_ALL, C_ARB_RR_PASS, C_ARB_WAITED; nic_resp_cg.cp_act"
   }
  ],
  "tests": [
@@ -580,6 +590,21 @@
    "spec": "MAS §8.1, §11"
   },
   {
+   "ts": "TS-07d",
+   "test": "nic_tput_test",
+   "uvm_testnames": [
+    "nic_tput_test"
+   ],
+   "type": "directed (throughput)",
+   "priority": "P1",
+   "reqs": [
+    "REQ-BURST-01",
+    "REQ-HS-01",
+    "REQ-PERF-01"
+   ],
+   "spec": "MAS §12.3 (\"back-to-back max-length bursts with zero idle\"), §12.5"
+  },
+  {
    "ts": "TS-07c",
    "test": "nic_arb_test",
    "uvm_testnames": [
@@ -663,7 +688,7 @@
   },
   {
    "ts": "TS-12",
-   "test": "scripts/run_x4.sh` (contain run, `-DX4_CONTAIN`)",
+   "test": "scripts/run_x4.sh` (contain runs `contain_p2`, `contain_p3`, `contain_p4`, `contain_p0`, `contain_p1`, `contain_p5`, `contain_wrap_wr`; `-DX4_CONTAIN -DX4_CONTAIN_PORT=<p>`)",
    "uvm_testnames": [],
    "type": "directed, negative",
    "priority": "P2",

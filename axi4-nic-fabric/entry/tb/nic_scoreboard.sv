@@ -61,7 +61,9 @@ class nic_scoreboard extends uvm_component;
   int unsigned  n_wr, n_rd, n_bytes, n_skipped, n_decerr, n_slverr, n_mism, n_fwd, n_amb_resolved;
   int unsigned  n_req_held, n_rsp_held;   // back-pressure floors (CHK-NONVACUOUS, TS-07b)
   int unsigned  n_err_bytes;     // read bytes compared on SLVERR / target-DECERR beats
+  int unsigned  last_acc [2][int];   // [is_write][port]: cycle of the previous request handshake (issue gap)
   int unsigned  n_pair_cls;      // R beats whose pairing the response class decided (not rsp_seq alone)
+  int unsigned  n_pair_cls_b;    // B responses whose pairing the response class decided (not rsp_seq alone)
   int unsigned  n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep;
   int unsigned  n_merge_chk;     // merged bursts whose forwarded AxLEN/AxSIZE were checked (CHK-MERGE)
   int unsigned  rsp_ctr;         // global response-start counter: stamps nic_txn.rsp_seq
@@ -70,7 +72,29 @@ class nic_scoreboard extends uvm_component;
   // one data-width beat per cycle. The MAS gives no target, so this is reported, not judged.
   longint unsigned perf_bytes[S_COUNT];
   int unsigned     perf_first[S_COUNT], perf_last[S_COUNT], perf_n[S_COUNT];
+  // Per-phase windows: a sequence names its phase in perf_phase (between wait_idle() calls, so every
+  // transaction of a phase completes inside it); the same figures are kept per phase and port.
+  string           perf_phase = "";
+  longint unsigned ph_bytes[string][int];
+  int unsigned     ph_first[string][int], ph_last[string][int], ph_n[string][int];
+  int unsigned     ph_depth[string][int];   // deepest same-direction outstanding level seen at an accept (incl. that one)
+  function real ph_util(string ph, int p);
+    if (!ph_n.exists(ph) || !ph_n[ph].exists(p) || ph_last[ph][p] <= ph_first[ph][p]) return 0.0;
+    return 100.0 * real'(ph_bytes[ph][p]) / real'(ph_last[ph][p] - ph_first[ph][p]) / S_BYTES[p];
+  endfunction
   function void perf_note(nic_txn t);
+    if (perf_phase != "") begin
+      if (!ph_n.exists(perf_phase) || !ph_n[perf_phase].exists(t.port)) begin
+        ph_n[perf_phase][t.port] = 0; ph_bytes[perf_phase][t.port] = 0;
+        ph_first[perf_phase][t.port] = t.accept_cycle; ph_last[perf_phase][t.port] = t.done_cycle;
+        ph_depth[perf_phase][t.port] = 0;
+      end
+      if (t.depth + 1 > ph_depth[perf_phase][t.port]) ph_depth[perf_phase][t.port] = t.depth + 1;
+      ph_bytes[perf_phase][t.port] += longint'(t.len + 1) << t.size;
+      if (t.accept_cycle < ph_first[perf_phase][t.port]) ph_first[perf_phase][t.port] = t.accept_cycle;
+      if (t.done_cycle > ph_last[perf_phase][t.port]) ph_last[perf_phase][t.port] = t.done_cycle;
+      ph_n[perf_phase][t.port]++;
+    end
     perf_bytes[t.port] += longint'(t.len + 1) << t.size;
     if (perf_n[t.port] == 0 || t.accept_cycle < perf_first[t.port]) perf_first[t.port] = t.accept_cycle;
     if (t.done_cycle > perf_last[t.port]) perf_last[t.port] = t.done_cycle;
@@ -237,6 +261,7 @@ class nic_scoreboard extends uvm_component;
     for (int m = 0; m < M_COUNT; m++) begin mgr_wq[m].delete(); mgr_wearly[m].delete(); end
     foreach (parked[i]) park_pend(parked[i], -1);
     parked.delete();
+    last_acc[0].delete(); last_acc[1].delete();
     if (trace) `uvm_info("SB-TRACE", $sformatf("reset: reference resynchronised over %0d bytes of flushed writes", n_rs), UVM_NONE)
   endfunction
 
@@ -245,6 +270,10 @@ class nic_scoreboard extends uvm_component;
     t.is_write = is_write; t.port = e.port; t.id = e.id[3:0]; t.addr = e.addr; t.len = e.len; t.size = e.size;
     t.burst = nic_burst_e'(e.burst); t.lock = e.lock; t.cache = e.cache; t.prot = e.prot; t.qos = e.qos;
     t.mgr = route(e.addr); t.accept_cycle = e.cycle;
+    // COV-TIME issue gap: cycles since the previous request of the same direction was accepted on
+    // this port (0: the first since reset, there is no previous one)
+    t.issue_gap = last_acc[is_write].exists(e.port) ? int'(e.cycle - last_acc[is_write][e.port]) : 0;
+    last_acc[is_write][e.port] = e.cycle;
     // Spec-derived prediction: DECERR from the fabric for an unmapped address (MAS §6), otherwise
     // the target's response from the address-region convention. An exclusive access is first
     // predicted OKAY; the target's EXOKAY, seen at the manager port, upgrades it (pass-through).
@@ -301,12 +330,29 @@ class nic_scoreboard extends uvm_component;
       end
       EV_W: if (w_pend[p].size() == 0) w_early[p].push_back(e); else sub_w(p, e);   // W ahead of its AW: hold it
       EV_B: begin
-        int idx = -1, any = -1;
+        // Candidates: the oldest same-ID write per manager (same-ID writes to one manager complete
+        // in order, MAS §8.3) whose target has responded (or that is unmapped). Among those heads,
+        // the one whose expected BRESP (the target's own B at the manager port, or DECERR for an
+        // unmapped write) equals this B is preferred; ties, and a B that matches no head, go to the
+        // earliest response start (rsp_seq). Same reasoning as the R path below: two managers can
+        // answer the same ID a cycle apart and the crossbar's B arbitration may deliver the later
+        // one first (MAS §11), and a subordinate-side B carries no manager tag.
+        int idx = -1, any = -1, elig = -1, fit = -1;
+        bit seen_mgr [int];
         foreach (wr_out[p][i]) if (wr_out[p][i].id == e.id[3:0]) begin
+          nic_txn c = wr_out[p][i];
           if (any < 0) any = i;
-          // pair with the same-ID write whose target response started first (per-(port, ID)
-          // manager response start order), not merely the oldest write that has a response
-          if (wr_out[p][i].responded && (idx < 0 || wr_out[p][i].rsp_seq < wr_out[p][idx].rsp_seq)) idx = i;
+          if (seen_mgr.exists(c.mgr)) continue;
+          seen_mgr[c.mgr] = 1;
+          if (!c.responded) continue;
+          if (elig < 0 || c.rsp_seq < wr_out[p][elig].rsp_seq) elig = i;
+          if ((c.mgr < 0 ? 2'b11 : c.tgt_bresp) == e.resp && (fit < 0 || c.rsp_seq < wr_out[p][fit].rsp_seq)) fit = i;
+        end
+        idx = (fit >= 0) ? fit : elig;
+        if (fit >= 0 && elig >= 0 && fit != elig) begin
+          n_pair_cls_b++;
+          if (trace) `uvm_info("SB-TRACE", $sformatf("%s: response class pairs it with %s, not the earliest-started %s", e.convert2string(),
+                                                    wr_out[p][fit].convert2string(), wr_out[p][elig].convert2string()), UVM_NONE)
         end
         if (any < 0) begin err("CHK-B", $sformatf("%s: no outstanding write with that ID", e.convert2string())); return; end
         if (idx < 0) begin
@@ -735,6 +781,24 @@ class nic_scoreboard extends uvm_component;
     if (n_w_early < cfg.min_w_early) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d writes with W before AW, need %0d", n_w_early, cfg.min_w_early))
     if (n_req_held < cfg.min_req_held) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d requests held >= 4 cycles by AxREADY, need %0d", n_req_held, cfg.min_req_held))
     if (n_rsp_held < cfg.min_rsp_held) `uvm_error("CHK-NONVACUOUS", $sformatf("only %0d responses held >= 4 cycles by B/RREADY, need %0d", n_rsp_held, cfg.min_rsp_held))
+    // CHK-PERF-FLOOR (TS-07d): a regression floor on delivered throughput, not a MAS target (the MAS
+    // states none): a port streaming zero-idle max-length bursts must stay above the floor its test sets.
+    // CHK-PHASE (TS-05c): each phase of a multi-phase test has its own verdict, judged on its window.
+    foreach (cfg.ph_min_n[ph, p]) begin
+      int unsigned n = (ph_n.exists(ph) && ph_n[ph].exists(p)) ? ph_n[ph][p] : 0;
+      int unsigned d = (ph_depth.exists(ph) && ph_depth[ph].exists(p)) ? ph_depth[ph][p] : 0;
+      bit ok = (n >= cfg.ph_min_n[ph][p]);
+      if (cfg.ph_min_depth.exists(ph) && cfg.ph_min_depth[ph].exists(p) && d < cfg.ph_min_depth[ph][p]) ok = 0;
+      if (cfg.ph_max_depth.exists(ph) && cfg.ph_max_depth[ph].exists(p) && d > cfg.ph_max_depth[ph][p]) ok = 0;
+      if (!ok) `uvm_error("CHK-PHASE", $sformatf("phase %s S%0d: %0d completed (need %0d), max depth %0d outside its bounds", ph, p, n, cfg.ph_min_n[ph][p], d))
+      else `uvm_info("CHK-PHASE", $sformatf("phase %s S%0d PASS: %0d completed, max depth %0d", ph, p, n, d), UVM_NONE)
+    end
+    // The floor applies to the phase cfg.util_phase names (TS-07d: "single", one port streaming alone).
+    foreach (cfg.min_util[p]) begin
+      real u = ph_util(cfg.util_phase, p);
+      if (u < cfg.min_util[p]) `uvm_error("CHK-PERF-FLOOR", $sformatf("S%0d utilisation %0.1f%% in phase '%s', floor %0.1f%%", p, u, cfg.util_phase, cfg.min_util[p]))
+      else `uvm_info("CHK-PERF-FLOOR", $sformatf("S%0d utilisation %0.1f%% in phase '%s' >= floor %0.1f%%", p, u, cfg.util_phase, cfg.min_util[p]), UVM_NONE)
+    end
   endfunction
 
   function void report_phase(uvm_phase phase);
@@ -744,11 +808,14 @@ class nic_scoreboard extends uvm_component;
               n_tdecerr, n_exokay, n_xfail, n_ilv, n_w_early, n_keep), UVM_NONE)
     `uvm_info("SB", $sformatf("forwarded_w_bytes_compared=%0d reset_resync_bytes_checked=%0d merged_bursts_checked=%0d max_park_cycles=%0d (PARK_MAX=%0d)",
                               n_fwd_bytes, n_rst_bytes, n_merge_chk, max_park, PARK_MAX), UVM_NONE)
-    `uvm_info("SB", $sformatf("error_beat_bytes_compared=%0d r_pairings_by_response_class=%0d requests_held_4plus=%0d responses_held_4plus=%0d overlap_bytes_resolved=%0d", n_err_bytes, n_pair_cls, n_req_held, n_rsp_held, n_amb_resolved), UVM_NONE)
+    `uvm_info("SB", $sformatf("error_beat_bytes_compared=%0d r_pairings_by_response_class=%0d b_pairings_by_response_class=%0d requests_held_4plus=%0d responses_held_4plus=%0d overlap_bytes_resolved=%0d", n_err_bytes, n_pair_cls, n_pair_cls_b, n_req_held, n_rsp_held, n_amb_resolved), UVM_NONE)
     for (int p = 0; p < S_COUNT; p++) if (perf_n[p] && perf_last[p] > perf_first[p]) begin
       real bpc = real'(perf_bytes[p]) / real'(perf_last[p] - perf_first[p]);
       `uvm_info("PERF", $sformatf("PERF S%0d txns=%0d bytes=%0d cycles=%0d bytes_per_cycle=%0.2f ceiling=%0d utilisation=%0.1f%%",
                 p, perf_n[p], perf_bytes[p], perf_last[p] - perf_first[p], bpc, S_BYTES[p], 100.0 * bpc / S_BYTES[p]), UVM_NONE)
     end
+    foreach (ph_n[ph, p])
+      `uvm_info("PERF", $sformatf("PERF-PHASE %s S%0d txns=%0d bytes=%0d cycles=%0d utilisation=%0.1f%% max_depth=%0d",
+                ph, p, ph_n[ph][p], ph_bytes[ph][p], ph_last[ph][p] - ph_first[ph][p], ph_util(ph, p), ph_depth[ph][p]), UVM_NONE)
   endfunction
 endclass

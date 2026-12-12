@@ -134,6 +134,8 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     logic        ws_v   [16][NS];
     logic [1:0]  ws_mgr [16][NS];
     int unsigned ws_seq [16][NS];
+    int unsigned ws_age [16][NS];             // cycles each outstanding write slot has been open
+    int unsigned sl_age [16][NS];             // cycles each outstanding read slot has been open
     int unsigned wdone_id [16], nb_id [16];   // data-complete writes / B handshakes, per ID
     int unsigned nar_id [16], nrl_id [16];    // AR handshakes / last R beats, per ID
     int unsigned rbeat_id [16];               // beats returned so far in the current burst, per ID
@@ -224,13 +226,20 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     always_ff @(posedge p.clk)
       if (p.rst) begin
         for (int i = 0; i < 16; i++) begin
-          for (int k = 0; k < NS; k++) begin sl_v[i][k] <= 0; ws_v[i][k] <= 0; end
+          for (int k = 0; k < NS; k++) begin sl_v[i][k] <= 0; ws_v[i][k] <= 0; sl_age[i][k] <= 0; ws_age[i][k] <= 0; end
           wdone_id[i] <= 0; nb_id[i] <= 0; nar_id[i] <= 0; nrl_id[i] <= 0;
           rbeat_id[i] <= 0; naw_id[i] <= 0; xw_out[i] <= 0; xr_out[i] <= 0;
         end
         r_mid <= 0; last_rid <= 0;
       end else begin
         if (aw_hs) awid_q[n_aw % QD] <= awid;
+        // per-transaction age: a slot counts from the cycle after its AW / AR handshake until
+        // the handshake that closes it (B, or the last R beat); a free slot holds 0
+        for (int i = 0; i < 16; i++)
+          for (int k = 0; k < NS; k++) begin
+            ws_age[i][k] <= ws_v[i][k] ? ws_age[i][k] + 1 : 0;
+            sl_age[i][k] <= sl_v[i][k] ? sl_age[i][k] + 1 : 0;
+          end
         for (int i = 0; i < 16; i++) begin
           // a W burst completes for its AW: already accepted (n_aw > n_wl), accepted in this
           // cycle, or accepted later (the AW then finds its data already complete)
@@ -416,6 +425,27 @@ module nic_port_sva #(parameter bit MGR = 0, parameter int IDW = 4, parameter in
     A_R_LIVE: assert property (r_wait < LIVE_MAX)
       else `NIC_SVA_FAIL("A_R_LIVE", $sformatf("[S%0d] read data has been due for %0d cycles", PORT, $sampled(r_wait)))
     AC_R_LIVE: cover property (r_wait >= 16) hit("AC_R_LIVE");
+    // A_WR_AGE / A_RD_AGE | Intent: every accepted transaction completes - no single write or read
+    // is starved while other traffic (other IDs, other managers) keeps the port busy | Spec: MAS §6
+    // "never hangs", §8.3, AXI A3.3 (every AW / AR gets its B / last R) | How: one age counter per
+    // outstanding per-ID slot (ws_* / sl_* tables above: the slot is opened at the AW / AR handshake
+    // and closed by the B / last R beat that retires it), every slot's age < LIVE_MAX. A_B_LIVE /
+    // A_R_LIVE reset on any response, so they alone cannot see one transaction overtaken forever |
+    // Fail: a transaction never answered while younger ones are (lost response, starved ID) |
+    // Cover: AC_WR_AGE / AC_RD_AGE (some transaction outstanding >= 64 cycles)
+    function automatic int unsigned oldest(input bit rd);
+      int unsigned m = 0;
+      for (int i = 0; i < 16; i++) for (int k = 0; k < NS; k++)
+        if ((rd ? sl_v[i][k] : ws_v[i][k]) && (rd ? sl_age[i][k] : ws_age[i][k]) > m) m = rd ? sl_age[i][k] : ws_age[i][k];
+      return m;
+    endfunction
+    wire [31:0] wr_age = oldest(1'b0), rd_age = oldest(1'b1);
+    A_WR_AGE: assert property (wr_age < LIVE_MAX)
+      else `NIC_SVA_FAIL("A_WR_AGE", $sformatf("[S%0d] a write has been outstanding for %0d cycles", PORT, $sampled(wr_age)))
+    A_RD_AGE: assert property (rd_age < LIVE_MAX)
+      else `NIC_SVA_FAIL("A_RD_AGE", $sformatf("[S%0d] a read has been outstanding for %0d cycles", PORT, $sampled(rd_age)))
+    AC_WR_AGE: cover property (wr_age >= 64) hit("AC_WR_AGE");
+    AC_RD_AGE: cover property (rd_age >= 64) hit("AC_RD_AGE");
     // A_AW_ACC_LIVE / A_AR_ACC_LIVE / A_W_ACC_LIVE | Intent: the fabric eventually accepts a
     // request or data beat the initiator presents | Spec: MAS §6 "never hangs", §8.1, §8.3 (accept
     // limits only delay acceptance) | How: consecutive cycles with VALID high and READY low <

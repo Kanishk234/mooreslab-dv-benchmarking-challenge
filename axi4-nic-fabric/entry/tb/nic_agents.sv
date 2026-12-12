@@ -411,6 +411,15 @@ class nic_responder extends uvm_component;
 
   task run_phase(uvm_phase phase);
     vif.awready = 0; vif.wready = 0; vif.arready = 0; vif.bvalid = 0; vif.rvalid = 0;
+    // Event-driven reset watcher (same form as the initiator's): BVALID / RVALID and the READYs
+    // drop at the rst edge itself, not at the next clock (AXI A3.1.2: a subordinate drives BVALID
+    // and RVALID low while reset is asserted). The loop below never drives them high while rst is high.
+    fork
+      forever begin
+        @(posedge vif.rst);
+        vif.awready = 0; vif.wready = 0; vif.arready = 0; vif.bvalid = 0; vif.rvalid = 0;
+      end
+    join_none
     forever begin
       // Snapshot at the falling edge: the values the coming rising edge captures (see top of file).
       bit s_rst, aw_hs, ar_hs, w_hs, b_hs, r_hs, s_wlast, s_awlock, s_arlock;
@@ -464,6 +473,7 @@ class nic_responder extends uvm_component;
       end
       // ---- drive next cycle ----
       #1;
+      if (vif.rst) begin vif.awready = 0; vif.wready = 0; vif.arready = 0; vif.bvalid = 0; vif.rvalid = 0; continue; end
       vif.awready = coin() && (!cfg.rdy_after_valid || (aw_wait && vif.awvalid));
       vif.wready  = coin() && (!cfg.rdy_after_valid || (w_wait && vif.wvalid));
       vif.arready = coin() && (!cfg.rdy_after_valid || (ar_wait && vif.arvalid));

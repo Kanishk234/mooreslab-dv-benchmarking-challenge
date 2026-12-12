@@ -4,6 +4,9 @@
 module nic_x4_tb;
   reg clk = 1'b0, rst = 1'b0;
   always #5 clk = ~clk;
+`ifndef X4_CONTAIN_PORT
+  `define X4_CONTAIN_PORT 2
+`endif
 `ifndef X4_TIMEOUT
   `define X4_TIMEOUT 20000
 `endif
@@ -824,6 +827,15 @@ module nic_x4_tb;
     s0_idle_aw; s0_idle_w; s0_idle_ar; AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M0_BREADY = 1'b1; AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M0_RREADY = 1'b1;
     wait (armed);
     repeat (2) @(posedge clk);
+`ifdef X4_CONTAIN
+    if (`X4_CONTAIN_PORT == 0) begin
+    // Containment (TS-12): requests the MAS forbids on this port (§8.2 legal AxSIZE per port;
+    // §9 WRAP / FIXED non-modifiable on the adapted ports 2/3/4). Their outcome is not checked;
+    // the other five ports must still complete with known outputs.
+    s0_write(40'h00_0000_1000, 3'd7, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S0 forbidden op %0d done at %0d", contain_ops, cyc);   // AxSIZE wider than the port
+    s0_read (40'h40_0000_1000, 3'd7, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S0 forbidden op %0d done at %0d", contain_ops, cyc);
+    end else begin
+`endif
     s0_write(40'h00_0000_0000 + 40'h1000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S0 write 0 done at %0d", cyc);
     s0_read(40'h00_0000_0000 + 40'h1000, 3'd6, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S0 read 0 done at %0d", cyc);
     s0_write(40'h40_0000_0000 + 40'h1000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S0 write 1 done at %0d", cyc);
@@ -833,6 +845,9 @@ module nic_x4_tb;
     s0_write(40'hC0_0000_0000 + 40'h1000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S0 write 3 done at %0d", cyc);
     s0_read(40'hC0_0000_0000 + 40'h1000, 3'd6, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S0 read 3 done at %0d", cyc);
     done_ports = done_ports + 1;
+`ifdef X4_CONTAIN
+    end
+`endif
   end
 
   // ---- S1: AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M1 (64 bytes) ----
@@ -877,6 +892,15 @@ module nic_x4_tb;
     s1_idle_aw; s1_idle_w; s1_idle_ar; AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M1_BREADY = 1'b1; AXI_SLAVE_IFS_FIS_NIC_NVME_DMA_M1_RREADY = 1'b1;
     wait (armed);
     repeat (2) @(posedge clk);
+`ifdef X4_CONTAIN
+    if (`X4_CONTAIN_PORT == 1) begin
+    // Containment (TS-12): requests the MAS forbids on this port (§8.2 legal AxSIZE per port;
+    // §9 WRAP / FIXED non-modifiable on the adapted ports 2/3/4). Their outcome is not checked;
+    // the other five ports must still complete with known outputs.
+    s1_write(40'h00_0000_2000, 3'd7, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S1 forbidden op %0d done at %0d", contain_ops, cyc);   // AxSIZE wider than the port
+    s1_read (40'h40_0000_2000, 3'd7, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S1 forbidden op %0d done at %0d", contain_ops, cyc);
+    end else begin
+`endif
     s1_write(40'h00_0000_0000 + 40'h2000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S1 write 0 done at %0d", cyc);
     s1_read(40'h00_0000_0000 + 40'h2000, 3'd6, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S1 read 0 done at %0d", cyc);
     s1_write(40'h40_0000_0000 + 40'h2000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S1 write 1 done at %0d", cyc);
@@ -886,6 +910,9 @@ module nic_x4_tb;
     s1_write(40'hC0_0000_0000 + 40'h2000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S1 write 3 done at %0d", cyc);
     s1_read(40'hC0_0000_0000 + 40'h2000, 3'd6, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S1 read 3 done at %0d", cyc);
     done_ports = done_ports + 1;
+`ifdef X4_CONTAIN
+    end
+`endif
   end
 
   // ---- S2: AXI_SLAVE_IFS_NIC_FEACE_AXIM (16 bytes) ----
@@ -931,18 +958,20 @@ module nic_x4_tb;
     wait (armed);
     repeat (2) @(posedge clk);
 `ifdef X4_CONTAIN
-    // Containment (TS-12): requests the MAS forbids on an adapted port (§8.2 legal AxSIZE per
-    // port, §9 WRAP / FIXED non-modifiable on ports 2/3/4). Their outcome is not checked;
+    if (`X4_CONTAIN_PORT == 2) begin
+    // Containment (TS-12): requests the MAS forbids on this port (§8.2 legal AxSIZE per port;
+    // §9 WRAP / FIXED non-modifiable on the adapted ports 2/3/4). Their outcome is not checked;
     // the other five ports must still complete with known outputs.
     s2_write(40'h00_0000_3000, 3'd5, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S2 forbidden op %0d done at %0d", contain_ops, cyc);   // AxSIZE wider than the port
     s2_read (40'h40_0000_3000, 3'd5, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S2 forbidden op %0d done at %0d", contain_ops, cyc);
 `ifdef X4_CONTAIN_WRAP_WR
-    s2_write(40'h80_0000_3000, 3'd4, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S2 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP write (ISSUE-002)
+    s2_write(40'h80_0000_3000, 3'd4, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S2 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP write
 `else
-    s2_read (40'h80_0000_3000, 3'd4, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S2 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP (read; the write form wedges M2, see X4_CONTAIN_WRAP_WR)
+    s2_read (40'h80_0000_3000, 3'd4, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S2 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP read
 `endif
     s2_read (40'h00_0000_3000, 3'd4, 2'b00, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S2 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable FIXED
-`else
+    end else begin
+`endif
     s2_write(40'h00_0000_0000 + 40'h3000, 3'd4, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S2 write 0 done at %0d", cyc);
     s2_read(40'h00_0000_0000 + 40'h3000, 3'd4, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S2 read 0 done at %0d", cyc);
     s2_write(40'h40_0000_0000 + 40'h3000, 3'd4, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S2 write 1 done at %0d", cyc);
@@ -952,6 +981,8 @@ module nic_x4_tb;
     s2_write(40'hC0_0000_0000 + 40'h3000, 3'd4, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S2 write 3 done at %0d", cyc);
     s2_read(40'hC0_0000_0000 + 40'h3000, 3'd4, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S2 read 3 done at %0d", cyc);
     done_ports = done_ports + 1;
+`ifdef X4_CONTAIN
+    end
 `endif
   end
 
@@ -997,6 +1028,21 @@ module nic_x4_tb;
     s3_idle_aw; s3_idle_w; s3_idle_ar; AXI_SLAVE_IFS_BEACE_NIC_M_IF_WR_BREADY = 1'b1; AXI_SLAVE_IFS_BEACE_NIC_M_IF_WR_RREADY = 1'b1;
     wait (armed);
     repeat (2) @(posedge clk);
+`ifdef X4_CONTAIN
+    if (`X4_CONTAIN_PORT == 3) begin
+    // Containment (TS-12): requests the MAS forbids on this port (§8.2 legal AxSIZE per port;
+    // §9 WRAP / FIXED non-modifiable on the adapted ports 2/3/4). Their outcome is not checked;
+    // the other five ports must still complete with known outputs.
+    s3_write(40'h00_0000_4000, 3'd6, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S3 forbidden op %0d done at %0d", contain_ops, cyc);   // AxSIZE wider than the port
+    s3_read (40'h40_0000_4000, 3'd6, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S3 forbidden op %0d done at %0d", contain_ops, cyc);
+`ifdef X4_CONTAIN_WRAP_WR
+    s3_write(40'h80_0000_4000, 3'd5, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S3 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP write
+`else
+    s3_read (40'h80_0000_4000, 3'd5, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S3 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP read
+`endif
+    s3_read (40'h00_0000_4000, 3'd5, 2'b00, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S3 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable FIXED
+    end else begin
+`endif
     s3_write(40'h00_0000_0000 + 40'h4000, 3'd5, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S3 write 0 done at %0d", cyc);
     s3_read(40'h00_0000_0000 + 40'h4000, 3'd5, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S3 read 0 done at %0d", cyc);
     s3_write(40'h40_0000_0000 + 40'h4000, 3'd5, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S3 write 1 done at %0d", cyc);
@@ -1006,6 +1052,9 @@ module nic_x4_tb;
     s3_write(40'hC0_0000_0000 + 40'h4000, 3'd5, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S3 write 3 done at %0d", cyc);
     s3_read(40'hC0_0000_0000 + 40'h4000, 3'd5, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S3 read 3 done at %0d", cyc);
     done_ports = done_ports + 1;
+`ifdef X4_CONTAIN
+    end
+`endif
   end
 
   // ---- S4: AXI_SLAVE_IFS_BEACE_NIC_M_IF_RD (32 bytes) ----
@@ -1050,6 +1099,21 @@ module nic_x4_tb;
     s4_idle_aw; s4_idle_w; s4_idle_ar; AXI_SLAVE_IFS_BEACE_NIC_M_IF_RD_BREADY = 1'b1; AXI_SLAVE_IFS_BEACE_NIC_M_IF_RD_RREADY = 1'b1;
     wait (armed);
     repeat (2) @(posedge clk);
+`ifdef X4_CONTAIN
+    if (`X4_CONTAIN_PORT == 4) begin
+    // Containment (TS-12): requests the MAS forbids on this port (§8.2 legal AxSIZE per port;
+    // §9 WRAP / FIXED non-modifiable on the adapted ports 2/3/4). Their outcome is not checked;
+    // the other five ports must still complete with known outputs.
+    s4_write(40'h00_0000_5000, 3'd6, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S4 forbidden op %0d done at %0d", contain_ops, cyc);   // AxSIZE wider than the port
+    s4_read (40'h40_0000_5000, 3'd6, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S4 forbidden op %0d done at %0d", contain_ops, cyc);
+`ifdef X4_CONTAIN_WRAP_WR
+    s4_write(40'h80_0000_5000, 3'd5, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S4 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP write
+`else
+    s4_read (40'h80_0000_5000, 3'd5, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S4 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable WRAP read
+`endif
+    s4_read (40'h00_0000_5000, 3'd5, 2'b00, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S4 forbidden op %0d done at %0d", contain_ops, cyc);     // modifiable FIXED
+    end else begin
+`endif
     s4_write(40'h00_0000_0000 + 40'h5000, 3'd5, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S4 write 0 done at %0d", cyc);
     s4_read(40'h00_0000_0000 + 40'h5000, 3'd5, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S4 read 0 done at %0d", cyc);
     s4_write(40'h40_0000_0000 + 40'h5000, 3'd5, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S4 write 1 done at %0d", cyc);
@@ -1059,6 +1123,9 @@ module nic_x4_tb;
     s4_write(40'hC0_0000_0000 + 40'h5000, 3'd5, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S4 write 3 done at %0d", cyc);
     s4_read(40'hC0_0000_0000 + 40'h5000, 3'd5, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S4 read 3 done at %0d", cyc);
     done_ports = done_ports + 1;
+`ifdef X4_CONTAIN
+    end
+`endif
   end
 
   // ---- S5: AXI_SLAVE_IFS_BEBM_NIC_AXI4_M0 (64 bytes) ----
@@ -1103,6 +1170,15 @@ module nic_x4_tb;
     s5_idle_aw; s5_idle_w; s5_idle_ar; AXI_SLAVE_IFS_BEBM_NIC_AXI4_M0_BREADY = 1'b1; AXI_SLAVE_IFS_BEBM_NIC_AXI4_M0_RREADY = 1'b1;
     wait (armed);
     repeat (2) @(posedge clk);
+`ifdef X4_CONTAIN
+    if (`X4_CONTAIN_PORT == 5) begin
+    // Containment (TS-12): requests the MAS forbids on this port (§8.2 legal AxSIZE per port;
+    // §9 WRAP / FIXED non-modifiable on the adapted ports 2/3/4). Their outcome is not checked;
+    // the other five ports must still complete with known outputs.
+    s5_write(40'h00_0000_6000, 3'd7, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S5 forbidden op %0d done at %0d", contain_ops, cyc);   // AxSIZE wider than the port
+    s5_read (40'h40_0000_6000, 3'd7, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S5 forbidden op %0d done at %0d", contain_ops, cyc);
+    end else begin
+`endif
     s5_write(40'h00_0000_0000 + 40'h6000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S5 write 0 done at %0d", cyc);
     s5_read(40'h00_0000_0000 + 40'h6000, 3'd6, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S5 read 0 done at %0d", cyc);
     s5_write(40'h40_0000_0000 + 40'h6000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S5 write 1 done at %0d", cyc);
@@ -1112,6 +1188,9 @@ module nic_x4_tb;
     s5_write(40'hC0_0000_0000 + 40'h6000, 3'd6, 2'b01, 4'b0011); if (verbose) $display("X4-STEP S5 write 3 done at %0d", cyc);
     s5_read(40'hC0_0000_0000 + 40'h6000, 3'd6, 2'b01, 4'b0011);  if (verbose) $display("X4-STEP S5 read 3 done at %0d", cyc);
     done_ports = done_ports + 1;
+`ifdef X4_CONTAIN
+    end
+`endif
   end
 
   // ---- M0: AXI_MASTER_IFM_NIC_FEBM_AXI4 target: always ready, answers in order ----
@@ -1201,7 +1280,7 @@ module nic_x4_tb;
     while (done_ports < need && cyc < `X4_TIMEOUT && xerr < 50) @(posedge clk);
     repeat (20) @(posedge clk);
     if (xerr == 0 && done_ports == need)
-      $display("X4 PASS: %0d X checks over %0d cycles, 0 with X/Z; %0d ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: %0d of 4); READY X (reported, not failed): %0d port-cycles with VALID high, %0d with VALID low", checks, cyc, need, contain_ops, rdy_x_vhigh, rdy_x_vlow);
+      $display("X4 PASS: %0d X checks over %0d cycles, 0 with X/Z; %0d ports x 4 destinations x (write + read) completed (forbidden requests completed on the containment port: %0d); READY X (reported, not failed): %0d port-cycles with VALID high, %0d with VALID low", checks, cyc, need, contain_ops, rdy_x_vhigh, rdy_x_vlow);
     else
       $display("X4 FAIL: %0d of %0d X checks saw X/Z; %0d of %0d ports completed their traffic by cycle %0d; READY X: %0d port-cycles with VALID high, %0d with VALID low", xerr, checks, done_ports, need, cyc, rdy_x_vhigh, rdy_x_vlow);
     $finish;

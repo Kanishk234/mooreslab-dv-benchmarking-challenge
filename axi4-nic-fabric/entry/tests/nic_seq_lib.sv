@@ -393,14 +393,34 @@ class nic_stress_vseq extends nic_base_vseq;
       for (int p = 0; p < S_COUNT; p++) repeat (6) send(rand_txn(p, $urandom_range(0, 2), $urandom_range(0, 1)));
       wait_idle();
     end
-    // TS-07d (MAS §12.3 "back-to-back max-length bursts with zero idle"): four 256-beat INCR bursts
-    // per port, issued back to back (aw_delay = 0, no W gaps), writes and then reads. AxSIZE = 4
-    // (16 bytes) makes each burst exactly one 4 KB page (AXI A3.4.1) and is legal on every port.
-    for (int w = 1; w >= 0; w--) begin
+  endtask
+endclass
+
+// TS-07d throughput (MAS §12.3 "back-to-back max-length bursts with zero idle", §12.5 bandwidth),
+// in two phases against ideal targets (nic_tput_test):
+//   (a) single port: S0 alone streams eight full-width 4 KB INCR bursts (64 beats x 64 bytes, one
+//       4 KB page each, AXI A3.4.1) to M0, four writes then four reads, back to back with zero idle
+//       (aw_delay 0, no W gaps): the fabric's best case for one 512-bit port, no contention.
+//   (b) all ports: four 256-beat INCR bursts per port (AxSIZE = 4, 16 bytes: one 4 KB page, legal
+//       on every port), every port at once, writes then reads: max-length bursts under contention.
+// The PERF-PHASE lines report utilisation per phase and port; nic_tput_test's floor (cfg.min_util,
+// judged on phase "single") fails the run if port 0 streaming alone falls below the regression floor.
+class nic_tput_vseq extends nic_base_vseq;
+  `uvm_object_utils(nic_tput_vseq)
+  function new(string name = "nic_tput_vseq"); super.new(name); endfunction
+  task body();
+    env.sb.perf_phase = "single";
+    for (int w = 1; w >= 0; w--) begin                          // (a) single port, full width
+      for (int k = 0; k < 4; k++) send(mk(0, w, rgn(0, 0) + 32'h0068_0000 + k * 32'h1000, 63, 6, B_INCR));
+      wait_idle();
+    end
+    env.sb.perf_phase = "all_ports";
+    for (int w = 1; w >= 0; w--) begin                          // (b) all ports, 256 beats
       for (int k = 0; k < 4; k++)
         for (int p = 0; p < S_COUNT; p++) send(mk(p, w, rgn(p % M_COUNT, p) + 32'h0070_0000 + k * 32'h1000, 255, 4, B_INCR));
       wait_idle();
     end
+    env.sb.perf_phase = "";
   endtask
 endclass
 
@@ -608,16 +628,19 @@ class nic_out_vseq extends nic_base_vseq;
   task body();
     int dp[3] = '{0, 1, 5};
     int ap[3] = '{2, 3, 4};
+    env.sb.perf_phase = "out_a";                 // each phase is its own window: nic_out_test judges it
     foreach (dp[i]) for (int w = 1; w >= 0; w--) begin
       for (int k = 0; k < 16; k++)
         send(mk(dp[i], w, rgn(k % 2, dp[i]) + 32'h0060_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
       wait_idle();
     end
+    env.sb.perf_phase = "out_b";
     foreach (ap[i]) for (int w = 1; w >= 0; w--) begin
       for (int k = 0; k < 6; k++)
         send(mk(ap[i], w, rgn(k % M_COUNT, ap[i]) + 32'h0061_0000 + k * 64, 1, max_size(ap[i]), B_INCR));
       wait_idle();
     end
+    env.sb.perf_phase = "out_c";
     for (int p = 0; p < S_COUNT; p++) begin
       for (int k = 0; k < 8; k++) send(mk(p, k % 2, rgn(p % M_COUNT, p) + 32'h0062_0000 + k * 32'h100, 3, max_size(p), B_INCR));
       wait_idle();
@@ -628,6 +651,7 @@ class nic_out_vseq extends nic_base_vseq;
     // and held B/R READY. Attempts C_XB_CNT_FULL; the single DECERR response register serialises the
     // decode errors, so the counter peaks at 9 (C_XB_CNT_LVL_09, AMB-13), exercising A_XB_THR_EQ with
     // unbooked starts and A_XB_CNT_OVERFLOW at the deepest reachable level.
+    env.sb.perf_phase = "out_d";
     foreach (dp[i]) for (int w = 1; w >= 0; w--) begin
       for (int k = 0; k < 8; k++)
         send(mk(dp[i], w, rgn(k % 2, dp[i]) + 32'h0063_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
@@ -638,6 +662,7 @@ class nic_out_vseq extends nic_base_vseq;
     // (e) reads under a deep write backlog (COV-OUT x_dir_opp rd_x_many): on ports 0/1/5, eight
     // single-beat writes (IDs 1/2 to managers 0/1, both ID threads) against held BREADY, then four
     // reads to other addresses, so each read is accepted with four or more writes still outstanding.
+    env.sb.perf_phase = "out_e";
     foreach (dp[i]) begin
       for (int k = 0; k < 8; k++)
         send(mk(dp[i], 1, rgn(k % 2, dp[i]) + 32'h0064_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
@@ -645,5 +670,6 @@ class nic_out_vseq extends nic_base_vseq;
         send(mk(dp[i], 0, rgn(k % 2, dp[i]) + 32'h0065_0000 + k * 64, 0, 6, B_INCR, 1, 0, 1 + k % 2));
       wait_idle();
     end
+    env.sb.perf_phase = "";
   endtask
 endclass

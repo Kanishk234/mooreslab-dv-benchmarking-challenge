@@ -20,15 +20,17 @@ plain Verilog drivers and targets generated from the port list of axi_nic_fabric
 
 Defines: X4_NO_RESET (negative control: never assert reset), X4_TIMEOUT (cycles, default 20000),
 X4_IDLE_ZERO (idle payload 0 instead of X), X4_STRICT_READY (every READY checked every cycle),
-X4_CONTAIN (TS-12: port 2 issues requests the MAS forbids - AxSIZE wider than the port, modifiable
-WRAP and FIXED - and the other five ports must still complete with known outputs).
+X4_CONTAIN with X4_CONTAIN_PORT=<p> (TS-12: port p issues requests the MAS forbids and the other
+five ports must still complete with known outputs). On an adapted port 2/3/4: AxSIZE one step wider
+than the port (write and read), a modifiable WRAP read and a modifiable FIXED read (MAS §8.2, §9);
+X4_CONTAIN_WRAP_WR replaces the WRAP read with a modifiable WRAP write. On a direct 512-bit port
+0/1/5: AxSIZE = 7, 128 bytes per beat, wider than the 64-byte port (write and read; MAS §8.2).
 The bench prints "X4 PASS ..." or "X4 FAIL ..." and finishes; scripts/run_x4.sh runs the modes.
 """
 import re
 import sys
 
 OUT = "tests/x4/nic_x4_tb.sv"
-CONTAIN_PORT = 2     # X4_CONTAIN: the adapted port that issues the forbidden requests
 TOP = "axi_nic_fabric_top.sv"
 
 
@@ -62,6 +64,9 @@ def gen(rtl_dir):
     a("module nic_x4_tb;")
     a("  reg clk = 1'b0, rst = 1'b0;")
     a("  always #5 clk = ~clk;")
+    a("`ifndef X4_CONTAIN_PORT")
+    a("  `define X4_CONTAIN_PORT 2")
+    a("`endif")
     a("`ifndef X4_TIMEOUT")
     a("  `define X4_TIMEOUT 20000")
     a("`endif")
@@ -179,26 +184,30 @@ def gen(rtl_dir):
         a(f"    s{i}_idle_aw; s{i}_idle_w; s{i}_idle_ar; {g}_BREADY = 1'b1; {g}_RREADY = 1'b1;")
         a("    wait (armed);")
         a("    repeat (2) @(posedge clk);")
-        if i == CONTAIN_PORT:
-            a("`ifdef X4_CONTAIN")
-            a(f"    // Containment (TS-12): requests the MAS forbids on an adapted port (§8.2 legal AxSIZE per")
-            a(f"    // port, §9 WRAP / FIXED non-modifiable on ports 2/3/4). Their outcome is not checked;")
-            a(f"    // the other five ports must still complete with known outputs.")
-            a(f"    s{i}_write(40'h00_0000_{(i + 1) * 0x1000:04x}, 3'd{size + 1}, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display(\"X4-STEP S2 forbidden op %0d done at %0d\", contain_ops, cyc);   // AxSIZE wider than the port")
-            a(f"    s{i}_read (40'h40_0000_{(i + 1) * 0x1000:04x}, 3'd{size + 1}, 2'b01, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display(\"X4-STEP S2 forbidden op %0d done at %0d\", contain_ops, cyc);")
+        a("`ifdef X4_CONTAIN")
+        a(f"    if (`X4_CONTAIN_PORT == {i}) begin")
+        a(f"    // Containment (TS-12): requests the MAS forbids on this port (§8.2 legal AxSIZE per port;")
+        a(f"    // §9 WRAP / FIXED non-modifiable on the adapted ports 2/3/4). Their outcome is not checked;")
+        a(f"    // the other five ports must still complete with known outputs.")
+        step = f'contain_ops = contain_ops + 1; if (verbose) $display("X4-STEP S{i} forbidden op %0d done at %0d", contain_ops, cyc);'
+        a(f"    s{i}_write(40'h00_0000_{(i + 1) * 0x1000:04x}, 3'd{size + 1}, 2'b01, 4'b0011); {step}   // AxSIZE wider than the port")
+        a(f"    s{i}_read (40'h40_0000_{(i + 1) * 0x1000:04x}, 3'd{size + 1}, 2'b01, 4'b0011); {step}")
+        if nb < 64:   # adapted port: modifiable WRAP / FIXED are forbidden (MAS §9)
             a("`ifdef X4_CONTAIN_WRAP_WR")
-            a(f"    s{i}_write(40'h80_0000_{(i + 1) * 0x1000:04x}, 3'd{size}, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display(\"X4-STEP S2 forbidden op %0d done at %0d\", contain_ops, cyc);     // modifiable WRAP write (ISSUE-002)")
+            a(f"    s{i}_write(40'h80_0000_{(i + 1) * 0x1000:04x}, 3'd{size}, 2'b10, 4'b0011); {step}     // modifiable WRAP write")
             a("`else")
-            a(f"    s{i}_read (40'h80_0000_{(i + 1) * 0x1000:04x}, 3'd{size}, 2'b10, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display(\"X4-STEP S2 forbidden op %0d done at %0d\", contain_ops, cyc);     // modifiable WRAP (read; the write form wedges M2, see X4_CONTAIN_WRAP_WR)")
+            a(f"    s{i}_read (40'h80_0000_{(i + 1) * 0x1000:04x}, 3'd{size}, 2'b10, 4'b0011); {step}     // modifiable WRAP read")
             a("`endif")
-            a(f"    s{i}_read (40'h00_0000_{(i + 1) * 0x1000:04x}, 3'd{size}, 2'b00, 4'b0011); contain_ops = contain_ops + 1; if (verbose) $display(\"X4-STEP S2 forbidden op %0d done at %0d\", contain_ops, cyc);     // modifiable FIXED")
-            a("`else")
+            a(f"    s{i}_read (40'h00_0000_{(i + 1) * 0x1000:04x}, 3'd{size}, 2'b00, 4'b0011); {step}     // modifiable FIXED")
+        a("    end else begin")
+        a("`endif")
         for m, base in enumerate(("40'h00_0000_0000", "40'h40_0000_0000", "40'h80_0000_0000", "40'hC0_0000_0000")):
             a(f"    s{i}_write({base} + 40'h{(i + 1) * 0x1000:x}, 3'd{size}, 2'b01, 4'b0011); if (verbose) $display(\"X4-STEP S{i} write {m} done at %0d\", cyc);")
             a(f"    s{i}_read({base} + 40'h{(i + 1) * 0x1000:x}, 3'd{size}, 2'b01, 4'b0011);  if (verbose) $display(\"X4-STEP S{i} read {m} done at %0d\", cyc);")
         a("    done_ports = done_ports + 1;")
-        if i == CONTAIN_PORT:
-            a("`endif")
+        a("`ifdef X4_CONTAIN")
+        a("    end")
+        a("`endif")
         a("  end")
         a("")
     # ---- manager-port targets ----
@@ -245,7 +254,7 @@ def gen(rtl_dir):
     a("    while (done_ports < need && cyc < `X4_TIMEOUT && xerr < 50) @(posedge clk);")
     a("    repeat (20) @(posedge clk);")
     a("    if (xerr == 0 && done_ports == need)")
-    a("      $display(\"X4 PASS: %0d X checks over %0d cycles, 0 with X/Z; %0d ports x 4 destinations x (write + read) completed (forbidden requests completed on S2: %0d of 4); READY X (reported, not failed): %0d port-cycles with VALID high, %0d with VALID low\", checks, cyc, need, contain_ops, rdy_x_vhigh, rdy_x_vlow);")
+    a("      $display(\"X4 PASS: %0d X checks over %0d cycles, 0 with X/Z; %0d ports x 4 destinations x (write + read) completed (forbidden requests completed on the containment port: %0d); READY X (reported, not failed): %0d port-cycles with VALID high, %0d with VALID low\", checks, cyc, need, contain_ops, rdy_x_vhigh, rdy_x_vlow);")
     a("    else")
     a("      $display(\"X4 FAIL: %0d of %0d X checks saw X/Z; %0d of %0d ports completed their traffic by cycle %0d; READY X: %0d port-cycles with VALID high, %0d with VALID low\", xerr, checks, done_ports, need, cyc, rdy_x_vhigh, rdy_x_vlow);")
     a("    $finish;")

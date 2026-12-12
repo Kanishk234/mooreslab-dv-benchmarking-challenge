@@ -48,6 +48,7 @@ class nic_txn extends uvm_sequence_item;
   // timing and concurrency facts gathered by the scoreboard for coverage
   int unsigned      done_cycle;   // B, or the last R beat, at the subordinate port
   int unsigned      req_stall;    // cycles AxVALID waited for AxREADY at the subordinate port
+  int unsigned      issue_gap;    // cycles since the previous same-direction request on this port (0: first since reset)
   int unsigned      mgr_req_stall;   // cycles the forwarded AxVALID waited for the target's AxREADY (manager port)
   int unsigned      fwd_cycle;       // cycle of the forwarded AW/AR handshake at the manager port
   int unsigned      tgt_rsp_cycle;   // cycle of the target's first B / R beat at the manager port (0: none yet)

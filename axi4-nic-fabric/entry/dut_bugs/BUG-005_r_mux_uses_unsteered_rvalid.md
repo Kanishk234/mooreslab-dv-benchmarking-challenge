@@ -40,6 +40,9 @@ UVM_ERROR [CHK-RDATA] S0 RD id=0 addr=0000701000 len=13 ... beat 1 byte 00007010
 ## Checks that catch it
 CHK-RDATA, CHK-RLAST / A_RLAST_FRAME, CHK-ORDER, CHK-DRAIN (TS-05b, TS-09 with `m_r_ilv`).
 
+## Related 4-state observation (TS-12 containment, not counted as a separate bug)
+`bash scripts/run_x4.sh` (shipped RTL) runs `contain_p0`, `contain_p1` and `contain_p5`: the direct 512-bit port issues a read with AxSIZE = 7 (128 bytes per beat, forbidden by MAS §8.2), and that port's own RVALID goes X (`X4-XERR ... RVALID has X/Z`). The fixed RTL passes all three; the fixed RTL with only `axi_crossbar_rd.v` reverted to the shipped file fails them again, and reverting `axi_crossbar_wr.v` or `axi_crossbar_addr.v` instead does not. The defect therefore sits in the R path this report and BUG-010 change. Because the stimulus is outside the MAS (the response to a forbidden request is undefined), it is recorded here as supporting evidence, and `run_x4.sh` expects FAIL for those three runs on the shipped RTL only.
+
 ## Fix used for the reference model
 ```verilog
 wire [M_COUNT-1:0] r_valid_steered;     // r_valid_steered[n] = int_axi_rvalid[n*S_COUNT+m]

@@ -101,13 +101,18 @@ package nic_test_pkg;
   `NIC_TEST(nic_err_test,    nic_err_vseq,    c.min_wr = 40; c.min_rd = 40; c.min_decerr = 30; c.min_slverr = 40; c.min_tdecerr = 20;
                                               c.w_early_pct = 40; c.min_w_early = 5; c.cov_goal["err"] = 70;)   // 19 W-before-AW at seed 1
   // Stress / bp floors = the transactions nic_stress_vseq always issues (4 rounds x 8: flows 1, 2, 4
-  // write + flow 3's 4 writes = 112, flows 5, 6 read + flow 3's 4 reads = 80); the random tail and
-  // TS-07d add to these.
+  // write + flow 3's 4 writes = 112, flows 5, 6 read + flow 3's 4 reads = 80); the random tail adds
+  // to these.
   `NIC_TEST(nic_stress_test, nic_stress_vseq, c.min_wr = 112; c.min_rd = 80; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0; c.cov_goal["resp"] = 30;)
   `NIC_TEST(nic_bp_test,     nic_stress_vseq, c.min_wr = 112; c.min_rd = 80; c.bready_pct = 30; c.rready_pct = 30;
                                               c.m_ready_pct = 25; c.m_lat_max = 20; c.m_gap_max = 3; c.rdy_after_valid = 1; c.cov_goal["time"] = 40;
                                               c.min_req_held = 40; c.min_rsp_held = 40;)   // TS-07b's own back-pressure floors
+  // TS-07d throughput floors: every burst of nic_tput_vseq (4 single-port + 24 all-port writes, the
+  // same reads), 4 KB per burst, and port 0's utilisation (PERF line) at least the regression floor
+  // (CHK-PERF-FLOOR; the MAS states no bandwidth target, see the testplan TS-07d row).
+  `NIC_TEST(nic_tput_test,   nic_tput_vseq,   c.min_wr = 28; c.min_rd = 28; c.min_bytes = 28 * 4096; c.bready_pct = 100; c.rready_pct = 100;
+                                              c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0; c.min_util[0] = 90.0;)
   `NIC_TEST(nic_arb_test,    nic_arb_vseq,    c.min_wr = 100; c.min_rd = 100; c.bready_pct = 100; c.rready_pct = 100;
                                               c.m_ready_pct = 100; c.m_lat_max = 0; c.m_gap_max = 0;)
   `NIC_TEST(nic_reset_test,  nic_reset_vseq,  c.min_wr = 10; c.min_rd = 10; c.cov_goal["reset"] = 40;)
@@ -122,5 +127,6 @@ package nic_test_pkg;
   `NIC_TEST(nic_ilv_test,    nic_ilv_vseq,    c.min_rd = 400; c.min_ilv = 20; c.m_r_ilv = 1; c.m_reorder = 1; c.m_lat_max = 2;
                                               c.m_gap_max = 0; c.rready_pct = 90; c.cov_goal["time"] = 30;)
   `NIC_TEST(nic_out_test,    nic_out_vseq,    c.min_wr = 70; c.min_rd = 70; c.m_lat_max = 40; c.m_ready_pct = 100; c.m_reorder = 1;
-                                              c.bready_pct = 10; c.rready_pct = 10; c.cov_goal["out"] = 80;)
+                                              c.bready_pct = 10; c.rready_pct = 10; c.cov_goal["out"] = 80;
+                                              c.set_out_phase_floors();)   // CHK-PHASE: one verdict per phase a..e
 endpackage
