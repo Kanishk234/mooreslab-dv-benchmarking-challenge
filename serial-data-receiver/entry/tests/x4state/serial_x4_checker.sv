@@ -1,0 +1,191 @@
+// serial_x4_checker.sv - TS-10 scoreboard: the 4-state checker of the Icarus bench (REQ-OUT-03)
+//
+// The UVM scoreboard runs on Verilator (2-state), so it can never see an X. This module is the
+// TS-10 counterpart: a passive checker on the DUT pins, written for a 4-state simulator, with
+// two independent oracles and the X rules.
+//
+//   Oracle 1, X4_MODEL  a pin-level reference model written from the MAS alone (not from the
+//                       stimulus and not from sva/serial_spec_ref.sv): it decodes reset/in at
+//                       every edge and predicts, for the next edge, whether `done` must be 1 and
+//                       with which out_byte. Every edge where the model is known is compared
+//                       (exact cycle, both directions: a missing done, an unexpected done, a
+//                       wrong byte). The model goes UNKNOWN on an X/Z input and predicts nothing
+//                       until a reset sampled as 1 (MAS §10: the state after an unknown input is
+//                       undefined), exactly like the UVM predictor's P_UNKNOWN.
+//   Oracle 2, X4_DATA / X4_TIME  the stimulus-intent list: the bench calls expect_byte() for
+//                       every frame it drives as valid; each observed done must match that
+//                       list in order (X4_DATA) and arrive 11 edges after the frame's start-bit
+//                       edge (X4_TIME, REQ-TIM-01).
+//   X rules             X4_KNOWN (= A_KNOWN_DONE/DATA): after a reset sampled as 1, done is 0/1
+//                       at every edge and out_byte is 0/1 whenever done = 1; X4_RST_DONE
+//                       (= A_RST_DONE): reset sampled high |=> done == 0, with ===.
+//   Non-vacuity         X4_PRE_X: before the first reset the outputs really are X; X4_MODEL must
+//                       have compared at least one done (X4_MODEL_VACUOUS otherwise).
+//
+// Model (MAS §2.1, §4.4, §5.4, §6, §9.2, §10, §17; AMB-01 and AMB-04 as in testplan §1.1):
+//   IDLE      in == 0 -> DATA (that sample is the start bit)
+//   DATA      8 samples, D0 first (LSB first)
+//   PARITY    1 sample, joins the odd-parity check over D0..D7 + P
+//   STOP      in == 1 and odd parity -> IDLE, done (and out_byte = data) at the next edge;
+//             otherwise -> WAIT_STOP, no done (MAS §6 diagram, AMB-04)
+//   WAIT_STOP in == 1 -> IDLE (that sample is consumed), else stay
+//   reset sampled 1 -> IDLE, nothing pending (synchronous, MAS §10.2)
+//
+// Interface for the bench (hierarchical task calls; Icarus has no classes for this):
+//   cyc                 rising edges so far (read at a negedge = index of the next edge)
+//   expect_byte(d, s)   oracle 2: a valid frame with data d whose start bit is sampled at edge s
+//   phase_begin(), phase_end(ph)   per-phase verdict line (TS10 phase<n> PASSED|FAILED ...)
+//   report()            final verdict: prints the summary and TS10 PASSED / TS10 FAILED
+module serial_x4_checker (
+  input logic       clk,
+  input logic       reset,
+  input logic       in,
+  input logic       done,
+  input logic [7:0] out_byte
+);
+  localparam int unsigned DONE_AFTER_START = 11;   // start sampled at edge S, done sampled at edge S+11
+
+  int unsigned n_err = 0, n_pre_x = 0, n_checked = 0;
+  int unsigned cyc = 0;
+  bit          seen_rst = 1'b0;
+  logic        rst_q    = 1'b0;     // reset as sampled at the previous edge
+  logic [7:0]  got [$];             // bytes observed on done
+  int unsigned got_cyc [$];         // edge index of each observed done
+  logic [7:0]  exp [$];             // oracle 2: bytes the bench drove as valid frames
+  int unsigned exp_cyc [$];         // oracle 2: edge each of them owes its done
+
+  // ------------------------------------------------------------- oracle 1: pin-level model
+  typedef enum int {M_UNKNOWN, M_IDLE, M_DATA, M_PARITY, M_STOP, M_WAIT} mstate_e;
+  mstate_e     m_st = M_UNKNOWN;
+  int unsigned m_nbits;
+  logic [7:0]  m_sh;
+  bit          m_odd;
+  bit          m_pend = 1'b0;       // model: done must be 1 at the next edge
+  logic [7:0]  m_byte;              // model: out_byte with that done
+  bit          m_known_q = 1'b0;    // the model was known at the previous edge (its m_pend is valid)
+  int unsigned n_model_edges = 0, n_model_dones = 0, n_model_err = 0;
+
+  task automatic model_fail(input string msg);
+    n_err++; n_model_err++;
+    $display("%0t %m: X4_MODEL FAILED: %s", $time, msg);
+  endtask
+
+  always @(posedge clk) begin
+    // Values read here are the pre-edge (sampled) values, like $sampled in SVA.
+    // -- compare: done sampled now was decided at the previous edge, where m_pend was set
+    if (m_known_q) begin
+      n_model_edges++;
+      if (m_pend) begin
+        if (done !== 1'b1)            model_fail($sformatf("edge %0d: done=%b, model expects done=1 with %02h", cyc, done, m_byte));
+        else if (out_byte !== m_byte) model_fail($sformatf("edge %0d: out_byte=%b with done, model expects %02h", cyc, out_byte, m_byte));
+        else n_model_dones++;
+      end else if (done !== 1'b0)     model_fail($sformatf("edge %0d: done=%b, model expects no done", cyc, done));
+    end
+    // -- advance the model on this edge's sample
+    m_pend = 1'b0;
+    if (reset === 1'b1) m_st = M_IDLE;                         // synchronous reset (MAS §10.2)
+    else if (reset !== 1'b0 || (^in) === 1'bx) m_st = M_UNKNOWN; // undefined until a real reset
+    else case (m_st)
+      M_IDLE:   if (in == 1'b0) begin m_st = M_DATA; m_nbits = 0; m_odd = 1'b0; end
+      M_DATA:   begin m_sh[m_nbits] = in; m_odd ^= in; m_nbits++; if (m_nbits == 8) m_st = M_PARITY; end
+      M_PARITY: begin m_odd ^= in; m_st = M_STOP; end
+      M_STOP:   if (in == 1'b1 && m_odd) begin m_pend = 1'b1; m_byte = m_sh; m_st = M_IDLE; end
+                else m_st = M_WAIT;
+      M_WAIT:   if (in == 1'b1) m_st = M_IDLE;
+      default:  ;                                              // M_UNKNOWN: wait for reset == 1
+    endcase
+    m_known_q = (m_st != M_UNKNOWN);
+
+    // -- X rules and oracle-2 capture (reset-aware, like A_KNOWN_*)
+    if (!seen_rst) begin
+      if ((^{done, out_byte}) === 1'bx) n_pre_x++;            // XOR-reduce is X if any bit is X/Z
+    end else begin
+      n_checked++;
+      if ((^done) === 1'bx || (done === 1'b1 && (^out_byte) === 1'bx)) begin   // Icarus $isunknown is unreliable
+        n_err++;
+        $display("%0t %m: X4_KNOWN FAILED: done=%b out_byte=%b after reset", $time, done, out_byte);
+      end
+      if (rst_q === 1'b1 && done !== 1'b0) begin
+        n_err++;
+        $display("%0t %m: X4_RST_DONE FAILED: done=%b in the cycle after reset", $time, done);
+      end
+      if (done === 1'b1) begin got.push_back(out_byte); got_cyc.push_back(cyc); end
+    end
+    // A_KNOWN_DONE/DATA applies once a real reset has been sampled. An unknown reset line re-arms
+    // it: the outputs may legitimately go X until the next real reset.
+    if (reset === 1'b1)      seen_rst <= 1'b1;
+    else if (reset !== 1'b0) seen_rst <= 1'b0;
+    rst_q <= reset;
+    cyc   <= cyc + 1;
+  end
+
+  // ------------------------------------------------------------- oracle 2: stimulus intent
+  task automatic expect_byte(input logic [7:0] d, input int unsigned start_edge);
+    exp.push_back(d);
+    exp_cyc.push_back(start_edge + DONE_AFTER_START);
+  endtask
+
+  // Per-phase verdict: failures raised and bytes owed / seen while the phase ran.
+  int unsigned ph_err0, ph_exp0, ph_got0;
+  task automatic phase_begin();
+    ph_err0 = n_err; ph_exp0 = exp.size(); ph_got0 = got.size();
+  endtask
+  task automatic phase_end(input int ph);
+    int unsigned ne, ng, f, nt;
+    ne = exp.size() - ph_exp0; ng = got.size() - ph_got0; nt = 0;
+    if (ng != ne) begin
+      n_err++;
+      $display("%m: X4_DATA FAILED in phase %0d: %0d bytes observed, %0d expected", ph, ng, ne);
+    end else for (int i = 0; i < ne; i++) begin
+      if (got[ph_got0 + i] !== exp[ph_exp0 + i]) begin
+        n_err++;
+        $display("%m: X4_DATA FAILED in phase %0d: byte %0d = %02h, expected %02h", ph, i, got[ph_got0 + i], exp[ph_exp0 + i]);
+      end else if (got_cyc[ph_got0 + i] != exp_cyc[ph_exp0 + i]) begin
+        n_err++;
+        $display("%m: X4_TIME FAILED in phase %0d: byte %0d (%02h) done at edge %0d, expected edge %0d (%0d edges after its start bit)",
+                 ph, i, exp[ph_exp0 + i], got_cyc[ph_got0 + i], exp_cyc[ph_exp0 + i], DONE_AFTER_START);
+      end else nt++;
+    end
+    f = n_err - ph_err0;
+    $display("TS10 phase%0d %s: bytes=%0d/%0d done_cycles=%0d failures=%0d", ph, (f == 0) ? "PASSED" : "FAILED", ng, ne, nt, f);
+  endtask
+
+  // ------------------------------------------------------------- final verdict
+  task automatic report();
+    int unsigned nt;
+    nt = 0;
+    if (got.size() != exp.size()) begin
+      n_err++;
+      $display("%m: X4_DATA FAILED: %0d bytes observed, %0d expected", got.size(), exp.size());
+    end else foreach (exp[i]) begin
+      if (got[i] !== exp[i]) begin
+        n_err++;
+        $display("%m: X4_DATA FAILED: byte %0d = %02h, expected %02h", i, got[i], exp[i]);
+      end else if (got_cyc[i] != exp_cyc[i]) begin
+        n_err++;
+        $display("%m: X4_TIME FAILED: byte %0d (%02h) done at edge %0d, expected edge %0d (%0d edges after its start bit)",
+                 i, exp[i], got_cyc[i], exp_cyc[i], DONE_AFTER_START);
+      end else nt++;
+    end
+    // Both oracles must agree on how many bytes there were: the model is independent of the
+    // bench's expect_byte() calls, so a stimulus bug (a frame the bench thinks is valid but is
+    // not) shows up here even when the DUT is right.
+    if (n_model_dones != exp.size()) begin
+      n_err++;
+      $display("%m: X4_ORACLES FAILED: pin-level model matched %0d dones, stimulus list expects %0d", n_model_dones, exp.size());
+    end
+    if (n_model_dones == 0) begin
+      n_err++;
+      $display("%m: X4_MODEL_VACUOUS FAILED: the pin-level model compared no done");
+    end
+    if (n_pre_x == 0) begin
+      n_err++;
+      $display("%m: X4_PRE_X FAILED: outputs were never X before reset (test would be vacuous)");
+    end
+    $display("TS10 model: edges compared=%0d dones matched=%0d model failures=%0d", n_model_edges, n_model_dones, n_model_err);
+    $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, bytes=%0d/%0d, done cycles checked=%0d, failures=%0d",
+             n_pre_x, n_checked, got.size(), exp.size(), nt, n_err);
+    if (n_err == 0) $display("TS10 PASSED");
+    else begin $display("TS10 FAILED"); $fatal(1, "TS-10 failed"); end
+  endtask
+endmodule

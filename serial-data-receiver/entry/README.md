@@ -40,6 +40,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |
 | `sva/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |
 | `scripts/gen_mutation_table.py` | Writes the mutation table below from `results/evidence/mutation.txt`; `--check` (run by `check_docs.sh`) fails on any drift |
+| `tests/x4state/serial_x4_checker.sv` | TS-10 scoreboard (4-state, Icarus): pin-level reference model compared at every edge (X4_MODEL), valid-frame byte list with exact `done` cycles (X4_DATA/X4_TIME), X4_ORACLES, X4_KNOWN / X4_RST_DONE, non-vacuity, per-phase verdicts |
 | `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus: directed phases plus 60 seeded random items, seeds 1–5; each phase selectable with `+X4_PHASES` and run alone too, with its own verdict) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |

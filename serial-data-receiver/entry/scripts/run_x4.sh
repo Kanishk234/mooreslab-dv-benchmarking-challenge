@@ -26,8 +26,10 @@ if [[ $NEG -eq 1 ]]; then
   RTL="$M"
 fi
 
-# sva/serial_x_sva.sv is compiled in as well (SER_NO_BIND: the bench instantiates it).
+# sva/serial_x_sva.sv and the TS-10 checker are compiled in as well (SER_NO_BIND: the bench
+# instantiates both).
 iverilog -g2012 -DSER_NO_BIND -I "$ENTRY/sva" -o "$OUT/sim" "$ENTRY/tests/x4state/serial_x4_tb.sv" \
+  "$ENTRY/tests/x4state/serial_x4_checker.sv" \
   "$ENTRY/sva/serial_x_sva.sv" "$RTL/parity.sv" "$RTL/serial_dp.sv" \
   > "$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; exit 2; }
 # Verdict per seed: the bench's own checks (TS10 PASSED), no output X assertion from
