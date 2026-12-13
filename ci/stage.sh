@@ -24,6 +24,8 @@ case "$SAMPLE:$STAGE" in
   serial:mutate)   bash scripts/mutate.sh > build/mutate.out 2>&1 || rc=$? ;;
   serial:amb)      mkdir -p build/amb; bash scripts/amb_check.sh > build/amb/summary.txt 2>&1 || rc=$? ;;
   serial:x4)       { bash scripts/run_x4.sh; bash scripts/run_x4.sh --negative; } > build/x4.out 2>&1 || rc=$? ;;
+  # random-test seed sweep, seeds 6-20 (seed_sweep.sh writes build/sweep.out itself)
+  serial:sweep)    bash scripts/seed_sweep.sh > build/sweep_run.log 2>&1 || rc=$? ;;
 
   wrr:fixed)       NEGATIVES=0 bash scripts/regress.sh dut_bugs/fixed_rtl fixed > build/reg_fixed.out 2>&1 || rc=$? ;;
   # The same fixed-RTL regression split into 7 parallel jobs (one per configuration group).
