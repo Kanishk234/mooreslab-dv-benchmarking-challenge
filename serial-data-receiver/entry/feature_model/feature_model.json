@@ -118,7 +118,7 @@
       "section": 14,
       "title": "Advanced Debug & QoS",
       "features": [],
-      "scope_out_reason": "§14.1 FSM state is not a port: it is observed white-box (sva/serial_dp_wb_sva.sv, cov/serial_fsm_cov.sv; AMB-06). §14.2 QoS is not applicable to a single-stream receiver (MAS §14.2)"
+      "scope_out_reason": "§14.1 FSM state is not a port: it is observed white-box (sva/serial_dp_wb_sva.sv, sva/serial_dp_err_sva.sv, cov/serial_fsm_cov.sv; AMB-06). §14.2 QoS is not applicable to a single-stream receiver (MAS §14.2)"
     },
     {
       "section": 15,

@@ -40,7 +40,7 @@ MAS table of contents (`feature_model/mas_index.txt`): every section is cited by
 | §11 | Registers & Configuration | - | The block has no registers (MAS §11), so there is no register map to verify |
 | §12 | Performance | FEAT-TIM | - |
 | §13 | Error Correction / Security / Safety | FEAT-ERR, FEAT-PAR | - |
-| §14 | Advanced Debug & QoS | - | §14.1 FSM state is not a port: it is observed white-box (sva/serial_dp_wb_sva.sv, cov/serial_fsm_cov.sv; AMB-06). §14.2 QoS is not applicable to a single-stream receiver (MAS §14.2) |
+| §14 | Advanced Debug & QoS | - | §14.1 FSM state is not a port: it is observed white-box (sva/serial_dp_wb_sva.sv, sva/serial_dp_err_sva.sv, cov/serial_fsm_cov.sv; AMB-06). §14.2 QoS is not applicable to a single-stream receiver (MAS §14.2) |
 | §15 | Parameterization & Configurability | - | DATA_WIDTH = 8 and PARITY_TYPE = odd are fixed in this RTL (MAS §15, §19); there is no parameter to vary (testplan §2) |
 | §16 | Error Handling & Debug Hooks | - | §16.1 FSM transitions are covered white-box (cg_fsm, testplan §6). §16.2 internal error flags are not implemented in the RTL: MAS erratum dut_bugs/ISSUE-001; the error behaviour itself is FEAT-ERR. §16.3 system debug integration is outside the block |
 | §17 | Example Scenarios & Waveforms | FEAT-ERR, FEAT-OUT, FEAT-TIM | - |
