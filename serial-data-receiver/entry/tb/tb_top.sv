@@ -2,7 +2,7 @@
 // All checkers attach through `bind serial_dp`, so the DUT source is used unmodified:
 // the black-box port checkers (sva/serial_if_sva.sv frame rules, sva/serial_rst_sva.sv reset
 // rules, sva/serial_out_sva.sv output-port rules, sva/serial_x_sva.sv X/Z rules), the white-box
-// SVA (sva/serial_dp_wb_sva.sv FSM arcs, sva/serial_dp_datapath_sva.sv datapath), the STOP-decision
+// SVA (sva/serial_dp_wb_sva.sv FSM frame-path arcs, sva/serial_dp_err_sva.sv STOP verdict and WAIT_STOP recovery, sva/serial_dp_datapath_sva.sv datapath), the STOP-decision
 // probe (sva/serial_fsm_probe.sv) and the FSM coverage (cov/serial_fsm_cov.sv).
 `timescale 1ns/1ps
 module tb_top;
@@ -44,6 +44,10 @@ module tb_top;
     uvm_config_db#(virtual serial_if)::set(null, "*", "vif", sif);
     run_test(test_name);
   end
+
+  // FCOV record for a run that ends in UVM_FATAL (report_phase never runs): every class-based
+  // coverage component whose FCOV line was not printed prints it here as FCOV-FINAL.
+  final serial_pkg::serial_fcov_registry::flush();
 
   // Watchdog: a hung sequence is a failure, not a timeout of the regression script.
   initial begin

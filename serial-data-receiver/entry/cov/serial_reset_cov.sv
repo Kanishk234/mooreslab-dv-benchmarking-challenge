@@ -37,7 +37,7 @@ endgroup
 
 // COV-RST-*: every reset pulse that was sampled by a clock edge (where in the frame it landed,
 // line level, width). Sampling event: the frame record the input monitor closes with an abort.
-class serial_reset_cov extends uvm_subscriber #(serial_frame_obs);
+class serial_reset_cov extends uvm_subscriber #(serial_frame_obs) implements serial_fcov_src;
   `uvm_component_utils(serial_reset_cov)
   serial_reset_cg  cg_reset;
   int unsigned     n_resets;
@@ -45,6 +45,7 @@ class serial_reset_cov extends uvm_subscriber #(serial_frame_obs);
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
+    fcov_idx = serial_fcov_registry::add(this);
     cg_reset = new();
     cg_reset.set_inst_name({get_full_name(), ".cg_reset"});
   endfunction
@@ -55,8 +56,14 @@ class serial_reset_cov extends uvm_subscriber #(serial_frame_obs);
     cg_reset.sample(t.abort_bit, t.abort_in, t.rst_len);
   endfunction
 
+  int fcov_idx = -1;   // serial_fcov_registry entry (FCOV-FINAL fallback)
+  virtual function string fcov_line();
+    return $sformatf("FCOV %s.cg_reset samples=%0d pct=%0.1f", get_full_name(), n_resets, cg_reset.get_inst_coverage());
+  endfunction
+
   function void report_phase(uvm_phase phase);
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_reset samples=%0d pct=%0.1f", get_full_name(), n_resets, cg_reset.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", fcov_line(), UVM_NONE)
+    serial_fcov_registry::printed(fcov_idx);
     if (n_resets == 0) `uvm_info("FCOV-VACUOUS", "cg_reset never sampled (this test applies no mid-run reset)", UVM_NONE)
   endfunction
 endclass

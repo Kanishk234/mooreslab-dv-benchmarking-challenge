@@ -8,9 +8,9 @@
 //   in_agt.in_mon.glitch_ap -> glitch_cov                 (pin-observed sub-cycle reset glitches)
 //   out_agt.out_mon.ap      -> sb.act_imp                 (one item per done: CHK-SB-DATA/MISSING/UNEXPECTED)
 //                           -> tim_chk.act_imp            (CHK-SB-SPACING, CHK-TIM-LATENCY/MINSPACE)
-//                           -> out_cov
+//                           -> out_cov, toggle_cov       (coverage: done context, out_byte bit toggles)
 //   pred.exp_ap, in_mon.frame_ap, in_mon.line_ap -> tim_chk (spacing oracle, pin-framed latency oracle, expiry/reset)
-//   uvm_event_pool "reset_asserted" (in_mon) -> sb, out_chk, tim_chk (serial_reset_evt_cb; CHK-SB-RSTEVT)
+//   uvm_event_pool "reset_asserted" (in_mon) -> pred, sb, out_chk, tim_chk (serial_reset_evt_cb; CHK-PRED-RSTEVT, CHK-SB-RSTEVT)
 //   out_agt.out_mon.obyte_ap -> out_chk.obyte_imp         (per-edge port sample: CHK-SB-HOLD, CHK-SB-XDONE)
 //                            -> sb.obyte_imp              (edge count for CHK-SB-DRAIN)
 class serial_env extends uvm_env;
@@ -26,6 +26,7 @@ class serial_env extends uvm_env;
   serial_reset_cov   reset_cov;
   serial_glitch_cov  glitch_cov;
   serial_out_cov     out_cov;
+  serial_toggle_cov  toggle_cov;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -42,6 +43,7 @@ class serial_env extends uvm_env;
     reset_cov = serial_reset_cov::type_id::create("reset_cov", this);
     glitch_cov = serial_glitch_cov::type_id::create("glitch_cov", this);
     out_cov   = serial_out_cov::type_id::create("out_cov", this);
+    toggle_cov = serial_toggle_cov::type_id::create("toggle_cov", this);
     sb.cfg = cfg;
     tim_chk.cfg = cfg;
   endfunction
@@ -57,6 +59,7 @@ class serial_env extends uvm_env;
     in_agt.in_mon.frame_ap.connect(tim_chk.frame_imp);
     in_agt.in_mon.line_ap.connect(tim_chk.tick_imp);
     out_agt.out_mon.ap.connect(out_cov.out_imp);
+    out_agt.out_mon.ap.connect(toggle_cov.analysis_export);
     out_agt.out_mon.obyte_ap.connect(out_chk.obyte_imp);
     out_agt.out_mon.obyte_ap.connect(sb.obyte_imp);
     in_agt.in_mon.frame_ap.connect(frame_cov.frame_imp);

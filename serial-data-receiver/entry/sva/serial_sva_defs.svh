@@ -21,8 +21,11 @@
   `define SER_SVA_FAIL(ID, MSG) begin if (!serial_sva_pkg::sb_only) begin $error("%m %s: %s", ID, MSG); serial_sva_pkg::fail(ID); end \
                                       else $warning("%m SB_ONLY-SUPPRESSED %s: %s", ID, MSG); end
   `define SER_SVA_HIT(ID) serial_sva_pkg::hit(ID);
+  // Instance registration: one call per elaborated checker instance (CHK-SVA-BOUND).
+  `define SER_SVA_BOUND(NAME) initial serial_sva_pkg::bound(NAME);
 `else
   `define SER_SVA_FAIL(ID, MSG) begin $error("%m %s: %s", ID, MSG); end
   `define SER_SVA_HIT(ID) ;
+  `define SER_SVA_BOUND(NAME)
 `endif
 `endif

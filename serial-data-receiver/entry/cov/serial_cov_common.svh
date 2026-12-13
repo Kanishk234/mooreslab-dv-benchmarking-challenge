@@ -67,3 +67,28 @@ function automatic int unsigned serial_out_code(serial_outcome_e after, int unsi
   int unsigned cls = (spacing == 0) ? 0 : (spacing == 11) ? 1 : (spacing <= 15) ? 2 : 3;
   return int'(after) * 4 + cls;
 endfunction
+
+// FCOV record that survives a fatal end of run. Every class-based coverage component prints its
+// "FCOV <instance> samples=<n> pct=<p>" line from report_phase; a run that ends in UVM_FATAL
+// never reaches report_phase. Each component therefore registers here, and the final block in
+// tb/tb_top.sv calls serial_fcov_registry::flush(), which prints "FCOV-FINAL <the same line>"
+// for every component whose report_phase did not run. A normal run prints nothing extra.
+// (The bound cg_fsm already prints from a final block.)
+interface class serial_fcov_src;
+  pure virtual function string fcov_line();
+endclass
+
+class serial_fcov_registry;
+  static serial_fcov_src srcs[$];
+  static bit             shown[$];
+  static function int add(serial_fcov_src s);
+    srcs.push_back(s); shown.push_back(1'b0);
+    return srcs.size() - 1;
+  endfunction
+  static function void printed(int idx);
+    if (idx >= 0 && idx < shown.size()) shown[idx] = 1'b1;
+  endfunction
+  static function void flush();
+    foreach (srcs[i]) if (!shown[i]) $display("FCOV-FINAL %s (report_phase did not run)", srcs[i].fcov_line());
+  endfunction
+endclass

@@ -24,7 +24,7 @@ endgroup
 // edge samples it; REQ-RST-01 synchronous reset), by the frame bit it landed in or outside a
 // frame. Sampling event: the input monitor's pin observation (serial_if.rst_hi_seen), not the
 // driver's intent, so a glitch that never reached the pins is not counted.
-class serial_glitch_cov extends uvm_subscriber #(int unsigned);
+class serial_glitch_cov extends uvm_subscriber #(int unsigned) implements serial_fcov_src;
   `uvm_component_utils(serial_glitch_cov)
   serial_glitch_cg cg_glitch;
   int unsigned     n_glitches;
@@ -32,6 +32,7 @@ class serial_glitch_cov extends uvm_subscriber #(int unsigned);
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
+    fcov_idx = serial_fcov_registry::add(this);
     cg_glitch = new();
     cg_glitch.set_inst_name({get_full_name(), ".cg_glitch"});
   endfunction
@@ -42,8 +43,14 @@ class serial_glitch_cov extends uvm_subscriber #(int unsigned);
     cg_glitch.sample(t);
   endfunction
 
+  int fcov_idx = -1;   // serial_fcov_registry entry (FCOV-FINAL fallback)
+  virtual function string fcov_line();
+    return $sformatf("FCOV %s.cg_glitch samples=%0d pct=%0.1f", get_full_name(), n_glitches, cg_glitch.get_inst_coverage());
+  endfunction
+
   function void report_phase(uvm_phase phase);
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_glitch samples=%0d pct=%0.1f", get_full_name(), n_glitches, cg_glitch.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", fcov_line(), UVM_NONE)
+    serial_fcov_registry::printed(fcov_idx);
     if (n_glitches == 0) `uvm_info("FCOV-VACUOUS", "cg_glitch never sampled (this test drives no sub-cycle reset pulse)", UVM_NONE)
   endfunction
 endclass

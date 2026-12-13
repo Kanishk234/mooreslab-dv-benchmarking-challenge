@@ -55,8 +55,21 @@ package serial_test_pkg;
       phase.drop_objection(this);
     endtask
 
-    // CHK-COVER-REQ: the corners this directed test is for were actually reached.
+    // CHK-SVA-BOUND: every assertion checker elaborated exactly once (one serial_dp instance).
+    // The checkers are attached with bind on the DUT module type; if the DUT were renamed or
+    // wrapped, a bind would match nothing and its rules would silently never run. Each checker
+    // registers itself from an initial block (SER_SVA_BOUND), so a missing one fails here.
+    string req_checkers[$] = '{"serial_if_sva", "serial_rst_sva", "serial_out_sva", "serial_x_sva",
+                               "serial_dp_wb_sva", "serial_dp_err_sva", "serial_dp_datapath_sva"};
+
+    // CHK-COVER-REQ: the corners this test is for were actually reached.
     function void check_phase(uvm_phase phase);
+      foreach (req_checkers[i]) begin
+        int unsigned n = serial_sva_pkg::bound_by_name.exists(req_checkers[i]) ? serial_sva_pkg::bound_by_name[req_checkers[i]] : 0;
+        if (n != 1)
+          `uvm_error("CHK-SVA-BOUND", $sformatf("assertion checker %s elaborated %0d times, expected 1 (bind on serial_dp matched nothing, or twice)",
+                                                req_checkers[i], n))
+      end
       foreach (req_covers[i])
         if (serial_sva_pkg::hits(req_covers[i]) == 0)
           `uvm_error("CHK-COVER-REQ", $sformatf("required cover %s was never hit by %s", req_covers[i], get_type_name()))

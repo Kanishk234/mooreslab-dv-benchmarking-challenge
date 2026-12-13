@@ -157,7 +157,7 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
 endgroup
 
 // COV-FRM-*: every completed frame, with its data, parity, outcome and what preceded it.
-class serial_frame_cov extends uvm_component;
+class serial_frame_cov extends uvm_component implements serial_fcov_src;
   `uvm_component_utils(serial_frame_cov)
   uvm_analysis_imp_frame #(serial_frame_obs, serial_frame_cov) frame_imp;
   serial_frame_cg cg_frame;
@@ -167,6 +167,7 @@ class serial_frame_cov extends uvm_component;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
+    fcov_idx = serial_fcov_registry::add(this);
     frame_imp = new("frame_imp", this);
     cg_frame  = new();
     cg_frame.set_inst_name({get_full_name(), ".cg_frame"});
@@ -184,8 +185,14 @@ class serial_frame_cov extends uvm_component;
                     (t.prev_break <= 0 ? 0 : t.prev_break <= 3 ? 1 : 2) * 5 + serial_gap_class(t.gap_before));
   endfunction
 
+  int fcov_idx = -1;   // serial_fcov_registry entry (FCOV-FINAL fallback)
+  virtual function string fcov_line();
+    return $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage());
+  endfunction
+
   function void report_phase(uvm_phase phase);
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", fcov_line(), UVM_NONE)
+    serial_fcov_registry::printed(fcov_idx);
     if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
     if (n_xline > 0) `uvm_info("FCOV", $sformatf("FCOV-XLINE %0d frames with an X/Z line sample not sampled", n_xline), UVM_NONE)
     // Measured stimulus mix: shows the error-class distribution the constraints really

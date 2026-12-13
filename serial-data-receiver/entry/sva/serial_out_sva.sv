@@ -32,6 +32,7 @@ module serial_out_sva (
   input logic       done,
   input logic [7:0] out_byte
 );
+  `SER_SVA_BOUND("serial_out_sva")   // CHK-SVA-BOUND: this checker really elaborated
   // seen_rst gates the undefined pre-reset cycles (the reset value of out_byte is not specified).
   bit seen_rst = 0;   // first reset seen (the cycle count since reset lives in serial_rst_sva)
   always @(posedge clk) if (reset) seen_rst <= 1;

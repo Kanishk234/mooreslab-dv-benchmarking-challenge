@@ -29,6 +29,14 @@ package serial_sva_pkg;
     if (hit_by_name.exists(name)) hit_by_name[name]++; else hit_by_name[name] = 1;
   endfunction
 
+  // Checker instances that elaborated (SER_SVA_BOUND in each checker module's initial block).
+  // serial_base_test::check_phase requires exactly one of each expected checker (CHK-SVA-BOUND),
+  // so a renamed or re-wrapped DUT whose binds silently match nothing fails the run.
+  int unsigned bound_by_name[string];
+  function automatic void bound(string name);
+    if (bound_by_name.exists(name)) bound_by_name[name]++; else bound_by_name[name] = 1;
+  endfunction
+
   function automatic int unsigned hits(string name);
     return hit_by_name.exists(name) ? hit_by_name[name] : 0;
   endfunction

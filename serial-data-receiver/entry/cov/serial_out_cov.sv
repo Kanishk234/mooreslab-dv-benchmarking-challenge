@@ -65,7 +65,7 @@ covergroup serial_out_cg with function sample(serial_outcome_e after, int unsign
 endgroup
 
 // COV-OUT-*: every done pulse, by what preceded it and its spacing from the previous done.
-class serial_out_cov extends uvm_component;
+class serial_out_cov extends uvm_component implements serial_fcov_src;
   `uvm_component_utils(serial_out_cov)
   uvm_analysis_imp_frame #(serial_frame_obs, serial_out_cov) frame_imp;   // outcome of the frame before each done
   uvm_analysis_imp_out   #(serial_out_item,  serial_out_cov) out_imp;
@@ -77,6 +77,7 @@ class serial_out_cov extends uvm_component;
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
+    fcov_idx = serial_fcov_registry::add(this);
     frame_imp = new("frame_imp", this);
     out_imp   = new("out_imp", this);
     cg_out    = new();
@@ -97,8 +98,14 @@ class serial_out_cov extends uvm_component;
     cg_out.sample(last_prev, t.spacing, serial_out_code(last_prev, t.spacing), amb04_alt);
   endfunction
 
+  int fcov_idx = -1;   // serial_fcov_registry entry (FCOV-FINAL fallback)
+  virtual function string fcov_line();
+    return $sformatf("FCOV %s.cg_out samples=%0d pct=%0.1f", get_full_name(), n_outs, cg_out.get_inst_coverage());
+  endfunction
+
   function void report_phase(uvm_phase phase);
-    `uvm_info("FCOV", $sformatf("FCOV %s.cg_out samples=%0d pct=%0.1f", get_full_name(), n_outs, cg_out.get_inst_coverage()), UVM_NONE)
+    `uvm_info("FCOV", fcov_line(), UVM_NONE)
+    serial_fcov_registry::printed(fcov_idx);
     if (n_outs == 0) `uvm_warning("FCOV-VACUOUS", "cg_out never sampled")
   endfunction
 endclass

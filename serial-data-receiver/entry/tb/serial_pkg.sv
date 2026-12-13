@@ -21,5 +21,6 @@ package serial_pkg;
   `include "serial_reset_cov.sv"
   `include "serial_glitch_cov.sv"
   `include "serial_out_cov.sv"
+  `include "serial_toggle_cov.sv"
   `include "serial_env.sv"
 endpackage

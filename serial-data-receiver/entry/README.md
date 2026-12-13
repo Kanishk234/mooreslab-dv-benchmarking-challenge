@@ -25,17 +25,18 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/serial_scoreboard.sv` | Exact-cycle compare of each `done`: data / unexpected / missing / reset flush / drain / accounting / non-vacuous; reset on two paths, the global `reset_asserted` event and the in-band sample (CHK-SB-RSTEVT) |
 | `tb/serial_out_checker.sv` | Output port between `done` pulses against the predictor: hold rule (CHK-SB-HOLD), X/Z `done` (CHK-SB-XDONE), its own accounting (CHK-OC-ACCOUNT) |
 | `tb/serial_timing_checker.sv` | `done` timing with two oracles: predictor spacing (CHK-SB-SPACING) and the pin-framed latency, start bit + 11 (CHK-TIM-LATENCY); 11-cycle minimum spacing (CHK-TIM-MINSPACE); accounting of every expectation, done and spacing prediction, and non-vacuity |
-| `tb/serial_sva_pkg.sv` | SVA failure counter (feeds the UVM verdict) and per-cover hit counts |
+| `tb/serial_sva_pkg.sv` | SVA failure counter (feeds the UVM verdict), per-cover hit counts, and the checker-instance registry behind CHK-SVA-BOUND (every assertion checker must elaborate exactly once) |
 | `tb/serial_env.sv`, `tb/serial_env_cfg.sv`, `tb/serial_pkg.sv`, `tb/tb_top.sv`, `tb/files.f` | Environment, config, package, top, filelist |
 | `sva/serial_spec_ref.sv` | The single SVA golden model of the MAS §6 FSM, instantiated by both assertion tiers |
 | `sva/serial_if_sva.sv` | Port-level frame assertions (start, stop, parity, data, valid frame ⇔ `done`) plus antecedent covers (self-bound to every `serial_dp` instance with `bind`) |
 | `sva/serial_rst_sva.sv` | Port-level reset assertions (A_RST_DONE, A_RST_NO_EARLY_DONE) plus reset covers, self-bound |
 | `sva/serial_out_sva.sv` | Port-level output assertions (A_DONE_PULSE, A_OUT_STABLE) plus covers, self-bound |
-| `sva/serial_dp_wb_sva.sv` | FSM-transition assertions (every MAS §6 arc) plus covers, `bind serial_dp` |
+| `sva/serial_dp_wb_sva.sv` | FSM frame-path assertions (reset, IDLE → START → DATA → PARITY → STOP arcs, legal states, encoding contract) plus covers, `bind serial_dp` |
+| `sva/serial_dp_err_sva.sv` | FSM verdict and recovery assertions (STOP → IDLE / WAIT_STOP, provisional WB_STOP_PERR, WAIT_STOP hold and exit) plus covers, `bind serial_dp` |
 | `sva/serial_dp_datapath_sva.sv` | Datapath assertions (spec-timed parity/stop sampling, bit counter, parity model, done source) plus covers, `bind serial_dp` |
 | `sva/serial_x_sva.sv` | X/Z assertions on every port (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST); bound in the UVM bench and instantiated in the Icarus TS-10 bench, so the same source runs on both |
-| `cov/serial_frame_cov.sv`, `cov/serial_reset_cov.sv`, `cov/serial_glitch_cov.sv`, `cov/serial_out_cov.sv` | One coverage component per file: the covergroup (`serial_frame_cg`, `serial_reset_cg`, `serial_glitch_cg`, `serial_out_cg`) and the subscriber that samples it |
-| `cov/serial_cov_common.svh` | Shared coverage header: spec-derived exclusions (illegal_bins and their MAS reasons), the AMB-04 study gate, helper functions |
+| `cov/serial_frame_cov.sv`, `cov/serial_reset_cov.sv`, `cov/serial_glitch_cov.sv`, `cov/serial_out_cov.sv`, `cov/serial_toggle_cov.sv` | One coverage component per file: the covergroup (`serial_frame_cg`, `serial_reset_cg`, `serial_glitch_cg`, `serial_out_cg`, `serial_toggle_cg`) and the subscriber that samples it |
+| `cov/serial_cov_common.svh` | Shared coverage header: spec-derived exclusions (illegal_bins and their MAS reasons), the AMB-04 study gate, helper functions, and `serial_fcov_registry` (FCOV-FINAL lines from the `final` block when a run ends before `report_phase`) |
 | `cov/serial_fsm_cov.sv` | FSM state/transition covergroup (incl. WAIT_STOP dwell by entry cause), `bind serial_dp`; samples only, writes no checker state |
 | `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |
 | `sva/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |

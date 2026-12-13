@@ -32,6 +32,7 @@ module serial_rst_sva (
   input logic       done,
   input logic [7:0] out_byte
 );
+  `SER_SVA_BOUND("serial_rst_sva")   // CHK-SVA-BOUND: this checker really elaborated
   // Samples since the last reset edge (saturating). A done needs 11 reset-free samples.
   int unsigned since_rst = 0;
   bit          seen_rst  = 0;

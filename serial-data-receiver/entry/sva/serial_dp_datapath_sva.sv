@@ -3,7 +3,7 @@
 // The receive datapath around the FSM: the cycles in which the DUT samples the parity and stop
 // bits (against the shared SVA golden model, sva/serial_spec_ref.sv), the data-bit counter,
 // the parity checker (against an independent XOR of the line) and the source of done. The FSM
-// arcs themselves are checked by serial_dp_wb_sva. Bound with `bind serial_dp` at the end of
+// arcs themselves are checked by serial_dp_wb_sva and serial_dp_err_sva. Bound with `bind serial_dp` at the end of
 // this file, so the shipped RTL is untouched; state codes follow state_t in serial_dp.sv
 // (IDLE=0 ... WAIT_STOP=5; WB_ENC_CONTRACT in serial_dp_wb_sva checks the encoding).
 //
@@ -21,6 +21,7 @@ module serial_dp_datapath_sva (
   input logic [3:0] bit_count,
   input logic       odd_parity
 );
+  `SER_SVA_BOUND("serial_dp_datapath_sva")   // CHK-SVA-BOUND: this checker really elaborated
   localparam logic [2:0] S_IDLE = 3'd0, S_START = 3'd1, S_DATA = 3'd2,
                          S_PARITY = 3'd3, S_STOP = 3'd4, S_WAIT_STOP = 3'd5;
   // Reset gating as in serial_dp_wb_sva: attempts are disabled only before the first reset

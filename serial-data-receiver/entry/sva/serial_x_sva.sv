@@ -19,6 +19,7 @@ module serial_x_sva (
   input logic       done,
   input logic [7:0] out_byte
 );
+  `SER_SVA_BOUND("serial_x_sva")   // CHK-SVA-BOUND: this checker really elaborated
   // A reset has been sampled: the outputs are defined from the following edge on. An unknown
   // reset line disarms the rules again (the outputs may then legitimately go X) until the next
   // real reset; TS-10 phase 2 drives exactly that.

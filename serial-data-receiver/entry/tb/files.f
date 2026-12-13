@@ -14,6 +14,7 @@ sva/serial_if_sva.sv
 sva/serial_rst_sva.sv
 sva/serial_out_sva.sv
 sva/serial_dp_wb_sva.sv
+sva/serial_dp_err_sva.sv
 sva/serial_dp_datapath_sva.sv
 sva/serial_x_sva.sv
 sva/serial_fsm_probe.sv
