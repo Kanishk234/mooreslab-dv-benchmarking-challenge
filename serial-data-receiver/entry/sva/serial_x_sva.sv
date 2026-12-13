@@ -41,7 +41,7 @@ module serial_x_sva (
   // X/Z is tested with an XOR reduction (any X/Z bit makes it X), which both tools agree on.
   `define SER_X_KNOWN_DONE ((!seen_rst) || ((^done) !== 1'bx))
   `define SER_X_KNOWN_DATA ((!(seen_rst && done === 1'b1)) || ((^out_byte) !== 1'bx))
-  `define SER_X_KNOWN_HOLD ((!(seen_rst && seen_done && reset === 1'b0)) || ((^out_byte) !== 1'bx))
+  `define SER_X_KNOWN_HOLD ((!(seen_rst && reset === 1'b0)) || ((^out_byte) !== 1'bx))
   `define SER_X_KNOWN_IN   ((!seen_rst) || (reset === 1'b1) || ((^in) !== 1'bx))
   `define SER_X_KNOWN_RST  ((!seen_rst) || ((^reset) !== 1'bx))
 
@@ -56,11 +56,12 @@ module serial_x_sva (
   //   How: seen_rst && done === 1 -> out_byte is 0/1.
   //   Fail: X data delivered with done.   Cover: C_X_DONE
   // A_KNOWN_HOLD
-  //   Intent: once a done has loaded out_byte after a reset, the held byte stays 0/1 in every
-  //   cycle until the next reset (between pulses too).   Spec: MAS §7.1 (out_byte latched when
-  //   the stop bit is verified and held), §5.2, REQ-OUT-03. The reset value before the first
-  //   done stays unchecked (AMB-05); A_OUT_STABLE checks that the held value does not change.
-  //   How: seen_rst && seen_done && reset == 0 -> out_byte is 0/1, every edge.
+  //   Intent: out_byte is 0/1 in every cycle out of reset, from the first edge after reset is
+  //   released (between pulses too, and before the first done).   Spec: MAS §7.1 (out_byte
+  //   latched when the stop bit is verified and held), §5.2, REQ-OUT-03. The reset VALUE is
+  //   not specified (AMB-05), so this rule is value-agnostic: any 0/1 value passes, X/Z fails.
+  //   A_OUT_STABLE checks that the value does not change.
+  //   How: seen_rst && reset == 0 -> out_byte is 0/1, every edge.
   //   Fail: a held-byte flop goes X between pulses (corrupted hold, X leaking from the shift
   //   register into out_byte).   Cover: C_X_HOLD
   // A_KNOWN_IN / A_KNOWN_RST (input rules; assumptions under SER_FORMAL)

@@ -23,6 +23,29 @@ class serial_base_seq extends uvm_sequence #(serial_item);
     finish_item(it);
   endtask
 
+  // --- directed frames with a randomized part (gap, and data when rnd_data = 1): the item's own
+  // randomize() with inline constraints, so the random fields go through the solver and the
+  // item's constraint blocks like every random sequence (no $urandom in the directed tests).
+  // Everything the scenario needs is pinned: frame kind, error bits, break, no reset, no glitch.
+  task send_frame_rnd(int unsigned gmin, int unsigned gmax, bit rnd_data = 1, bit [7:0] d = 8'h00,
+                      bit perr = 0, bit serr = 0, int unsigned brk = 0);
+    serial_item it = serial_item::type_id::create("frame");
+    start_item(it);
+    // The error bits are pinned by the scenario, so the item's random error-rate weights
+    // (c_err dist) do not apply here; Verilator resolves a dist as a hard pick, which would
+    // conflict with the pinned value.
+    it.c_err.constraint_mode(0);
+    if (!it.randomize() with { kind == SER_FRAME; idle_before inside {[gmin:gmax]};
+                               (!rnd_data) -> (data == d);
+                               parity_err == perr; stop_err == serr;
+                               reset_at_bit == -1; glitch_at_bit == -1; })
+      `uvm_fatal("RAND", $sformatf("send_frame_rnd: randomize failed (gap %0d..%0d, perr=%0d serr=%0d)", gmin, gmax, perr, serr))
+    // The break length is the directed sweep variable (TS-04 runs 0..20, past the random
+    // sequences' c_break range of 0..16), so it is set after the solver, not constrained.
+    it.break_cycles = serr ? brk : 0;
+    finish_item(it);
+  endtask
+
   task send_idle(int unsigned n, bit level = 1);
     serial_item it = serial_item::type_id::create("idle");
     start_item(it);
@@ -67,7 +90,7 @@ class serial_all_data_seq extends serial_base_seq;
   `uvm_object_utils(serial_all_data_seq)
   function new(string name = "serial_all_data_seq"); super.new(name); endfunction
   task body();
-    for (int v = 0; v < 256; v++) send_frame(v[7:0], $urandom_range(0, 3));
+    for (int v = 0; v < 256; v++) send_frame_rnd(0, 3, 0, v[7:0]);   // data pinned, gap 0..3 random
     drain();
   endtask
 endclass
@@ -78,8 +101,8 @@ class serial_parity_err_seq extends serial_base_seq;
   function new(string name = "serial_parity_err_seq"); super.new(name); endfunction
   task body();
     for (int v = 0; v < 256; v++) begin
-      send_frame(v[7:0], $urandom_range(1, 3), 1'b1);   // dropped
-      send_frame(~v[7:0], $urandom_range(1, 3));        // accepted
+      send_frame_rnd(1, 3, 0, v[7:0], 1'b1);            // dropped
+      send_frame_rnd(1, 3, 0, ~v[7:0]);                 // accepted
     end
     drain();
   endtask
@@ -91,10 +114,10 @@ class serial_stop_err_seq extends serial_base_seq;
   function new(string name = "serial_stop_err_seq"); super.new(name); endfunction
   task body();
     for (int brk = 0; brk <= 20; brk++) begin
-      send_frame($urandom, 2, 1'b0, 1'b1, brk);         // bad stop, line held low
-      send_frame($urandom, $urandom_range(1, 3));       // must be received
-      send_frame($urandom, 2, 1'b1, 1'b1, brk % 4);     // parity AND stop bad
-      send_frame($urandom, $urandom_range(1, 3));
+      send_frame_rnd(2, 2, 1, 8'h00, 1'b0, 1'b1, brk);       // bad stop, line held low
+      send_frame_rnd(1, 3);                                  // must be received
+      send_frame_rnd(2, 2, 1, 8'h00, 1'b1, 1'b1, brk % 4);   // parity AND stop bad
+      send_frame_rnd(1, 3);
     end
     // stop error where the "stop" low continues straight into data-like activity
     send_frame(8'hA5, 2, 0, 1, 0);
@@ -112,7 +135,7 @@ class serial_b2b_seq extends serial_base_seq;
   task body();
     send_idle(2);
     send_frame(8'h00, 0); send_frame(8'hFF, 0); send_frame(8'h55, 0); send_frame(8'hAA, 0);
-    repeat (60) send_frame($urandom, 0);
+    repeat (60) send_frame_rnd(0, 0);              // random data, gap 0
     drain();
   endtask
 endclass
@@ -165,7 +188,7 @@ class serial_reset_seq extends serial_base_seq;
     // reset replacing frame bit N (0 = start .. 10 = stop), 1..3 cycles wide
     for (int b = 0; b <= 10; b++) begin
       send_frame(8'hB7, 2, 0, 0, 0, b, 1 + (b % 3));
-      send_frame(8'h4D, $urandom_range(0, 2));        // first frame after reset is received
+      send_frame_rnd(0, 2, 0, 8'h4D);                 // first frame after reset is received
     end
     // reset in the done cycle: the cycle right after a valid stop bit, so the first reset edge
     // samples done = 1 (cg_fsm.cp_rst_done.with_done). The byte was already delivered and must

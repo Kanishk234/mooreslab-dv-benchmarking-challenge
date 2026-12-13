@@ -69,6 +69,12 @@ module serial_x4_checker (
   logic [7:0]  m_held;
   bit          m_held_valid = 1'b0;
   int unsigned n_model_holds = 0;
+  // Stability anchor (REQ-OUT-04): from reset release to the first matched done there is no value
+  // reference (AMB-05), but out_byte still must not change without done. m_stab is the first
+  // out-of-reset value, used only to detect a change, never as an expected value.
+  logic [7:0]  m_stab;
+  bit          m_stab_valid = 1'b0;
+  int unsigned n_model_stable = 0;
 
   task automatic model_fail(input string msg);
     n_err++; n_model_err++;
@@ -83,16 +89,25 @@ module serial_x4_checker (
       if (m_pend) begin
         if (done !== 1'b1)            model_fail($sformatf("edge %0d: done=%b, model expects done=1 with %02h", cyc, done, m_byte));
         else if (out_byte !== m_byte) model_fail($sformatf("edge %0d: out_byte=%b with done, model expects %02h", cyc, out_byte, m_byte));
-        else begin n_model_dones++; m_held = m_byte; m_held_valid = 1'b1; end
+        else begin n_model_dones++; m_held = m_byte; m_held_valid = 1'b1; m_stab_valid = 1'b0; end
       end else if (done !== 1'b0)     model_fail($sformatf("edge %0d: done=%b, model expects no done", cyc, done));
       else if (m_held_valid) begin
         n_model_holds++;
         if (out_byte !== m_held)      model_fail($sformatf("edge %0d: out_byte=%b without done, model holds %02h (MAS §7.1)", cyc, out_byte, m_held));
+      end else if (reset === 1'b0) begin
+        if (!m_stab_valid) begin m_stab = out_byte; m_stab_valid = 1'b1; end
+        else begin
+          n_model_stable++;
+          if (out_byte !== m_stab) begin
+            model_fail($sformatf("edge %0d: out_byte %b -> %b after reset with no done (MAS §7.1)", cyc, m_stab, out_byte));
+            m_stab = out_byte;
+          end
+        end
       end
     end
     // -- advance the model on this edge's sample
     m_pend = 1'b0;
-    if (reset !== 1'b0) m_held_valid = 1'b0;                   // no held value across a reset
+    if (reset !== 1'b0) begin m_held_valid = 1'b0; m_stab_valid = 1'b0; end   // no held value across a reset
     if (reset === 1'b1) m_st = M_IDLE;                         // synchronous reset (MAS §10.2)
     else if (reset !== 1'b0 || (^in) === 1'bx) m_st = M_UNKNOWN; // undefined until a real reset
     else case (m_st)
@@ -111,7 +126,9 @@ module serial_x4_checker (
       if ((^{done, out_byte}) === 1'bx) n_pre_x++;            // XOR-reduce is X if any bit is X/Z
     end else begin
       n_checked++;
-      if ((^done) === 1'bx || (done === 1'b1 && (^out_byte) === 1'bx)) begin   // Icarus $isunknown is unreliable
+      // out_byte must be 0/1 at every out-of-reset edge (REQ-OUT-03, value-agnostic: the reset
+      // value is not specified, but an unknown value is not a value), and whenever done = 1.
+      if ((^done) === 1'bx || ((done === 1'b1 || reset === 1'b0) && (^out_byte) === 1'bx)) begin   // Icarus $isunknown is unreliable
         n_err++;
         $display("%0t %m: X4_KNOWN FAILED: done=%b out_byte=%b after reset", $time, done, out_byte);
       end
@@ -192,7 +209,7 @@ module serial_x4_checker (
       n_err++;
       $display("%m: X4_PRE_X FAILED: outputs were never X before reset (test would be vacuous)");
     end
-    $display("TS10 model: edges compared=%0d dones matched=%0d hold cycles compared=%0d model failures=%0d", n_model_edges, n_model_dones, n_model_holds, n_model_err);
+    $display("TS10 model: edges compared=%0d dones matched=%0d hold cycles compared=%0d post-reset stability cycles compared=%0d model failures=%0d", n_model_edges, n_model_dones, n_model_holds, n_model_stable, n_model_err);
     $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, bytes=%0d/%0d, done cycles checked=%0d, failures=%0d",
              n_pre_x, n_checked, got.size(), exp.size(), nt, n_err);
     if (n_err == 0) $display("TS10 PASSED");

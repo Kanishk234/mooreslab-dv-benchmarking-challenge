@@ -30,9 +30,9 @@ module tb_top;
   // compiled out (sva/serial_study.svh); a run that asks for one stops here instead of passing
   // with the switch silently ignored.
   initial begin
-    if ($test$plusargs("SB_ONLY") || $test$plusargs("AMB04_IDLE") || $test$plusargs("AMB04_ACK") ||
+    if ($test$plusargs("SB_ONLY") || $test$plusargs("AMB01_START") || $test$plusargs("AMB01_ACK") || $test$plusargs("AMB04_IDLE") || $test$plusargs("AMB04_ACK") ||
         $test$plusargs("AMB05_DONTCARE") || $test$plusargs("AMB05_ACK") || $test$plusargs("TPUT10_ASWRITTEN"))
-      $fatal(1, "SIGNOFF-GUARD: a study switch (+SB_ONLY / +AMB04_* / +AMB05_* / +TPUT10_ASWRITTEN) was given to a sign-off build; rebuild with DEFINES=+define+SER_STUDY (scripts/mutate.sh, scripts/amb_check.sh)");
+      $fatal(1, "SIGNOFF-GUARD: a study switch (+SB_ONLY / +AMB01_* / +AMB04_* / +AMB05_* / +TPUT10_ASWRITTEN) was given to a sign-off build; rebuild with DEFINES=+define+SER_STUDY (scripts/mutate.sh, scripts/amb_check.sh)");
   end
 `endif
 

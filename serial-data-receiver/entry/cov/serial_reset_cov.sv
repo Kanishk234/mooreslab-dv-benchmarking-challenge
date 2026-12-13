@@ -27,7 +27,7 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
     bins two_three = {[2:3]};
     bins long_rst  = {[4:$]};
   }
-  // Every phase with both line levels. wait_stop_* x high is reachable: reset lands on the
+  // COV-X-RST-LINE: every phase with both line levels. wait_stop_* x high is reachable: reset lands on the
   // first high sample of the WAIT_STOP dwell, after a bad stop bit or after a parity error
   // (TS-07 and TS-07b drive both directly).
   x_where_line: cross cp_where, cp_line;

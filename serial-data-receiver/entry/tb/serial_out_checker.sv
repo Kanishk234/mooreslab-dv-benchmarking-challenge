@@ -9,6 +9,13 @@
 //   CHK-SB-HOLD   out of reset and outside a done cycle, out_byte equals the reference: the
 //                 predictor's byte for the last predicted done (MAS §7.1 "out_byte latched when
 //                 STOP bit is verified"; REQ-OUT-04, AMB-05). One error per wrong change.
+//   CHK-SB-STABLE between reset release and the first predicted done (no value reference, AMB-05),
+//                 out_byte does not change: it is compared with its own first out-of-reset value.
+//                 That anchor is a stability reference only, never a value expectation: it is
+//                 never used as the hold reference and is dropped at the next done or reset, so
+//                 the DUT's value is never adopted as "correct" (REQ-OUT-04, MAS §7.1 latched).
+//                 A_OUT_STABLE is the SVA counterpart; this check keeps the rule in the black-box
+//                 checker too. One error per change.
 //   CHK-SB-XDONE  done is 0 or 1 at every edge out of reset (REQ-OUT-03; fires only on a 4-state
 //                 simulator, A_KNOWN_DONE is the SVA counterpart).
 //   CHK-OC-ACCOUNT every prediction this checker received ends as exactly one of: became the
@@ -32,10 +39,10 @@
 //     is never adopted as "held";
 //   * after reset the reset value of out_byte is not specified (AMB-05), so no value reference
 //     exists until the next predicted done: those cycles are not compared by value (counted as
-//     unref_cycles_after_reset) and the DUT's value is never adopted as a reference. That the
-//     value does not change in the window is still checked, by A_OUT_STABLE (sva/serial_out_sva.sv:
-//     out_byte may change out of reset only with done). With +OUT_RST_VAL the window is checked
-//     by value against the given reset value.
+//     unref_cycles_after_reset) and the DUT's value is never adopted as a value reference. That
+//     the value does not change in the window is checked here (CHK-SB-STABLE, stability anchor
+//     only) and by A_OUT_STABLE (sva/serial_out_sva.sv). With +OUT_RST_VAL the window is checked
+//     by value against the given reset value instead.
 // Reset: the global reset_asserted event (serial_reset_evt_cb) and, in-band, every sample with
 // reset !== 0 drop predictions for later cycles (a synchronous reset cancels the frame in
 // flight, REQ-RST-02; same rule as the scoreboard) and clear the reference. Predictions for cycle N arrive at the edge of cycle N-1, before the sample of N.
@@ -52,7 +59,9 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
   bit          hold_valid;
   logic [7:0]  bad_val;          // wrong value already reported (one error per change)
   bit          bad_valid;
-  int unsigned n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_err_rep, n_xdone;
+  logic [7:0]  stab_anchor;      // CHK-SB-STABLE: first out-of-reset out_byte (stability only)
+  bit          stab_valid;
+  int unsigned n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_stab_checked, n_stab_err, n_hold_err_rep, n_xdone;
   int unsigned n_ref_pred;       // references taken from a predicted done
   int unsigned n_done_unpred;    // done cycles with no prediction (reference kept)
   int unsigned n_exp_in, n_exp_passed, n_exp_flushed, n_exp_rst_edge;   // CHK-OC-ACCOUNT
@@ -103,7 +112,7 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
   virtual function void on_reset_asserted(serial_line_item t);
     n_rst_evt++;
     flush_after(t.cycle);
-    hold_valid = 0; bad_valid = 0;
+    hold_valid = 0; bad_valid = 0; stab_valid = 0;
   endfunction
 
   function void write_oc_obyte(serial_obyte_item s);
@@ -125,14 +134,14 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
       if (!in_rst) n_resets++;
       in_rst = 1;
       flush_after(s.cycle);
-      hold_valid = 0; bad_valid = 0;
+      hold_valid = 0; bad_valid = 0; stab_valid = 0;
       return;
     end
     in_rst = 0;
     if (s.done === 1'b1) begin
       if (predicted) begin hold_ref = exp_q.pop_front().data; hold_valid = 1; n_ref_pred++; end
       else n_done_unpred++;
-      bad_valid = 0;
+      bad_valid = 0; stab_valid = 0;
       return;
     end
     if (!hold_valid) begin
@@ -145,7 +154,20 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
         end
         hold_ref = rst_val;          // spec-predicted reference, never the DUT's value
         hold_valid = 1;
-      end else n_unref_rst++;        // AMB-05: reset value unspecified, nothing to compare with
+      end else begin
+        n_unref_rst++;               // AMB-05: reset value unspecified, no value to compare with
+        // CHK-SB-STABLE: whatever the value is, it must not change without done.
+        if (!stab_valid) begin stab_anchor = s.data; stab_valid = 1; end
+        else if (!amb05_dontcare) begin
+          n_stab_checked++;
+          if (s.data !== stab_anchor) begin
+            n_stab_err++;
+            `uvm_error("CHK-SB-STABLE", $sformatf("cycle %0d: out_byte changed %02h -> %02h after reset with no done (MAS §7.1: out_byte changes only when a stop bit is verified)",
+                                                  s.cycle, stab_anchor, s.data))
+            stab_anchor = s.data;    // one error per change
+          end
+        end
+      end
       return;
     end
     n_hold_checked++;
@@ -174,7 +196,7 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("OUTCHK", $sformatf("samples=%0d hold_cycles_checked=%0d hold_err=%0d unref_cycles_after_reset=%0d hold_err_repeat_cycles=%0d ref_from_prediction=%0d done_on_reset_edge=%0d done_without_prediction=%0d predictions_passed=%0d flushed_by_reset=%0d reset_events=%0d rst_val_checked=%0d rst_val_err=%0d xdone=%0d",
-                                  n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_err_rep, n_ref_pred, n_exp_rst_edge, n_done_unpred, n_exp_passed, n_exp_flushed, n_rst_evt, n_rst_val_chk, n_rst_val_err, n_xdone), UVM_NONE)
+    `uvm_info("OUTCHK", $sformatf("samples=%0d hold_cycles_checked=%0d hold_err=%0d unref_cycles_after_reset=%0d stable_checked=%0d stable_err=%0d hold_err_repeat_cycles=%0d ref_from_prediction=%0d done_on_reset_edge=%0d done_without_prediction=%0d predictions_passed=%0d flushed_by_reset=%0d reset_events=%0d rst_val_checked=%0d rst_val_err=%0d xdone=%0d",
+                                  n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_stab_checked, n_stab_err, n_hold_err_rep, n_ref_pred, n_exp_rst_edge, n_done_unpred, n_exp_passed, n_exp_flushed, n_rst_evt, n_rst_val_chk, n_rst_val_err, n_xdone), UVM_NONE)
   endfunction
 endclass

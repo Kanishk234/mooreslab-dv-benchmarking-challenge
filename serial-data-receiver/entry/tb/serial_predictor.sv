@@ -28,7 +28,7 @@ class serial_predictor extends uvm_subscriber #(serial_line_item) implements ser
 
   // P_UNKNOWN: an X/Z input was sampled after the first known reset. The DUT's state is then
   // undefined, so the model predicts nothing until the next reset sampled as 1.
-  typedef enum {P_IDLE, P_DATA, P_PARITY, P_STOP, P_WAIT_STOP, P_UNKNOWN} pstate_e;
+  typedef enum {P_IDLE, P_START, P_DATA, P_PARITY, P_STOP, P_WAIT_STOP, P_UNKNOWN} pstate_e;
   pstate_e     st = P_IDLE;
   // AMB-04 decision switch. Default (0): the MAS §6 diagram, the only normative statement
   // on this arc: a parity error with a good stop bit goes to WAIT_STOP. +AMB04_IDLE selects
@@ -38,6 +38,15 @@ class serial_predictor extends uvm_subscriber #(serial_line_item) implements ser
   // +AMB04_ACK acknowledges that a +AMB04_IDLE run is an ambiguity study (scripts/amb_check.sh).
   // Without it, +AMB04_IDLE is a uvm_error, so a run on the alternative golden can never pass.
   bit          amb04_ack  = `SER_STUDY_ARG("AMB04_ACK");
+  // AMB-01 decision switch. Default (0): the MAS I/O timing (§5.4, §9.2, §12.2, §17): a 1-clock
+  // start bit, D0 in the next clock, done 10 clocks after the start-bit sample. +AMB01_START
+  // selects the alternative reading of the §6 diagram: a START clock that follows the start-bit
+  // sample and ignores `in` ("next clock"), so D0 is the sample after it and a frame needs a
+  // 2-clock start bit (serial_driver drives one under the same switch). It exists to show that
+  // BUG-001 is exactly this reading: scripts/amb_check.sh cases H and I. +AMB01_ACK plays the
+  // role of +AMB04_ACK: without it the run fails (AMB01-ALT error).
+  bit          amb01_start = `SER_STUDY_ARG("AMB01_START");
+  bit          amb01_ack   = `SER_STUDY_ARG("AMB01_ACK");
   int          nbits;
   bit [7:0]    shreg;
   bit          ones_odd;
@@ -113,8 +122,9 @@ class serial_predictor extends uvm_subscriber #(serial_line_item) implements ser
     if (st == P_UNKNOWN) return;        // waiting for a known reset after an X/Z input
     case (st)
       P_IDLE: if (!t.in) begin          // start bit (REQ-FRM-01)
-        st = P_DATA; nbits = 0; shreg = '0; ones_odd = 0;
+        st = amb01_start ? P_START : P_DATA; nbits = 0; shreg = '0; ones_odd = 0;
       end
+      P_START: st = P_DATA;             // alternative AMB-01 reading only: START ignores `in`
       P_DATA: begin                     // D0..D7, LSB first (REQ-FRM-02)
         shreg[nbits] = t.in;
         ones_odd    ^= t.in;
@@ -154,6 +164,10 @@ class serial_predictor extends uvm_subscriber #(serial_line_item) implements ser
       `uvm_error("AMB04-ALT", "+AMB04_IDLE active without +AMB04_ACK: golden model follows the alternative AMB-04 reading (parity error with good stop -> IDLE). This run cannot pass; the spec-default verdict needs a run without +AMB04_IDLE.")
     else if (amb04_idle)
       `uvm_warning("AMB04-ALT", "+AMB04_IDLE +AMB04_ACK: ambiguity study on the alternative AMB-04 reading (parity error with good stop -> IDLE). NOT a sign-off run.")
+    if (amb01_start && !amb01_ack)
+      `uvm_error("AMB01-ALT", "+AMB01_START active without +AMB01_ACK: golden model follows the alternative AMB-01 reading (a START clock that ignores the line, 2-clock start bits). This run cannot pass; the spec-default verdict needs a run without +AMB01_START.")
+    else if (amb01_start)
+      `uvm_warning("AMB01-ALT", "+AMB01_START +AMB01_ACK: ambiguity study on the alternative AMB-01 reading (START clock ignores the line, 2-clock start bits). NOT a sign-off run.")
     if (n_rst_evt != n_rst_inband)
       `uvm_error("CHK-PRED-RSTEVT", $sformatf("global reset_asserted events=%0d but in-band reset pulses=%0d", n_rst_evt, n_rst_inband))
     `uvm_info("PRED", $sformatf("valid_bytes=%0d parity_errors=%0d stop_errors=%0d wait_stop_exits=%0d frames_cut_by_reset=%0d reset_events=%0d",

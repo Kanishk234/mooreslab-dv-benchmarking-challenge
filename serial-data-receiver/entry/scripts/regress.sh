@@ -22,7 +22,7 @@ DIRECTED=$(sed -e 's/#.*//' -e '/^\s*$/d' "$ENTRY/tests/directed.list")
 RANDOM_T=$(sed -e 's/#.*//' -e '/^\s*$/d' "$ENTRY/tests/random.list")
 
 pass=0; fail=0; failed=()
-# Sign-off guard: the alternative-golden and study switches (+AMB04_IDLE/+AMB04_ACK,
+# Sign-off guard: the alternative-golden and study switches (+AMB01_START/+AMB01_ACK, +AMB04_IDLE/+AMB04_ACK,
 # +AMB05_DONTCARE/+AMB05_ACK, +SB_ONLY) are for scripts/amb_check.sh and scripts/mutate.sh only.
 # This script passes no plusargs to run.sh, every list entry must be a plain test name, and
 # after the runs every log is searched for the "not a sign-off run" banners those switches
@@ -54,7 +54,7 @@ else
   # NOT-RUN that fails the regression rather than a silent skip.
   fail=$((fail+1)); failed+=("TS-10:NOT-RUN (iverilog not on PATH)"); echo "NOT-RUN  ts10_x4state: iverilog not on PATH (counted as a failure)"
 fi
-study=$(grep -l -i -E "not a sign-off run|AMB0[45]-ALT|TPUT10-ALT|SB_ONLY-SUPPRESSED" "$ENTRY/build/$TAG/logs/"*.log 2>/dev/null)
+study=$(grep -l -i -E "not a sign-off run|AMB0[145]-ALT|TPUT10-ALT|SB_ONLY-SUPPRESSED" "$ENTRY/build/$TAG/logs/"*.log 2>/dev/null)
 if [[ -n $study ]]; then
   fail=$((fail+1)); failed+=("SIGNOFF-GUARD: study switch active in $(echo $study | wc -w) log(s)")
   echo "SIGNOFF-GUARD: these runs had an alternative-golden or study switch active:"; echo "$study"

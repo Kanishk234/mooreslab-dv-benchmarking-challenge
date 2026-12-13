@@ -66,6 +66,9 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   // byte per 10 cycles. Case G shows that the spec-correct RTL, which passes every other check,
   // fails only this one: the as-written statement is unsatisfiable (ISSUE-002).
   bit             tput10 = `SER_STUDY_ARG("TPUT10_ASWRITTEN");
+  // +AMB01_START (study only, see serial_predictor): the START clock adds one clock between the
+  // start-bit sample and done, so the latency expectation moves by one clock with the golden.
+  bit             amb01_start = `SER_STUDY_ARG("AMB01_START");
   int unsigned    n_tput10_err;
 
   function new(string name, uvm_component parent);
@@ -120,7 +123,7 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   // Frames come from the pins at their stop bit, one cycle before the done they owe.
   function void write_tc_frame(serial_frame_obs f);
     if (f.aborted || f.line_x || f.outcome != OUT_VALID) return;
-    lat_q.push_back(f.start_cycle + SER_DONE_AFTER_START);
+    lat_q.push_back(f.start_cycle + SER_DONE_AFTER_START + amb01_start);
     n_lat_owed++;
   endfunction
 

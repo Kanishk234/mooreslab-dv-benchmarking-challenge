@@ -21,7 +21,7 @@ There is no separate capture register, so nothing is "latched when the STOP bit 
 Isolated (fixed RTL with only BUG-003 restored, mutant M12):
 ```
 bash scripts/mutate.sh M12        # killed by all 11 tests; scoreboard alone (+SB_ONLY): 11/11 via CHK-SB-HOLD
-bash scripts/amb_check.sh         # case E: only A_OUT_STABLE / CHK-SB-HOLD fire; case F (+AMB05_DONTCARE): all pass
+bash scripts/amb_check.sh         # case E: only A_OUT_STABLE / CHK-SB-HOLD / CHK-SB-STABLE fire; case F (+AMB05_DONTCARE): all pass
 ```
 Shipped RTL (BUG-001 also present):
 ```

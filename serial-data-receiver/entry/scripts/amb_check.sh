@@ -24,7 +24,7 @@
 #                                                   parity error); those are reported separately.
 #
 # AMB-05 (out_byte between done pulses) is decided for the hold reading (MAS §7.1), checked
-# by A_OUT_STABLE and CHK-SB-HOLD in every default run. The alternative (§17-only, out_byte
+# by A_OUT_STABLE, CHK-SB-HOLD and CHK-SB-STABLE in every default run. The alternative (§17-only, out_byte
 # don't-care outside done) is run here on the BUG-003 mutant (out_byte = shift register):
 #   E  fixed RTL + BUG-003, default        Expected: every test fails, and A_OUT_STABLE /
 #                                          CHK-SB-HOLD are the ONLY checks that fire.
@@ -38,7 +38,23 @@
 #                                          every other requirement cannot meet §12.1 as written
 #                                          (the statement is unsatisfiable: ISSUE-002).
 #
-#   scripts/amb_check.sh            exit 0 when all seven outcomes are as expected
+# AMB-01 (MAS §6 START state against the 1-clock start bit of §5.4/§9.2/§12.2/§17) is decided for
+# the I/O timing (W-01): D0 is the sample right after the start bit. The alternative reading, a
+# START clock that ignores the line, is selected with +AMB01_START (+AMB01_ACK): serial_driver
+# drives 2-clock start bits, and the predictor, the input framer and the timing checker add the
+# START clock. The SVA tier is written for the default reading only, so both runs use +SB_ONLY:
+# the verdict comes from the black-box checkers (scoreboard, predictor, timing and output checkers).
+#   H  fixed RTL,                 +AMB01_START +SB_ONLY     Expected: tests fail (the black-box
+#                                                           checkers tell the readings apart)
+#   I  shipped datapath, BUG-002 fixed (= mutant M10: BUG-001 and BUG-003),
+#                                 +AMB01_START +AMB05_DONTCARE +SB_ONLY
+#                                                           Expected: zero black-box checker failures
+#                                                           in any test (required-cover gates are
+#                                                           reported apart, as in D), i.e. BUG-001
+#                                                           is exactly the alternative AMB-01 reading
+#                                                           (BUG-003 is covered by the AMB-05 switch).
+#
+#   scripts/amb_check.sh            exit 0 when all nine outcomes are as expected
 set -uo pipefail
 ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="${BUILD_ROOT:-$ENTRY/build}/amb"
@@ -53,6 +69,11 @@ cmp -s "$FIX/serial_dp.sv" "$M/serial_dp.sv" && { echo "BUG-002 re-insertion did
 M12="$ROOT/m12_rtl"; rm -rf "${M12:?}"; mkdir -p "$M12"; cp "$FIX"/* "$M12"/
 sed -i "s/shift <= {in, shift\[7:1\]};/shift <= {in, shift[7:1]}; out_byte <= {in, shift[7:1]};/" "$M12/serial_dp.sv"
 cmp -s "$FIX/serial_dp.sv" "$M12/serial_dp.sv" && { echo "BUG-003 re-insertion did not apply"; exit 2; }
+M10="$ROOT/m10_rtl"; rm -rf "${M10:?}"; mkdir -p "$M10"; cp "$FIX"/* "$M10"/
+cp "${RTL_DIR:-$ENTRY/../sample/rtl}/serial_dp.sv" "$M10/serial_dp.sv"
+sed -i "0,/if (in == 1'b1)\$/s//if (in == 1'b1 \&\& odd_parity == 1'b1)/" "$M10/serial_dp.sv"   # BUG-002 fix only (mutate.sh M10)
+grep -q "if (in == 1'b1 && odd_parity == 1'b1)" "$M10/serial_dp.sv" || { echo "M10 (BUG-002 fix on the shipped datapath) did not apply"; exit 2; }
+DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$M10" m10 > "$ROOT/build_m10.out" 2>&1 || { echo "build failed (m10)"; exit 2; }
 DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$M12" m12 > "$ROOT/build_m12.out" 2>&1 || { echo "build failed (m12)"; exit 2; }
 DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$FIX" fix > "$ROOT/build_fix.out" 2>&1 || { echo "build failed (fixed)"; exit 2; }
 DEFINES="+define+SER_STUDY ${DEFINES:-}" BUILD_ROOT="$ROOT" bash "$ENTRY/scripts/build.sh" "$M"   m11 > "$ROOT/build_m11.out" 2>&1 || { echo "build failed (m11)"; exit 2; }
@@ -77,6 +98,22 @@ if BUILD_ROOT="$ROOT/G" bash "$ENTRY/scripts/run.sh" serial_b2b_test 1 fix +TPUT
 LG="$ROOT/G/fix/logs/serial_b2b_test_s1.log"
 g_hits=$(grep -a -c 'TPUT10-ASWRITTEN' "$LG")
 g_other=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[|%Error' "$LG" | grep -v -E 'TPUT10-ASWRITTEN|Verilog \$stop|UVM_ERROR :' | wc -l)
+read -r ph fh lh <<< "$(run_set H fix "+AMB01_START +AMB01_ACK +SB_ONLY")"
+read -r pi fi_ li <<< "$(run_set I m10 "+AMB01_START +AMB01_ACK +AMB05_DONTCARE +AMB05_ACK +SB_ONLY")"
+# H: the failures must come from black-box checks (UVM_ERROR), not from the cover gate alone.
+h_chk=0
+for t in $lh; do
+  n=$(grep -a -E 'UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[' "$ROOT/H/fix/logs/${t}_s1.log" | grep -v -E 'CHK-COVER-REQ' | wc -l)
+  [[ $n -gt 0 ]] && h_chk=$((h_chk+1))
+done
+# I: split failures into black-box checker failures and required-cover-gate-only failures.
+i_chk=""; i_cov=""
+for t in $li; do
+  L="$ROOT/I/m10/logs/${t}_s1.log"
+  n_chk=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[|%Error' "$L" | grep -v -E 'CHK-COVER-REQ|Verilog \$stop|UVM_ERROR :' | wc -l)
+  if [[ $n_chk -gt 0 ]]; then i_chk+="$t "; else
+    i_cov+="$t($(grep -a -o 'required cover [A-Z0-9_]*' "$L" | awk '{print $3}' | paste -sd, -)) "; fi
+done
 # Split D's failures into checker failures and required-cover-gate-only failures.
 chk_fail=""; cov_only=""
 for t in $ld; do
@@ -85,21 +122,23 @@ for t in $ld; do
   if [[ $n_chk -gt 0 ]]; then chk_fail+="$t "; else
     cov_only+="$t($(grep -a -o 'required cover [A-Z0-9_]*' "$L" | awk '{print $3}' | paste -sd, -)) "; fi
 done
-# E: which checks fired? Anything other than A_OUT_STABLE / CHK-SB-HOLD is unexpected.
+# E: which checks fired? Anything other than the hold rule (A_OUT_STABLE / CHK-SB-HOLD / CHK-SB-STABLE) is unexpected.
 e_other=""; e_hits=0
 for t in $TESTS; do
   L="$ROOT/E/m12/logs/${t}_s1.log"
-  e_hits=$((e_hits + $(grep -a -c -E 'A_OUT_STABLE|CHK-SB-HOLD' "$L")))
-  n_oth=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[|%Error' "$L" | grep -v -E 'A_OUT_STABLE|CHK-SB-HOLD|CHK-COVER-REQ|Verilog \$stop|UVM_ERROR :' | wc -l)
+  e_hits=$((e_hits + $(grep -a -c -E 'A_OUT_STABLE|CHK-SB-HOLD|CHK-SB-STABLE' "$L")))
+  n_oth=$(grep -a -E 'UVM_ERROR @|UVM_ERROR [^ ]+ @ [0-9]+: [^ ]+ \[|%Error' "$L" | grep -v -E 'A_OUT_STABLE|CHK-SB-HOLD|CHK-SB-STABLE|CHK-COVER-REQ|Verilog \$stop|UVM_ERROR :' | wc -l)
   [[ $n_oth -gt 0 ]] && e_other+="$t "
 done
 echo "A fixed RTL, MAS diagram reading      : $pa pass, $fa fail ${la}"
 echo "B fixed RTL, +AMB04_IDLE              : $pb pass, $fb fail ${lb}"
 echo "C fixed RTL + BUG-002, diagram reading: $pc pass, $fc fail ${lc}"
 echo "D fixed RTL + BUG-002, +AMB04_IDLE    : $pd pass, $fd fail; checker failures: ${chk_fail:-none}; required-cover gate only: ${cov_only:-none}"
-echo "E fixed RTL + BUG-003, hold reading    : $pe pass, $fe fail; A_OUT_STABLE/CHK-SB-HOLD lines: $e_hits; other checks firing: ${e_other:-none}"
+echo "E fixed RTL + BUG-003, hold reading    : $pe pass, $fe fail; A_OUT_STABLE/CHK-SB-HOLD/CHK-SB-STABLE lines: $e_hits; other checks firing: ${e_other:-none}"
 echo "F fixed RTL + BUG-003, +AMB05_DONTCARE : $pf pass, $ff fail ${lf}"
 echo "G fixed RTL, +TPUT10_ASWRITTEN (b2b)   : $([[ $fg -eq 1 ]] && echo fail || echo pass); TPUT10-ASWRITTEN lines: $g_hits; other checks firing: $g_other"
+echo "H fixed RTL, +AMB01_START             : $ph pass, $fh fail; failing on a black-box check: $h_chk"
+echo "I M10 (BUG-001+BUG-003), +AMB01_START +AMB05_DONTCARE: $pi pass, $fi_ fail; checker failures: ${i_chk:-none}; required-cover gate only: ${i_cov:-none}"
 ok=1
 [[ $fa -eq 0 ]] || ok=0
 [[ $fe -gt 0 && $e_hits -gt 0 && -z "$e_other" ]] || ok=0
@@ -108,7 +147,10 @@ ok=1
 [[ $fc -gt 0 ]] || ok=0
 [[ -z "$chk_fail" ]] || ok=0
 [[ $fg -eq 1 && $g_hits -gt 0 && $g_other -eq 0 ]] || ok=0
+[[ $fh -gt 0 && $h_chk -gt 0 ]] || ok=0
+[[ -z "$i_chk" ]] || ok=0
 if [[ $ok -eq 1 ]]; then echo "AMB-04 CHECK: as expected (BUG-002 is exactly the AMB-04 arc; the tests distinguish the readings)"
-  echo "AMB-05 CHECK: as expected (BUG-003 is exactly the hold property: only A_OUT_STABLE / CHK-SB-HOLD fire, and it passes under +AMB05_DONTCARE)"
+  echo "AMB-05 CHECK: as expected (BUG-003 is exactly the hold property: only A_OUT_STABLE / CHK-SB-HOLD / CHK-SB-STABLE fire, and it passes under +AMB05_DONTCARE)"
+  echo "AMB-01 CHECK: as expected (BUG-001 is exactly the START-clock reading: with 2-clock start bits the shipped datapath passes every black-box check; the fixed RTL fails it)"
   echo "AMB-02 CHECK: as expected (MAS §12.1 as written fails only TPUT10-ASWRITTEN on the spec-correct RTL: unsatisfiable, ISSUE-002)"; exit 0; fi
 echo "AMB CHECK: UNEXPECTED outcome"; exit 1

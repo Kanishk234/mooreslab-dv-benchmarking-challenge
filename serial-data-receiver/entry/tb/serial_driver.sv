@@ -40,6 +40,9 @@ class serial_driver extends uvm_driver #(serial_item);
   bit          ext_rst_seen;      // external mode: reset seen high at the last edge
   int unsigned n_ext_abort, n_own_err;
   uvm_event    por_done;
+  // +AMB01_START (study only, see serial_predictor): the start bit is driven for two clocks, the
+  // stimulus a separate START clock that ignores the line needs (AMB-01 alternative reading).
+  bit          amb01_start = `SER_STUDY_ARG("AMB01_START");
 
   // Drive one clock cycle: values change 1ns after this edge, DUT captures them at the next edge.
   task drive_cycle(bit rst, bit b);
@@ -50,7 +53,10 @@ class serial_driver extends uvm_driver #(serial_item);
       drv_rst_last = rst;
     end else if (rst)
       `uvm_error("RST-OWN", "an item asks for a reset, but reset is owned by another block (+RST_EXTERNAL)")
-    vif.drv_cb.in    <= b;
+    // External mode: from the edge that sees reset high, the line is idle-high at once. The item's
+    // bit is not presented, so after a 1-edge pulse the DUT never samples a stale frame bit (a
+    // stale 0 would read as a start bit); the caller then abandons the item (ext_abort).
+    vif.drv_cb.in    <= ext_abort() ? 1'b1 : b;
   endtask
 
   // At an edge (before this cycle's drive lands, DRV_SKEW_NS later): no line stimulus before the
@@ -148,10 +154,18 @@ class serial_driver extends uvm_driver #(serial_item);
       `uvm_info("DRV", req.convert2string(), UVM_HIGH)
       case (req.kind)
         SER_FRAME: drive_frame(req);
-        SER_IDLE:  repeat (req.cycles) drive_cycle(1'b0, req.line_level);
+        // Every item kind stops at an external reset (ext_abort, +RST_EXTERNAL only): the rest of
+        // the item is dropped and the line is held idle-high until release (ext_hold).
+        SER_IDLE:  for (int i = 0; i < req.cycles; i++) begin
+                     if (ext_abort()) begin ext_hold(); break; end
+                     drive_cycle(1'b0, req.line_level);
+                   end
         SER_RESET: for (int i = 0; i < req.cycles; i++)    // reset_toggle: line flips every cycle under reset
                      drive_cycle(1'b1, req.reset_toggle ? req.line_level ^ i[0] : req.line_level);
-        SER_RAW:   for (int i = 0; i < req.raw_len; i++) drive_cycle(1'b0, req.raw_bits[i]);
+        SER_RAW:   for (int i = 0; i < req.raw_len; i++) begin
+                     if (ext_abort()) begin ext_hold(); break; end
+                     drive_cycle(1'b0, req.raw_bits[i]);
+                   end
       endcase
       seq_item_port.item_done();
     end
@@ -164,15 +178,18 @@ class serial_driver extends uvm_driver #(serial_item);
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop
   task drive_frame(serial_item t);
-    for (int k = 0; k < int'(t.idle_before); k++)   // glitch_at_bit 11: pulse in the last idle cycle
+    for (int k = 0; k < int'(t.idle_before); k++) begin  // glitch_at_bit 11: pulse in the last idle cycle
+      if (ext_abort()) begin ext_hold(); return; end
       if (t.glitch_at_bit == 11 && k == int'(t.idle_before) - 1) drive_cycle_glitch(1'b1);
       else                                                    drive_cycle(1'b0, 1'b1);
+    end
     for (int i = 0; i <= 10; i++) begin
       if (ext_abort()) begin ext_hold(); return; end
       if (i == t.reset_at_bit) begin
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));
         return;  // frame abandoned by reset; the next item, or the idle cycle above, releases it
       end
+      if (i == 0 && amb01_start) drive_cycle(1'b0, 1'b0);   // AMB-01 study only: first of two start-bit clocks
       if (i == t.glitch_at_bit) drive_cycle_glitch(t.frame_bit(i));   // observed by serial_in_monitor (glitch_ap)
       else                      drive_cycle(1'b0, t.frame_bit(i));
     end

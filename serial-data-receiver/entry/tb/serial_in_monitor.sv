@@ -41,6 +41,9 @@ class serial_in_monitor extends uvm_monitor;
   // Same AMB-04 switch as the predictor (tb/serial_predictor.sv): the framer's WAIT_STOP entry
   // after a parity error follows the golden model that is in force.
   bit              amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");
+  // Same AMB-01 switch as the predictor: under +AMB01_START (study only) the framer skips the
+  // START clock after the start-bit sample (idx 0), so D0 is the sample after it.
+  bit              amb01_start = `SER_STUDY_ARG("AMB01_START");
 
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -123,12 +126,13 @@ class serial_in_monitor extends uvm_monitor;
           cur.prev_outcome = prev_outcome;
           cur.prev_break   = prev_break;
           cur.prev_wait_low = prev_wait_low;
-          idx = 1;
+          idx = amb01_start ? 0 : 1;
           st  = M_BITS;
         end else gap++;
       end
       M_BITS: begin
-        if (idx <= 8)                 cur.data[idx-1] = li.in;
+        if (idx == 0)                 ;   // +AMB01_START only: the START clock carries no frame bit
+        else if (idx <= 8)            cur.data[idx-1] = li.in;
         else if (idx == SER_BIT_PARITY) cur.parity_bit = li.in;
         else begin
           cur.stop_bit  = li.in;

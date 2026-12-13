@@ -77,6 +77,9 @@ module serial_out_sva (
 
   // ---------------------------------------------------------------- antecedent coverage
   // C_OUT_DONE: antecedent of A_DONE_PULSE under the same gating (done out of reset).
+  // Same expression as C_DONE in serial_if_sva, on purpose: each checker module carries the
+  // witness for its own antecedents, so it stays self-checking when bound alone (CHK-SVA-BOUND
+  // counts the modules separately). Both hit counts are listed in results/evidence/sva_covers.txt.
   C_OUT_DONE:            cover property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset)) `SER_SVA_HIT("C_OUT_DONE")
   C_DONE_B2B:            cover property (@(posedge clk) disable iff (reset) done ##11 done)    `SER_SVA_HIT("C_DONE_B2B")
   // C_OUT_CHANGED: antecedent of A_OUT_STABLE under the same disable iff (out_byte loaded

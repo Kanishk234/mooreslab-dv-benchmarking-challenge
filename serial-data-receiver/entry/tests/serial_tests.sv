@@ -95,9 +95,9 @@ package serial_test_pkg;
       int n_uvm = rs.get_severity_count(UVM_ERROR) + rs.get_severity_count(UVM_FATAL);
       int n_sva = serial_sva_pkg::fail_count;
       string names[$];
-      // An alternative golden (+AMB04_IDLE / +AMB05_DONTCARE, ambiguity study only) is tagged in
+      // An alternative golden (+AMB01_START / +AMB04_IDLE / +AMB05_DONTCARE, ambiguity study only) is tagged in
       // the verdict line itself, and scripts/run.sh reports it as PASS-ALT, never as a plain PASS.
-      bit alt_golden = `SER_STUDY_ARG("AMB04_IDLE") || `SER_STUDY_ARG("AMB05_DONTCARE");
+      bit alt_golden = `SER_STUDY_ARG("AMB01_START") || `SER_STUDY_ARG("AMB04_IDLE") || `SER_STUDY_ARG("AMB05_DONTCARE");
       // Cover hit table: runtime non-vacuity evidence for every assertion antecedent.
       foreach (serial_sva_pkg::hit_by_name[nm])
         `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", nm, serial_sva_pkg::hit_by_name[nm]), UVM_NONE)
@@ -107,11 +107,11 @@ package serial_test_pkg;
       // decided by DV and not yet ratified by the MAS owner, testplan §1.1 / §1.3) are counted
       // apart from the checks of unambiguous MAS text. Both still fail the run; the split says
       // which verdicts an owner answer could change. AMB-01: WB_FRAME_TIMING (Q-01);
-      // AMB-04: WB_STOP_PERR (Q-03); AMB-05 / REQ-OUT-04: A_OUT_STABLE and CHK-SB-HOLD (Q-04).
+      // AMB-04: WB_STOP_PERR (Q-03); AMB-05 / REQ-OUT-04: A_OUT_STABLE, CHK-SB-HOLD and CHK-SB-STABLE (Q-04).
       begin
         int p01 = sva_fails("WB_FRAME_TIMING");
         int p04 = sva_fails("WB_STOP_PERR");
-        int p05 = sva_fails("A_OUT_STABLE") + int'(env.out_chk.n_hold_err);
+        int p05 = sva_fails("A_OUT_STABLE") + int'(env.out_chk.n_hold_err) + int'(env.out_chk.n_stab_err);
         int spec = n_uvm + n_sva - p01 - p04 - p05;
         `uvm_info("VERDICT-SPLIT", $sformatf("VERDICT-SPLIT spec_unambiguous=%0d provisional AMB-01=%0d AMB-04=%0d AMB-05=%0d",
                   spec, p01, p04, p05), UVM_NONE)
@@ -191,6 +191,11 @@ package serial_test_pkg;
       // received instead of the mis-framed 0xF9. Every other byte is the same. The two lists
       // differ in exactly this byte, which is how TS-06 tells the readings apart.
       if (`SER_STUDY_ARG("AMB04_IDLE")) c.golden_bytes[0] = 8'h96;
+      // Alternative AMB-01 reading (+AMB01_START, ambiguity study only): every start bit is two
+      // clocks wide, so the gap-0 mis-framing this list is derived for does not happen. The
+      // hand-derived list is for the MAS timing reading only; under the study the predictor is
+      // the only golden (CHK-SB-DATA still compares every byte) and the 13-byte floor stays.
+      if (`SER_STUDY_ARG("AMB01_START")) c.golden_bytes.delete();
     endfunction
     function serial_base_seq make_seq(); return serial_err_recovery_seq::type_id::create("seq"); endfunction
   endclass
