@@ -3,7 +3,9 @@
 #
 #   scripts/run_x4.sh [RTL_DIR]      run tests/x4state/serial_x4_tb.sv against RTL_DIR
 #                                    (default dut_bugs/fixed_rtl), once per seed in X4_SEEDS
-#                                    (default "1 2 3 4 5", phase 3 random items); every seed must pass
+#                                    (default "1 2 3 4 5", phase 3 random items); every seed must pass,
+#                                    and then each phase alone on the first seed (+X4_PHASES=1/2/4,
+#                                    "X4-PHASE <n>: PASS"), so a failure is attributed to one phase
 #   scripts/run_x4.sh --negative     negative control: mutant M9 (reset does not clear done)
 #                                    applied to a copy of fixed_rtl; TS-10 must FAIL
 #
@@ -36,7 +38,7 @@ SEEDS="${X4_SEEDS:-1 2 3 4 5}"
 for s in $SEEDS; do
   LOG="$OUT/run_s$s.log"
   vvp -n "$OUT/sim" +X4_SEED=$s > "$LOG" 2>&1
-  grep -E "X4_|TS10|SVA-COVER" "$LOG" | head -12 | sed "s/^/[seed $s] /"
+  grep -E "X4_|TS10|SVA-COVER" "$LOG" | head -16 | sed "s/^/[seed $s] /"
   n_out=$(grep -c -E "%Error: .* A_KNOWN_(DONE|DATA|HOLD):" "$LOG")
   n_in=$(grep -c -E "%Error: .* A_KNOWN_IN:" "$LOG")
   n_rst=$(grep -c -E "%Error: .* A_KNOWN_RST:" "$LOG")
@@ -48,6 +50,22 @@ for s in $SEEDS; do
   fi
 done
 cp "$OUT/run_s${SEEDS%% *}.log" "$OUT/run.log" 2>/dev/null || true
+# Each phase on its own (power-up reset + that phase only), first seed: its own verdict line and
+# no output X assertion. Not for --negative, whose verdict is the all-phase run above.
+if [[ $NEG -eq 0 ]]; then
+  s1="${SEEDS%% *}"
+  for ph in 1 2 3; do
+    LOG="$OUT/run_p$ph.log"
+    vvp -n "$OUT/sim" +X4_SEED=$s1 +X4_PHASES=$((1 << (ph - 1))) > "$LOG" 2>&1
+    grep -E "TS10 phase$ph (PASSED|FAILED)|TS10 summary" "$LOG" | sed "s/^/[phase $ph alone] /"
+    n_out=$(grep -c -E "%Error: .* A_KNOWN_(DONE|DATA|HOLD):" "$LOG")
+    if grep -q "TS10 phase$ph PASSED" "$LOG" && grep -q "TS10 PASSED" "$LOG" && [[ $n_out -eq 0 ]]; then
+      echo "X4-PHASE $ph: PASS"
+    else
+      echo "X4-PHASE $ph: FAIL"; res=fail
+    fi
+  done
+fi
 if [[ $NEG -eq 1 ]]; then
   [[ $res == fail ]] && { echo "NEGATIVE CONTROL: M9 caught by TS-10 (expected)"; exit 0; }
   echo "NEGATIVE CONTROL: M9 NOT caught"; exit 1

@@ -38,6 +38,13 @@
 //            not an X rule). scripts/run_x4.sh runs seeds 1..5. The expected list gets the byte
 //            of every valid frame, so X4_DATA also checks the random part.
 // Expected bytes: 4B 62 4B 00 FF A5 4B 3C, then the phase-3 valid bytes in order.
+// Phase selection: +X4_PHASES=<mask> (bit 0 = phase 1 frames, bit 1 = phase 2, bit 2 = phase 3;
+// default 7 = all). The power-up reset that opens phase 1 always runs, since every later phase
+// starts from it and X4_PRE_X is measured there. Each selected phase ends with its own verdict
+// line, "TS10 phase<n> PASSED|FAILED: bytes=<got>/<exp> done_cycles=<n> failures=<n>", built from
+// the X4_* failures raised while it ran and the bytes it owed; phases that were not selected
+// print "TS10 phase<n> SKIPPED". scripts/run_x4.sh runs all three phases on each seed and then
+// each phase alone on seed 1, so a failure is attributed to one phase.
 // Pass: no X4_* failure, at least one pre-reset X sample, and the expected byte list.
 // The run prints "TS10 PASSED" or "TS10 FAILED" and calls $fatal on failure.
 `timescale 1ns/1ps
@@ -108,6 +115,31 @@ module serial_x4_tb;
     exp.push_back(d);
     exp_cyc.push_back(last_start + DONE_AFTER_START);
   endtask
+  // Per-phase verdict: failures and bytes owed / seen while phase <ph> ran (see the header).
+  int unsigned phases = 7;         // +X4_PHASES mask
+  int unsigned ph_err0, ph_exp0, ph_got0;
+  task automatic phase_begin();
+    ph_err0 = n_err; ph_exp0 = exp.size(); ph_got0 = got.size();
+  endtask
+  task automatic phase_end(input int ph);
+    int unsigned ne = exp.size() - ph_exp0, ng = got.size() - ph_got0, f, nt = 0;
+    if (ng != ne) begin
+      n_err++;
+      $display("%m: X4_DATA FAILED in phase %0d: %0d bytes observed, %0d expected", ph, ng, ne);
+    end else for (int i = 0; i < ne; i++) begin
+      if (got[ph_got0 + i] !== exp[ph_exp0 + i]) begin
+        n_err++;
+        $display("%m: X4_DATA FAILED in phase %0d: byte %0d = %02h, expected %02h", ph, i, got[ph_got0 + i], exp[ph_exp0 + i]);
+      end else if (got_cyc[ph_got0 + i] != exp_cyc[ph_exp0 + i]) begin
+        n_err++;
+        $display("%m: X4_TIME FAILED in phase %0d: byte %0d (%02h) done at edge %0d, expected edge %0d (%0d edges after its start bit)",
+                 ph, i, exp[ph_exp0 + i], got_cyc[ph_got0 + i], exp_cyc[ph_exp0 + i], DONE_AFTER_START);
+      end else nt++;
+    end
+    f = n_err - ph_err0;
+    $display("TS10 phase%0d %s: bytes=%0d/%0d done_cycles=%0d failures=%0d", ph, (f == 0) ? "PASSED" : "FAILED", ng, ne, nt, f);
+  endtask
+
   integer     seed = 1;            // phase 3 ($random(seed) is portable across 4-state simulators)
   int         n_rand = 60;
   int unsigned n_kind [5];         // phase-3 item mix: valid, parity err, stop err, reset in frame, X burst
@@ -136,11 +168,14 @@ module serial_x4_tb;
   endtask
 
   initial begin
+    void'($value$plusargs("X4_PHASES=%d", phases));
     // Phase 1: power-up straight into reset. Every flop starts X; the line is X during
     // reset. Any output flop that reset does not initialise stays X past reset (M9).
     reset = 1'b1; in = 1'bx; tick(2);
     in = 1'b1; tick(1);
     reset = 1'b0; tick(3);
+    if (phases[0]) begin
+    phase_begin();
     // MAS §17 waveforms and data corners
     frame(8'h4B);             expect_byte(8'h4B); tick(2);
     frame(8'h62);             expect_byte(8'h62); tick(2);
@@ -151,6 +186,10 @@ module serial_x4_tb;
     // reset in the middle of a frame, then one more byte
     in = 1'b0; tick(4); reset = 1'b1; in = 1'b1; tick(1); reset = 1'b0; tick(2);
     frame(8'hA5);             expect_byte(8'hA5); tick(4);
+    phase_end(1);
+    end else $display("TS10 phase1 SKIPPED (power-up reset only)");
+    if (phases[1]) begin
+    phase_begin();
     // Phase 2 (SER_LATE_RST): reset and line go X for 5 cycles in mid-run, which may
     // corrupt the state; then a real 2-cycle reset must bring the outputs back to known
     // values and the receiver back to a working state.
@@ -159,6 +198,10 @@ module serial_x4_tb;
     reset = 1'b0; tick(3);
     frame(8'h4B);             expect_byte(8'h4B);
     frame(8'h3C);             expect_byte(8'h3C); tick(4);
+    phase_end(2);
+    end else $display("TS10 phase2 SKIPPED");
+    if (phases[2]) begin
+    phase_begin();
     // Phase 3: seeded random frames, errors, resets in a frame and X bursts.
     void'($value$plusargs("X4_SEED=%d", seed));
     void'($value$plusargs("X4_N=%d", n_rand));
@@ -166,6 +209,8 @@ module serial_x4_tb;
     tick(4);
     $display("TS10 phase3: seed=%0d items=%0d valid=%0d parity_err=%0d stop_err=%0d reset_in_frame=%0d x_burst=%0d",
              seed, n_rand, n_kind[0], n_kind[1], n_kind[2], n_kind[3], n_kind[4]);
+    phase_end(3);
+    end else $display("TS10 phase3 SKIPPED");
 
     // ---------------------------------------------------------------- verdict
     if (got.size() != exp.size()) begin

@@ -979,7 +979,7 @@
       "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
       "type": "Sign-off (directed)",
       "seeds": "1-5",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL on X4_DATA only (4/8 bytes, BUG-001/BUG-002), as in §4.1",
+      "status": "Pass on dut_bugs/fixed_rtl, seeds 1–5 and each phase alone; fails on shipped RTL on X4_DATA only (23–28 of 38–56 bytes per seed, BUG-001/BUG-002), as in §4.1",
       "features": [
         {
           "feature": "FEAT-FRM",

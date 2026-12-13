@@ -40,7 +40,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |
 | `sva/serial_study.svh` | Compile-time gate for the study switches (`+SB_ONLY`, `+AMB04_*`, `+AMB05_*`, `+TPUT10_ASWRITTEN`): honoured only with `+define+SER_STUDY` |
 | `scripts/gen_mutation_table.py` | Writes the mutation table below from `results/evidence/mutation.txt`; `--check` (run by `check_docs.sh`) fails on any drift |
-| `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus: directed phases plus 60 seeded random items, seeds 1–5) |
+| `tests/serial_seq_lib.sv`, `tests/serial_tests.sv` | Sequences and tests (TS-01..TS-09); `tests/x4state/serial_x4_tb.sv` + `scripts/run_x4.sh` (TS-10, 4-state on Icarus: directed phases plus 60 seeded random items, seeds 1–5; each phase selectable with `+X4_PHASES` and run alone too, with its own verdict) |
 | `tests/directed.list`, `tests/random.list` | Regression lists |
 | `dut_bugs/BUG-00*.md` | Confirmed RTL bugs, each with spec reference, RTL location, reproduction, and expected vs actual |
 | `dut_bugs/ISSUE-00*.md` | Spec issues raised to the owners with the requested resolution, not functional bugs: ISSUE-001 (MAS §8.1/§16.2 error flags absent in the RTL), ISSUE-002 (§12.1 "1 byte every 10 cycles" unsatisfiable for the 11-bit §5.4 frame; executed as `scripts/amb_check.sh` case G) |
