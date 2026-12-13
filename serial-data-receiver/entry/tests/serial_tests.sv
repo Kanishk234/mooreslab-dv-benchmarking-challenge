@@ -190,7 +190,8 @@ package serial_test_pkg;
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure_covers(); req_covers = '{"C_RST_MID_FRAME", "WC_RST_DATA", "WC_RST_ANY_STATE", "C_DONE_SOON_AFTER_RST", "C_DONE_AT_RST_EDGE"}; endfunction
     // 11 frames after the mid-frame resets + 81/7E (done-cycle reset) + 18 + 66 + 7E (stop-bit reset) + 00/FF
-    function void configure(serial_env_cfg c); c.min_matches = 18; endfunction
+    // + 3C (after the reset re-asserted on the first edge after release)
+    function void configure(serial_env_cfg c); c.min_matches = 19; endfunction
     function serial_base_seq make_seq(); return serial_reset_seq::type_id::create("seq"); endfunction
   endclass
 

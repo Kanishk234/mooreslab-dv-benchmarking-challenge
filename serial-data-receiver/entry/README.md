@@ -113,21 +113,21 @@ Reproduce the shipped-RTL failure: `bash scripts/run.sh serial_smoke_test 1 base
 
 ### Functional coverage sample counts (fixed RTL, from the `FCOV <instance> samples=<n> pct=<p>` lines)
 
-| Run | cg_frame | cg_reset | cg_out | cg_glitch | cg_fsm (clocks) |
-|---|---|---|---|---|---|
-| TS-01 smoke | 4 | 1 | 3 | 0 | 79 |
-| TS-02 all_data | 256 | 1 | 256 | 0 | 3193–3217 |
-| TS-03 parity_err | 512 | 1 | 256 | 0 | 6668–6696 |
-| TS-04 stop_err | 87 | 1 | 43 | 0 | 1391–1392 |
-| TS-05 b2b | 64 | 1 | 64 | 0 | 722 |
-| TS-06 err_recovery | 24 | 1 | 13 | 0 | 436 |
-| TS-07 reset | 18 | 17 | 18 | 0 | 314–319 |
-| TS-07b reset_wait | 12 | 7 | 6 | 0 | 178 |
-| TS-07c reset_glitch | 12 | 1 | 12 | 12 | 153 |
-| TS-08 line_noise, seeds 1–5 | 342–403 | 15–28 | 90–108 | 4–9 | 5162–5951 |
-| TS-09 random, seeds 1–5 | 1280–1319 | 97–124 | 865–915 | 26–34 | 22946–24424 |
+| Run | cg_frame | cg_reset | cg_out | cg_glitch | cg_toggle (bit toggles) | cg_rst_pin | cg_fsm (clocks) |
+|---|---|---|---|---|---|---|---|
+| TS-01 smoke | 4 | 1 | 3 | 0 | 6 | 1 | 79 |
+| TS-02 all_data | 256 | 1 | 256 | 0 | 502 | 1 | 3193–3217 |
+| TS-03 parity_err | 512 | 1 | 256 | 0 | 502 | 1 | 6668–6696 |
+| TS-04 stop_err | 87 | 1 | 43 | 0 | 171–177 | 1 | 1391–1392 |
+| TS-05 b2b | 64 | 1 | 64 | 0 | 249–256 | 1 | 722 |
+| TS-06 err_recovery | 24 | 1 | 13 | 0 | 58 | 1 | 436 |
+| TS-07 reset | 19 | 19 | 19 | 0 | 42 | 19 | 327–332 |
+| TS-07b reset_wait | 12 | 7 | 6 | 0 | 20 | 7 | 178 |
+| TS-07c reset_glitch | 12 | 1 | 12 | 12 | 23 | 1 | 153 |
+| TS-08 line_noise, seeds 1–5 | 342–403 | 15–28 | 90–108 | 4–9 | 346–447 | 15–28 | 5162–5951 |
+| TS-09 random, seeds 1–5 | 1280–1319 | 97–124 | 865–915 | 26–34 | 3493–3688 | 97–124 | 22946–24424 |
 
-No group is ever unsampled. Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 98.0 / 97.0 / 96.0 / 97.0 / 94.0, cg_out 100.0 in all five, cg_reset 88.0 / 94.0 / 92.8 / 97.6 / 96.4, cg_fsm 100.0 in all five, cg_glitch 91.7 / 100.0 / 66.7 / 83.3 / 91.7 (TS-07c, TS-08 and TS-09 drive sub-cycle reset glitches; TS-08 seeds 1–5: 4–9 glitches, cg_glitch 33.3 / 41.7 / 58.3 / 33.3 / 16.7). cg_frame and cg_reset now carry one bin per ones-count and per data-bit reset position (see `cov/fcov_expected.txt`), so no single seed closes them; the union below does. Per-log figures are in `results/evidence/fcov.txt`.
+Every group is sampled in every run except cg_glitch, which only TS-07c, TS-08 and TS-09 sample (they are the tests that drive sub-cycle reset glitches). Because the model has no cross-bin exclusions (see the limitations below), the printed Verilator percentages are real closure figures. TS-09 seeds 1–5: cg_frame 98.0 / 97.0 / 96.0 / 97.0 / 94.0, cg_out 100.0 in all five, cg_reset 88.0 / 94.0 / 92.8 / 97.6 / 96.4, cg_fsm 100.0 in all five, cg_toggle 100.0 in all five, cg_rst_pin 83.3 / 83.3 / 83.3 / 83.3 / 66.7 (its `next_edge` bin comes from TS-07), cg_glitch 91.7 / 100.0 / 66.7 / 83.3 / 91.7 (TS-07c, TS-08 and TS-09 drive sub-cycle reset glitches; TS-08 seeds 1–5: 4–9 glitches, cg_glitch 33.3 / 41.7 / 58.3 / 33.3 / 16.7). cg_frame and cg_reset now carry one bin per ones-count and per data-bit reset position (see `cov/fcov_expected.txt`), so no single seed closes them; the union below does. Per-log figures are in `results/evidence/fcov.txt`.
 
 **Bin-level union: 379 / 379 goal bins (100%)** over the 37 fixed-RTL UVM runs (`results/evidence/fcov_union.txt`, GitHub Actions run 49082234719 of `scripts/regress.sh` on 2026-12-13, Verilator 5.049): cg_fsm 44/44, serial_frame_cg 199/199, serial_glitch_cg 12/12, serial_out_cg 19/19, serial_reset_cg 83/83, serial_rst_pin_cg 6/6, serial_toggle_cg 16/16. Every coverpoint and cross has exactly the goal-bin count its declaration gives (`FCOV-BINCOUNT ... 33 points/crosses checked, sum of declared goal bins 357, 0 mismatches`). That check found that Verilator 5.049 had merged two array bins (`cp_ones`, the data-bit positions of `cp_where`) into single bins; those bins are now written out one by one. `scripts/fcov_union.py` merges the per-run Verilator coverage files bin by bin, so every coverpoint and every cross bin is accounted for individually, not only the group percentage.
 
