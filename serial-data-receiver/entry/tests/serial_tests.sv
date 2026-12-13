@@ -36,6 +36,17 @@ package serial_test_pkg;
       super.build_phase(phase);
       cfg = serial_env_cfg::type_id::create("cfg");
       configure(cfg);
+      // +RST_EXT_PULSES=<n> (external reset owner, tb/serial_rst_driver.sv): each pulse can cost
+      // two bytes, the frame being driven and the one whose done it cancels (a reset on the edge
+      // after a stop bit drops that done, REQ-RST-02), so the byte floor drops by 2n; every other
+      // check is unchanged.
+      begin
+        int unsigned n_ext;
+        if ($value$plusargs("RST_EXT_PULSES=%d", n_ext) && n_ext > 0) begin
+          cfg.min_matches = (cfg.min_matches > 2 * n_ext) ? cfg.min_matches - 2 * n_ext : 1;
+          `uvm_info("TEST", $sformatf("+RST_EXT_PULSES=%0d: min_matches lowered to %0d (at most two bytes per external reset)", n_ext, cfg.min_matches), UVM_NONE)
+        end
+      end
       configure_covers();
       uvm_config_db#(serial_env_cfg)::set(this, "env", "cfg", cfg);
       env = serial_env::type_id::create("env", this);

@@ -16,11 +16,12 @@
 //                 scoreboard reports that as CHK-SB-MISSING) / cancelled by reset / pending; so
 //                 the checker is self-accounting when reused without the scoreboard.
 //   CHK-SB-RSTEVT the global reset_asserted event and the in-band reset field agree.
-//   CHK-SB-RSTVAL with +OUT_RST_VAL=<hex> only: the first out-of-reset out_byte equals that value.
-//                 The MAS gives no reset value (AMB-05, query Q-04), so by default the first
-//                 sample after reset is adopted as the hold reference. Once Q-04 is answered
-//                 with a value, the plusarg makes the reference spec-predicted instead (and the
-//                 regression scripts pass it), with no code change.
+//   CHK-SB-RSTVAL with +OUT_RST_VAL=<hex> only: the first out-of-reset out_byte equals that value,
+//                 which then is the hold reference until the first predicted done. The MAS gives
+//                 no reset value (AMB-05, query Q-04), so by default there is no value reference
+//                 between reset and the first predicted done (see the reference rules below);
+//                 once Q-04 is answered with a value, the regression scripts pass the plusarg
+//                 and that window is checked by value too, with no code change.
 //
 // Reference rules (predictor-derived, never re-seeded from the DUT):
 //   * a done cycle that the predictor predicted (a prediction for exactly that cycle) makes the
@@ -29,8 +30,12 @@
 //   * an unexpected done (no prediction for that cycle; the scoreboard reports it as
 //     CHK-SB-UNEXPECTED) leaves the reference unchanged, so a byte the spec model never accepted
 //     is never adopted as "held";
-//   * after reset the reset value of out_byte is not specified (AMB-05): the first out-of-reset
-//     sample is adopted until the next predicted done (counted as hold_seed_after_reset).
+//   * after reset the reset value of out_byte is not specified (AMB-05), so no value reference
+//     exists until the next predicted done: those cycles are not compared by value (counted as
+//     unref_cycles_after_reset) and the DUT's value is never adopted as a reference. That the
+//     value does not change in the window is still checked, by A_OUT_STABLE (sva/serial_out_sva.sv:
+//     out_byte may change out of reset only with done). With +OUT_RST_VAL the window is checked
+//     by value against the given reset value.
 // Reset: the global reset_asserted event (serial_reset_evt_cb) and, in-band, every sample with
 // reset !== 0 drop predictions for later cycles (a synchronous reset cancels the frame in
 // flight, REQ-RST-02; same rule as the scoreboard) and clear the reference. Predictions for cycle N arrive at the edge of cycle N-1, before the sample of N.
@@ -47,7 +52,7 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
   bit          hold_valid;
   logic [7:0]  bad_val;          // wrong value already reported (one error per change)
   bit          bad_valid;
-  int unsigned n_samples, n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err, n_xdone;
+  int unsigned n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_seed_err, n_xdone;
   int unsigned n_ref_pred;       // references taken from a predicted done
   int unsigned n_done_unpred;    // done cycles with no prediction (reference kept)
   int unsigned n_exp_in, n_exp_passed, n_exp_flushed, n_exp_rst_edge;   // CHK-OC-ACCOUNT
@@ -131,7 +136,7 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
       return;
     end
     if (!hold_valid) begin
-      // First out-of-reset sample with no predicted done yet: the reset value of out_byte.
+      // Out of reset, no predicted done yet: the reset value of out_byte (first sample only, if given).
       if (rst_val_set) begin
         n_rst_val_chk++;
         if (s.data !== rst_val) begin
@@ -139,8 +144,9 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
           `uvm_error("CHK-SB-RSTVAL", $sformatf("cycle %0d: out_byte=%02h after reset, +OUT_RST_VAL requires %02h", s.cycle, s.data, rst_val))
         end
         hold_ref = rst_val;          // spec-predicted reference, never the DUT's value
-      end else hold_ref = s.data;    // AMB-05: reset value unspecified, adopt it
-      hold_valid = 1; n_hold_seed_rst++; return;
+        hold_valid = 1;
+      end else n_unref_rst++;        // AMB-05: reset value unspecified, nothing to compare with
+      return;
     end
     n_hold_checked++;
     if (s.data !== hold_ref && !amb05_dontcare) begin
@@ -168,7 +174,7 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("OUTCHK", $sformatf("samples=%0d hold_cycles_checked=%0d hold_err=%0d hold_seed_after_reset=%0d hold_err_repeat_cycles=%0d ref_from_prediction=%0d done_on_reset_edge=%0d done_without_prediction=%0d predictions_passed=%0d flushed_by_reset=%0d reset_events=%0d rst_val_checked=%0d rst_val_err=%0d xdone=%0d",
-                                  n_samples, n_hold_checked, n_hold_err, n_hold_seed_rst, n_hold_seed_err, n_ref_pred, n_exp_rst_edge, n_done_unpred, n_exp_passed, n_exp_flushed, n_rst_evt, n_rst_val_chk, n_rst_val_err, n_xdone), UVM_NONE)
+    `uvm_info("OUTCHK", $sformatf("samples=%0d hold_cycles_checked=%0d hold_err=%0d unref_cycles_after_reset=%0d hold_err_repeat_cycles=%0d ref_from_prediction=%0d done_on_reset_edge=%0d done_without_prediction=%0d predictions_passed=%0d flushed_by_reset=%0d reset_events=%0d rst_val_checked=%0d rst_val_err=%0d xdone=%0d",
+                                  n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_seed_err, n_ref_pred, n_exp_rst_edge, n_done_unpred, n_exp_passed, n_exp_flushed, n_rst_evt, n_rst_val_chk, n_rst_val_err, n_xdone), UVM_NONE)
   endfunction
 endclass

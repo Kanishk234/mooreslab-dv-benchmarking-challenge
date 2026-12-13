@@ -12,6 +12,11 @@
 //                              edge sampled (glitch_ap; serial_if latches it in rst_hi_seen)
 //   cov/serial_out_cov.sv    : serial_out_cg    + serial_out_cov    every done pulse at the outputs
 //                              (output monitor ap), classified by the frame before it
+//   cov/serial_toggle_cov.sv : serial_toggle_cg + serial_toggle_cov every out_byte bit that rose or
+//                              fell between two consecutive dones (output monitor ap)
+//   cov/serial_rst_pin_cov.sv: serial_rst_pin_cg + serial_rst_pin_cov every reset pulse on the pin,
+//                              at release, by how soon it followed the previous one (reset agent
+//                              monitor ap)
 //   cov/serial_fsm_cov.sv    : cg_fsm, the white-box FSM state/transition model bound into serial_dp
 // Non-vacuity: each component has its own sample counter, and report_phase prints one
 // "FCOV <name> samples=<n> pct=<p>" line per covergroup (the bound cg_fsm prints its own).
@@ -49,6 +54,8 @@ bit serial_cov_amb04_idle = `SER_STUDY_ARG("AMB04_IDLE");
 //   serial_glitch_cov: cg_glitch - sub-cycle reset pulses no edge samples (glitch_ap, pin-observed)
 //   serial_out_cov   : cg_out    - done pulses (output monitor ap), classified by the outcome of
 //                      the frame before them (it follows frame_ap for that)
+//   serial_toggle_cov: cg_toggle - out_byte bit rises/falls between consecutive dones (output monitor ap)
+//   serial_rst_pin_cov: cg_rst_pin - reset pulses on the pin, recurrence (reset agent monitor ap)
 // Each prints "FCOV <instance> samples=<n> pct=<p>" in report_phase; the instance name is the
 // component's full name plus the group, kept by set_inst_name in new().
 // +SB_ONLY (scripts/mutate.sh scoreboard-only rerun, study build only): nothing is sampled, so

@@ -64,6 +64,11 @@ module serial_x4_checker (
   logic [7:0]  m_byte;              // model: out_byte with that done
   bit          m_known_q = 1'b0;    // the model was known at the previous edge (its m_pend is valid)
   int unsigned n_model_edges = 0, n_model_dones = 0, n_model_err = 0;
+  // Hold reference (REQ-OUT-04, MAS §7.1): the byte of the last done the model matched. Between
+  // dones out_byte must equal it; a reset clears it (the reset value is not specified, AMB-05).
+  logic [7:0]  m_held;
+  bit          m_held_valid = 1'b0;
+  int unsigned n_model_holds = 0;
 
   task automatic model_fail(input string msg);
     n_err++; n_model_err++;
@@ -78,11 +83,16 @@ module serial_x4_checker (
       if (m_pend) begin
         if (done !== 1'b1)            model_fail($sformatf("edge %0d: done=%b, model expects done=1 with %02h", cyc, done, m_byte));
         else if (out_byte !== m_byte) model_fail($sformatf("edge %0d: out_byte=%b with done, model expects %02h", cyc, out_byte, m_byte));
-        else n_model_dones++;
+        else begin n_model_dones++; m_held = m_byte; m_held_valid = 1'b1; end
       end else if (done !== 1'b0)     model_fail($sformatf("edge %0d: done=%b, model expects no done", cyc, done));
+      else if (m_held_valid) begin
+        n_model_holds++;
+        if (out_byte !== m_held)      model_fail($sformatf("edge %0d: out_byte=%b without done, model holds %02h (MAS §7.1)", cyc, out_byte, m_held));
+      end
     end
     // -- advance the model on this edge's sample
     m_pend = 1'b0;
+    if (reset !== 1'b0) m_held_valid = 1'b0;                   // no held value across a reset
     if (reset === 1'b1) m_st = M_IDLE;                         // synchronous reset (MAS §10.2)
     else if (reset !== 1'b0 || (^in) === 1'bx) m_st = M_UNKNOWN; // undefined until a real reset
     else case (m_st)
@@ -182,7 +192,7 @@ module serial_x4_checker (
       n_err++;
       $display("%m: X4_PRE_X FAILED: outputs were never X before reset (test would be vacuous)");
     end
-    $display("TS10 model: edges compared=%0d dones matched=%0d model failures=%0d", n_model_edges, n_model_dones, n_model_err);
+    $display("TS10 model: edges compared=%0d dones matched=%0d hold cycles compared=%0d model failures=%0d", n_model_edges, n_model_dones, n_model_holds, n_model_err);
     $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, bytes=%0d/%0d, done cycles checked=%0d, failures=%0d",
              n_pre_x, n_checked, got.size(), exp.size(), nt, n_err);
     if (n_err == 0) $display("TS10 PASSED");

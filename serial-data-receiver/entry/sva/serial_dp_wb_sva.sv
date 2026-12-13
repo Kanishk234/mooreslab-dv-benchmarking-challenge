@@ -83,10 +83,25 @@ module serial_dp_wb_sva (
     else `SER_SVA_FAIL("WB_START_DATA", $sformatf("START went to state %0d instead of DATA", $sampled(state)))
 
   // WB_DATA_NEXT
-  //   Intent: DATA only continues or moves on to PARITY.   Spec: MAS §6 (DATA -> PARITY after 8 bits)
-  //   How: DATA |=> DATA or PARITY.   Fail: an arc not in the diagram.   Cover: WC_DATA_STAY, WC_DATA_EXIT
-  WB_DATA_NEXT: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA |=> (state == S_DATA || state == S_PARITY))
-    else `SER_SVA_FAIL("WB_DATA_NEXT", $sformatf("DATA exited to state %0d", $sampled(state)))
+  //   Intent: DATA stays in DATA until the 8th data bit has been sampled, then moves to PARITY on
+  //   exactly that edge.   Spec: MAS §6 (DATA -> PARITY after 8 bits), §7.1 (8 data bits);
+  //   AMB-01: the START cycle samples D0, so DATA holds the 7 cycles D1..D7.
+  //   How: wb_bits counts the data bits this frame has sampled so far, from the FSM state alone
+  //   (1 after START, +1 per DATA cycle), not from the RTL's bit_count, so a counter-limit fault
+  //   is localised here: DATA with fewer than 7 bits taken |=> DATA; DATA with 7 bits taken (this
+  //   cycle samples the 8th) |=> PARITY.
+  //   Fail: DATA left early or late (wrong data-bit count), or to a state not in the diagram.
+  //   Cover: WC_DATA_STAY, WC_DATA_EXIT
+  logic [3:0] wb_bits = 4'd0;   // data bits sampled before the current cycle
+  always @(posedge clk)
+    if (reset)                  wb_bits <= 4'd0;
+    else if (state == S_START)  wb_bits <= 4'd1;
+    else if (state == S_DATA)   wb_bits <= wb_bits + 4'd1;
+    else                        wb_bits <= 4'd0;
+  WB_DATA_NEXT: assert property (@(posedge clk) disable iff (!wb_seen_rst)
+                                 !reset && state == S_DATA |=> (state == (($past(wb_bits) == 4'd7) ? S_PARITY : S_DATA)))
+    else `SER_SVA_FAIL("WB_DATA_NEXT", $sformatf("DATA went to state %0d after %0d data bits (expected %s)", $sampled(state),
+                                                 $past(wb_bits) + 1, ($past(wb_bits) == 4'd7) ? "PARITY after the 8th bit" : "DATA, fewer than 8 bits taken"))
 
   // WB_PARITY_STOP
   //   Intent: PARITY lasts one clock.   Spec: MAS §6 (PARITY -> STOP)

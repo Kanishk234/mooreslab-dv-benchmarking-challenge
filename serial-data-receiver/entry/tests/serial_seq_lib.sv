@@ -266,6 +266,12 @@ endclass
 class serial_line_noise_seq extends serial_base_seq;
   `uvm_object_utils(serial_line_noise_seq)
   int unsigned n_items = 200;
+  // Scenario weights (T4): class fields, so a derived sequence (or a factory override) changes
+  // the mix without editing body(). randcase draws with these weights (Verilator 5.049 has no
+  // weighted dist on the item's own constraints for this flow).
+  int unsigned w_raw = 5, w_frame = 3, w_idle = 2, w_reset = 1;   // item kind
+  int unsigned w_uncut = 5, w_cut = 1;                            // frames cut by a reset at bit 0..10
+  int unsigned w_noglitch = 9, w_glitch = 1;                      // uncut frames with a sub-cycle glitch
   function new(string name = "serial_line_noise_seq"); super.new(name); endfunction
   task body();
     void'($value$plusargs("N_ITEMS=%d", n_items));   // same override as TS-09 (+N_ITEMS=<n>)
@@ -275,20 +281,20 @@ class serial_line_noise_seq extends serial_base_seq;
       int           r_bit, g_bit;
       bit           r_tog = $urandom_range(0, 1);   // SER_RESET: line toggling under reset in half of them
       randcase
-        5: k_kind = SER_RAW;     // arbitrary bit patterns: glitches, short lows, partial frames
-        3: k_kind = SER_FRAME;   // well-formed frames (random errors) between the noise
-        2: k_kind = SER_IDLE;    // idle-high or stuck-low periods
-        1: k_kind = SER_RESET;   // reset between noise items, line level random during reset
+        w_raw:   k_kind = SER_RAW;     // arbitrary bit patterns: glitches, short lows, partial frames
+        w_frame: k_kind = SER_FRAME;   // well-formed frames (random errors) between the noise
+        w_idle:  k_kind = SER_IDLE;    // idle-high or stuck-low periods
+        w_reset: k_kind = SER_RESET;   // reset between noise items, line level random during reset
       endcase
-      randcase                   // 1 frame in 6 is cut by a reset at bit 0..10
-        5: r_bit = -1;
-        1: r_bit = $urandom_range(0, 10);
+      randcase                         // by default 1 frame in 6 is cut by a reset at bit 0..10
+        w_uncut: r_bit = -1;
+        w_cut:   r_bit = $urandom_range(0, 10);
       endcase
       // 1 well-formed frame in 10 that no reset cuts carries a sub-cycle reset glitch in bit
       // 0..10 or in the idle cycle before it (code 11): REQ-RST-01 between line noise, so
       // cg_glitch is also sampled by TS-08, not only by TS-07c and TS-09.
       g_bit = -1;
-      if (k_kind == SER_FRAME && r_bit < 0) randcase 9: g_bit = -1; 1: g_bit = $urandom_range(0, 11); endcase
+      if (k_kind == SER_FRAME && r_bit < 0) randcase w_noglitch: g_bit = -1; w_glitch: g_bit = $urandom_range(0, 11); endcase
       start_item(it);
       if (!it.randomize() with { kind == k_kind; idle_before <= 3; cycles <= 24; reset_at_bit == r_bit; reset_toggle == r_tog;
                                  glitch_at_bit == g_bit; })
@@ -304,6 +310,14 @@ endclass
 class serial_random_seq extends serial_base_seq;
   `uvm_object_utils(serial_random_seq)
   int unsigned n_items = 1500;
+  // Scenario weights (T4): class fields, so a derived sequence (or a factory override) changes
+  // the mix without editing body(); randcase draws with them.
+  int unsigned w_frame = 92, w_reset = 3, w_idle = 5;                  // item kind
+  int unsigned w_uncut = 94, w_cut = 6;                                // frames cut by a reset
+  int unsigned w_gap_b2b = 30, w_gap_tight = 40, w_gap_med = 20, w_gap_long = 10;   // idle gap classes
+  int unsigned w_line_hi = 3, w_line_lo = 1;                           // idle high vs stuck-low
+  int unsigned w_short = 4, w_long = 1;                                // SER_IDLE/SER_RESET length class
+  int unsigned w_noglitch = 98, w_glitch = 2;                          // uncut frames with a glitch
   function new(string name = "serial_random_seq"); super.new(name); endfunction
   task body();
     void'($value$plusargs("N_ITEMS=%d", n_items));
@@ -316,27 +330,27 @@ class serial_random_seq extends serial_base_seq;
       bit           l_level;
       // Scenario mix (exact weights via randcase):
       randcase
-        92: k_kind = SER_FRAME;
-         3: k_kind = SER_RESET;
-         5: k_kind = SER_IDLE;
+        w_frame: k_kind = SER_FRAME;
+        w_reset: k_kind = SER_RESET;
+        w_idle:  k_kind = SER_IDLE;
       endcase
-      randcase                                  // 6% of frames are cut by a reset at bit 0..10
-        94: r_bit = -1;
-         6: r_bit = $urandom_range(0, 10);
+      randcase                                  // by default 6% of frames are cut by a reset at bit 0..10
+        w_uncut: r_bit = -1;
+        w_cut:   r_bit = $urandom_range(0, 10);
       endcase
       randcase                                  // idle gap classes before the start bit
-        30: begin g_lo = 0;  g_hi = 0;  end     //   back-to-back
-        40: begin g_lo = 1;  g_hi = 2;  end     //   tight
-        20: begin g_lo = 3;  g_hi = 12; end     //   medium
-        10: begin g_lo = 13; g_hi = 40; end     //   long
+        w_gap_b2b:   begin g_lo = 0;  g_hi = 0;  end     //   back-to-back
+        w_gap_tight: begin g_lo = 1;  g_hi = 2;  end     //   tight
+        w_gap_med:   begin g_lo = 3;  g_hi = 12; end     //   medium
+        w_gap_long:  begin g_lo = 13; g_hi = 40; end     //   long
       endcase
-      randcase 3: l_level = 1; 1: l_level = 0; endcase   // idle high vs stuck-low / reset with line low
-      randcase 4: c_hi = 4; 1: c_hi = 20; endcase
+      randcase w_line_hi: l_level = 1; w_line_lo: l_level = 0; endcase   // idle high vs stuck-low / reset with line low
+      randcase w_short: c_hi = 4; w_long: c_hi = 20; endcase
       // 2% of frames without a mid-frame reset carry a sub-cycle reset glitch in bit 0..10
       // (REQ-RST-01: never sampled, so the frame must still be received; TS-07c drives one
       // glitch per bit position, this mixes them into random traffic)
       g_bit = -1;
-      if (r_bit < 0) randcase 98: g_bit = -1; 2: g_bit = $urandom_range(0, 10); endcase
+      if (r_bit < 0) randcase w_noglitch: g_bit = -1; w_glitch: g_bit = $urandom_range(0, 10); endcase
       start_item(it);
       if (!it.randomize() with {
             kind == k_kind;

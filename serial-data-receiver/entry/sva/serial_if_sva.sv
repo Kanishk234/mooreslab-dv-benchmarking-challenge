@@ -121,7 +121,10 @@ module serial_if_sva (
     $warning("%m: +SB_ONLY is active: SVA failures are printed as SB_ONLY-SUPPRESSED warnings and kept out of the verdict (scoreboard-alone mutation pass, NOT a sign-off run)");
 
   // ---------------------------------------------------------------- antecedent coverage
-  C_DONE:                cover property (@(posedge clk) disable iff (reset) done)              `SER_SVA_HIT("C_DONE")
+  // C_DONE: antecedent of the done-qualified port rules, gated exactly like them (out of the
+  // pre-reset window, done not on the first cycle after a reset edge). A done on a reset edge is
+  // C_DONE_AT_RST_EDGE.
+  C_DONE:                cover property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset)) `SER_SVA_HIT("C_DONE")
   C_DONE_DATA_00:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'h00) `SER_SVA_HIT("C_DONE_DATA_00")
   C_DONE_DATA_FF:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'hFF) `SER_SVA_HIT("C_DONE_DATA_FF")
   C_VALID_FRAME:         cover property (@(posedge clk) disable iff (reset || !seen_rst) exp_done)          `SER_SVA_HIT("C_VALID_FRAME")

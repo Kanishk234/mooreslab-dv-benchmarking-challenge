@@ -28,12 +28,44 @@ class serial_driver extends uvm_driver #(serial_item);
       `uvm_fatal("NOVIF", "serial_driver: no virtual interface")
   endfunction
 
+  // Reset pin ownership (RST-OWN). By default this driver owns reset after the reset agent's
+  // power-on reset (por_done) and drives every mid-frame reset itself; the pin must then hold, at
+  // each edge, the value this driver put on it in the previous cycle (drv_rst_last), otherwise a
+  // second writer is on the pin and the run fails. With +RST_EXTERNAL another block owns reset
+  // after power-on (here: serial_rst_driver's +RST_EXT_PULSES pulses): this driver never writes
+  // reset, and when it sees reset high at an edge it abandons the item in flight and holds the
+  // line idle-high until reset is released (n_ext_abort), since a reset cancels the frame anyway.
+  bit          own_reset = 1'b1;
+  bit          drv_rst_last;      // reset value this driver drove in the previous cycle
+  bit          ext_rst_seen;      // external mode: reset seen high at the last edge
+  int unsigned n_ext_abort, n_own_err;
+  uvm_event    por_done;
+
   // Drive one clock cycle: values change 1ns after this edge, DUT captures them at the next edge.
   task drive_cycle(bit rst, bit b);
     @(vif.drv_cb);
-    vif.drv_cb.reset <= rst;
+    check_reset_owner();
+    if (own_reset) begin
+      vif.drv_cb.reset <= rst;
+      drv_rst_last = rst;
+    end else if (rst)
+      `uvm_error("RST-OWN", "an item asks for a reset, but reset is owned by another block (+RST_EXTERNAL)")
     vif.drv_cb.in    <= b;
   endtask
+
+  // At an edge (before this cycle's drive lands, DRV_SKEW_NS later): no line stimulus before the
+  // power-on reset was released, and the pin holds what its owner drove.
+  function void check_reset_owner();
+    if (!por_done.is_on())
+      `uvm_fatal("RST-OWN", "line driver active before the reset agent released the power-on reset (por_done)")
+    if (own_reset) begin
+      if (vif.reset !== drv_rst_last) begin
+        n_own_err++;
+        `uvm_error("RST-OWN", $sformatf("reset=%b at the edge, but this driver drove %b: another block is writing the reset pin",
+                                        vif.reset, drv_rst_last))
+      end
+    end else ext_rst_seen = (vif.reset !== 1'b0);
+  endfunction
 
   // Clock period, measured from two rising edges by a background process started at the top
   // of run_phase (it does not delay the stimulus). The reset glitch below is placed from it.
@@ -57,7 +89,11 @@ class serial_driver extends uvm_driver #(serial_item);
   // other input change goes through drv_cb.
   task drive_cycle_glitch(bit b);
     @(vif.drv_cb);
+    check_reset_owner();
+    if (!own_reset)
+      `uvm_fatal("RST-OWN", "a sub-cycle reset glitch was requested, but reset is owned by another block (+RST_EXTERNAL)")
     vif.drv_cb.reset <= 1'b0;
+    drv_rst_last = 1'b0;
     vif.drv_cb.in    <= b;
     if (clk_period <= 0)
       `uvm_fatal("GLITCH-PERIOD", "reset glitch requested before the clock period was measured")
@@ -79,7 +115,9 @@ class serial_driver extends uvm_driver #(serial_item);
     // Power-on reset (MAS §10.3) is the reset agent's job (tb/serial_rst_driver.sv): it holds
     // reset for 4 edges with the line idle-high (the interface's initial level) and releases it.
     // No item is taken before that release, which serial_rst_driver announces as "por_done".
-    uvm_event_pool::get_global("por_done").wait_on();
+    own_reset = !$test$plusargs("RST_EXTERNAL");
+    por_done  = uvm_event_pool::get_global("por_done");
+    por_done.wait_on();
     forever begin
       // Pins are never left holding an item's last level: when no item is pending at a clock,
       // the driver releases reset and drives the idle-high line for that cycle. So a
@@ -120,8 +158,8 @@ class serial_driver extends uvm_driver #(serial_item);
   endtask
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included), sub-cycle reset glitches=%0d, gap-0 frames broken by an inserted idle=%0d",
-                               n_items, n_null_idle, n_glitch, n_gap0_broken), UVM_NONE)
+    `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included), sub-cycle reset glitches=%0d, gap-0 frames broken by an inserted idle=%0d, reset owner=%s, external-reset aborts=%0d, reset ownership errors=%0d",
+                               n_items, n_null_idle, n_glitch, n_gap0_broken, own_reset ? string'("line driver") : string'("external"), n_ext_abort, n_own_err), UVM_NONE)
   endfunction
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop
@@ -130,6 +168,7 @@ class serial_driver extends uvm_driver #(serial_item);
       if (t.glitch_at_bit == 11 && k == int'(t.idle_before) - 1) drive_cycle_glitch(1'b1);
       else                                                    drive_cycle(1'b0, 1'b1);
     for (int i = 0; i <= 10; i++) begin
+      if (ext_abort()) begin ext_hold(); return; end
       if (i == t.reset_at_bit) begin
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));
         return;  // frame abandoned by reset; the next item, or the idle cycle above, releases it
@@ -137,6 +176,20 @@ class serial_driver extends uvm_driver #(serial_item);
       if (i == t.glitch_at_bit) drive_cycle_glitch(t.frame_bit(i));   // observed by serial_in_monitor (glitch_ap)
       else                      drive_cycle(1'b0, t.frame_bit(i));
     end
-    repeat (t.break_cycles) drive_cycle(1'b0, 1'b0);
+    repeat (t.break_cycles) begin
+      if (ext_abort()) begin ext_hold(); return; end
+      drive_cycle(1'b0, 1'b0);
+    end
   endtask
+
+  // External-reset mode (+RST_EXTERNAL): reset seen high at the last edge abandons the frame in
+  // flight; the line is held idle-high until reset is released, then the next item starts.
+  task automatic ext_hold();
+    n_ext_abort++;
+    `uvm_info("DRV-EXTRST", "reset asserted by another block: frame abandoned, line held idle-high", UVM_HIGH)
+    while (ext_rst_seen) drive_cycle(1'b0, 1'b1);
+  endtask
+  function bit ext_abort();
+    return !own_reset && ext_rst_seen;
+  endfunction
 endclass

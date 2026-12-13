@@ -129,7 +129,7 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
   // COV-X-RECOVERY: every error class followed by every reachable recovery gap
   // (STOP -> WAIT_STOP -> IDLE), as one point-level coverpoint on code = prev * 5 + gap class
   // (prev: 0 reset, 1 valid, 2 parity err, 3 stop err, 4 both; gap class: 0 back-to-back,
-  // 1 one, 2 short 2..4, 3 medium 5..15, 4 long 16+; see gap_code() in serial_frame_cov).
+  // 1 one, 2 short 2..4, 3 medium 5..15, 4 long 16+; see serial_gap_class() in cov/serial_cov_common.svh).
   // Every invalid frame passes through WAIT_STOP, which is left only on a high sample that
   // is idle line (MAS §6), so a framed byte never follows an error class at gap 0: codes 10, 15, 20
   // are impossible under the spec and are illegal_bins (a DUT that accepts such a frame is caught
