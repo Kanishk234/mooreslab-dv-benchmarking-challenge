@@ -1,7 +1,8 @@
 // serial_driver.sv - input-line driver (BFM) of serial_in_agent
 //
 // REQ trace: drives the line protocol of MAS §2.1/§5.4 (REQ-FRM-01..04): start bit, D0..D7 LSB
-// first, odd parity, stop bit, one bit per clock; power-on and mid-frame reset (REQ-RST-*).
+// first, odd parity, stop bit, one bit per clock; mid-frame resets and sub-cycle reset glitches
+// placed by frame bit (REQ-RST-*). The power-on reset is serial_rst_driver's (reset agent).
 //------------------------------------------------------------------------------
 // Driver: one serial bit per clock, LSB first, driven after the edge (drv_cb).
 //------------------------------------------------------------------------------
@@ -75,14 +76,10 @@ class serial_driver extends uvm_driver #(serial_item);
 
   task run_phase(uvm_phase phase);
     fork measure_clk_period(); join_none
-`ifdef SER_LATE_RST
-    // 4-state sign-off (testplan TS-10): reset unknown for 5 edges, so the outputs really
-    // start as X and A_KNOWN_DONE/DATA / the out monitor's === sampling are exercised.
-    repeat (5) begin @(vif.drv_cb); vif.drv_cb.reset <= 1'bx; vif.drv_cb.in <= 1'b1; end
-`endif
-    // Power-on reset (MAS §10.3): line idle-high, reset held for 4 edges.
-    repeat (4) drive_cycle(1'b1, 1'b1);
-    drive_cycle(1'b0, 1'b1);
+    // Power-on reset (MAS §10.3) is the reset agent's job (tb/serial_rst_driver.sv): it holds
+    // reset for 4 edges with the line idle-high (the interface's initial level) and releases it.
+    // No item is taken before that release, which serial_rst_driver announces as "por_done".
+    uvm_event_pool::get_global("por_done").wait_on();
     forever begin
       // Pins are never left holding an item's last level: when no item is pending at a clock,
       // the driver releases reset and drives the idle-high line for that cycle. So a

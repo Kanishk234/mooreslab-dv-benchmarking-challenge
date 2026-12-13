@@ -516,7 +516,7 @@
             "TS-10"
           ],
           "tests_text": "TS-07c, TS-08, TS-09, every test (power-on); also TS-10",
-          "checks": "A_RST_DONE, WB_RST_IDLE; synchronous, not asynchronous: TS-07c's 12 sub-cycle reset glitches (11 inside frames, 1 on the idle line) must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
+          "checks": "A_RST_DONE, WB_RST_IDLE, CHK-RST-POR, CHK-RST-X, CHK-RST-AGREE; synchronous, not asynchronous: TS-07c's 12 sub-cycle reset glitches (11 inside frames, 1 on the idle line) must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
           "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit and outside a frame)"
         },
         {
@@ -543,8 +543,8 @@
             "TS-09"
           ],
           "tests_text": "TS-07, TS-07b; also TS-09",
-          "checks": "CHK-SB-MISSING on the post-reset frame",
-          "coverage": "cg_frame.cp_prev after_reset × cp_gap"
+          "checks": "CHK-SB-MISSING on the post-reset frame (including the frame after a reset re-asserted on the first edge after release, TS-07)",
+          "coverage": "cg_frame.cp_prev after_reset × cp_gap; cg_rst_pin.cp_since_release"
         }
       ],
       "tests": [

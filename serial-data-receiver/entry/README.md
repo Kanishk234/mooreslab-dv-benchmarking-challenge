@@ -17,7 +17,8 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `tb/serial_if.sv` | Interface with driver/monitor clocking blocks (drive 1 ns after posedge, sample at `#1step`) |
 | `tb/serial_items.sv` | Stimulus item (frame / idle / reset / raw line bits) and observation items |
 | `tb/serial_in_agent.sv` | Input agent: sequencer + driver when active (default), input monitor always (passive builds the monitor only) |
-| `tb/serial_driver.sv` | Input-line driver (BFM): frames, idle, line breaks, power-on and mid-frame reset, sub-cycle reset glitches |
+| `tb/serial_driver.sv` | Input-line driver (BFM): frames, idle, line breaks, mid-frame reset placed by frame bit, sub-cycle reset glitches; starts after the reset agent's power-on reset |
+| `tb/serial_rst_agent.sv`, `tb/serial_rst_driver.sv`, `tb/serial_rst_monitor.sv` | Reset agent: power-on reset driver (raises `por_done`) and reset-pin monitor (one item per pulse; CHK-RST-POR, CHK-RST-X, CHK-RST-AGREE) |
 | `tb/serial_in_monitor.sv` | Input-line monitor: per-edge line samples, pin framer, glitch reports, global `reset_asserted` event |
 | `tb/serial_out_agent.sv` | Output agent: output monitor only (always passive) |
 | `tb/serial_out_monitor.sv` | Output monitor: one item per `done` with its spacing, one 4-state port sample per edge |
@@ -35,7 +36,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `sva/serial_dp_err_sva.sv` | FSM verdict and recovery assertions (STOP → IDLE / WAIT_STOP, provisional WB_STOP_PERR, WAIT_STOP hold and exit) plus covers, `bind serial_dp` |
 | `sva/serial_dp_datapath_sva.sv` | Datapath assertions (spec-timed parity/stop sampling, bit counter, parity model, done source) plus covers, `bind serial_dp` |
 | `sva/serial_x_sva.sv` | X/Z assertions on every port (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST); bound in the UVM bench and instantiated in the Icarus TS-10 bench, so the same source runs on both |
-| `cov/serial_frame_cov.sv`, `cov/serial_reset_cov.sv`, `cov/serial_glitch_cov.sv`, `cov/serial_out_cov.sv`, `cov/serial_toggle_cov.sv` | One coverage component per file: the covergroup (`serial_frame_cg`, `serial_reset_cg`, `serial_glitch_cg`, `serial_out_cg`, `serial_toggle_cg`) and the subscriber that samples it |
+| `cov/serial_frame_cov.sv`, `cov/serial_reset_cov.sv`, `cov/serial_glitch_cov.sv`, `cov/serial_out_cov.sv`, `cov/serial_toggle_cov.sv`, `cov/serial_rst_pin_cov.sv` | One coverage component per file: the covergroup (`serial_frame_cg`, `serial_reset_cg`, `serial_glitch_cg`, `serial_out_cg`, `serial_toggle_cg`, `serial_rst_pin_cg`) and the subscriber that samples it |
 | `cov/serial_cov_common.svh` | Shared coverage header: spec-derived exclusions (illegal_bins and their MAS reasons), the AMB-04 study gate, helper functions, and `serial_fcov_registry` (FCOV-FINAL lines from the `final` block when a run ends before `report_phase`) |
 | `cov/serial_fsm_cov.sv` | FSM state/transition covergroup (incl. WAIT_STOP dwell by entry cause), `bind serial_dp`; samples only, writes no checker state |
 | `sva/serial_fsm_probe.sv` | White-box probe, `bind serial_dp`: counts the DUT FSM's STOP decisions for the scoreboard's CHK-SB-FRAMING cross-check |

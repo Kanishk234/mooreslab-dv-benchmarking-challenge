@@ -10,6 +10,9 @@ package serial_pkg;
   `include "serial_driver.sv"
   `include "serial_in_monitor.sv"
   `include "serial_in_agent.sv"
+  `include "serial_rst_driver.sv"
+  `include "serial_rst_monitor.sv"
+  `include "serial_rst_agent.sv"
   `include "serial_out_monitor.sv"
   `include "serial_out_agent.sv"
   `include "serial_predictor.sv"
@@ -22,5 +25,6 @@ package serial_pkg;
   `include "serial_glitch_cov.sv"
   `include "serial_out_cov.sv"
   `include "serial_toggle_cov.sv"
+  `include "serial_rst_pin_cov.sv"
   `include "serial_env.sv"
 endpackage

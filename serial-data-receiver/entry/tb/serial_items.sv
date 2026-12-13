@@ -106,6 +106,25 @@ class serial_item extends uvm_sequence_item;
   endfunction
 endclass
 
+// serial_rst_item: one sampled reset pulse on the pin, published by serial_rst_monitor at release.
+class serial_rst_item extends uvm_object;
+  int unsigned start_cycle;   // cycle counter at the first edge that sampled reset high
+  int unsigned width;         // edges sampled with reset high
+  bit          power_on;      // the first pulse of the run (power-on reset)
+  bit          line_low;      // the line was low at some edge under reset
+  `uvm_object_utils_begin(serial_rst_item)
+    `uvm_field_int(start_cycle, UVM_ALL_ON | UVM_DEC)
+    `uvm_field_int(width,       UVM_ALL_ON | UVM_DEC)
+    `uvm_field_int(power_on,    UVM_ALL_ON)
+    `uvm_field_int(line_low,    UVM_ALL_ON)
+  `uvm_object_utils_end
+  function new(string name = "serial_rst_item"); super.new(name); endfunction
+  function string convert2string();
+    return $sformatf("RESET %s at cycle %0d width=%0d%s", power_on ? "power-on" : "pulse", start_cycle, width,
+                     line_low ? " (line low under reset)" : "");
+  endfunction
+endclass
+
 class serial_line_item extends uvm_object;
   int unsigned cycle;
   // 4-state on purpose: an X/Z on the line or on reset reaches the predictor as such and is

@@ -187,6 +187,13 @@ class serial_reset_seq extends serial_base_seq;
     send_reset(1);
     send_frame(8'h00, 0);
     send_frame(8'hFF, 0);
+    // reset released for exactly one edge and re-asserted at the next (cg_rst_pin
+    // cp_since_release.next_edge): the receiver leaves reset, is reset again before it can do
+    // anything, and the frame after the second release is still received (REQ-RST-03)
+    send_reset(2);
+    send_idle(1);
+    send_reset(2);
+    send_frame(8'h3C, 1);
     drain();
   endtask
 endclass

@@ -1,5 +1,7 @@
-// serial_env.sv - environment: two agents, predictor, scoreboard, output checker, coverage
+// serial_env.sv - environment: line, reset and output agents, predictor, scoreboard, checkers, coverage
 //
+//   rst_agt.drv (power-on reset, then por_done) -> serial_if; in_agt.drv waits for por_done
+//   rst_agt.mon.ap          -> rst_cov                    (reset recurrence; CHK-RST-POR/X/AGREE in the monitor)
 //   in_agt.sqr -> in_agt.drv -> serial_if -> DUT -> serial_if
 //   in_agt.in_mon.line_ap   -> pred (serial_predictor)  -> sb.exp_imp, out_chk.exp_imp
 //                           -> sb.tick_imp                (per-edge expiry of missed predictions, reset flush)
@@ -17,6 +19,7 @@ class serial_env extends uvm_env;
   `uvm_component_utils(serial_env)
   serial_env_cfg     cfg;
   serial_in_agent    in_agt;
+  serial_rst_agent   rst_agt;
   serial_out_agent   out_agt;
   serial_predictor   pred;
   serial_scoreboard  sb;
@@ -27,6 +30,7 @@ class serial_env extends uvm_env;
   serial_glitch_cov  glitch_cov;
   serial_out_cov     out_cov;
   serial_toggle_cov  toggle_cov;
+  serial_rst_pin_cov rst_cov;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
 
@@ -34,6 +38,7 @@ class serial_env extends uvm_env;
     super.build_phase(phase);
     if (!uvm_config_db#(serial_env_cfg)::get(this, "", "cfg", cfg)) cfg = serial_env_cfg::type_id::create("cfg");
     in_agt    = serial_in_agent::type_id::create("in_agt", this);
+    rst_agt   = serial_rst_agent::type_id::create("rst_agt", this);
     out_agt   = serial_out_agent::type_id::create("out_agt", this);
     pred      = serial_predictor::type_id::create("pred", this);
     sb        = serial_scoreboard::type_id::create("sb", this);
@@ -44,11 +49,17 @@ class serial_env extends uvm_env;
     glitch_cov = serial_glitch_cov::type_id::create("glitch_cov", this);
     out_cov   = serial_out_cov::type_id::create("out_cov", this);
     toggle_cov = serial_toggle_cov::type_id::create("toggle_cov", this);
+    rst_cov   = serial_rst_pin_cov::type_id::create("rst_cov", this);
     sb.cfg = cfg;
     tim_chk.cfg = cfg;
   endfunction
 
   function void connect_phase(uvm_phase phase);
+    // ENV-CFG: an active line driver waits for the reset driver's por_done before its first item.
+    if (in_agt.get_is_active() == UVM_ACTIVE && rst_agt.get_is_active() != UVM_ACTIVE)
+      `uvm_fatal("ENV-CFG", "env.in_agt is active but env.rst_agt is passive: nobody would apply the power-on reset")
+    rst_agt.mon.peer = in_agt.in_mon;                    // CHK-RST-AGREE
+    rst_agt.mon.ap.connect(rst_cov.analysis_export);
     in_agt.in_mon.line_ap.connect(pred.analysis_export);
     in_agt.in_mon.line_ap.connect(sb.tick_imp);
     pred.exp_ap.connect(sb.exp_imp);
