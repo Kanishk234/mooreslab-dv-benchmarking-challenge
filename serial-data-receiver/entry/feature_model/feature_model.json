@@ -333,8 +333,8 @@
             "TS-10"
           ],
           "tests_text": "TS-10 (executed, §4.1)",
-          "checks": "A_KNOWN_DONE/DATA/HOLD, CHK-SB-XDATA, CHK-SB-XDONE (4-state); X4_KNOWN, X4_RST_DONE in TS-10",
-          "coverage": "X4_PRE_X non-vacuity count"
+          "checks": "A_KNOWN_DONE/DATA/HOLD, CHK-SB-XDATA, CHK-SB-XDONE (4-state); X4_KNOWN, X4_RST_DONE, X4_MODEL in TS-10",
+          "coverage": "X4_PRE_X non-vacuity count; X4_MODEL_VACUOUS"
         },
         {
           "id": "REQ-OUT-04",
