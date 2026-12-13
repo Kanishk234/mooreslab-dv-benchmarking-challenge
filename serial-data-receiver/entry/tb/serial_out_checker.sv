@@ -52,7 +52,7 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
   bit          hold_valid;
   logic [7:0]  bad_val;          // wrong value already reported (one error per change)
   bit          bad_valid;
-  int unsigned n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_seed_err, n_xdone;
+  int unsigned n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_err_rep, n_xdone;
   int unsigned n_ref_pred;       // references taken from a predicted done
   int unsigned n_done_unpred;    // done cycles with no prediction (reference kept)
   int unsigned n_exp_in, n_exp_passed, n_exp_flushed, n_exp_rst_edge;   // CHK-OC-ACCOUNT
@@ -154,7 +154,7 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
         n_hold_err++;
         `uvm_error("CHK-SB-HOLD", $sformatf("cycle %0d: out_byte=%02h without done; it must hold %02h, the predictor's last accepted byte (MAS §7.1)",
                                             s.cycle, s.data, hold_ref))
-      end else n_hold_seed_err++;   // repeat of the value already reported
+      end else n_hold_err_rep++;   // repeat of the value already reported
       bad_val = s.data; bad_valid = 1;
     end else bad_valid = 0;
   endfunction
@@ -175,6 +175,6 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
 
   function void report_phase(uvm_phase phase);
     `uvm_info("OUTCHK", $sformatf("samples=%0d hold_cycles_checked=%0d hold_err=%0d unref_cycles_after_reset=%0d hold_err_repeat_cycles=%0d ref_from_prediction=%0d done_on_reset_edge=%0d done_without_prediction=%0d predictions_passed=%0d flushed_by_reset=%0d reset_events=%0d rst_val_checked=%0d rst_val_err=%0d xdone=%0d",
-                                  n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_seed_err, n_ref_pred, n_exp_rst_edge, n_done_unpred, n_exp_passed, n_exp_flushed, n_rst_evt, n_rst_val_chk, n_rst_val_err, n_xdone), UVM_NONE)
+                                  n_samples, n_hold_checked, n_hold_err, n_unref_rst, n_hold_err_rep, n_ref_pred, n_exp_rst_edge, n_done_unpred, n_exp_passed, n_exp_flushed, n_rst_evt, n_rst_val_chk, n_rst_val_err, n_xdone), UVM_NONE)
   endfunction
 endclass

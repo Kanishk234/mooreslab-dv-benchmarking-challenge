@@ -1,5 +1,5 @@
 # SVA cover hits: union over build/fixed/logs/*.log (max hits per label)
-C_DONE                       max_hits=892
+C_DONE                       max_hits=915
 C_DONE_AT_RST_EDGE           max_hits=26
 C_DONE_B2B                   max_hits=169
 C_DONE_DATA_00               max_hits=3
