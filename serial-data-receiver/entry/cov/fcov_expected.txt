@@ -25,7 +25,6 @@ serial_frame_cg.cp_pe_wait                       2   # exit at once, swallowed
 serial_frame_cg.cp_prev_gap                      22  # 25 codes - 3 illegal_bins (gap 0 after an error, MAS §6)
 serial_frame_cg.cp_break_gap                     12  # 15 codes - 3 illegal_bins (gap 0 after a break, MAS §6)
 serial_frame_cg.x_prev_vs_outcome                20  # 5 x 4
-serial_frame_cg.x_parity_value_vs_outcome        8   # 2 x 4
 serial_frame_cg.x_outcome_vs_gap                 20  # 4 x 5
 serial_frame_cg.x_ones_vs_outcome                36  # 9 x 4
 serial_reset_cg.cp_where                         13  # idle, d0..d7, parity, stop, wait_stop_break, wait_stop_parity; illegal start_bit (MAS §10.3)

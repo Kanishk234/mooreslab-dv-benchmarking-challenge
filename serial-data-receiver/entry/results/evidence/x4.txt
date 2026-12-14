@@ -7,6 +7,18 @@
 [seed 1] TS10 model: edges compared=796 dones matched=40 hold cycles compared=514 post-reset stability cycles compared=201 model failures=0
 [seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, done cycles checked=40, failures=0
 [seed 1] TS10 PASSED
+[seed 1] X4-COV pre_reset_x_out hits=1
+[seed 1] X4-COV rst_line_x hits=2
+[seed 1] X4-COV rst_x hits=32
+[seed 1] X4-COV rst_in_frame hits=10
+[seed 1] X4-COV recover_done hits=8
+[seed 1] X4-COV out_valid hits=40
+[seed 1] X4-COV out_parity_err hits=6
+[seed 1] X4-COV out_stop_err hits=5
+[seed 1] X4-COV hold_between_dones hits=514
+[seed 1] X4-COV stable_after_reset hits=201
+[seed 1] X4-COV done_b2b hits=2
+[seed 1] TS10 coverage: 11/11 bins hit
 X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
 X4-SEED 1: PASS
 [seed 2] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -16,6 +28,18 @@ X4-SEED 1: PASS
 [seed 2] TS10 model: edges compared=805 dones matched=43 hold cycles compared=533 post-reset stability cycles compared=196 model failures=0
 [seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, done cycles checked=43, failures=0
 [seed 2] TS10 PASSED
+[seed 2] X4-COV pre_reset_x_out hits=1
+[seed 2] X4-COV rst_line_x hits=2
+[seed 2] X4-COV rst_x hits=22
+[seed 2] X4-COV rst_in_frame hits=10
+[seed 2] X4-COV recover_done hits=7
+[seed 2] X4-COV out_valid hits=43
+[seed 2] X4-COV out_parity_err hits=6
+[seed 2] X4-COV out_stop_err hits=4
+[seed 2] X4-COV hold_between_dones hits=533
+[seed 2] X4-COV stable_after_reset hits=196
+[seed 2] X4-COV done_b2b hits=2
+[seed 2] TS10 coverage: 11/11 bins hit
 X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
 X4-SEED 2: PASS
 [seed 3] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -25,6 +49,18 @@ X4-SEED 2: PASS
 [seed 3] TS10 model: edges compared=855 dones matched=41 hold cycles compared=614 post-reset stability cycles compared=176 model failures=0
 [seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, done cycles checked=41, failures=0
 [seed 3] TS10 PASSED
+[seed 3] X4-COV pre_reset_x_out hits=1
+[seed 3] X4-COV rst_line_x hits=2
+[seed 3] X4-COV rst_x hits=24
+[seed 3] X4-COV rst_in_frame hits=7
+[seed 3] X4-COV recover_done hits=6
+[seed 3] X4-COV out_valid hits=41
+[seed 3] X4-COV out_parity_err hits=10
+[seed 3] X4-COV out_stop_err hits=7
+[seed 3] X4-COV hold_between_dones hits=614
+[seed 3] X4-COV stable_after_reset hits=176
+[seed 3] X4-COV done_b2b hits=2
+[seed 3] TS10 coverage: 11/11 bins hit
 X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
 X4-SEED 3: PASS
 [seed 4] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -34,6 +70,18 @@ X4-SEED 3: PASS
 [seed 4] TS10 model: edges compared=901 dones matched=56 hold cycles compared=740 post-reset stability cycles compared=94 model failures=0
 [seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, done cycles checked=56, failures=0
 [seed 4] TS10 PASSED
+[seed 4] X4-COV pre_reset_x_out hits=1
+[seed 4] X4-COV rst_line_x hits=2
+[seed 4] X4-COV rst_x hits=8
+[seed 4] X4-COV rst_in_frame hits=4
+[seed 4] X4-COV recover_done hits=2
+[seed 4] X4-COV out_valid hits=56
+[seed 4] X4-COV out_parity_err hits=6
+[seed 4] X4-COV out_stop_err hits=3
+[seed 4] X4-COV hold_between_dones hits=740
+[seed 4] X4-COV stable_after_reset hits=94
+[seed 4] X4-COV done_b2b hits=2
+[seed 4] TS10 coverage: 11/11 bins hit
 X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
 X4-SEED 4: PASS
 [seed 5] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -43,15 +91,30 @@ X4-SEED 4: PASS
 [seed 5] TS10 model: edges compared=826 dones matched=38 hold cycles compared=512 post-reset stability cycles compared=248 model failures=0
 [seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, done cycles checked=38, failures=0
 [seed 5] TS10 PASSED
+[seed 5] X4-COV pre_reset_x_out hits=1
+[seed 5] X4-COV rst_line_x hits=2
+[seed 5] X4-COV rst_x hits=22
+[seed 5] X4-COV rst_in_frame hits=10
+[seed 5] X4-COV recover_done hits=6
+[seed 5] X4-COV out_valid hits=38
+[seed 5] X4-COV out_parity_err hits=6
+[seed 5] X4-COV out_stop_err hits=11
+[seed 5] X4-COV hold_between_dones hits=512
+[seed 5] X4-COV stable_after_reset hits=248
+[seed 5] X4-COV done_b2b hits=2
+[seed 5] TS10 coverage: 11/11 bins hit
 X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
 X4-SEED 5: PASS
 [phase 1 alone] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
+[phase 1 alone] TS10 coverage: 8/11 bins hit
 [phase 1 alone] TS10 summary: pre-reset X samples=1, checked edges=105, bytes=6/6, done cycles checked=6, failures=0
 X4-PHASE 1: PASS
 [phase 2 alone] TS10 phase2 PASSED: bytes=2/2 done_cycles=2 failures=0
+[phase 2 alone] TS10 coverage: 8/11 bins hit
 [phase 2 alone] TS10 summary: pre-reset X samples=1, checked edges=36, bytes=2/2, done cycles checked=2, failures=0
 X4-PHASE 2: PASS
 [phase 3 alone] TS10 phase3 PASSED: bytes=32/32 done_cycles=32 failures=0
+[phase 3 alone] TS10 coverage: 10/11 bins hit
 [phase 3 alone] TS10 summary: pre-reset X samples=1, checked edges=665, bytes=32/32, done cycles checked=32, failures=0
 X4-PHASE 3: PASS
 ## build/baseline/logs/ts10_x4state.log
@@ -71,7 +134,20 @@ X4-PHASE 3: PASS
 [seed 1] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 1] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 1] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 1] X4-COV pre_reset_x_out hits=1
+[seed 1] X4-COV rst_line_x hits=2
+[seed 1] X4-COV rst_x hits=32
+[seed 1] X4-COV rst_in_frame hits=10
+[seed 1] X4-COV recover_done hits=0
+[seed 1] X4-COV out_valid hits=40
+[seed 1] X4-COV out_parity_err hits=6
+[seed 1] X4-COV out_stop_err hits=5
+[seed 1] X4-COV hold_between_dones hits=0
+[seed 1] X4-COV stable_after_reset hits=680
+[seed 1] X4-COV done_b2b hits=0
+[seed 1] TS10 coverage: 8/11 bins hit
 X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
+X4-COV seed 1: coverage goal missed (every COV-X4 bin must be hit)
 X4-SEED 1: FAIL
 [seed 2] 95000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 9: out_byte 00000000 -> 10000000 after reset with no done (MAS §7.1)
 [seed 2] 105000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 10: out_byte 10000000 -> 01000000 after reset with no done (MAS §7.1)
@@ -89,7 +165,20 @@ X4-SEED 1: FAIL
 [seed 2] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 2] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 2] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 2] X4-COV pre_reset_x_out hits=1
+[seed 2] X4-COV rst_line_x hits=2
+[seed 2] X4-COV rst_x hits=22
+[seed 2] X4-COV rst_in_frame hits=10
+[seed 2] X4-COV recover_done hits=0
+[seed 2] X4-COV out_valid hits=43
+[seed 2] X4-COV out_parity_err hits=6
+[seed 2] X4-COV out_stop_err hits=4
+[seed 2] X4-COV hold_between_dones hits=0
+[seed 2] X4-COV stable_after_reset hits=691
+[seed 2] X4-COV done_b2b hits=0
+[seed 2] TS10 coverage: 8/11 bins hit
 X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
+X4-COV seed 2: coverage goal missed (every COV-X4 bin must be hit)
 X4-SEED 2: FAIL
 [seed 3] 95000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 9: out_byte 00000000 -> 10000000 after reset with no done (MAS §7.1)
 [seed 3] 105000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 10: out_byte 10000000 -> 01000000 after reset with no done (MAS §7.1)
@@ -107,7 +196,20 @@ X4-SEED 2: FAIL
 [seed 3] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 3] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 3] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 3] X4-COV pre_reset_x_out hits=5
+[seed 3] X4-COV rst_line_x hits=2
+[seed 3] X4-COV rst_x hits=24
+[seed 3] X4-COV rst_in_frame hits=7
+[seed 3] X4-COV recover_done hits=0
+[seed 3] X4-COV out_valid hits=41
+[seed 3] X4-COV out_parity_err hits=10
+[seed 3] X4-COV out_stop_err hits=7
+[seed 3] X4-COV hold_between_dones hits=0
+[seed 3] X4-COV stable_after_reset hits=756
+[seed 3] X4-COV done_b2b hits=0
+[seed 3] TS10 coverage: 8/11 bins hit
 X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-COV seed 3: coverage goal missed (every COV-X4 bin must be hit)
 X4-SEED 3: FAIL
 [seed 4] 95000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 9: out_byte 00000000 -> 10000000 after reset with no done (MAS §7.1)
 [seed 4] 105000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 10: out_byte 10000000 -> 01000000 after reset with no done (MAS §7.1)
@@ -125,7 +227,20 @@ X4-SEED 3: FAIL
 [seed 4] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 4] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 4] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 4] X4-COV pre_reset_x_out hits=1
+[seed 4] X4-COV rst_line_x hits=2
+[seed 4] X4-COV rst_x hits=8
+[seed 4] X4-COV rst_in_frame hits=4
+[seed 4] X4-COV recover_done hits=0
+[seed 4] X4-COV out_valid hits=56
+[seed 4] X4-COV out_parity_err hits=6
+[seed 4] X4-COV out_stop_err hits=3
+[seed 4] X4-COV hold_between_dones hits=0
+[seed 4] X4-COV stable_after_reset hits=800
+[seed 4] X4-COV done_b2b hits=0
+[seed 4] TS10 coverage: 8/11 bins hit
 X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
+X4-COV seed 4: coverage goal missed (every COV-X4 bin must be hit)
 X4-SEED 4: FAIL
 [seed 5] 95000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 9: out_byte 00000000 -> 10000000 after reset with no done (MAS §7.1)
 [seed 5] 105000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 10: out_byte 10000000 -> 01000000 after reset with no done (MAS §7.1)
@@ -143,15 +258,31 @@ X4-SEED 4: FAIL
 [seed 5] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 5] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 5] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 5] X4-COV pre_reset_x_out hits=1
+[seed 5] X4-COV rst_line_x hits=2
+[seed 5] X4-COV rst_x hits=22
+[seed 5] X4-COV rst_in_frame hits=10
+[seed 5] X4-COV recover_done hits=0
+[seed 5] X4-COV out_valid hits=38
+[seed 5] X4-COV out_parity_err hits=6
+[seed 5] X4-COV out_stop_err hits=11
+[seed 5] X4-COV hold_between_dones hits=0
+[seed 5] X4-COV stable_after_reset hits=724
+[seed 5] X4-COV done_b2b hits=0
+[seed 5] TS10 coverage: 8/11 bins hit
 X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
+X4-COV seed 5: coverage goal missed (every COV-X4 bin must be hit)
 X4-SEED 5: FAIL
 [phase 1 alone] TS10 phase1 FAILED: bytes=4/6 done_cycles=0 failures=56
+[phase 1 alone] TS10 coverage: 6/11 bins hit
 [phase 1 alone] TS10 summary: pre-reset X samples=1, checked edges=105, bytes=4/6, done cycles checked=0, failures=59
 X4-PHASE 1: FAIL
 [phase 2 alone] TS10 phase2 FAILED: bytes=0/2 done_cycles=0 failures=16
+[phase 2 alone] TS10 coverage: 5/11 bins hit
 [phase 2 alone] TS10 summary: pre-reset X samples=1, checked edges=36, bytes=0/2, done cycles checked=0, failures=19
 X4-PHASE 2: FAIL
 [phase 3 alone] TS10 phase3 FAILED: bytes=19/32 done_cycles=0 failures=402
+[phase 3 alone] TS10 coverage: 8/11 bins hit
 [phase 3 alone] TS10 summary: pre-reset X samples=1, checked edges=665, bytes=19/32, done cycles checked=0, failures=405
 X4-PHASE 3: FAIL
 ## build/x4.out
@@ -162,6 +293,18 @@ X4-PHASE 3: FAIL
 [seed 1] TS10 model: edges compared=796 dones matched=40 hold cycles compared=514 post-reset stability cycles compared=201 model failures=0
 [seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, done cycles checked=40, failures=0
 [seed 1] TS10 PASSED
+[seed 1] X4-COV pre_reset_x_out hits=1
+[seed 1] X4-COV rst_line_x hits=2
+[seed 1] X4-COV rst_x hits=32
+[seed 1] X4-COV rst_in_frame hits=10
+[seed 1] X4-COV recover_done hits=8
+[seed 1] X4-COV out_valid hits=40
+[seed 1] X4-COV out_parity_err hits=6
+[seed 1] X4-COV out_stop_err hits=5
+[seed 1] X4-COV hold_between_dones hits=514
+[seed 1] X4-COV stable_after_reset hits=201
+[seed 1] X4-COV done_b2b hits=2
+[seed 1] TS10 coverage: 11/11 bins hit
 X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
 X4-SEED 1: PASS
 [seed 2] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -171,6 +314,18 @@ X4-SEED 1: PASS
 [seed 2] TS10 model: edges compared=805 dones matched=43 hold cycles compared=533 post-reset stability cycles compared=196 model failures=0
 [seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, done cycles checked=43, failures=0
 [seed 2] TS10 PASSED
+[seed 2] X4-COV pre_reset_x_out hits=1
+[seed 2] X4-COV rst_line_x hits=2
+[seed 2] X4-COV rst_x hits=22
+[seed 2] X4-COV rst_in_frame hits=10
+[seed 2] X4-COV recover_done hits=7
+[seed 2] X4-COV out_valid hits=43
+[seed 2] X4-COV out_parity_err hits=6
+[seed 2] X4-COV out_stop_err hits=4
+[seed 2] X4-COV hold_between_dones hits=533
+[seed 2] X4-COV stable_after_reset hits=196
+[seed 2] X4-COV done_b2b hits=2
+[seed 2] TS10 coverage: 11/11 bins hit
 X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
 X4-SEED 2: PASS
 [seed 3] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -180,6 +335,18 @@ X4-SEED 2: PASS
 [seed 3] TS10 model: edges compared=855 dones matched=41 hold cycles compared=614 post-reset stability cycles compared=176 model failures=0
 [seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, done cycles checked=41, failures=0
 [seed 3] TS10 PASSED
+[seed 3] X4-COV pre_reset_x_out hits=1
+[seed 3] X4-COV rst_line_x hits=2
+[seed 3] X4-COV rst_x hits=24
+[seed 3] X4-COV rst_in_frame hits=7
+[seed 3] X4-COV recover_done hits=6
+[seed 3] X4-COV out_valid hits=41
+[seed 3] X4-COV out_parity_err hits=10
+[seed 3] X4-COV out_stop_err hits=7
+[seed 3] X4-COV hold_between_dones hits=614
+[seed 3] X4-COV stable_after_reset hits=176
+[seed 3] X4-COV done_b2b hits=2
+[seed 3] TS10 coverage: 11/11 bins hit
 X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
 X4-SEED 3: PASS
 [seed 4] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -189,6 +356,18 @@ X4-SEED 3: PASS
 [seed 4] TS10 model: edges compared=901 dones matched=56 hold cycles compared=740 post-reset stability cycles compared=94 model failures=0
 [seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, done cycles checked=56, failures=0
 [seed 4] TS10 PASSED
+[seed 4] X4-COV pre_reset_x_out hits=1
+[seed 4] X4-COV rst_line_x hits=2
+[seed 4] X4-COV rst_x hits=8
+[seed 4] X4-COV rst_in_frame hits=4
+[seed 4] X4-COV recover_done hits=2
+[seed 4] X4-COV out_valid hits=56
+[seed 4] X4-COV out_parity_err hits=6
+[seed 4] X4-COV out_stop_err hits=3
+[seed 4] X4-COV hold_between_dones hits=740
+[seed 4] X4-COV stable_after_reset hits=94
+[seed 4] X4-COV done_b2b hits=2
+[seed 4] TS10 coverage: 11/11 bins hit
 X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
 X4-SEED 4: PASS
 [seed 5] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
@@ -198,15 +377,30 @@ X4-SEED 4: PASS
 [seed 5] TS10 model: edges compared=826 dones matched=38 hold cycles compared=512 post-reset stability cycles compared=248 model failures=0
 [seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, done cycles checked=38, failures=0
 [seed 5] TS10 PASSED
+[seed 5] X4-COV pre_reset_x_out hits=1
+[seed 5] X4-COV rst_line_x hits=2
+[seed 5] X4-COV rst_x hits=22
+[seed 5] X4-COV rst_in_frame hits=10
+[seed 5] X4-COV recover_done hits=6
+[seed 5] X4-COV out_valid hits=38
+[seed 5] X4-COV out_parity_err hits=6
+[seed 5] X4-COV out_stop_err hits=11
+[seed 5] X4-COV hold_between_dones hits=512
+[seed 5] X4-COV stable_after_reset hits=248
+[seed 5] X4-COV done_b2b hits=2
+[seed 5] TS10 coverage: 11/11 bins hit
 X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=0 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
 X4-SEED 5: PASS
 [phase 1 alone] TS10 phase1 PASSED: bytes=6/6 done_cycles=6 failures=0
+[phase 1 alone] TS10 coverage: 8/11 bins hit
 [phase 1 alone] TS10 summary: pre-reset X samples=1, checked edges=105, bytes=6/6, done cycles checked=6, failures=0
 X4-PHASE 1: PASS
 [phase 2 alone] TS10 phase2 PASSED: bytes=2/2 done_cycles=2 failures=0
+[phase 2 alone] TS10 coverage: 8/11 bins hit
 [phase 2 alone] TS10 summary: pre-reset X samples=1, checked edges=36, bytes=2/2, done cycles checked=2, failures=0
 X4-PHASE 2: PASS
 [phase 3 alone] TS10 phase3 PASSED: bytes=32/32 done_cycles=32 failures=0
+[phase 3 alone] TS10 coverage: 10/11 bins hit
 [phase 3 alone] TS10 summary: pre-reset X samples=1, checked edges=665, bytes=32/32, done cycles checked=32, failures=0
 X4-PHASE 3: PASS
 [seed 1] 15000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 1: done=x, model expects no done
@@ -225,6 +419,18 @@ X4-PHASE 3: PASS
 [seed 1] TS10 model: edges compared=796 dones matched=40 hold cycles compared=514 post-reset stability cycles compared=200 model failures=3
 [seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, done cycles checked=40, failures=9
 [seed 1] TS10 FAILED
+[seed 1] X4-COV pre_reset_x_out hits=1
+[seed 1] X4-COV rst_line_x hits=2
+[seed 1] X4-COV rst_x hits=32
+[seed 1] X4-COV rst_in_frame hits=10
+[seed 1] X4-COV recover_done hits=8
+[seed 1] X4-COV out_valid hits=40
+[seed 1] X4-COV out_parity_err hits=6
+[seed 1] X4-COV out_stop_err hits=5
+[seed 1] X4-COV hold_between_dones hits=514
+[seed 1] X4-COV stable_after_reset hits=200
+[seed 1] X4-COV done_b2b hits=2
+[seed 1] TS10 coverage: 11/11 bins hit
 X4-SVA seed 1: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=10, A_KNOWN_RST fired=10 (each must be >= 1, X windows)
 X4-SEED 1: FAIL
 [seed 2] 15000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 1: done=x, model expects no done
@@ -243,6 +449,18 @@ X4-SEED 1: FAIL
 [seed 2] TS10 model: edges compared=805 dones matched=43 hold cycles compared=533 post-reset stability cycles compared=195 model failures=3
 [seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, done cycles checked=43, failures=9
 [seed 2] TS10 FAILED
+[seed 2] X4-COV pre_reset_x_out hits=1
+[seed 2] X4-COV rst_line_x hits=2
+[seed 2] X4-COV rst_x hits=22
+[seed 2] X4-COV rst_in_frame hits=10
+[seed 2] X4-COV recover_done hits=7
+[seed 2] X4-COV out_valid hits=43
+[seed 2] X4-COV out_parity_err hits=6
+[seed 2] X4-COV out_stop_err hits=4
+[seed 2] X4-COV hold_between_dones hits=533
+[seed 2] X4-COV stable_after_reset hits=195
+[seed 2] X4-COV done_b2b hits=2
+[seed 2] TS10 coverage: 11/11 bins hit
 X4-SVA seed 2: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=8, A_KNOWN_RST fired=8 (each must be >= 1, X windows)
 X4-SEED 2: FAIL
 [seed 3] 15000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 1: done=x, model expects no done
@@ -261,6 +479,18 @@ X4-SEED 2: FAIL
 [seed 3] TS10 model: edges compared=855 dones matched=41 hold cycles compared=614 post-reset stability cycles compared=175 model failures=3
 [seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, done cycles checked=41, failures=9
 [seed 3] TS10 FAILED
+[seed 3] X4-COV pre_reset_x_out hits=1
+[seed 3] X4-COV rst_line_x hits=2
+[seed 3] X4-COV rst_x hits=24
+[seed 3] X4-COV rst_in_frame hits=7
+[seed 3] X4-COV recover_done hits=6
+[seed 3] X4-COV out_valid hits=41
+[seed 3] X4-COV out_parity_err hits=10
+[seed 3] X4-COV out_stop_err hits=7
+[seed 3] X4-COV hold_between_dones hits=614
+[seed 3] X4-COV stable_after_reset hits=175
+[seed 3] X4-COV done_b2b hits=2
+[seed 3] TS10 coverage: 11/11 bins hit
 X4-SVA seed 3: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
 X4-SEED 3: FAIL
 [seed 4] 15000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 1: done=x, model expects no done
@@ -279,6 +509,18 @@ X4-SEED 3: FAIL
 [seed 4] TS10 model: edges compared=901 dones matched=56 hold cycles compared=740 post-reset stability cycles compared=93 model failures=3
 [seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, done cycles checked=56, failures=9
 [seed 4] TS10 FAILED
+[seed 4] X4-COV pre_reset_x_out hits=1
+[seed 4] X4-COV rst_line_x hits=2
+[seed 4] X4-COV rst_x hits=8
+[seed 4] X4-COV rst_in_frame hits=4
+[seed 4] X4-COV recover_done hits=2
+[seed 4] X4-COV out_valid hits=56
+[seed 4] X4-COV out_parity_err hits=6
+[seed 4] X4-COV out_stop_err hits=3
+[seed 4] X4-COV hold_between_dones hits=740
+[seed 4] X4-COV stable_after_reset hits=93
+[seed 4] X4-COV done_b2b hits=2
+[seed 4] TS10 coverage: 11/11 bins hit
 X4-SVA seed 4: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=2, A_KNOWN_RST fired=2 (each must be >= 1, X windows)
 X4-SEED 4: FAIL
 [seed 5] 15000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 1: done=x, model expects no done
@@ -297,6 +539,18 @@ X4-SEED 4: FAIL
 [seed 5] TS10 model: edges compared=826 dones matched=38 hold cycles compared=512 post-reset stability cycles compared=247 model failures=3
 [seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, done cycles checked=38, failures=9
 [seed 5] TS10 FAILED
+[seed 5] X4-COV pre_reset_x_out hits=1
+[seed 5] X4-COV rst_line_x hits=2
+[seed 5] X4-COV rst_x hits=22
+[seed 5] X4-COV rst_in_frame hits=10
+[seed 5] X4-COV recover_done hits=6
+[seed 5] X4-COV out_valid hits=38
+[seed 5] X4-COV out_parity_err hits=6
+[seed 5] X4-COV out_stop_err hits=11
+[seed 5] X4-COV hold_between_dones hits=512
+[seed 5] X4-COV stable_after_reset hits=247
+[seed 5] X4-COV done_b2b hits=2
+[seed 5] TS10 coverage: 11/11 bins hit
 X4-SVA seed 5: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=3 (must be 0), A_KNOWN_IN fired=6, A_KNOWN_RST fired=6 (each must be >= 1, X windows)
 X4-SEED 5: FAIL
 NEGATIVE CONTROL: M9 caught by TS-10 (expected)
