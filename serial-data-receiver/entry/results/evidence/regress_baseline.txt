@@ -3,17 +3,17 @@ FAIL  serial_smoke_test seed=1 rc=1 sva_errors=35  log=./build/baseline/logs/ser
 FAIL  serial_smoke_test seed=2 rc=1 sva_errors=35  log=./build/baseline/logs/serial_smoke_test_s2.log
 FAIL  serial_smoke_test seed=3 rc=1 sva_errors=35  log=./build/baseline/logs/serial_smoke_test_s3.log
 FAIL  serial_all_data_test seed=1 rc=1 sva_errors=10  log=./build/baseline/logs/serial_all_data_test_s1.log
-FAIL  serial_all_data_test seed=2 rc=1 sva_errors=10  log=./build/baseline/logs/serial_all_data_test_s2.log
+FAIL  serial_all_data_test seed=2 rc=1 sva_errors=32  log=./build/baseline/logs/serial_all_data_test_s2.log
 FAIL  serial_all_data_test seed=3 rc=1 sva_errors=10  log=./build/baseline/logs/serial_all_data_test_s3.log
 FAIL  serial_parity_err_test seed=1 rc=1 sva_errors=26  log=./build/baseline/logs/serial_parity_err_test_s1.log
 FAIL  serial_parity_err_test seed=2 rc=1 sva_errors=26  log=./build/baseline/logs/serial_parity_err_test_s2.log
 FAIL  serial_parity_err_test seed=3 rc=1 sva_errors=26  log=./build/baseline/logs/serial_parity_err_test_s3.log
 FAIL  serial_stop_err_test seed=1 rc=1 sva_errors=28  log=./build/baseline/logs/serial_stop_err_test_s1.log
-FAIL  serial_stop_err_test seed=2 rc=1 sva_errors=16  log=./build/baseline/logs/serial_stop_err_test_s2.log
-FAIL  serial_stop_err_test seed=3 rc=1 sva_errors=28  log=./build/baseline/logs/serial_stop_err_test_s3.log
-FAIL  serial_b2b_test seed=1 rc=1 sva_errors=43  log=./build/baseline/logs/serial_b2b_test_s1.log
+FAIL  serial_stop_err_test seed=2 rc=1 sva_errors=29  log=./build/baseline/logs/serial_stop_err_test_s2.log
+FAIL  serial_stop_err_test seed=3 rc=1 sva_errors=32  log=./build/baseline/logs/serial_stop_err_test_s3.log
+FAIL  serial_b2b_test seed=1 rc=1 sva_errors=59  log=./build/baseline/logs/serial_b2b_test_s1.log
 FAIL  serial_b2b_test seed=2 rc=1 sva_errors=43  log=./build/baseline/logs/serial_b2b_test_s2.log
-FAIL  serial_b2b_test seed=3 rc=1 sva_errors=111  log=./build/baseline/logs/serial_b2b_test_s3.log
+FAIL  serial_b2b_test seed=3 rc=1 sva_errors=43  log=./build/baseline/logs/serial_b2b_test_s3.log
 FAIL  serial_err_recovery_test seed=1 rc=1 sva_errors=133  log=./build/baseline/logs/serial_err_recovery_test_s1.log
 FAIL  serial_err_recovery_test seed=2 rc=1 sva_errors=133  log=./build/baseline/logs/serial_err_recovery_test_s2.log
 FAIL  serial_err_recovery_test seed=3 rc=1 sva_errors=133  log=./build/baseline/logs/serial_err_recovery_test_s3.log
@@ -85,11 +85,11 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
 [155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_all_data_test_s2
-[185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
-## serial_all_data_test_s3
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
 [155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+## serial_all_data_test_s3
+[185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
+[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_b2b_test_s1
 [175000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
 [175000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
@@ -124,14 +124,14 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 [115000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [125000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_parity_err_test_s1
-[185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
-## serial_parity_err_test_s2
-[175000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[175000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
-## serial_parity_err_test_s3
 [165000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
 [165000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+## serial_parity_err_test_s2
+[165000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
+[165000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+## serial_parity_err_test_s3
+[185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
+[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_random_test_s1
 [105000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [115000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
@@ -157,14 +157,14 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 [155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [165000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_reset_test_s1
-[155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
-[165000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
+[145000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
+[155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_reset_test_s2
 [135000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [145000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_reset_test_s3
-[155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
-[165000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
+[145000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
+[155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_reset_wait_test_s1
 [115000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [125000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
@@ -184,14 +184,14 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 [145000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_stop_err_test_s1
-[145000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
-[155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
+[125000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
+[135000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_stop_err_test_s2
-[115000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
-[125000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
+[145000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
+[155000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_stop_err_test_s3
 [125000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [135000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## ts10_x4state
-[seed 1] 175000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 17: done=0, model expects done=1 with 4b
-[seed 1] 185000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 18: done=1, model expects no done
+[seed 1] 95000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 9: out_byte 00000000 -> 10000000 after reset with no done (MAS §7.1)
+[seed 1] 105000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 10: out_byte 10000000 -> 01000000 after reset with no done (MAS §7.1)
