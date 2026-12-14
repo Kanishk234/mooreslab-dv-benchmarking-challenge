@@ -18,12 +18,12 @@
 #                     same number of columns as its header, so a cell with an unquoted
 #                     comma is reported with its line number. The cells are then checked
 #                     for content, so a shifted cell is caught even when the count is right:
-#                     TS = TS-nn, Owner = DV, Seeds = a seed range or "n/a (...)",
-#                     Status = "Pass on ...", and Related_Feature names only FEAT-* and
+#                     TS = TS-nn, Owner = a DV-<area> role, Seeds = a seed or seed range or "n/a (...)",
+#                     Status = one of Signed off / Open / Waived, and Related_Feature names only FEAT-* and
 #                     REQ-* IDs that testplan.md defines (§1.4 and the §1 requirement table).
 #                     Content drift: the first ten columns must equal the testplan.md §4 test
 #                     table row with the same TS, cell for cell, and both must list the same tests.
-#                     A byte figure quoted in a Status cell must appear verbatim in testplan.md.
+#                     A byte figure quoted in a Status or Shipped_RTL cell must appear verbatim in testplan.md.
 # Prose counts      : counts written in sentences (FCOV-BINCOUNT quotes, "all N tests", "N UVM
 #                     components", "N subscriber components", "N checker modules") must equal
 #                     the evidence or the source they count (CHECK-PROSE-COUNTS).
@@ -61,6 +61,8 @@ echo "CHECK-COV-TAGS: COV-* tags in cov/ without a testplan.md §6 entry: $cov_m
 # testplan.md and testplan_tests.csv (scripts/gen_feature_model.py --check).
 feat_bad=0
 python3 scripts/gen_feature_model.py --check || feat_bad=1
+# Independent spec extraction (feature_model/mas_statements.md, read from the MAS PDF) against §1.
+python3 scripts/check_spec_extract.py || feat_bad=1
 csv_bad=0
 if [[ -f testplan_tests.csv ]]; then
   csv_bad=$(python3 - testplan_tests.csv <<'PY'
@@ -71,8 +73,8 @@ feats = set(re.findall(r"^\| (FEAT-[A-Z]+) \|", plan, re.M))
 reqs = set(re.findall(r"^\| (REQ-[A-Z]+-\d+) \|", plan, re.M))
 head = rows[0]
 want, bad = len(head), 0
-col = {name: head.index(name) for name in ("TS", "Seeds", "Owner", "Related_Feature", "Status") if name in head}
-rules = {"TS": r"TS-\d\d[a-z]?", "Owner": r"DV", "Seeds": r"\d+(-\d+)?|n/a \(.+\)", "Status": r"Pass on \S.*"}
+col = {name: head.index(name) for name in ("TS", "Seeds", "Owner", "Related_Feature", "Status", "Shipped_RTL") if name in head}
+rules = {"TS": r"TS-\d\d[a-z]?", "Owner": r"DV-(datapath|errors|reset|random|xprop)", "Seeds": r"\d+(-\d+)?|n/a \(.+\)", "Status": r"Signed off|Open|Waived", "Shipped_RTL": r"\S.*"}
 def report(line, row, msg):
     global bad
     print(f"CSV-CELL: testplan_tests.csv line {line} ({row[0]}): {msg}", file=sys.stderr)
@@ -118,11 +120,11 @@ for line, row in enumerate(rows[1:], 2):
 # Status (the columns after the §4 table): every byte figure it quotes ("4/8 bytes",
 # "23–28 of 38–56 bytes") must appear verbatim in testplan.md, so a result the plan has
 # since replaced cannot survive in the CSV.
-if "Status" in col:
+for cname in [c for c in ("Status", "Shipped_RTL") if c in col]:
     for line, row in enumerate(rows[1:], 2):
         if not row or len(row) != want:
             continue
-        for fig in re.findall(r"\d+(?:[–-]\d+)?(?:/| of )\d+(?:[–-]\d+)? bytes", row[col["Status"]]):
+        for fig in re.findall(r"\d+(?:[–-]\d+)?(?:/| of )\d+(?:[–-]\d+)? bytes", row[col[cname]]):
             if fig not in plan:
                 report(line, row, f"Status quotes '{fig}', which testplan.md does not contain")
 for ts in md:

@@ -7,8 +7,8 @@ Each figure below was produced by the command beside it. Full logs are under `bu
 
 | Command | DUT | Runs | Result |
 |---|---|---|---|
-| `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | reference-fixed RTL | 4 fully directed × seed 1, 5 directed × seeds 1–3, 2 random × seeds 1–5, TS-07d (external reset owner, seed 101), TS-10 (31 distinct runs) | **31 passed, 0 failed** |
-| `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 31 | **0 passed, 31 failed** (BUG-001 and BUG-003 in every run; BUG-002 where a parity error is followed by a frame) |
+| `bash scripts/regress.sh dut_bugs/fixed_rtl fixed` | reference-fixed RTL | 4 fully directed × seed 1, 6 directed × seeds 1–3, 2 random × seeds 1–5, TS-10 (33 distinct runs) | **33 passed, 0 failed** |
+| `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | same 33 | **0 passed, 33 failed** (BUG-001 and BUG-003 in every run; BUG-002 where a parity error is followed by a frame) |
 | `bash scripts/mutate.sh` | 12 single-fault mutants of fixed_rtl | 11 tests per mutant | **12 killed, 0 survived**; 12 of 12 also caught by the scoreboard alone with SVA and coverage muted (`+SB_ONLY`, `CHK-SB-*`, README table) |
 | `bash scripts/run_x4.sh` | reference-fixed RTL, Icarus 4-state | TS-10 | **PASS on seeds 1–5** (`X4-SEED <n>: PASS`): pre-reset X seen, every expected byte received (40/40, 43/43, 41/41, 56/56, 38/38: directed phases plus 60 random items per seed), each at its exact `done` cycle (X4_TIME, 40/43/41/56/38 done cycles checked), zero X4_* failures; `serial_x_sva` zero A_KNOWN_DONE/DATA/HOLD failures, A_KNOWN_IN / A_KNOWN_RST fire 2–10 times per seed in the X windows (`results/evidence/x4.txt`) |
 | TS-10 inside `bash scripts/regress.sh ../sample/rtl baseline` | shipped RTL | TS-10 | **FAIL** on every seed, as expected: X4_MODEL first (BUG-003, `out_byte` shifts after reset with no `done`), then X4_MODEL/X4_DATA on `done` timing and missing bytes (BUG-001/BUG-002; each phase alone 4/6, 0/2, 19/32 bytes); no X after reset (`results/evidence/x4.txt`) |

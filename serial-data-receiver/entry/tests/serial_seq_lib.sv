@@ -278,6 +278,14 @@ class serial_reset_glitch_seq extends serial_base_seq;
     // The same pulse outside a frame: in the last idle-high cycle before a start bit (glitch
     // code 11, cg_glitch outside_frame). The receiver is idle; the next frame must be received.
     send_frame(8'hB5, 3, 0, 0, 0, -1, 1, 11);
+    // The pulse inside WAIT_STOP, entered both ways (MAS §6): in the first cycle of a 3-cycle
+    // line break after a bad stop bit (code 12, cg_glitch outside_wait_break), and in the one
+    // high cycle WAIT_STOP lasts after a parity error with a good stop bit (code 13,
+    // outside_wait_parity). Neither error frame is delivered; the valid frame after each must be.
+    send_frame(8'hB6, 2, 0, 1, 3, -1, 1, 12);
+    send_frame(8'hB7, 1);
+    send_frame(8'hB8, 2, 1, 0, 0, -1, 1, 13);
+    send_frame(8'hB9, 1);
     drain();
   endtask
 endclass

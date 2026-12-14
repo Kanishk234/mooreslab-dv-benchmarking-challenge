@@ -35,7 +35,7 @@ serial_reset_cg.x_where_len                      39  # 13 x 3
 serial_out_cg.cp_done_after                      5   # after reset / valid / parity / stop / both
 serial_out_cg.cp_spacing                         4   # first, 11, 12..15, 16+; illegal 1..10
 serial_out_cg.cp_after_spacing                   10  # 20 codes - 10 illegal_bins
-serial_glitch_cg.cp_glitch_bit                   12  # start_bit, d0..d7, parity, stop, outside_frame; illegal 12+
+serial_glitch_cg.cp_glitch_bit                   14  # start_bit, d0..d7, parity, stop, outside_idle, outside_wait_break, outside_wait_parity; illegal 14+
 serial_toggle_cg.cp_rise                         8   # out_byte bit 0..7 rose between two dones; illegal 8+
 serial_toggle_cg.cp_fall                         8   # out_byte bit 0..7 fell between two dones; illegal 8+
 serial_rst_pin_cg.cp_kind                        2   # power_on, mid_run

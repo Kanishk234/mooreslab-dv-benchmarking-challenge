@@ -13,10 +13,14 @@ covergroup serial_glitch_cg with function sample(int unsigned glitch_bit);
     bins d4 = {5}; bins d5 = {6}; bins d6 = {7}; bins d7 = {8};
     bins parity = {9};
     bins stop   = {10};
-    // 11: the pulse landed outside a frame (idle line, or the WAIT_STOP dwell); TS-07c drives
-    // one in the idle cycle before a start bit. 12+ cannot occur.
-    bins outside_frame = {11};
-    illegal_bins bad_code = {[12:$]};
+    // Outside a frame, split by the receiver state the pulse lands in (the same split as
+    // cg_reset.cp_where): 11 = idle line before a start bit, 12 = WAIT_STOP during the line
+    // break after a bad stop bit, 13 = WAIT_STOP after a parity error with a good stop bit
+    // (its one-cycle dwell, AMB-04). TS-07c drives one of each. 14+ cannot occur.
+    bins outside_idle         = {11};
+    bins outside_wait_break   = {12};
+    bins outside_wait_parity  = {13};
+    illegal_bins bad_code = {[14:$]};
   }
 endgroup
 

@@ -115,7 +115,10 @@ class serial_in_monitor extends uvm_monitor;
       // frame bit carried by the line in the glitch cycle, from the framer state before this
       // sample is consumed: HUNT with the line low is the start bit, BITS is bit idx
       n_glitch_obs++;
-      glitch_ap.write((st == M_HUNT && !li.in) ? 0 : (st == M_BITS) ? idx : 11);
+      // outside a frame: 11 = idle line (HUNT, line high), 12 = line break after a bad stop bit
+      // (WAIT_STOP, M_BREAK), 13 = WAIT_STOP after a parity error with a good stop bit (M_WAIT_PE)
+      glitch_ap.write((st == M_HUNT && !li.in) ? 0 : (st == M_BITS)    ? idx :
+                      (st == M_BREAK)          ? 12 : (st == M_WAIT_PE) ? 13 : 11);
     end
     case (st)
       M_HUNT: begin

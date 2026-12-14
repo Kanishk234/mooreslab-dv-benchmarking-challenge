@@ -31,7 +31,10 @@ class serial_item extends uvm_sequence_item;
   rand int          reset_at_bit;  // -1 none; 0..10: assert reset in place of frame bit N
   rand int unsigned reset_cycles;  // reset width for SER_RESET and mid-frame resets
   rand int          glitch_at_bit; // -1 none; 0..10: pulse reset high between two clock edges during frame bit N;
-                                  // 11: the same pulse in the last idle-high cycle before the start bit (outside a frame)
+                                  // 11: the same pulse in the last idle-high cycle before the start bit (idle line);
+                                  // 12: in the first cycle of the line break after a bad stop bit (WAIT_STOP, line low);
+                                  // 13: in the idle-high cycle right after a parity-error frame's good stop bit
+                                  //     (WAIT_STOP entered on a parity error, MAS §6, exit sample)
                                    // (never sampled at an edge: a synchronous reset must ignore it, MAS §5.2, §10.2)
 
   // ---- SER_IDLE / SER_RESET
@@ -49,8 +52,10 @@ class serial_item extends uvm_sequence_item;
   constraint c_err    { parity_err dist {0 := 85, 1 := 15};
                         stop_err   dist {0 := 88, 1 := 12}; }
   constraint c_break  { if (!stop_err) break_cycles == 0; else break_cycles inside {[0:16]}; }
-  constraint c_glitch { soft glitch_at_bit == -1; glitch_at_bit inside {[-1:11]};
-                      glitch_at_bit == 11 -> idle_before >= 1; }
+  constraint c_glitch { soft glitch_at_bit == -1; glitch_at_bit inside {[-1:13]};
+                      glitch_at_bit == 11 -> idle_before >= 1;
+                      glitch_at_bit == 12 -> (stop_err && break_cycles >= 1);
+                      glitch_at_bit == 13 -> (parity_err && !stop_err); }
   constraint c_rst    { soft reset_at_bit == -1; reset_at_bit inside {[-1:10]};
                         reset_cycles inside {[1:4]}; }
   constraint c_len    { cycles inside {[1:64]}; raw_len inside {[1:64]}; }

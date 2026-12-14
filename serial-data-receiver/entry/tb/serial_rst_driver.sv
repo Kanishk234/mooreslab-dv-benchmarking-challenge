@@ -22,7 +22,8 @@ class serial_rst_driver extends uvm_component;
   // outputs really start unknown and the X checks (A_KNOWN_*, the out monitor's === sampling) run.
   int unsigned x_cycles   = 5;
   int unsigned n_por_edges, n_x_edges;
-  int unsigned n_ext_pulses, n_ext_driven;   // +RST_EXT_PULSES: mid-run pulses requested / driven
+  int unsigned n_ext_pulses, n_ext_driven;
+  bit          ext_by_cfg;                    // external-reset mode set through the config DB (TS-07d)   // +RST_EXT_PULSES: mid-run pulses requested / driven
   time         t_released;
 
   function new(string name, uvm_component parent); super.new(name, parent); endfunction
@@ -51,10 +52,19 @@ class serial_rst_driver extends uvm_component;
     // reset after power-on and applies n mid-run pulses (1-3 edges wide, 40-160 cycles apart) at
     // times unrelated to the frames, the way another block would. The line driver then abandons
     // the frame in flight (serial_driver ext_hold) and the predictor and scoreboard follow the pins.
-    if ($value$plusargs("RST_EXT_PULSES=%d", n_ext_pulses) && n_ext_pulses > 0) begin
-      // RST-OWN: mid-run pulses need the line driver to have given up the pin (+RST_EXTERNAL),
-      // otherwise both would drive reset at the same edge and one drive would mask the other.
-      if (!$test$plusargs("RST_EXTERNAL")) begin
+    // The pulse count comes from the config DB ("rst_ext_pulses", set by serial_ext_reset_test,
+    // TS-07d, which also hands reset ownership over) or, by hand, from +RST_EXT_PULSES with
+    // +RST_EXTERNAL on the line driver.
+    begin
+      int unsigned n_cfg_pulses = 0;
+      void'(uvm_config_db#(int unsigned)::get(this, "", "rst_ext_pulses", n_cfg_pulses));
+      if (n_cfg_pulses > 0) begin n_ext_pulses = n_cfg_pulses; ext_by_cfg = 1'b1; end
+      else void'($value$plusargs("RST_EXT_PULSES=%d", n_ext_pulses));
+    end
+    if (n_ext_pulses > 0) begin
+      // RST-OWN: mid-run pulses need the line driver to have given up the pin (+RST_EXTERNAL or
+      // the config DB), otherwise both would drive reset at the same edge and one would mask the other.
+      if (!ext_by_cfg && !$test$plusargs("RST_EXTERNAL")) begin
         `uvm_error("RST-OWN", "+RST_EXT_PULSES needs +RST_EXTERNAL: the line driver owns reset after power-on")
         n_ext_pulses = 0;
         return;

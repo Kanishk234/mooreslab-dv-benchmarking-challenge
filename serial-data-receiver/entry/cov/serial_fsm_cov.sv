@@ -115,6 +115,9 @@ module serial_fsm_cov (
       bins one   = {1};
       bins short_break = {[2:3]};
       bins long_break  = {[4:$]};
+      // a wait -> idle arc with a zero dwell is impossible (the arc itself takes one edge):
+      // a counter bug surfaces here instead of falling into no bin
+      illegal_bins zero = {0};
     }
     // COV-FSM-WAITCAUSE: the same dwell attributed to the STOP decision that started the visit
     // ({wait_cause, dwell class}, MAS §6, §8.3). A parity error with a good stop bit leaves at

@@ -28,8 +28,7 @@ RANDOM_T=$(sed -e 's/#.*//' -e '/^\s*$/d' "$ENTRY/tests/random.list")
 pass=0; fail=0; failed=()
 # Sign-off guard: the alternative-golden and study switches (+AMB01_START/+AMB01_ACK, +AMB04_IDLE/+AMB04_ACK,
 # +AMB05_DONTCARE/+AMB05_ACK, +SB_ONLY) are for scripts/amb_check.sh and scripts/mutate.sh only.
-# The list runs pass no plusargs to run.sh (the one fixed exception is TS-07d's +RST_EXTERNAL
-# +RST_EXT_PULSES=5, a reset-ownership mode, not a study switch), every list entry must be a plain test name, and
+# This script passes no plusargs to run.sh, every list entry must be a plain test name, and
 # after the runs every log is searched for the "not a sign-off run" banners those switches
 # print, so a sign-off regression cannot pass with any of them active.
 for t in $FIXED_T $DIRECTED $RANDOM_T; do
@@ -52,16 +51,6 @@ for t in $RANDOM_T; do
     if bash "$ENTRY/scripts/run.sh" "$t" "$s" "$TAG"; then pass=$((pass+1)); else fail=$((fail+1)); failed+=("$t:$s"); fi
   done
 done
-# TS-07d: the external reset owner (tb/serial_rst_driver.sv +RST_EXT_PULSES, line driver
-# +RST_EXTERNAL). Not a study switch: the run is checked like any other, and must also show
-# all pulses driven and at least one item abandoned by the driver's external-reset abort path.
-EXT_LOG="$ENTRY/build/$TAG/logs/serial_all_data_test_s101.log"
-if bash "$ENTRY/scripts/run.sh" serial_all_data_test 101 "$TAG" +RST_EXTERNAL +RST_EXT_PULSES=5 \
-   && grep -a -q "mid-run pulses driven=5" "$EXT_LOG" && grep -a -q -E "external-reset aborts=[1-9]" "$EXT_LOG"; then
-  pass=$((pass+1)); echo "PASS  TS-07d external reset owner (serial_all_data_test seed 101) [$TAG]"
-else
-  fail=$((fail+1)); failed+=("TS-07d:serial_all_data_test:101 (+RST_EXTERNAL +RST_EXT_PULSES=5)"); echo "FAIL  TS-07d external reset owner [$TAG]"
-fi
 if command -v iverilog > /dev/null; then
   mkdir -p "$ENTRY/build/$TAG/logs"
   if bash "$ENTRY/scripts/run_x4.sh" "$RTL_DIR" > "$ENTRY/build/$TAG/logs/ts10_x4state.log" 2>&1; then

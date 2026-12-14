@@ -31,6 +31,9 @@ package serial_test_pkg;
     virtual function void configure(serial_env_cfg c); endfunction
     virtual function void configure_covers(); endfunction
     virtual function serial_base_seq make_seq(); return null; endfunction
+    // > 0: the reset agent owns reset after power-on and drives this many mid-run pulses, and the
+    // line driver abandons its item at each one (TS-07d, serial_ext_reset_test)
+    virtual function int unsigned ext_reset_pulses(); return 0; endfunction
 
     function void build_phase(uvm_phase phase);
       super.build_phase(phase);
@@ -41,10 +44,12 @@ package serial_test_pkg;
       // after a stop bit drops that done, REQ-RST-02), so the byte floor drops by 2n; every other
       // check is unchanged.
       begin
-        int unsigned n_ext;
-        if ($value$plusargs("RST_EXT_PULSES=%d", n_ext) && n_ext > 0) begin
+        int unsigned n_ext = ext_reset_pulses();
+        if (n_ext > 0) uvm_config_db#(int unsigned)::set(this, "env.*", "rst_ext_pulses", n_ext);
+        else void'($value$plusargs("RST_EXT_PULSES=%d", n_ext));
+        if (n_ext > 0) begin
           cfg.min_matches = (cfg.min_matches > 2 * n_ext) ? cfg.min_matches - 2 * n_ext : 1;
-          `uvm_info("TEST", $sformatf("+RST_EXT_PULSES=%0d: min_matches lowered to %0d (at most two bytes per external reset)", n_ext, cfg.min_matches), UVM_NONE)
+          `uvm_info("TEST", $sformatf("%0d external reset pulses: min_matches lowered to %0d (at most two bytes per external reset)", n_ext, cfg.min_matches), UVM_NONE)
         end
       end
       configure_covers();
@@ -147,6 +152,24 @@ package serial_test_pkg;
     function serial_base_seq make_seq(); return serial_all_data_seq::type_id::create("seq"); endfunction
   endclass
 
+  // TS-07d: the reset agent owns reset after power-on and drives 5 mid-run pulses (1-3 edges
+  // wide, 40-160 cycles apart) over TS-02's traffic; the line driver abandons its item at each
+  // one (external-reset abort path). REQ-RST-02..03.
+  class serial_ext_reset_test extends serial_all_data_test;
+    `uvm_component_utils(serial_ext_reset_test)
+    function new(string name, uvm_component parent); super.new(name, parent); endfunction
+    function int unsigned ext_reset_pulses(); return 5; endfunction
+    // CHK-EXT-STIM: every pulse was driven by the reset agent and the line driver really took the
+    // abort path at least once, so the external-reset mode is not passed vacuously.
+    function void check_phase(uvm_phase phase);
+      super.check_phase(phase);
+      if (env.rst_agt.drv.n_ext_driven != 5)
+        `uvm_error("CHK-EXT-STIM", $sformatf("expected 5 external reset pulses, the reset agent drove %0d", env.rst_agt.drv.n_ext_driven))
+      if (env.in_agt.drv.n_ext_abort == 0)
+        `uvm_error("CHK-EXT-STIM", "no item was abandoned at an external reset: the driver's abort path was not exercised")
+    endfunction
+  endclass
+
   // TS-03
   class serial_parity_err_test extends serial_base_test;
     `uvm_component_utils(serial_parity_err_test)
@@ -225,15 +248,15 @@ package serial_test_pkg;
   class serial_reset_glitch_test extends serial_base_test;
     `uvm_component_utils(serial_reset_glitch_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 12; endfunction   // the 11 glitched frames and the frame after the idle glitch
+    function void configure(serial_env_cfg c); c.min_matches = 14; endfunction   // the 11 glitched frames and the valid frame after each of the 3 glitches outside a frame
     function serial_base_seq make_seq(); return serial_reset_glitch_seq::type_id::create("seq"); endfunction
     // CHK-GLITCH-STIM: the sub-cycle reset pulses were really driven (one per frame bit, plus one
-    // in the idle line before a frame), so
+    // on the idle line, one in a line break and one in WAIT_STOP after a parity error), so
     // REQ-RST-01 (synchronous) is not passed vacuously; that each glitched frame was decoded is CHK-SB-*'s job.
     function void check_phase(uvm_phase phase);
       super.check_phase(phase);
-      if (env.in_agt.drv.n_glitch != 12)
-        `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 12 sub-cycle reset glitches (11 frame bits + 1 idle), driver drove %0d", env.in_agt.drv.n_glitch))
+      if (env.in_agt.drv.n_glitch != 14)
+        `uvm_error("CHK-GLITCH-STIM", $sformatf("expected 14 sub-cycle reset glitches (11 frame bits + idle + line break + WAIT_STOP after a parity error), driver drove %0d", env.in_agt.drv.n_glitch))
       // CHK-GLITCH-OBS: the input monitor saw every one of them on the pins (serial_if
       // rst_hi_seen), so cg_glitch is sampled from observation, not from the driver's intent.
       if (env.in_agt.in_mon.n_glitch_obs != env.in_agt.drv.n_glitch)

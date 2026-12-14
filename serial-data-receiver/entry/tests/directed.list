@@ -6,3 +6,4 @@ serial_parity_err_test     # TS-03
 serial_stop_err_test       # TS-04
 serial_b2b_test            # TS-05
 serial_reset_test          # TS-07
+serial_ext_reset_test      # TS-07d

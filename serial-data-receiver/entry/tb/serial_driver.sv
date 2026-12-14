@@ -121,9 +121,27 @@ class serial_driver extends uvm_driver #(serial_item);
     // Power-on reset (MAS §10.3) is the reset agent's job (tb/serial_rst_driver.sv): it holds
     // reset for 4 edges with the line idle-high (the interface's initial level) and releases it.
     // No item is taken before that release, which serial_rst_driver announces as "por_done".
-    own_reset = !$test$plusargs("RST_EXTERNAL");
+    // External reset owner: +RST_EXTERNAL, or a test that sets "rst_ext_pulses" > 0 in the
+    // config DB (serial_ext_reset_test, TS-07d), which gives reset to the reset agent.
+    begin
+      int unsigned n_cfg_pulses = 0;
+      void'(uvm_config_db#(int unsigned)::get(this, "", "rst_ext_pulses", n_cfg_pulses));
+      own_reset = !$test$plusargs("RST_EXTERNAL") && n_cfg_pulses == 0;
+    end
     por_done  = uvm_event_pool::get_global("por_done");
-    por_done.wait_on();
+    // Local bound on the wait (the global WATCHDOG in tb_top is the backstop): the reset agent
+    // releases power-on reset after 4 edges, so 1000 edges without por_done means it never will.
+    // The inner fork isolates disable fork from measure_clk_period above.
+    fork begin
+      fork
+        por_done.wait_on();
+        begin
+          repeat (1000) @(vif.drv_cb);
+          `uvm_fatal("POR-TIMEOUT", "no por_done from the reset agent within 1000 clock edges: power-on reset was never released")
+        end
+      join_any
+      disable fork;
+    end join
     forever begin
       // Pins are never left holding an item's last level: when no item is pending at a clock,
       // the driver releases reset and drives the idle-high line for that cycle. So a
@@ -193,9 +211,16 @@ class serial_driver extends uvm_driver #(serial_item);
       if (i == t.glitch_at_bit) drive_cycle_glitch(t.frame_bit(i));   // observed by serial_in_monitor (glitch_ap)
       else                      drive_cycle(1'b0, t.frame_bit(i));
     end
-    repeat (t.break_cycles) begin
+    for (int k = 0; k < int'(t.break_cycles); k++) begin
       if (ext_abort()) begin ext_hold(); return; end
-      drive_cycle(1'b0, 1'b0);
+      if (t.glitch_at_bit == 12 && k == 0) drive_cycle_glitch(1'b0);   // glitch code 12: WAIT_STOP, line break
+      else                                 drive_cycle(1'b0, 1'b0);
+    end
+    // glitch code 13: one idle-high cycle after a parity-error frame's good stop bit, which is the
+    // cycle the spec FSM spends in WAIT_STOP (MAS §6) before that high sample returns it to IDLE
+    if (t.glitch_at_bit == 13) begin
+      if (ext_abort()) begin ext_hold(); return; end
+      drive_cycle_glitch(1'b1);
     end
   endtask
 
