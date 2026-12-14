@@ -1,13 +1,13 @@
 # scripts/amb_check.sh output (build/amb/summary.txt)
-A fixed RTL, MAS diagram reading      : 11 pass, 0 fail 
-B fixed RTL, +AMB04_IDLE              : 5 pass, 6 fail serial_err_recovery_test serial_line_noise_test serial_parity_err_test serial_random_test serial_reset_wait_test serial_smoke_test
-C fixed RTL + BUG-002, diagram reading: 5 pass, 6 fail serial_err_recovery_test serial_line_noise_test serial_parity_err_test serial_random_test serial_reset_wait_test serial_smoke_test
-D fixed RTL + BUG-002, +AMB04_IDLE    : 10 pass, 1 fail; checker failures: none; required-cover gate only: serial_parity_err_test(WC_WAIT_EXIT) 
-E fixed RTL + BUG-003, hold reading    : 0 pass, 11 fail; A_OUT_STABLE/CHK-SB-HOLD/CHK-SB-STABLE lines: 11010; other checks firing: none
-F fixed RTL + BUG-003, +AMB05_DONTCARE : 11 pass, 0 fail 
+A fixed RTL, MAS diagram reading      : 12 pass, 0 fail 
+B fixed RTL, +AMB04_IDLE              : 5 pass, 7 fail serial_err_recovery_test serial_line_noise_test serial_parity_err_test serial_random_test serial_reset_glitch_test serial_reset_wait_test serial_smoke_test
+C fixed RTL + BUG-002, diagram reading: 5 pass, 7 fail serial_err_recovery_test serial_line_noise_test serial_parity_err_test serial_random_test serial_reset_glitch_test serial_reset_wait_test serial_smoke_test
+D fixed RTL + BUG-002, +AMB04_IDLE    : 11 pass, 1 fail; checker failures: none; required-cover gate only: serial_parity_err_test(WC_WAIT_EXIT) 
+E fixed RTL + BUG-003, hold reading    : 0 pass, 12 fail; A_OUT_STABLE/CHK-SB-HOLD/CHK-SB-STABLE lines: 13055; other checks firing: none
+F fixed RTL + BUG-003, +AMB05_DONTCARE : 12 pass, 0 fail 
 G fixed RTL, +TPUT10_ASWRITTEN (b2b)   : fail; TPUT10-ASWRITTEN lines: 63; other checks firing: 0
-H fixed RTL, +AMB01_START             : 0 pass, 11 fail; failing on a black-box check: 11
-I M10 (BUG-001+BUG-003), +AMB01_START +AMB05_DONTCARE: 7 pass, 4 fail; checker failures: none; required-cover gate only: serial_b2b_test(C_DONE_B2B) serial_line_noise_test(C_DONE_B2B) serial_random_test(C_DONE_B2B) serial_reset_wait_test(C_DONE_SOON_AFTER_RST) 
+H fixed RTL, +AMB01_START             : 0 pass, 12 fail; failing on a black-box check: 12
+I M10 (BUG-001+BUG-003), +AMB01_START +AMB05_DONTCARE: 8 pass, 4 fail; checker failures: none; required-cover gate only: serial_b2b_test(C_DONE_B2B) serial_line_noise_test(C_DONE_B2B) serial_random_test(C_DONE_B2B) serial_reset_wait_test(C_DONE_SOON_AFTER_RST) 
 AMB-04 CHECK: as expected (BUG-002 is exactly the AMB-04 arc; the tests distinguish the readings)
 AMB-05 CHECK: as expected (BUG-003 is exactly the hold property: only A_OUT_STABLE / CHK-SB-HOLD / CHK-SB-STABLE fire, and it passes under +AMB05_DONTCARE)
 AMB-01 CHECK: as expected (BUG-001 is exactly the START-clock reading: with 2-clock start bits the shipped datapath passes every black-box check; the fixed RTL fails it)

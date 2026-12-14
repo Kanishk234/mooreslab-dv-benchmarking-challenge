@@ -19,7 +19,7 @@ BUG-002 is cleanest in isolation, with BUG-001 fixed, because BUG-001 shifts the
 Isolated (reference-fixed RTL with only the BUG-002 line restored, mutant M11):
 ```
 bash scripts/mutate.sh M11                 # killed by smoke, parity_err, err_recovery, reset, random, line_noise
-bash scripts/amb_check.sh                  # run C: the same 6 tests fail; run D: zero checker failures
+bash scripts/amb_check.sh                  # run C: the same 7 tests fail; run D: zero checker failures
 ```
 Stimulus (TS-06, `serial_err_recovery_seq`): frame 0x11 with the parity bit flipped and a good stop bit, then frame 0x96 with **no idle bit** (gap 0).
 
@@ -36,4 +36,4 @@ Here the faulty arc is taken whenever the shifted window sees a parity error and
 - Port-level effect (M11, BUG-001 fixed): the frame that follows a parity-failed frame with no idle bit is decoded and produces a `done` (0x96 in TS-06). The spec FSM is in WAIT_STOP while that start bit is on the line, so it never frames 0x96, and the scoreboard reports `CHK-SB-UNEXPECTED`. With one or more idle bits both behaviours agree at the ports.
 
 ## Notes
-This is listed as a bug because the MAS diagram is explicit and is the only statement on this arc (testplan.md §1.2, AMB-04 decision record). `bash scripts/amb_check.sh` shows the RTL differs from the spec model on this arc only: with BUG-002 re-inserted into the fixed RTL and the alternative reading selected (`+AMB04_IDLE`), no checker fails in any of the 11 tests. The only remaining non-pass is TS-03's required-cover gate for `WC_WAIT_EXIT`, which cannot be hit under that reading because a parity error with a good stop bit then never enters WAIT_STOP. The RTL behavior is arguably more forgiving, though, so the spec owner may prefer to update the diagram instead (see AMB-04 in testplan.md). The reference copy `dut_bugs/fixed_rtl/serial_dp.sv` (tag `[FIX BUG-002]`) follows the diagram.
+This is listed as a bug because the MAS diagram is explicit and is the only statement on this arc (testplan.md §1.2, AMB-04 decision record). `bash scripts/amb_check.sh` shows the RTL differs from the spec model on this arc only: with BUG-002 re-inserted into the fixed RTL and the alternative reading selected (`+AMB04_IDLE`), no checker fails in any of the 12 tests. The only remaining non-pass is TS-03's required-cover gate for `WC_WAIT_EXIT`, which cannot be hit under that reading because a parity error with a good stop bit then never enters WAIT_STOP. The RTL behavior is arguably more forgiving, though, so the spec owner may prefer to update the diagram instead (see AMB-04 in testplan.md). The reference copy `dut_bugs/fixed_rtl/serial_dp.sv` (tag `[FIX BUG-002]`) follows the diagram.

@@ -1,14 +1,14 @@
 # Functional coverage, union over all fixed-RTL runs (bin level, every coverpoint and cross)
 # scripts/fcov_union.py build/fixed ; goal bins = all bins except illegal_bins / ignore_bins
-## configuration build/fixed: 30 runs merged
-FCOV-UNION fixed cg_fsm           bins_hit=44/44 pct=100.0 (excluded illegal/ignore: 5)
+## configuration build/fixed: 32 runs merged
+FCOV-UNION fixed cg_fsm           bins_hit=44/44 pct=100.0 (excluded illegal/ignore: 6)
 FCOV-UNION fixed serial_frame_cg  bins_hit=191/191 pct=100.0 (excluded illegal/ignore: 3)
-FCOV-UNION fixed serial_glitch_cg bins_hit=12/12 pct=100.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed serial_glitch_cg bins_hit=14/14 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed serial_out_cg    bins_hit=19/19 pct=100.0 (excluded illegal/ignore: 4)
 FCOV-UNION fixed serial_reset_cg  bins_hit=83/83 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed serial_rst_pin_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed serial_toggle_cg bins_hit=16/16 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed ALL              bins_hit=371/371 pct=100.0 (excluded illegal/ignore: 17)
+FCOV-UNION fixed ALL              bins_hit=373/373 pct=100.0 (excluded illegal/ignore: 18)
 FCOV-POINT fixed cg_fsm.cp_rst_done                           goal=2 hit=2 excluded=0
 FCOV-POINT fixed cg_fsm.cp_rst_entry                          goal=6 hit=6 excluded=0
 FCOV-POINT fixed cg_fsm.cp_state                              goal=6 hit=6 excluded=1
@@ -16,7 +16,7 @@ FCOV-POINT fixed cg_fsm.cp_stop_arc                           goal=4 hit=4 exclu
 FCOV-POINT fixed cg_fsm.cp_stop_decision                      goal=4 hit=4 excluded=0
 FCOV-POINT fixed cg_fsm.cp_trans                              goal=10 hit=10 excluded=1
 FCOV-POINT fixed cg_fsm.cp_wait_cause_dwell                   goal=9 hit=9 excluded=1
-FCOV-POINT fixed cg_fsm.cp_wait_dwell                         goal=3 hit=3 excluded=0
+FCOV-POINT fixed cg_fsm.cp_wait_dwell                         goal=3 hit=3 excluded=1
 FCOV-POINT fixed serial_frame_cg.cp_break                     goal=3 hit=3 excluded=0
 FCOV-POINT fixed serial_frame_cg.cp_break_gap                 goal=12 hit=12 excluded=1
 FCOV-POINT fixed serial_frame_cg.cp_data                      goal=24 hit=24 excluded=0
@@ -32,7 +32,7 @@ FCOV-POINT fixed serial_frame_cg.cp_prev_gap                  goal=22 hit=22 exc
 FCOV-POINT fixed serial_frame_cg.x_ones_vs_outcome            goal=36 hit=36 excluded=0
 FCOV-POINT fixed serial_frame_cg.x_outcome_vs_gap             goal=20 hit=20 excluded=0
 FCOV-POINT fixed serial_frame_cg.x_prev_vs_outcome            goal=20 hit=20 excluded=0
-FCOV-POINT fixed serial_glitch_cg.cp_glitch_bit               goal=12 hit=12 excluded=1
+FCOV-POINT fixed serial_glitch_cg.cp_glitch_bit               goal=14 hit=14 excluded=1
 FCOV-POINT fixed serial_out_cg.cp_after_spacing               goal=10 hit=10 excluded=3
 FCOV-POINT fixed serial_out_cg.cp_done_after                  goal=5 hit=5 excluded=0
 FCOV-POINT fixed serial_out_cg.cp_spacing                     goal=4 hit=4 excluded=1
@@ -45,4 +45,4 @@ FCOV-POINT fixed serial_rst_pin_cg.cp_kind                    goal=2 hit=2 exclu
 FCOV-POINT fixed serial_rst_pin_cg.cp_since_release           goal=4 hit=4 excluded=1
 FCOV-POINT fixed serial_toggle_cg.cp_fall                     goal=8 hit=8 excluded=1
 FCOV-POINT fixed serial_toggle_cg.cp_rise                     goal=8 hit=8 excluded=1
-FCOV-BINCOUNT fixed 36 points/crosses checked, sum of declared goal bins 371, 0 mismatches
+FCOV-BINCOUNT fixed 36 points/crosses checked, sum of declared goal bins 373, 0 mismatches

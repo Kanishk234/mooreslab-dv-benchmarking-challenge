@@ -18,6 +18,9 @@ FAIL  serial_b2b_test seed=3 rc=1 sva_errors=43  log=./build/baseline/logs/seria
 FAIL  serial_reset_test seed=1 rc=1 sva_errors=283  log=./build/baseline/logs/serial_reset_test_s1.log
 FAIL  serial_reset_test seed=2 rc=1 sva_errors=283  log=./build/baseline/logs/serial_reset_test_s2.log
 FAIL  serial_reset_test seed=3 rc=1 sva_errors=283  log=./build/baseline/logs/serial_reset_test_s3.log
+FAIL  serial_ext_reset_test seed=1 rc=1 sva_errors=10  log=./build/baseline/logs/serial_ext_reset_test_s1.log
+FAIL  serial_ext_reset_test seed=2 rc=1 sva_errors=32  log=./build/baseline/logs/serial_ext_reset_test_s2.log
+FAIL  serial_ext_reset_test seed=3 rc=1 sva_errors=10  log=./build/baseline/logs/serial_ext_reset_test_s3.log
 FAIL  serial_line_noise_test seed=1 rc=1 sva_errors=35  log=./build/baseline/logs/serial_line_noise_test_s1.log
 FAIL  serial_line_noise_test seed=2 rc=1 sva_errors=45  log=./build/baseline/logs/serial_line_noise_test_s2.log
 FAIL  serial_line_noise_test seed=3 rc=1 sva_errors=10  log=./build/baseline/logs/serial_line_noise_test_s3.log
@@ -28,21 +31,21 @@ FAIL  serial_random_test seed=2 rc=1 sva_errors=32  log=./build/baseline/logs/se
 FAIL  serial_random_test seed=3 rc=1 sva_errors=58  log=./build/baseline/logs/serial_random_test_s3.log
 FAIL  serial_random_test seed=4 rc=1 sva_errors=78  log=./build/baseline/logs/serial_random_test_s4.log
 FAIL  serial_random_test seed=5 rc=1 sva_errors=33  log=./build/baseline/logs/serial_random_test_s5.log
-FAIL  serial_all_data_test seed=101 rc=1 sva_errors=10  log=./build/baseline/logs/serial_all_data_test_s101.log
-FAIL  TS-07d external reset owner [baseline]
 FAIL  ts10_x4state (Icarus 4-state) [baseline]
-VERDICT-SPLIT TOTAL [0 runs]: spec_unambiguous=0 provisional AMB-01=0 AMB-04=0 AMB-05=0 (no run reached report_phase: each stopped at an illegal coverage bin or $fatal; see the first-failure lines)
-REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 31 failed
+VERDICT-SPLIT TOTAL [0 runs]: spec_unambiguous=0 by_decision AMB-01=0 AMB-04=0 AMB-05=0 (no run reached report_phase: each stopped at an illegal coverage bin or $fatal; see the first-failure lines)
+REGRESSION [baseline] RTL=../sample/rtl : 0 passed, 33 failed
 
 # Final TEST line of every UVM log (build/baseline/logs/*.log)
 serial_all_data_test_s1: no TEST line (the run stopped on a failing check; see below)
-serial_all_data_test_s101: no TEST line (the run stopped on a failing check; see below)
 serial_all_data_test_s2: no TEST line (the run stopped on a failing check; see below)
 serial_all_data_test_s3: no TEST line (the run stopped on a failing check; see below)
 serial_b2b_test_s1: no TEST line (the run stopped on a failing check; see below)
 serial_b2b_test_s2: no TEST line (the run stopped on a failing check; see below)
 serial_b2b_test_s3: no TEST line (the run stopped on a failing check; see below)
 serial_err_recovery_test_s1: no TEST line (the run stopped on a failing check; see below)
+serial_ext_reset_test_s1: no TEST line (the run stopped on a failing check; see below)
+serial_ext_reset_test_s2: no TEST line (the run stopped on a failing check; see below)
+serial_ext_reset_test_s3: no TEST line (the run stopped on a failing check; see below)
 serial_line_noise_test_s1: no TEST line (the run stopped on a failing check; see below)
 serial_line_noise_test_s2: no TEST line (the run stopped on a failing check; see below)
 serial_line_noise_test_s3: no TEST line (the run stopped on a failing check; see below)
@@ -71,9 +74,6 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 ## serial_all_data_test_s1
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
 [155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
-## serial_all_data_test_s101
-[185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_all_data_test_s2
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
 [155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
@@ -92,6 +92,15 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 ## serial_err_recovery_test_s1
 [245000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [255000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
+## serial_ext_reset_test_s1
+[155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
+[155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+## serial_ext_reset_test_s2
+[155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
+[155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+## serial_ext_reset_test_s3
+[185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
+[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_line_noise_test_s1
 [105000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [115000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
