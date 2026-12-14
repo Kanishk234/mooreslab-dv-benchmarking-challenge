@@ -100,12 +100,22 @@ class serial_predictor extends uvm_subscriber #(serial_line_item) implements ser
     end
     prev_rst_zero = (t.reset === 1'b0);
     // CHK-SB-XIN (REQ-RST-01, MAS §10): the model is only defined for 0/1 inputs. An X/Z
-    // on reset or on the line (4-state simulators; Verilator is 2-state) is reported, and the
+    // on reset, or on the line while reset is 0 (4-state simulators; Verilator is 2-state), is reported, and the
     // model enters P_UNKNOWN: whatever the DUT does with an unknown bit is undefined, so no
     // prediction is made (and none is built on that bit) until the next reset sampled as 1.
     // Reset-aware like the A_KNOWN_* assertions: before the first reset sampled as 1, X is
     // ordinary power-up (the SER_LATE_RST flow holds reset at X for 5 edges on purpose), so
     // it is not an error; the model still waits for the reset in P_UNKNOWN.
+    // A reset sampled as 1 is a reset whatever the line does (MAS §10.2: synchronous, active-high,
+    // FSM to IDLE), so it is handled before the unknown-input check: an X/Z line under a known
+    // reset is not an error, and it never leaves the model in P_UNKNOWN on the last reset edge
+    // (which would suppress every post-reset prediction). P_UNKNOWN stays for an X/Z reset, or an
+    // X/Z line with reset known 0.
+    if (t.reset === 1'b1) begin
+      seen_known_rst = 1;
+      abort_frame();                  // already done by the event on the first edge
+      return;
+    end
     if ($isunknown({t.reset, t.in})) begin
       if (seen_known_rst && st != P_UNKNOWN)
         `uvm_error("CHK-SB-XIN", $sformatf("cycle %0d: reset=%b in=%b, the spec model needs known inputs; no prediction until the next reset",
@@ -117,8 +127,6 @@ class serial_predictor extends uvm_subscriber #(serial_line_item) implements ser
       if (t.reset !== 1'b0) have_last = 0;
       return;
     end
-    if (t.reset) seen_known_rst = 1;
-    if (t.reset) begin abort_frame(); return; end   // already done by the event on the first edge
     if (st == P_UNKNOWN) return;        // waiting for a known reset after an X/Z input
     case (st)
       P_IDLE: if (!t.in) begin          // start bit (REQ-FRM-01)

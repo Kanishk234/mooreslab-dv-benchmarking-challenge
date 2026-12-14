@@ -38,7 +38,7 @@ class serial_driver extends uvm_driver #(serial_item);
   bit          own_reset = 1'b1;
   bit          drv_rst_last;      // reset value this driver drove in the previous cycle
   bit          ext_rst_seen;      // external mode: reset seen high at the last edge
-  int unsigned n_ext_abort, n_own_err;
+  int unsigned n_ext_abort, n_own_err, n_ext_tail;   // n_ext_tail: resets caught at an item's end (B9)
   uvm_event    por_done;
   // +AMB01_START (study only, see serial_predictor): the start bit is driven for two clocks, the
   // stimulus a separate START clock that ignores the line needs (AMB-01 alternative reading).
@@ -185,6 +185,14 @@ class serial_driver extends uvm_driver #(serial_item);
                      drive_cycle(1'b0, req.raw_bits[i]);
                    end
       endcase
+      // An external reset sampled on the item's last cycle (or during a SER_RESET item) leaves
+      // ext_rst_seen set after the item has been driven in full. Hold the line idle-high until
+      // release here, before item_done, so the stale flag can never abort the next item before
+      // it drives a single bit. Not counted as an abandoned item: this one was driven completely.
+      if (ext_abort()) begin
+        n_ext_tail++;
+        while (ext_rst_seen) drive_cycle(1'b0, 1'b1);
+      end
       seq_item_port.item_done();
     end
   endtask
@@ -192,6 +200,7 @@ class serial_driver extends uvm_driver #(serial_item);
   function void report_phase(uvm_phase phase);
     `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included), sub-cycle reset glitches=%0d, gap-0 frames broken by an inserted idle=%0d, reset owner=%s, external-reset aborts=%0d, reset ownership errors=%0d",
                                n_items, n_null_idle, n_glitch, n_gap0_broken, own_reset ? string'("line driver") : string'("external"), n_ext_abort, n_own_err), UVM_NONE)
+    `uvm_info("DRV", $sformatf("external resets sampled on an item's last cycle, held before the next item=%0d", n_ext_tail), UVM_NONE)
   endfunction
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop
@@ -207,6 +216,10 @@ class serial_driver extends uvm_driver #(serial_item);
         repeat (t.reset_cycles) drive_cycle(1'b1, t.frame_bit(i));
         return;  // frame abandoned by reset; the next item, or the idle cycle above, releases it
       end
+      // ser_line_parity_next: the parity bit is driven next and the stop bit is this item's last
+      // cycle. serial_rst_driver aims TS-07d's first external pulse at it, so the pulse is first
+      // seen on the stop-bit edge (the end-of-item hold, n_ext_tail, is then exercised every run).
+      if (i == 9) uvm_event_pool::get_global("ser_line_parity_next").trigger();
       if (i == 0 && amb01_start) drive_cycle(1'b0, 1'b0);   // AMB-01 study only: first of two start-bit clocks
       if (i == t.glitch_at_bit) drive_cycle_glitch(t.frame_bit(i));   // observed by serial_in_monitor (glitch_ap)
       else                      drive_cycle(1'b0, t.frame_bit(i));

@@ -22,7 +22,7 @@ class serial_rst_driver extends uvm_component;
   // outputs really start unknown and the X checks (A_KNOWN_*, the out monitor's === sampling) run.
   int unsigned x_cycles   = 5;
   int unsigned n_por_edges, n_x_edges;
-  int unsigned n_ext_pulses, n_ext_driven;
+  int unsigned n_ext_pulses, n_ext_driven, n_ext_aimed;
   bit          ext_by_cfg;                    // external-reset mode set through the config DB (TS-07d)   // +RST_EXT_PULSES: mid-run pulses requested / driven
   time         t_released;
 
@@ -50,7 +50,8 @@ class serial_rst_driver extends uvm_component;
     por_done.trigger();
     // +RST_EXT_PULSES=<n> (with +RST_EXTERNAL on the line driver): this driver keeps ownership of
     // reset after power-on and applies n mid-run pulses (1-3 edges wide, 40-160 cycles apart) at
-    // times unrelated to the frames, the way another block would. The line driver then abandons
+    // times unrelated to the frames, the way another block would (TS-07d aims only its first pulse,
+    // see below). The line driver then abandons
     // the frame in flight (serial_driver ext_hold) and the predictor and scoreboard follow the pins.
     // The pulse count comes from the config DB ("rst_ext_pulses", set by serial_ext_reset_test,
     // TS-07d, which also hands reset ownership over) or, by hand, from +RST_EXT_PULSES with
@@ -70,8 +71,21 @@ class serial_rst_driver extends uvm_component;
         return;
       end
       phase.raise_objection(this, "mid-run reset pulses");
-      repeat (n_ext_pulses) begin
-        repeat ($urandom_range(40, 160)) @(vif.drv_cb);
+      for (int unsigned k = 0; k < n_ext_pulses; k++) begin
+        // TS-07d (config-driven) aims its first pulse at a frame's stop-bit edge: the line driver
+        // signals just before it drives the parity bit, this driver drives reset after the next
+        // edge, so reset is first seen at the edge that starts the stop bit, the item's last
+        // cycle. That is the case where a stale reset flag could abort the next item (B9). The
+        // other pulses keep the random spacing. The aimed pulse still waits the random spacing
+        // first, so it lands on a later frame, never on the first ones a test may require
+        // (TS-07d's all-data sequence starts with 0x00, a required C_DONE_DATA_00 cover).
+        if (k == 0 && ext_by_cfg) begin
+          repeat ($urandom_range(40, 160)) @(vif.drv_cb);
+          uvm_event_pool::get_global("ser_line_parity_next").wait_trigger();
+          @(vif.drv_cb);
+          n_ext_aimed++;
+        end else
+          repeat ($urandom_range(40, 160)) @(vif.drv_cb);
         repeat ($urandom_range(1, 3)) begin
           vif.drv_cb.reset <= 1'b1; @(vif.drv_cb);
           // the drive landed (DRV_SKEW_NS after the previous edge): nobody else overrode the pin

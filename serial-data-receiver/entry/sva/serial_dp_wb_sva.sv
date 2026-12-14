@@ -22,11 +22,15 @@ module serial_dp_wb_sva (
   input logic       reset,
   input logic       in,
   input logic [2:0] state,
-  input logic       odd_parity,
   // Encoding contract: the bind passes the DUT's own state_t literals
   // {IDLE, START, DATA, PARITY, STOP, WAIT_STOP}; WB_ENC_CONTRACT checks they match the
   // S_* constants used below (and in cov/serial_fsm_cov.sv), so a re-ordered or re-encoded
   // state_t fails loudly instead of silently mis-reading the FSM.
+  // This is the single owner of the encoding contract. serial_dp_err_sva repeats it as
+  // WE_ENC_CONTRACT only so that checker stays correct when compiled without this one; both
+  // compare the same bind literals against the same S_* constants, so they always agree.
+  // (The parity verdict lives in serial_dp_err_sva and serial_dp_datapath_sva; this frame-path
+  // checker does not read odd_parity, so it takes no such port.)
   input logic [17:0] enc_ref
 );
   `SER_SVA_BOUND("serial_dp_wb_sva")   // CHK-SVA-BOUND: this checker really elaborated
@@ -126,6 +130,5 @@ bind serial_dp serial_dp_wb_sva u_wb_sva (
   .reset      (reset),
   .in         (in),
   .state      (state),
-  .odd_parity (odd_parity),
   .enc_ref    ({IDLE, START, DATA, PARITY, STOP, WAIT_STOP})
 );

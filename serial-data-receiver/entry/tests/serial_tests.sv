@@ -167,6 +167,11 @@ package serial_test_pkg;
         `uvm_error("CHK-EXT-STIM", $sformatf("expected 5 external reset pulses, the reset agent drove %0d", env.rst_agt.drv.n_ext_driven))
       if (env.in_agt.drv.n_ext_abort == 0)
         `uvm_error("CHK-EXT-STIM", "no item was abandoned at an external reset: the driver's abort path was not exercised")
+      // The first pulse is aimed at a stop-bit edge (serial_rst_driver): the driver must have held
+      // that reset out at the end of the item, before the next one (B9 path, n_ext_tail).
+      if (env.rst_agt.drv.n_ext_aimed != 1 || env.in_agt.drv.n_ext_tail == 0)
+        `uvm_error("CHK-EXT-STIM", $sformatf("aimed pulses=%0d, end-of-item holds=%0d: the reset-on-the-last-cycle path was not exercised",
+                                             env.rst_agt.drv.n_ext_aimed, env.in_agt.drv.n_ext_tail))
     endfunction
   endclass
 

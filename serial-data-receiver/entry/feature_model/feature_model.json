@@ -357,7 +357,7 @@
           ],
           "tests_text": "TS-01..TS-09 (every cycle of every test), with the hold across invalid frames driven in TS-03, TS-04 and TS-06",
           "checks": "CHK-SB-HOLD, A_OUT_STABLE",
-          "coverage": "cg_out.cp_done_after (each error class between two dones, i.e. the byte held across it); SVA covers C_OUT_CHANGED, C_OUT_HELD_INVALID"
+          "coverage": "cg_out.cp_done_after (each error class between two dones, i.e. the byte held across it); cg_frame.cp_data_vs_held (errored data differs from / equals the held byte); SVA covers C_OUT_CHANGED, C_OUT_HELD_INVALID"
         }
       ],
       "tests": [
@@ -448,7 +448,7 @@
           ],
           "tests_text": "TS-01, TS-03, TS-06, TS-09; also TS-10",
           "checks": "CHK-SB-UNEXPECTED, A_DONE_PARITY, WB_STOP_PERR",
-          "coverage": "cg_frame.cp_outcome parity_err; cg_fsm.cp_stop_decision parity_err"
+          "coverage": "cg_frame.cp_outcome parity_err, cp_data_vs_held; cg_fsm.cp_stop_decision parity_err"
         },
         {
           "id": "REQ-ERR-02",
@@ -461,7 +461,7 @@
           ],
           "tests_text": "TS-04, TS-06, TS-09",
           "checks": "CHK-SB-UNEXPECTED, A_DONE_STOP, WB_STOP_BAD",
-          "coverage": "cg_frame.cp_outcome stop_err/both_err"
+          "coverage": "cg_frame.cp_outcome stop_err/both_err, cp_data_vs_held"
         },
         {
           "id": "REQ-ERR-03",
@@ -553,7 +553,7 @@
           ],
           "tests_text": "TS-07, TS-07b, TS-07d; also TS-09",
           "checks": "CHK-SB-MISSING on the post-reset frame (including the frame after a reset re-asserted on the first edge after release, TS-07)",
-          "coverage": "cg_frame.cp_prev after_reset × cp_gap; cg_rst_pin.cp_since_release"
+          "coverage": "cg_frame.cp_prev after_reset × cp_gap; cg_frame.cp_rst_recovery (phase the reset cut × gap to the next frame); cg_rst_pin.cp_since_release"
         }
       ],
       "tests": [
