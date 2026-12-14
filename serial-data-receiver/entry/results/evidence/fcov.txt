@@ -1,7 +1,7 @@
 # FCOV lines (sample counts and local percentages) per fixed-RTL log
 ## serial_all_data_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3181 pct=36.4 trans_samples=3180 stop_decisions=256
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=30.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=28.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -12,7 +12,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=256 valid=256 parity_err=0 stop_err=0 both_err=0
 ## serial_all_data_test_s2
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3242 pct=36.4 trans_samples=3241 stop_decisions=256
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=30.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=28.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -23,7 +23,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=256 valid=256 parity_err=0 stop_err=0 both_err=0
 ## serial_all_data_test_s3
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3237 pct=36.4 trans_samples=3236 stop_decisions=256
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=30.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=256 pct=28.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -34,7 +34,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=256 valid=256 parity_err=0 stop_err=0 both_err=0
 ## serial_b2b_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=722 pct=36.4 trans_samples=721 stop_decisions=64
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=22.5
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=20.7
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=64 pct=31.6
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -45,7 +45,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=64 valid=64 parity_err=0 stop_err=0 both_err=0
 ## serial_b2b_test_s2
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=722 pct=36.4 trans_samples=721 stop_decisions=64
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=23.0
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=21.1
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=64 pct=31.6
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -56,7 +56,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=64 valid=64 parity_err=0 stop_err=0 both_err=0
 ## serial_b2b_test_s3
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=722 pct=36.4 trans_samples=721 stop_decisions=64
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=19.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=64 pct=18.3
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=64 pct=31.6
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -67,7 +67,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=64 valid=64 parity_err=0 stop_err=0 both_err=0
 ## serial_err_recovery_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=436 pct=77.3 trans_samples=435 stop_decisions=24
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=24 pct=38.7
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=24 pct=35.7
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=13 pct=78.9
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -77,41 +77,41 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=4/1/0 stop_err
 FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=8 short=3 long=0 rst_entry idle=1 start=0 data=0 parity=0 stop=0 wait_stop=0 rst_in_done=0
 FCOV-MIX frames=24 valid=13 parity_err=5 stop_err=3 both_err=3
 ## serial_ext_reset_test_s1
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3155 pct=40.9 trans_samples=3149 stop_decisions=250
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=250 pct=33.0
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3157 pct=43.2 trans_samples=3151 stop_decisions=250
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=250 pct=31.5
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=250 pct=42.1
-FCOV uvm_test_top.env.reset_cov.cg_reset samples=6 pct=24.1
+FCOV uvm_test_top.env.reset_cov.cg_reset samples=6 pct=27.7
 FCOV uvm_test_top.env.rst_cov.cg_rst_pin samples=6 pct=50.0
 FCOV uvm_test_top.env.toggle_cov.cg_toggle samples=490 pct=93.8 dones=250
 FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=0/0/0 stop_err=0/0/0 both_err=0/0/0 (one/short/long)
-FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry idle=1 start=0 data=4 parity=0 stop=1 wait_stop=0 rst_in_done=0
+FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry idle=1 start=0 data=3 parity=1 stop=1 wait_stop=0 rst_in_done=0
 FCOV-MIX frames=250 valid=250 parity_err=0 stop_err=0 both_err=0
 ## serial_ext_reset_test_s2
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3205 pct=43.2 trans_samples=3199 stop_decisions=251
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=251 pct=32.5
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3207 pct=45.5 trans_samples=3201 stop_decisions=251
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=251 pct=31.5
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=251 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=6 pct=24.1
 FCOV uvm_test_top.env.rst_cov.cg_rst_pin samples=6 pct=50.0
 FCOV uvm_test_top.env.toggle_cov.cg_toggle samples=492 pct=93.8 dones=251
 FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=0/0/0 stop_err=0/0/0 both_err=0/0/0 (one/short/long)
-FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry idle=2 start=2 data=2 parity=0 stop=0 wait_stop=0 rst_in_done=1
+FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry idle=2 start=2 data=1 parity=1 stop=0 wait_stop=0 rst_in_done=1
 FCOV-MIX frames=251 valid=251 parity_err=0 stop_err=0 both_err=0
 ## serial_ext_reset_test_s3
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3205 pct=40.9 trans_samples=3199 stop_decisions=251
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=251 pct=32.5
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=3207 pct=43.2 trans_samples=3201 stop_decisions=251
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=251 pct=31.5
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=251 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=6 pct=21.7
 FCOV uvm_test_top.env.rst_cov.cg_rst_pin samples=6 pct=50.0
 FCOV uvm_test_top.env.toggle_cov.cg_toggle samples=492 pct=93.8 dones=251
 FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=0/0/0 stop_err=0/0/0 both_err=0/0/0 (one/short/long)
-FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry idle=3 start=0 data=3 parity=0 stop=0 wait_stop=0 rst_in_done=1
+FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry idle=3 start=0 data=2 parity=1 stop=0 wait_stop=0 rst_in_done=1
 FCOV-MIX frames=251 valid=251 parity_err=0 stop_err=0 both_err=0
 ## serial_line_noise_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5162 pct=95.5 trans_samples=5134 stop_decisions=342
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=342 pct=82.2
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=342 pct=79.3
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=5 pct=28.6
 FCOV uvm_test_top.env.out_cov.cg_out samples=96 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=28 pct=55.4
@@ -122,7 +122,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=119 short=83 long=39 rst_en
 FCOV-MIX frames=342 valid=96 parity_err=77 stop_err=83 both_err=86
 ## serial_line_noise_test_s2
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5553 pct=97.7 trans_samples=5535 stop_decisions=356
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=356 pct=85.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=356 pct=82.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=7 pct=35.7
 FCOV uvm_test_top.env.out_cov.cg_out samples=103 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=18 pct=43.4
@@ -133,7 +133,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=116 short=85 long=50 rst_en
 FCOV-MIX frames=356 valid=103 parity_err=85 stop_err=86 both_err=82
 ## serial_line_noise_test_s3
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5951 pct=93.2 trans_samples=5936 stop_decisions=403
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=403 pct=84.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=403 pct=81.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=9 pct=57.1
 FCOV uvm_test_top.env.out_cov.cg_out samples=108 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=15 pct=36.1
@@ -144,7 +144,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=142 short=110 long=42 rst_e
 FCOV-MIX frames=403 valid=108 parity_err=99 stop_err=96 both_err=100
 ## serial_line_noise_test_s4
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5606 pct=97.7 trans_samples=5582 stop_decisions=383
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=383 pct=83.2
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=383 pct=79.3
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=5 pct=28.6
 FCOV uvm_test_top.env.out_cov.cg_out samples=90 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=24 pct=51.8
@@ -155,7 +155,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=139 short=112 long=40 rst_e
 FCOV-MIX frames=383 valid=90 parity_err=100 stop_err=99 both_err=94
 ## serial_line_noise_test_s5
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=5530 pct=97.7 trans_samples=5504 stop_decisions=373
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=373 pct=85.3
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=373 pct=83.1
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=4 pct=21.4
 FCOV uvm_test_top.env.out_cov.cg_out samples=108 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=26 pct=50.6
@@ -166,7 +166,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=132 short=76 long=48 rst_en
 FCOV-MIX frames=373 valid=108 parity_err=86 stop_err=98 both_err=81
 ## serial_parity_err_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=6512 pct=52.3 trans_samples=6511 stop_decisions=512
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=50.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=46.9
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=26.3
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -177,7 +177,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=256 short=0 long=0 rst_entr
 FCOV-MIX frames=512 valid=256 parity_err=256 stop_err=0 both_err=0
 ## serial_parity_err_test_s2
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=6544 pct=52.3 trans_samples=6543 stop_decisions=512
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=50.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=46.9
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=26.3
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -188,7 +188,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=256 short=0 long=0 rst_entr
 FCOV-MIX frames=512 valid=256 parity_err=256 stop_err=0 both_err=0
 ## serial_parity_err_test_s3
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=6556 pct=52.3 trans_samples=6555 stop_decisions=512
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=50.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=512 pct=46.9
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=256 pct=26.3
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -199,7 +199,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=256 short=0 long=0 rst_entr
 FCOV-MIX frames=512 valid=256 parity_err=256 stop_err=0 both_err=0
 ## serial_random_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=23937 pct=100.0 trans_samples=23840 stop_decisions=1319
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=1319 pct=97.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=1319 pct=96.7
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=34 pct=78.6
 FCOV uvm_test_top.env.out_cov.cg_out samples=888 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=97 pct=88.0
@@ -210,7 +210,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=182 short=84 long=159 rst_e
 FCOV-MIX frames=1319 valid=888 parity_err=209 stop_err=147 both_err=75
 ## serial_random_test_s2
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=22946 pct=100.0 trans_samples=22832 stop_decisions=1294
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=1294 pct=96.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=1294 pct=94.4
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=26 pct=85.7
 FCOV uvm_test_top.env.out_cov.cg_out samples=881 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=114 pct=94.0
@@ -221,7 +221,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=168 short=82 long=152 rst_e
 FCOV-MIX frames=1294 valid=881 parity_err=208 stop_err=150 both_err=55
 ## serial_random_test_s3
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=24125 pct=100.0 trans_samples=24009 stop_decisions=1300
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=1300 pct=95.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=1300 pct=94.8
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=27 pct=57.1
 FCOV uvm_test_top.env.out_cov.cg_out samples=915 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=116 pct=92.8
@@ -232,7 +232,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=163 short=63 long=148 rst_e
 FCOV-MIX frames=1300 valid=915 parity_err=192 stop_err=136 both_err=57
 ## serial_random_test_s4
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=23635 pct=100.0 trans_samples=23511 stop_decisions=1280
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=1280 pct=96.9
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=1280 pct=96.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=26 pct=71.4
 FCOV uvm_test_top.env.out_cov.cg_out samples=865 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=124 pct=97.6
@@ -243,7 +243,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=180 short=80 long=143 rst_e
 FCOV-MIX frames=1280 valid=865 parity_err=206 stop_err=148 both_err=61
 ## serial_random_test_s5
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=24424 pct=100.0 trans_samples=24306 stop_decisions=1300
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=1300 pct=93.7
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=1300 pct=94.4
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=28 pct=78.6
 FCOV uvm_test_top.env.out_cov.cg_out samples=890 pct=100.0
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=118 pct=96.4
@@ -254,7 +254,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=169 short=62 long=160 rst_e
 FCOV-MIX frames=1300 valid=890 parity_err=198 stop_err=162 both_err=50
 ## serial_reset_glitch_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=207 pct=63.6 trans_samples=206 stop_decisions=16
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=16 pct=24.6
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=16 pct=23.0
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=14 pct=100.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=14 pct=68.4
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -265,7 +265,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=1 short=0 long=1 rst_entry 
 FCOV-MIX frames=16 valid=14 parity_err=1 stop_err=1 both_err=0
 ## serial_reset_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=331 pct=47.7 trans_samples=312 stop_decisions=19
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=19 pct=16.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=19 pct=17.8
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=19 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=19 pct=50.6
@@ -276,7 +276,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=19 valid=19 parity_err=0 stop_err=0 both_err=0
 ## serial_reset_test_s2
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=331 pct=47.7 trans_samples=312 stop_decisions=19
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=19 pct=16.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=19 pct=18.3
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=19 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=19 pct=50.6
@@ -287,7 +287,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=19 valid=19 parity_err=0 stop_err=0 both_err=0
 ## serial_reset_test_s3
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=334 pct=47.7 trans_samples=315 stop_decisions=19
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=19 pct=16.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=19 pct=18.3
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=19 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=19 pct=50.6
@@ -298,7 +298,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=19 valid=19 parity_err=0 stop_err=0 both_err=0
 ## serial_reset_wait_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=178 pct=54.5 trans_samples=171 stop_decisions=12
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=15.2
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=12 pct=15.0
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=6 pct=15.8
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=7 pct=24.1
@@ -309,7 +309,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry 
 FCOV-MIX frames=12 valid=6 parity_err=3 stop_err=3 both_err=0
 ## serial_smoke_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=79 pct=52.3 trans_samples=78 stop_decisions=4
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=4 pct=12.6
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=4 pct=12.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=3 pct=42.1
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -320,7 +320,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=1 short=0 long=0 rst_entry 
 FCOV-MIX frames=4 valid=3 parity_err=1 stop_err=0 both_err=0
 ## serial_stop_err_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=1372 pct=75.0 trans_samples=1371 stop_decisions=87
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=40.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=38.0
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=43 pct=36.8
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -331,7 +331,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=8 short=13 long=23 rst_entr
 FCOV-MIX frames=87 valid=43 parity_err=0 stop_err=22 both_err=22
 ## serial_stop_err_test_s2
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=1385 pct=75.0 trans_samples=1384 stop_decisions=87
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=40.8
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=37.6
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=43 pct=36.8
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
@@ -342,7 +342,7 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=8 short=13 long=23 rst_entr
 FCOV-MIX frames=87 valid=43 parity_err=0 stop_err=22 both_err=22
 ## serial_stop_err_test_s3
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=1377 pct=75.0 trans_samples=1376 stop_decisions=87
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=39.3
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=36.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
 FCOV uvm_test_top.env.out_cov.cg_out samples=43 pct=36.8
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0

@@ -73,34 +73,34 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 # First two failing checks per log on the shipped RTL
 ## serial_all_data_test_s1
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[155000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_all_data_test_s2
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[155000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_all_data_test_s3
 [185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[185000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_b2b_test_s1
 [175000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[175000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[175000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_b2b_test_s2
 [175000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[175000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[175000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_b2b_test_s3
 [175000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[175000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[175000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_err_recovery_test_s1
 [245000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [255000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_ext_reset_test_s1
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[155000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_ext_reset_test_s2
 [155000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[155000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[155000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_ext_reset_test_s3
 [185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[185000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_line_noise_test_s1
 [105000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [115000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
@@ -118,13 +118,13 @@ ts10_x4state: no TEST line (the run stopped on a failing check; see below)
 [125000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> c0 without done (MAS §7.1: latched on a verified stop bit)
 ## serial_parity_err_test_s1
 [165000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[165000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[165000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_parity_err_test_s2
 [165000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[165000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[165000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_parity_err_test_s3
 [185000] %Error: serial_dp_datapath_sva.sv:55: Assertion failed in tb_top.dut.u_dp_sva.WB_FRAME_TIMING: tb_top.dut.u_dp_sva.WB_FRAME_TIMING WB_FRAME_TIMING: spec FSM state=2, DUT state=2: the two FSMs disagree on PARITY/STOP (parity/stop not sampled on the spec cycle)
-[185000] %Error: serial_dp_wb_sva.sv:104: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
+[185000] %Error: serial_dp_wb_sva.sv:108: Assertion failed in tb_top.dut.u_wb_sva.WB_DATA_NEXT: tb_top.dut.u_wb_sva.WB_DATA_NEXT WB_DATA_NEXT: DATA went to state 2 after 8 data bits (expected      PARITY after the 8th bit)
 ## serial_random_test_s1
 [105000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)
 [115000] %Error: serial_out_sva.sv:76: Assertion failed in tb_top.dut.u_out_sva.A_OUT_STABLE: tb_top.dut.u_out_sva.A_OUT_STABLE A_OUT_STABLE: out_byte changed 80 -> 40 without done (MAS §7.1: latched on a verified stop bit)
