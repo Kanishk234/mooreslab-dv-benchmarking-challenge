@@ -74,6 +74,7 @@ class serial_env extends uvm_env;
     out_agt.out_mon.obyte_ap.connect(out_chk.obyte_imp);
     out_agt.out_mon.obyte_ap.connect(sb.obyte_imp);
     in_agt.in_mon.frame_ap.connect(frame_cov.frame_imp);
+    frame_cov.hold_src = out_chk;   // cp_data_vs_held reads the checker's hold reference (F12)
     in_agt.in_mon.frame_ap.connect(reset_cov.analysis_export);
     in_agt.in_mon.frame_ap.connect(out_cov.frame_imp);
     in_agt.in_mon.frame_ap.connect(sb.frame_imp);        // CHK-SB-FRAMING

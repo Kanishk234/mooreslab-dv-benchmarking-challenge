@@ -52,6 +52,8 @@ module serial_x4_checker (
   localparam int unsigned DONE_AFTER_START = 11;   // start sampled at edge S, done sampled at edge S+11
 
   int unsigned n_err = 0, n_pre_x = 0, n_checked = 0;
+  int unsigned n_known_pre_err = 0;   // X4_KNOWN_PRE failures (AMB-05 decision, counted apart)
+  bit          done_since_rst = 0;    // a done was seen since the last reset sampled as 1
   int unsigned cyc = 0;
   bit          seen_rst = 1'b0;
   logic        rst_q    = 1'b0;     // reset as sampled at the previous edge
@@ -172,11 +174,20 @@ module serial_x4_checker (
       if ((^{done, out_byte}) === 1'bx) begin n_pre_x++; cov_hits[0]++; end   // XOR-reduce is X if any bit is X/Z
     end else begin
       n_checked++;
-      // out_byte must be 0/1 at every out-of-reset edge (REQ-OUT-03, value-agnostic: the reset
-      // value is not specified, but an unknown value is not a value), and whenever done = 1.
-      if ((^done) === 1'bx || ((done === 1'b1 || reset === 1'b0) && (^out_byte) === 1'bx)) begin   // Icarus $isunknown is unreliable
+      // X4_KNOWN (spec-unambiguous): done is 0/1 at every edge after reset; out_byte is 0/1 with
+      // done (§5.2: the received byte) and at every out-of-reset edge after a done since the last
+      // reset (§7.1: it holds that byte). Icarus $isunknown is unreliable, so XOR-reduce is used.
+      if ((^done) === 1'bx || ((done === 1'b1 || (reset === 1'b0 && done_since_rst)) && (^out_byte) === 1'bx)) begin
         n_err++;
         $display("%0t %m: X4_KNOWN FAILED: done=%b out_byte=%b after reset", $time, done, out_byte);
+      end
+      // X4_KNOWN_PRE (DV decision, AMB-05 part b): between reset and the first done the MAS gives
+      // out_byte no value; this plan decides it must still be a 0/1 value (REQ-OUT-03: an X is not
+      // a value, §18.1 synthesizable RTL with a reset). Counted apart from the unambiguous checks
+      // (TS10 verdict split) and still a failure; erratum request Q-04 asks the owner.
+      else if (reset === 1'b0 && !done_since_rst && done !== 1'b1 && (^out_byte) === 1'bx) begin
+        n_err++; n_known_pre_err++;
+        $display("%0t %m: X4_KNOWN_PRE FAILED: out_byte=%b between reset and the first done [AMB-05 decision]", $time, out_byte);
       end
       if (rst_q === 1'b1 && done !== 1'b0) begin
         n_err++;
@@ -184,6 +195,8 @@ module serial_x4_checker (
       end
       if (done === 1'b1) begin got.push_back(out_byte); got_cyc.push_back(cyc); end
     end
+    if (reset === 1'b1 || reset !== 1'b0) done_since_rst <= 1'b0;
+    else if (done === 1'b1)               done_since_rst <= 1'b1;
     // A_KNOWN_DONE/DATA applies once a real reset has been sampled. An unknown reset line re-arms
     // it: the outputs may legitimately go X until the next real reset.
     if (reset === 1'b1)      seen_rst <= 1'b1;
@@ -263,6 +276,7 @@ module serial_x4_checker (
     $display("TS10 model: edges compared=%0d dones matched=%0d hold cycles compared=%0d post-reset stability cycles compared=%0d model failures=%0d", n_model_edges, n_model_dones, n_model_holds, n_model_stable, n_model_err);
     $display("TS10 summary: pre-reset X samples=%0d, checked edges=%0d, bytes=%0d/%0d, done cycles checked=%0d, failures=%0d",
              n_pre_x, n_checked, got.size(), exp.size(), nt, n_err);
+    $display("TS10 verdict split: spec_unambiguous=%0d by_decision AMB-05=%0d (X4_KNOWN_PRE)", n_err - n_known_pre_err, n_known_pre_err);
     if (n_err == 0) $display("TS10 PASSED");
     else begin $display("TS10 FAILED"); $fatal(1, "TS-10 failed"); end
   endtask

@@ -157,11 +157,11 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
     illegal_bins b2b_after_break = {0, 5, 10};
   }
   // COV-FRM-HELD (MAS §8.3 discard, §7.1 hold): an errored frame's data against the byte
-  // out_byte must keep holding (the data of the last valid frame since reset, as the line
-  // delivered it). 'differs' is the case that makes the discard observable: a DUT that latched
+  // out_byte must keep holding, as the output checker's hold reference gives it (its byte of
+  // the last predicted done; none after a reset until the next one, AMB-05). 'differs' is the case that makes the discard observable: a DUT that latched
   // the errored byte would change out_byte (CHK-SB-HOLD, A_OUT_STABLE). 'same' is the case
   // where it could not be seen, covered so the hold check is known to have been exercised on
-  // both. held_cmp: -1 no valid byte since reset (not sampled), 0 differs, 1 same. TS-03 hits
+  // both. held_cmp: -1 no hold reference (not sampled), 0 differs, 1 same. TS-03 hits
   // 'same' deterministically (bad 0x80 right after good 0x80, at v = 128).
   cp_data_vs_held: coverpoint held_cmp iff (outcome != OUT_VALID && held_cmp >= 0) {
     bins differs = {0};
@@ -189,9 +189,9 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
   serial_frame_cg cg_frame;
   int unsigned    n_frames, n_xline;
   int unsigned    n_by_outcome[5];   // indexed by serial_outcome_e (OUT_NONE..OUT_BOTH_ERR)
-  // cp_data_vs_held: data of the last valid frame since reset (the value out_byte must hold)
-  bit             have_held;
-  bit [7:0]       held_data;
+  // cp_data_vs_held: the hold reference is read from the output checker (set by serial_env),
+  // which owns the hold rule; this collector does not model it.
+  serial_out_checker hold_src;
   // cp_rst_recovery: where class of the last reset not yet followed by a frame (-1: none)
   int             pending_rst_class = -1;
   bit sb_only = `SER_STUDY_ARG("SB_ONLY");
@@ -214,8 +214,7 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
   function void write_frame(serial_frame_obs t);
     int held_cmp, rst_code;
     if (sb_only) return;
-    if (t.aborted) begin   // a reset: out_byte has no specified value after it (AMB-05), so no
-      have_held = 0;       // held reference until the next valid frame
+    if (t.aborted) begin   // a reset: remembered only for cp_rst_recovery
       pending_rst_class = where_class(t.abort_bit);
       return;
     end
@@ -224,10 +223,12 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     if (t.line_x) begin n_xline++; return; end
     n_frames++;
     n_by_outcome[int'(t.outcome)]++;
-    held_cmp = have_held ? int'(t.data == held_data) : -1;
+    begin
+      logic [7:0] ref_byte;
+      held_cmp = (hold_src != null && hold_src.hold_reference(ref_byte)) ? int'(t.data === ref_byte) : -1;
+    end
     rst_code = (pending_rst_class >= 0) ? pending_rst_class * 5 + serial_gap_class(t.gap_before) : -1;
     pending_rst_class = -1;
-    if (t.outcome == OUT_VALID) begin have_held = 1; held_data = t.data; end
     cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break, t.prev_wait_low,
                     int'(t.prev_outcome) * 5 + serial_gap_class(t.gap_before),
                     (t.prev_break <= 0 ? 0 : t.prev_break <= 3 ? 1 : 2) * 5 + serial_gap_class(t.gap_before),

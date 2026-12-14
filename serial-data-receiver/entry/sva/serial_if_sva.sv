@@ -124,9 +124,10 @@ module serial_if_sva (
   // C_DONE: antecedent of the done-qualified port rules, gated exactly like them (out of the
   // pre-reset window, done not on the first cycle after a reset edge). A done on a reset edge is
   // C_DONE_AT_RST_EDGE.
+  // C_DONE_DATA_00/FF: the A_DONE_DATA antecedent with the two data corners, under the same gating.
   C_DONE:                cover property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset)) `SER_SVA_HIT("C_DONE")
-  C_DONE_DATA_00:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'h00) `SER_SVA_HIT("C_DONE_DATA_00")
-  C_DONE_DATA_FF:        cover property (@(posedge clk) disable iff (reset) done && out_byte == 8'hFF) `SER_SVA_HIT("C_DONE_DATA_FF")
+  C_DONE_DATA_00:        cover property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset) && out_byte == 8'h00) `SER_SVA_HIT("C_DONE_DATA_00")
+  C_DONE_DATA_FF:        cover property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset) && out_byte == 8'hFF) `SER_SVA_HIT("C_DONE_DATA_FF")
   C_VALID_FRAME:         cover property (@(posedge clk) disable iff (reset || !seen_rst) exp_done)          `SER_SVA_HIT("C_VALID_FRAME")
   C_TRK_WAIT_RECOVER:    cover property (@(posedge clk) disable iff (reset) t_st == T_WAIT ##1 t_st == T_IDLE ##1 !in)
                                                                                                 `SER_SVA_HIT("C_TRK_WAIT_RECOVER")
