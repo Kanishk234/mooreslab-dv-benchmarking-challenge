@@ -41,7 +41,11 @@ SEEDS="${X4_SEEDS:-1 2 3 4 5}"
 for s in $SEEDS; do
   LOG="$OUT/run_s$s.log"
   vvp -n "$OUT/sim" +X4_SEED=$s > "$LOG" 2>&1
-  grep -E "X4_|TS10|SVA-COVER" "$LOG" | grep -v "TS10 coverage" | head -16 | sed "s/^/[seed $s] /"
+  # First 16 detail lines (phase results and any check failures), then the verdict lines, which
+  # are always printed so a long failure list cannot push them out.
+  V='TS10 (coverage|model|summary|verdict split|PASSED|FAILED)'
+  grep -E "X4_|TS10|SVA-COVER" "$LOG" | grep -v -E "$V" | head -16 | sed "s/^/[seed $s] /"
+  grep -E "$V" "$LOG" | grep -v "TS10 coverage" | sed "s/^/[seed $s] /"
   grep -E "^X4-COV |TS10 coverage" "$LOG" | sed "s/^/[seed $s] /"
   cov_ok=0; grep -q -E "TS10 coverage: ([0-9]+)/\1 bins hit" "$LOG" && cov_ok=1
   n_out=$(grep -c -E "%Error: .* A_KNOWN_(DONE|DATA|HOLD):" "$LOG")

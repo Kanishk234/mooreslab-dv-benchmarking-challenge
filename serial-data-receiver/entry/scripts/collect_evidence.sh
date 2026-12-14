@@ -93,7 +93,7 @@ done
   for f in build/fixed/logs/ts10_x4state.log build/baseline/logs/ts10_x4state.log build/x4.out; do
     [[ -f $f ]] || continue
     echo "## $f"
-    grep -a -h -E 'TS10 (summary|model|coverage|phase[1-3]|PASSED|FAILED)|X4-COV|X4-SEED|X4-PHASE|X4-SVA|X4_[A-Z_]+ FAILED|NEGATIVE CONTROL' "$f"
+    grep -a -h -E 'TS10 (summary|model|coverage|verdict split|phase[1-3]|PASSED|FAILED)|X4-COV|X4-SEED|X4-PHASE|X4-SVA|X4_[A-Z_]+ FAILED|NEGATIVE CONTROL' "$f"
   done
 } | trim > "$E/x4.txt"
 [[ -f build/mutate.out ]] && { echo "# scripts/mutate.sh output (build/mutate.out)"; cat build/mutate.out; } | trim > "$E/mutation.txt"
