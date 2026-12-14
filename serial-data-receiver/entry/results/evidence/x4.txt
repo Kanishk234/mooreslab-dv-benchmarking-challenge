@@ -6,6 +6,7 @@
 [seed 1] TS10 phase3 PASSED: bytes=32/32 done_cycles=32 failures=0
 [seed 1] TS10 model: edges compared=796 dones matched=40 hold cycles compared=514 post-reset stability cycles compared=201 model failures=0
 [seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, done cycles checked=40, failures=0
+[seed 1] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 1] TS10 PASSED
 [seed 1] X4-COV pre_reset_x_out hits=1
 [seed 1] X4-COV rst_line_x hits=2
@@ -27,6 +28,7 @@ X4-SEED 1: PASS
 [seed 2] TS10 phase3 PASSED: bytes=35/35 done_cycles=35 failures=0
 [seed 2] TS10 model: edges compared=805 dones matched=43 hold cycles compared=533 post-reset stability cycles compared=196 model failures=0
 [seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, done cycles checked=43, failures=0
+[seed 2] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 2] TS10 PASSED
 [seed 2] X4-COV pre_reset_x_out hits=1
 [seed 2] X4-COV rst_line_x hits=2
@@ -48,6 +50,7 @@ X4-SEED 2: PASS
 [seed 3] TS10 phase3 PASSED: bytes=33/33 done_cycles=33 failures=0
 [seed 3] TS10 model: edges compared=855 dones matched=41 hold cycles compared=614 post-reset stability cycles compared=176 model failures=0
 [seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, done cycles checked=41, failures=0
+[seed 3] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 3] TS10 PASSED
 [seed 3] X4-COV pre_reset_x_out hits=1
 [seed 3] X4-COV rst_line_x hits=2
@@ -69,6 +72,7 @@ X4-SEED 3: PASS
 [seed 4] TS10 phase3 PASSED: bytes=48/48 done_cycles=48 failures=0
 [seed 4] TS10 model: edges compared=901 dones matched=56 hold cycles compared=740 post-reset stability cycles compared=94 model failures=0
 [seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, done cycles checked=56, failures=0
+[seed 4] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 4] TS10 PASSED
 [seed 4] X4-COV pre_reset_x_out hits=1
 [seed 4] X4-COV rst_line_x hits=2
@@ -90,6 +94,7 @@ X4-SEED 4: PASS
 [seed 5] TS10 phase3 PASSED: bytes=30/30 done_cycles=30 failures=0
 [seed 5] TS10 model: edges compared=826 dones matched=38 hold cycles compared=512 post-reset stability cycles compared=248 model failures=0
 [seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, done cycles checked=38, failures=0
+[seed 5] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 5] TS10 PASSED
 [seed 5] X4-COV pre_reset_x_out hits=1
 [seed 5] X4-COV rst_line_x hits=2
@@ -134,6 +139,10 @@ X4-PHASE 3: PASS
 [seed 1] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 1] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 1] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 1] TS10 model: edges compared=796 dones matched=0 hold cycles compared=0 post-reset stability cycles compared=680 model failures=469
+[seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=23/40, done cycles checked=0, failures=475
+[seed 1] TS10 verdict split: spec_unambiguous=475 by_decision AMB-05=0 (X4_KNOWN_PRE)
+[seed 1] TS10 FAILED
 [seed 1] X4-COV pre_reset_x_out hits=1
 [seed 1] X4-COV rst_line_x hits=2
 [seed 1] X4-COV rst_x hits=32
@@ -165,6 +174,10 @@ X4-SEED 1: FAIL
 [seed 2] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 2] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 2] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 2] TS10 model: edges compared=805 dones matched=0 hold cycles compared=0 post-reset stability cycles compared=691 model failures=489
+[seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=25/43, done cycles checked=0, failures=495
+[seed 2] TS10 verdict split: spec_unambiguous=495 by_decision AMB-05=0 (X4_KNOWN_PRE)
+[seed 2] TS10 FAILED
 [seed 2] X4-COV pre_reset_x_out hits=1
 [seed 2] X4-COV rst_line_x hits=2
 [seed 2] X4-COV rst_x hits=22
@@ -196,6 +209,10 @@ X4-SEED 2: FAIL
 [seed 3] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 3] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 3] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 3] TS10 model: edges compared=855 dones matched=0 hold cycles compared=0 post-reset stability cycles compared=756 model failures=514
+[seed 3] TS10 summary: pre-reset X samples=5, checked edges=855, bytes=23/41, done cycles checked=0, failures=520
+[seed 3] TS10 verdict split: spec_unambiguous=520 by_decision AMB-05=0 (X4_KNOWN_PRE)
+[seed 3] TS10 FAILED
 [seed 3] X4-COV pre_reset_x_out hits=5
 [seed 3] X4-COV rst_line_x hits=2
 [seed 3] X4-COV rst_x hits=24
@@ -227,6 +244,10 @@ X4-SEED 3: FAIL
 [seed 4] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 4] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 4] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 4] TS10 model: edges compared=901 dones matched=0 hold cycles compared=0 post-reset stability cycles compared=800 model failures=587
+[seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=28/56, done cycles checked=0, failures=593
+[seed 4] TS10 verdict split: spec_unambiguous=593 by_decision AMB-05=0 (X4_KNOWN_PRE)
+[seed 4] TS10 FAILED
 [seed 4] X4-COV pre_reset_x_out hits=1
 [seed 4] X4-COV rst_line_x hits=2
 [seed 4] X4-COV rst_x hits=8
@@ -258,6 +279,10 @@ X4-SEED 4: FAIL
 [seed 5] 245000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 24: out_byte 01000000 -> 00100000 after reset with no done (MAS §7.1)
 [seed 5] 255000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 25: out_byte 00100000 -> 00010000 after reset with no done (MAS §7.1)
 [seed 5] 265000 serial_x4_tb.u_chk.model_fail: X4_MODEL FAILED: edge 26: out_byte 00010000 -> 10001000 after reset with no done (MAS §7.1)
+[seed 5] TS10 model: edges compared=826 dones matched=0 hold cycles compared=0 post-reset stability cycles compared=724 model failures=491
+[seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=24/38, done cycles checked=0, failures=497
+[seed 5] TS10 verdict split: spec_unambiguous=497 by_decision AMB-05=0 (X4_KNOWN_PRE)
+[seed 5] TS10 FAILED
 [seed 5] X4-COV pre_reset_x_out hits=1
 [seed 5] X4-COV rst_line_x hits=2
 [seed 5] X4-COV rst_x hits=22
@@ -292,6 +317,7 @@ X4-PHASE 3: FAIL
 [seed 1] TS10 phase3 PASSED: bytes=32/32 done_cycles=32 failures=0
 [seed 1] TS10 model: edges compared=796 dones matched=40 hold cycles compared=514 post-reset stability cycles compared=201 model failures=0
 [seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, done cycles checked=40, failures=0
+[seed 1] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 1] TS10 PASSED
 [seed 1] X4-COV pre_reset_x_out hits=1
 [seed 1] X4-COV rst_line_x hits=2
@@ -313,6 +339,7 @@ X4-SEED 1: PASS
 [seed 2] TS10 phase3 PASSED: bytes=35/35 done_cycles=35 failures=0
 [seed 2] TS10 model: edges compared=805 dones matched=43 hold cycles compared=533 post-reset stability cycles compared=196 model failures=0
 [seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, done cycles checked=43, failures=0
+[seed 2] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 2] TS10 PASSED
 [seed 2] X4-COV pre_reset_x_out hits=1
 [seed 2] X4-COV rst_line_x hits=2
@@ -334,6 +361,7 @@ X4-SEED 2: PASS
 [seed 3] TS10 phase3 PASSED: bytes=33/33 done_cycles=33 failures=0
 [seed 3] TS10 model: edges compared=855 dones matched=41 hold cycles compared=614 post-reset stability cycles compared=176 model failures=0
 [seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, done cycles checked=41, failures=0
+[seed 3] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 3] TS10 PASSED
 [seed 3] X4-COV pre_reset_x_out hits=1
 [seed 3] X4-COV rst_line_x hits=2
@@ -355,6 +383,7 @@ X4-SEED 3: PASS
 [seed 4] TS10 phase3 PASSED: bytes=48/48 done_cycles=48 failures=0
 [seed 4] TS10 model: edges compared=901 dones matched=56 hold cycles compared=740 post-reset stability cycles compared=94 model failures=0
 [seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, done cycles checked=56, failures=0
+[seed 4] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 4] TS10 PASSED
 [seed 4] X4-COV pre_reset_x_out hits=1
 [seed 4] X4-COV rst_line_x hits=2
@@ -376,6 +405,7 @@ X4-SEED 4: PASS
 [seed 5] TS10 phase3 PASSED: bytes=30/30 done_cycles=30 failures=0
 [seed 5] TS10 model: edges compared=826 dones matched=38 hold cycles compared=512 post-reset stability cycles compared=248 model failures=0
 [seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, done cycles checked=38, failures=0
+[seed 5] TS10 verdict split: spec_unambiguous=0 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 5] TS10 PASSED
 [seed 5] X4-COV pre_reset_x_out hits=1
 [seed 5] X4-COV rst_line_x hits=2
@@ -418,6 +448,7 @@ X4-PHASE 3: PASS
 [seed 1] TS10 phase3 PASSED: bytes=32/32 done_cycles=32 failures=0
 [seed 1] TS10 model: edges compared=796 dones matched=40 hold cycles compared=514 post-reset stability cycles compared=200 model failures=3
 [seed 1] TS10 summary: pre-reset X samples=1, checked edges=796, bytes=40/40, done cycles checked=40, failures=9
+[seed 1] TS10 verdict split: spec_unambiguous=9 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 1] TS10 FAILED
 [seed 1] X4-COV pre_reset_x_out hits=1
 [seed 1] X4-COV rst_line_x hits=2
@@ -448,6 +479,7 @@ X4-SEED 1: FAIL
 [seed 2] TS10 phase3 PASSED: bytes=35/35 done_cycles=35 failures=0
 [seed 2] TS10 model: edges compared=805 dones matched=43 hold cycles compared=533 post-reset stability cycles compared=195 model failures=3
 [seed 2] TS10 summary: pre-reset X samples=1, checked edges=805, bytes=43/43, done cycles checked=43, failures=9
+[seed 2] TS10 verdict split: spec_unambiguous=9 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 2] TS10 FAILED
 [seed 2] X4-COV pre_reset_x_out hits=1
 [seed 2] X4-COV rst_line_x hits=2
@@ -478,6 +510,7 @@ X4-SEED 2: FAIL
 [seed 3] TS10 phase3 PASSED: bytes=33/33 done_cycles=33 failures=0
 [seed 3] TS10 model: edges compared=855 dones matched=41 hold cycles compared=614 post-reset stability cycles compared=175 model failures=3
 [seed 3] TS10 summary: pre-reset X samples=1, checked edges=855, bytes=41/41, done cycles checked=41, failures=9
+[seed 3] TS10 verdict split: spec_unambiguous=9 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 3] TS10 FAILED
 [seed 3] X4-COV pre_reset_x_out hits=1
 [seed 3] X4-COV rst_line_x hits=2
@@ -508,6 +541,7 @@ X4-SEED 3: FAIL
 [seed 4] TS10 phase3 PASSED: bytes=48/48 done_cycles=48 failures=0
 [seed 4] TS10 model: edges compared=901 dones matched=56 hold cycles compared=740 post-reset stability cycles compared=93 model failures=3
 [seed 4] TS10 summary: pre-reset X samples=1, checked edges=901, bytes=56/56, done cycles checked=56, failures=9
+[seed 4] TS10 verdict split: spec_unambiguous=9 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 4] TS10 FAILED
 [seed 4] X4-COV pre_reset_x_out hits=1
 [seed 4] X4-COV rst_line_x hits=2
@@ -538,6 +572,7 @@ X4-SEED 4: FAIL
 [seed 5] TS10 phase3 PASSED: bytes=30/30 done_cycles=30 failures=0
 [seed 5] TS10 model: edges compared=826 dones matched=38 hold cycles compared=512 post-reset stability cycles compared=247 model failures=3
 [seed 5] TS10 summary: pre-reset X samples=1, checked edges=826, bytes=38/38, done cycles checked=38, failures=9
+[seed 5] TS10 verdict split: spec_unambiguous=9 by_decision AMB-05=0 (X4_KNOWN_PRE)
 [seed 5] TS10 FAILED
 [seed 5] X4-COV pre_reset_x_out hits=1
 [seed 5] X4-COV rst_line_x hits=2

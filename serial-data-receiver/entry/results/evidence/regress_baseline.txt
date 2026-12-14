@@ -68,7 +68,7 @@ serial_smoke_test_s1: no TEST line (the run stopped on a failing check; see belo
 serial_stop_err_test_s1: no TEST line (the run stopped on a failing check; see below)
 serial_stop_err_test_s2: no TEST line (the run stopped on a failing check; see below)
 serial_stop_err_test_s3: no TEST line (the run stopped on a failing check; see below)
-ts10_x4state: no TEST line (the run stopped on a failing check; see below)
+ts10_x4state: [seed 5] TS10 FAILED
 
 # First two failing checks per log on the shipped RTL
 ## serial_all_data_test_s1
