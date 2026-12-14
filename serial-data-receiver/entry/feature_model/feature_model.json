@@ -190,11 +190,12 @@
             "TS-07",
             "TS-07b",
             "TS-07c",
+            "TS-07d",
             "TS-08",
             "TS-09",
             "TS-10"
           ],
-          "tests_text": "TS-01..09, TS-07b, TS-07c (TS-08 adds line glitches) and TS-10 (4-state)",
+          "tests_text": "TS-01..09, TS-07b, TS-07c, TS-07d (TS-08 adds line glitches) and TS-10 (4-state)",
           "checks": "CHK-SB-UNEXPECTED, A_DONE_START, WB_IDLE_HOLD, WB_IDLE_START",
           "coverage": "cg_fsm.cp_trans idle_idle/idle_start; cg_frame.cp_gap"
         },
@@ -254,6 +255,7 @@
         "TS-07",
         "TS-07b",
         "TS-07c",
+        "TS-07d",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -276,7 +278,7 @@
           ],
           "tests_text": "TS-02, TS-03, TS-09",
           "checks": "CHK-SB-UNEXPECTED/MISSING, A_DONE_PARITY, WB_PARITY_MODEL",
-          "coverage": "cg_frame.x_ones_vs_outcome, x_parity_value_vs_outcome"
+          "coverage": "cg_frame.x_ones_vs_outcome (every data weight with every verdict, which fixes the parity bit of each cell), cg_frame.cp_parity_bit"
         }
       ],
       "tests": [
@@ -305,10 +307,12 @@
             "TS-07",
             "TS-07b",
             "TS-07c",
+            "TS-07d",
             "TS-08",
-            "TS-09"
+            "TS-09",
+            "TS-10"
           ],
-          "tests_text": "TS-01..TS-09, TS-07b, TS-07c (every test produces bytes)",
+          "tests_text": "TS-01..TS-09, TS-07b, TS-07c, TS-07d (every test produces bytes); also TS-10 (X4_DATA, X4_MODEL)",
           "checks": "CHK-SB-DATA/MISSING, A_VALID_FRAME_DONE, WB_STOP_GOOD, WB_DONE_SRC",
           "coverage": "cg_out.cp_done_after; cg_fsm stop_idle"
         },
@@ -366,6 +370,7 @@
         "TS-07",
         "TS-07b",
         "TS-07c",
+        "TS-07d",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -394,7 +399,7 @@
             "TS-10"
           ],
           "tests_text": "TS-01..TS-09 (every byte is checked at its exact cycle); also TS-10 (4-state, X4_TIME)",
-          "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), X4_TIME (TS-10), A_DONE_START (11-cycle window), A_VALID_FRAME_DONE, WB_FRAME_TIMING, CHK-TIM-LATENCY (pin-framed second oracle)",
+          "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), X4_TIME (TS-10), A_DONE_START (start bit at edge 0, `done` seen on sample 11: REQ-TIM-01), A_VALID_FRAME_DONE, WB_FRAME_TIMING, CHK-TIM-LATENCY (pin-framed second oracle)",
           "coverage": "cg_out.cp_spacing"
         },
         {
@@ -510,12 +515,14 @@
           "statement": "Reset is active-high and synchronous. On reset the FSM enters IDLE and `done` is low.",
           "mas_sections": "§5.2, §10.2, §10.3",
           "tests": [
+            "TS-07",
+            "TS-07b",
             "TS-07c",
             "TS-08",
             "TS-09",
             "TS-10"
           ],
-          "tests_text": "TS-07c, TS-08, TS-09, every test (power-on); also TS-10",
+          "tests_text": "TS-07, TS-07b, TS-07c, TS-08, TS-09, every test (power-on); also TS-10",
           "checks": "A_RST_DONE, WB_RST_IDLE, CHK-RST-POR, CHK-RST-X, CHK-RST-AGREE; synchronous, not asynchronous: TS-07c's 12 sub-cycle reset glitches (11 inside frames, 1 on the idle line) must leave each frame intact (CHK-SB-MISSING), with CHK-GLITCH-STIM proving they were driven",
           "coverage": "cg_reset.cp_where, cp_rst_len, x_where_len; cg_fsm.cp_rst_entry (reset arriving in each FSM state); cg_glitch.cp_glitch_bit (a glitch in every frame bit and outside a frame)"
         },
@@ -526,10 +533,11 @@
           "tests": [
             "TS-07",
             "TS-07b",
+            "TS-07d",
             "TS-08",
             "TS-09"
           ],
-          "tests_text": "TS-07, TS-07b, TS-08, TS-09",
+          "tests_text": "TS-07, TS-07b, TS-07d, TS-08, TS-09",
           "checks": "A_RST_NO_EARLY_DONE, CHK-SB-RESET + CHK-SB-UNEXPECTED (predictor drops the frame), CHK-SB-RSTEVT (both reset paths agree)",
           "coverage": "cg_reset.cp_where data_bit[1..8]/parity/stop/wait_stop_break/wait_stop_parity × cp_line"
         },
@@ -540,9 +548,10 @@
           "tests": [
             "TS-07",
             "TS-07b",
+            "TS-07d",
             "TS-09"
           ],
-          "tests_text": "TS-07, TS-07b; also TS-09",
+          "tests_text": "TS-07, TS-07b, TS-07d; also TS-09",
           "checks": "CHK-SB-MISSING on the post-reset frame (including the frame after a reset re-asserted on the first edge after release, TS-07)",
           "coverage": "cg_frame.cp_prev after_reset × cp_gap; cg_rst_pin.cp_since_release"
         }
@@ -551,6 +560,7 @@
         "TS-07",
         "TS-07b",
         "TS-07c",
+        "TS-07d",
         "TS-08",
         "TS-09",
         "TS-10"
@@ -562,8 +572,8 @@
       "id": "TS-01",
       "name": "`serial_smoke_test`",
       "type": "Smoke",
-      "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "seeds": "1",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -600,7 +610,7 @@
       "name": "`serial_all_data_test`",
       "type": "Directed",
       "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check WB_FRAME_TIMING (BUG-001: the START state swallows D0, so the FSM reaches PARITY one bit late), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -635,7 +645,7 @@
       "name": "`serial_parity_err_test`",
       "type": "Directed",
       "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check WB_FRAME_TIMING (BUG-001: the START state swallows D0, so the FSM reaches PARITY one bit late), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -677,7 +687,7 @@
       "name": "`serial_stop_err_test`",
       "type": "Directed",
       "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -714,7 +724,7 @@
       "name": "`serial_b2b_test`",
       "type": "Directed",
       "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check WB_FRAME_TIMING (BUG-001: the START state swallows D0, so the FSM reaches PARITY one bit late), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -744,8 +754,8 @@
       "id": "TS-06",
       "name": "`serial_err_recovery_test`",
       "type": "Directed",
-      "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "seeds": "1",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -785,7 +795,7 @@
       "name": "`serial_reset_test`",
       "type": "Directed",
       "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -810,6 +820,7 @@
         {
           "feature": "FEAT-RST",
           "requirements": [
+            "REQ-RST-01",
             "REQ-RST-02",
             "REQ-RST-03"
           ]
@@ -820,8 +831,8 @@
       "id": "TS-07b",
       "name": "`serial_reset_wait_test`",
       "type": "Directed",
-      "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "seeds": "1",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -844,6 +855,7 @@
         {
           "feature": "FEAT-RST",
           "requirements": [
+            "REQ-RST-01",
             "REQ-RST-02",
             "REQ-RST-03"
           ]
@@ -854,8 +866,8 @@
       "id": "TS-07c",
       "name": "`serial_reset_glitch_test`",
       "type": "Directed",
-      "seeds": "1-3",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "seeds": "1",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -878,11 +890,39 @@
       ]
     },
     {
+      "id": "TS-07d",
+      "name": "`serial_all_data_test` (`+RST_EXTERNAL +RST_EXT_PULSES=5`, seed 101)",
+      "type": "Directed",
+      "seeds": "101",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check WB_FRAME_TIMING (BUG-001: the START state swallows D0, so the FSM reaches PARITY one bit late), seed 101",
+      "features": [
+        {
+          "feature": "FEAT-FRM",
+          "requirements": [
+            "REQ-FRM-01"
+          ]
+        },
+        {
+          "feature": "FEAT-OUT",
+          "requirements": [
+            "REQ-OUT-01"
+          ]
+        },
+        {
+          "feature": "FEAT-RST",
+          "requirements": [
+            "REQ-RST-02",
+            "REQ-RST-03"
+          ]
+        }
+      ]
+    },
+    {
       "id": "TS-08",
       "name": "`serial_line_noise_test` (`+N_ITEMS`)",
       "type": "CR",
       "seeds": "1-5",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -923,7 +963,7 @@
       "name": "`serial_random_test` (`+N_ITEMS`)",
       "type": "CR",
       "seeds": "1-5",
-      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL (BUG-001/002/003)",
+      "status": "Pass on dut_bugs/fixed_rtl; fails on shipped RTL: first failing check A_OUT_STABLE (BUG-003: `out_byte` changes without `done` on the first data bit), seed 1 (results/evidence/regress_baseline.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -979,7 +1019,7 @@
       "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
       "type": "Sign-off (directed)",
       "seeds": "1-5",
-      "status": "Pass on dut_bugs/fixed_rtl, seeds 1–5 and each phase alone; fails on shipped RTL on X4_DATA only (23–28 of 38–56 bytes per seed, BUG-001/BUG-002), as in §4.1",
+      "status": "Pass on dut_bugs/fixed_rtl, seeds 1–5 and each phase alone; fails on the shipped RTL on every seed: X4_MODEL first (BUG-003: `out_byte` shifts after reset with no `done`, from edge 9 on seed 1), then X4_MODEL/X4_DATA on `done` timing and missing bytes (BUG-001/BUG-002; each phase alone receives 4/6, 0/2 and 19/32 bytes); no X after reset (A_KNOWN_DONE/DATA/HOLD failures = 0) (results/evidence/x4.txt)",
       "features": [
         {
           "feature": "FEAT-FRM",
@@ -993,6 +1033,7 @@
         {
           "feature": "FEAT-OUT",
           "requirements": [
+            "REQ-OUT-01",
             "REQ-OUT-03"
           ]
         },

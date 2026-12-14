@@ -72,7 +72,7 @@ reqs = set(re.findall(r"^\| (REQ-[A-Z]+-\d+) \|", plan, re.M))
 head = rows[0]
 want, bad = len(head), 0
 col = {name: head.index(name) for name in ("TS", "Seeds", "Owner", "Related_Feature", "Status") if name in head}
-rules = {"TS": r"TS-\d\d[a-z]?", "Owner": r"DV", "Seeds": r"\d+-\d+|n/a \(.+\)", "Status": r"Pass on \S.*"}
+rules = {"TS": r"TS-\d\d[a-z]?", "Owner": r"DV", "Seeds": r"\d+(-\d+)?|n/a \(.+\)", "Status": r"Pass on \S.*"}
 def report(line, row, msg):
     global bad
     print(f"CSV-CELL: testplan_tests.csv line {line} ({row[0]}): {msg}", file=sys.stderr)
@@ -190,7 +190,7 @@ else
 fi
 # Prose counts (CHECK-PROSE-COUNTS): numbers written in sentences must match what they count.
 #   "FCOV-BINCOUNT ... N points/crosses checked, sum of declared goal bins M" = results/evidence/fcov_union.txt
-#   "all N [UVM] tests"                       = tests in tests/directed.list + tests/random.list
+#   "all N [UVM] tests"                       = tests in tests/fixed.list + tests/directed.list + tests/random.list
 #   "N UVM components subscribe" / "N subscriber components" = coverage subscriber classes in cov/
 #   "N [assertion] checker modules"           = SER_SVA_BOUND registrations in sva/
 prose_bad=0
@@ -202,7 +202,7 @@ docs = {f: open(f, encoding="utf-8").read() for f in ["README.md", "testplan.md"
 ev = open("results/evidence/fcov_union.txt", encoding="utf-8", errors="replace").read()
 m = re.search(r"FCOV-BINCOUNT \S+ (\d+) points/crosses checked, sum of declared goal bins (\d+)", ev)
 tests = set()
-for f in ["tests/directed.list", "tests/random.list"]:
+for f in ["tests/fixed.list", "tests/directed.list", "tests/random.list"]:
     for line in open(f, encoding="utf-8"):
         line = line.split("#")[0].strip()
         if line: tests.add(line.split(":")[-1].split()[0])

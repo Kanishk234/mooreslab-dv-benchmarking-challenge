@@ -25,7 +25,9 @@
 //                    bit-times (MAS §5.4), so a closer pair cannot both end a frame (REQ-OUT-02).
 //   TPUT10-ASWRITTEN study only (+TPUT10_ASWRITTEN, scripts/amb_check.sh case G): MAS §12.1 "1
 //                    byte every 10 cycles" read literally on back-to-back dones (ISSUE-002).
-//   CHK-TIM-ACCOUNT  every latency expectation ends as met / missed / flushed by reset / pending,
+//   CHK-TIM-LATENCY-NOTDUE  a latency expectation still pending at the end whose done cycle lies
+//                    beyond the last edge: the test stopped too early (test error, not a DUT failure).
+//   CHK-TIM-ACCOUNT  every latency expectation ends as met / missed / flushed by reset / not due,
 //                    every observed done as on-time / unexplained, and every spacing prediction
 //                    (exp_q) as spacing-checked / matched while resyncing / passed without a done /
 //                    flushed by reset / pending at the end (pending ones must not be due).
@@ -55,7 +57,7 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   int unsigned    lat_q[$];         // done cycles owed by valid frames framed from the pins
   bit             spacing_resync;   // next CHK-SB-SPACING skipped
   bit             in_rst;
-  int unsigned    n_spacing_chk, n_spacing_err, n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed;
+  int unsigned    n_spacing_chk, n_spacing_err, n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed, n_lat_notdue;
   int unsigned    n_act, n_act_unexplained, n_minspace_err, n_b2b_seen, n_resets, n_rst_evt;
   int unsigned    n_exp, n_exp_resync, n_exp_passed, n_exp_flushed;   // exp_q accounting
   int unsigned    last_cycle;       // last line-sample edge (classifies exp_q left at the end)
@@ -178,15 +180,25 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
 
   function void check_phase(uvm_phase phase);
     super.check_phase(phase);
-    // Expectations still queued: due ones were missed (the tick of a later edge never came).
-    // Every sequence ends with 16 idle bit-times (serial_base_seq::drain), so none is legitimately pending.
-    foreach (lat_q[i]) begin
-      n_lat_missed++;
-      `uvm_error("CHK-TIM-LATENCY", $sformatf("end of test with done@%0d still owed by a valid frame", lat_q[i]))
-    end
-    if (n_lat_owed != n_lat_ok + n_lat_missed + n_lat_flushed)
-      `uvm_error("CHK-TIM-ACCOUNT", $sformatf("latency expectations=%0d but met=%0d missed=%0d flushed=%0d",
-                                              n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed))
+    // Latency expectations still queued, classified against the last line-sample edge as the
+    // scoreboard's CHK-SB-DRAIN / CHK-SB-DRAIN-NOTDUE do: one whose done cycle is at or before
+    // that edge was due and never came (a DUT latency failure, CHK-TIM-LATENCY); one whose done
+    // cycle lies beyond it was cut off by the end of the test (a test error, CHK-TIM-LATENCY-NOTDUE:
+    // the sequence needs more trailing idle). Every sequence ends with 16 idle bit-times
+    // (serial_base_seq::drain), so neither is expected in a passing run, and both fail the test.
+    foreach (lat_q[i])
+      if (lat_q[i] <= last_cycle) begin
+        n_lat_missed++;
+        `uvm_error("CHK-TIM-LATENCY", $sformatf("end of test with done@%0d due (last edge %0d) and never observed for a valid frame",
+                                                lat_q[i], last_cycle))
+      end else begin
+        n_lat_notdue++;
+        `uvm_error("CHK-TIM-LATENCY-NOTDUE", $sformatf("test ended at edge %0d before done@%0d of a valid frame was due: add trailing idle to the sequence (test error, not a DUT failure)",
+                                                       last_cycle, lat_q[i]))
+      end
+    if (n_lat_owed != n_lat_ok + n_lat_missed + n_lat_flushed + n_lat_notdue)
+      `uvm_error("CHK-TIM-ACCOUNT", $sformatf("latency expectations=%0d but met=%0d missed=%0d flushed=%0d not_due=%0d",
+                                              n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed, n_lat_notdue))
     if (n_act != n_lat_ok + n_act_unexplained)
       `uvm_error("CHK-TIM-ACCOUNT", $sformatf("observed done=%0d but on_time=%0d unexplained=%0d",
                                               n_act, n_lat_ok, n_act_unexplained))
@@ -209,8 +221,8 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("TIMCHK", $sformatf("dones=%0d latency_owed=%0d latency_ok=%0d latency_missed=%0d flushed_by_reset=%0d unexplained=%0d spacing_predicted=%0d spacing_checked=%0d spacing_resync=%0d spacing_passed=%0d spacing_flushed=%0d spacing_pending=%0d spacing_err=%0d minspace_err=%0d b2b_spacing11=%0d reset_events=%0d",
+    `uvm_info("TIMCHK", $sformatf("dones=%0d latency_owed=%0d latency_ok=%0d latency_missed=%0d flushed_by_reset=%0d unexplained=%0d spacing_predicted=%0d spacing_checked=%0d spacing_resync=%0d spacing_passed=%0d spacing_flushed=%0d spacing_pending=%0d spacing_err=%0d minspace_err=%0d b2b_spacing11=%0d reset_events=%0d latency_notdue=%0d",
                                   n_act, n_lat_owed, n_lat_ok, n_lat_missed, n_lat_flushed, n_act_unexplained, n_exp, n_spacing_chk,
-                                  n_exp_resync, n_exp_passed, n_exp_flushed, exp_q.size(), n_spacing_err, n_minspace_err, n_b2b_seen, n_rst_evt), UVM_NONE)
+                                  n_exp_resync, n_exp_passed, n_exp_flushed, exp_q.size(), n_spacing_err, n_minspace_err, n_b2b_seen, n_rst_evt, n_lat_notdue), UVM_NONE)
   endfunction
 endclass

@@ -63,11 +63,13 @@ module serial_dp_datapath_sva (
   // WB_PARITY_MODEL
   //   Intent: the parity checker sees exactly D0..D7 and P.   Spec: MAS §4.4, §6.3, REQ-PAR-01
   //   How: at STOP, odd_parity == XOR of the 9 preceding line samples.
-  //   Fail: parity checker mis-windowed or missing the parity bit.   Cover: WC_STOP_GOOD .. WC_STOP_BOTH
+  //   Fail: parity checker mis-windowed or missing the parity bit.   Cover: WC_PARITY_CHECK (the antecedent,
+  //   same disable iff, local to this checker; the four STOP verdicts are WC_STOP_* in serial_dp_err_sva)
   WB_PARITY_MODEL: assert property (@(posedge clk) disable iff (!wb_seen_rst) state == S_STOP |-> odd_parity == ^{$past(in, 1), $past(in, 2), $past(in, 3),
                                                                         $past(in, 4), $past(in, 5), $past(in, 6),
                                                                         $past(in, 7), $past(in, 8), $past(in, 9)})
     else `SER_SVA_FAIL("WB_PARITY_MODEL", $sformatf("odd_parity=%0b disagrees with the XOR of the 9 sampled bits", $sampled(odd_parity)))
+  WC_PARITY_CHECK: cover property (@(posedge clk) disable iff (!wb_seen_rst) state == S_STOP) `SER_SVA_HIT("WC_PARITY_CHECK")
 
   // WB_DONE_SRC
   //   Intent: done is produced only by the STOP state.   Spec: MAS §6 (done on STOP -> IDLE), REQ-OUT-01

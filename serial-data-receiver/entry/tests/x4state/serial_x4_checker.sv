@@ -21,6 +21,12 @@
 //                       (= A_RST_DONE): reset sampled high |=> done == 0, with ===.
 //   Non-vacuity         X4_PRE_X: before the first reset the outputs really are X; X4_MODEL must
 //                       have compared at least one done (X4_MODEL_VACUOUS otherwise).
+//   Coverage (COV-X4-*) Icarus has no covergroups, so TS-10's functional coverage is a set of
+//                       named hit counters sampled on the same edges as the checks (pins, and the
+//                       pin-level model's state, never the stimulus list). report() prints one
+//                       "X4-COV <bin> hits=<n>" line per bin and "TS10 coverage: <k>/<N> bins hit";
+//                       scripts/run_x4.sh requires N/N on every all-phase seed (each phase alone
+//                       covers only its own part, so the per-phase runs print it without a goal).
 //
 // Model (MAS §2.1, §4.4, §5.4, §6, §9.2, §10, §17; AMB-01 and AMB-04 as in testplan §1.1):
 //   IDLE      in == 0 -> DATA (that sample is the start bit)
@@ -76,6 +82,31 @@ module serial_x4_checker (
   bit          m_stab_valid = 1'b0;
   int unsigned n_model_stable = 0;
 
+  // ------------------------------------------------------------- functional coverage (COV-X4-*)
+  // Bin                 sampled when (at an edge, pre-edge values)
+  //  pre_reset_x_out    before the first reset: done or out_byte is X          (REQ-OUT-03 power-up)
+  //  rst_line_x         reset = 1 with the line X/Z                            (reset dominates X input)
+  //  rst_x              reset itself X/Z                                       (model -> UNKNOWN)
+  //  rst_in_frame       reset = 1 while the model is in DATA/PARITY/STOP       (REQ-RST-02: frame cut)
+  //  (A line X with reset = 0 has no bin: A_KNOWN_IN makes it an illegal input, so the bench
+  //  drives X on the line only together with reset = 1 or reset = X.)
+  //  recover_done       first model-matched done after an UNKNOWN episode      (recovery via reset)
+  //  out_valid          model STOP decision: stop = 1, odd parity -> done      (REQ-OUT-01)
+  //  out_parity_err     model STOP decision: stop = 1, parity bad -> no done   (REQ-ERR-01)
+  //  out_stop_err       model STOP decision: stop = 0 -> no done (WAIT_STOP)   (REQ-ERR-02/03)
+  //  hold_between_dones out_byte compared against the held byte, no done       (REQ-OUT-04)
+  //  stable_after_reset out_byte compared for stability before the first done  (REQ-OUT-04, AMB-05)
+  //  done_b2b           two matched dones exactly 11 edges apart               (REQ-TIM-02)
+  localparam int NCOV = 11;
+  int unsigned cov_hits [NCOV];
+  string       cov_name [NCOV] = '{"pre_reset_x_out", "rst_line_x", "rst_x", "rst_in_frame", "recover_done",
+                                   "out_valid", "out_parity_err", "out_stop_err", "hold_between_dones",
+                                   "stable_after_reset", "done_b2b"};
+  bit          cov_after_x = 1'b0;  // an UNKNOWN episode happened and no done has been matched since
+  int unsigned cov_last_done = 0;
+  bit          cov_have_done = 1'b0;
+  initial foreach (cov_hits[i]) cov_hits[i] = 0;
+
   task automatic model_fail(input string msg);
     n_err++; n_model_err++;
     $display("%0t %m: X4_MODEL FAILED: %s", $time, msg);
@@ -89,21 +120,35 @@ module serial_x4_checker (
       if (m_pend) begin
         if (done !== 1'b1)            model_fail($sformatf("edge %0d: done=%b, model expects done=1 with %02h", cyc, done, m_byte));
         else if (out_byte !== m_byte) model_fail($sformatf("edge %0d: out_byte=%b with done, model expects %02h", cyc, out_byte, m_byte));
-        else begin n_model_dones++; m_held = m_byte; m_held_valid = 1'b1; m_stab_valid = 1'b0; end
+        else begin
+          n_model_dones++; m_held = m_byte; m_held_valid = 1'b1; m_stab_valid = 1'b0;
+          if (cov_after_x) begin cov_hits[4]++; cov_after_x = 1'b0; end
+          if (cov_have_done && cyc - cov_last_done == DONE_AFTER_START) cov_hits[10]++;
+          cov_last_done = cyc; cov_have_done = 1'b1;
+        end
       end else if (done !== 1'b0)     model_fail($sformatf("edge %0d: done=%b, model expects no done", cyc, done));
       else if (m_held_valid) begin
-        n_model_holds++;
+        n_model_holds++; cov_hits[8]++;
         if (out_byte !== m_held)      model_fail($sformatf("edge %0d: out_byte=%b without done, model holds %02h (MAS §7.1)", cyc, out_byte, m_held));
       end else if (reset === 1'b0) begin
         if (!m_stab_valid) begin m_stab = out_byte; m_stab_valid = 1'b1; end
         else begin
-          n_model_stable++;
+          n_model_stable++; cov_hits[9]++;
           if (out_byte !== m_stab) begin
             model_fail($sformatf("edge %0d: out_byte %b -> %b after reset with no done (MAS §7.1)", cyc, m_stab, out_byte));
             m_stab = out_byte;
           end
         end
       end
+    end
+    // -- coverage of this edge's inputs against the model state before it advances
+    if (reset === 1'b1 && (^in) === 1'bx) cov_hits[1]++;
+    if (reset !== 1'b0 && reset !== 1'b1) cov_hits[2]++;
+    if (reset === 1'b1 && (m_st == M_DATA || m_st == M_PARITY || m_st == M_STOP)) cov_hits[3]++;
+    if (reset === 1'b0 && (^in) !== 1'bx && m_st == M_STOP) begin
+      if (in == 1'b1 && m_odd)          cov_hits[5]++;
+      else if (in == 1'b1)              cov_hits[6]++;
+      else                              cov_hits[7]++;
     end
     // -- advance the model on this edge's sample
     m_pend = 1'b0;
@@ -120,10 +165,11 @@ module serial_x4_checker (
       default:  ;                                              // M_UNKNOWN: wait for reset == 1
     endcase
     m_known_q = (m_st != M_UNKNOWN);
+    if (m_st == M_UNKNOWN && seen_rst) cov_after_x = 1'b1;   // an X episode after the first real reset
 
     // -- X rules and oracle-2 capture (reset-aware, like A_KNOWN_*)
     if (!seen_rst) begin
-      if ((^{done, out_byte}) === 1'bx) n_pre_x++;            // XOR-reduce is X if any bit is X/Z
+      if ((^{done, out_byte}) === 1'bx) begin n_pre_x++; cov_hits[0]++; end   // XOR-reduce is X if any bit is X/Z
     end else begin
       n_checked++;
       // out_byte must be 0/1 at every out-of-reset edge (REQ-OUT-03, value-agnostic: the reset
@@ -179,8 +225,13 @@ module serial_x4_checker (
 
   // ------------------------------------------------------------- final verdict
   task automatic report();
-    int unsigned nt;
-    nt = 0;
+    int unsigned nt, ncov;
+    nt = 0; ncov = 0;
+    foreach (cov_hits[i]) begin
+      $display("X4-COV %s hits=%0d", cov_name[i], cov_hits[i]);
+      if (cov_hits[i] != 0) ncov++;
+    end
+    $display("TS10 coverage: %0d/%0d bins hit", ncov, NCOV);
     if (got.size() != exp.size()) begin
       n_err++;
       $display("%m: X4_DATA FAILED: %0d bytes observed, %0d expected", got.size(), exp.size());

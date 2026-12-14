@@ -101,8 +101,9 @@ covergroup serial_frame_cg with function sample(bit [7:0] data, bit parity_bit,
   // are distinct cells from an error after a valid byte or after reset. All 20 cells are
   // reachable: each frame's parity and stop bits are chosen independently of the last one.
   x_prev_vs_outcome: cross cp_prev, cp_outcome;
-  // COV-X-PARITY: both parity-bit values reach both verdicts
-  x_parity_value_vs_outcome: cross cp_parity_bit, cp_outcome;
+  // (No parity-bit x outcome cross: the parity bit is fixed by the data weight and the parity
+  // verdict, so every such cell is already implied by x_ones_vs_outcome below; cp_parity_bit
+  // stays as a point so both parity-bit values are still required.)
   // COV-X-OUT-GAP: the frame's own verdict against the idle time before its start bit, so an
   // error frame arriving back-to-back (gap 0, MAS §12.1) is a distinct cell from one after idle.
   // All 20 cells are reachable: gap 0 needs only a valid previous frame, and the current frame's

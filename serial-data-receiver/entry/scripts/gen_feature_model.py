@@ -164,7 +164,7 @@ def render_md(model):
     out += ["", "| Test | Name | Type | Seeds | Features (requirements) |", "|---|---|---|---|---|"]
     for t in model["tests"]:
         feats = "; ".join(f"{l['feature']} ({', '.join(l['requirements'])})" for l in t["features"])
-        out.append(f"| {t['id']} | `{t['name']}` | {t['type']} | {t['seeds']} | {feats} |")
+        out.append(f"| {t['id']} | {t['name']} | {t['type']} | {t['seeds']} | {feats} |")
     return "\n".join(out) + "\n"
 
 

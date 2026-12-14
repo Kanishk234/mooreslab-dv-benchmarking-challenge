@@ -1,0 +1,7 @@
+# Fully directed tests: every bit, gap and reset width is fixed in the sequence (no $urandom),
+# so each seed produces the identical run. They run once, on FIXED_SEEDS (default seed 1);
+# extra seeds would only repeat the same run. TS-xx IDs refer to testplan.md.
+serial_smoke_test          # TS-01
+serial_err_recovery_test   # TS-06
+serial_reset_wait_test     # TS-07b
+serial_reset_glitch_test   # TS-07c

@@ -33,19 +33,23 @@ iverilog -g2012 -DSER_NO_BIND -I "$ENTRY/sva" -o "$OUT/sim" "$ENTRY/tests/x4stat
   "$ENTRY/sva/serial_x_sva.sv" "$RTL/parity.sv" "$RTL/serial_dp.sv" \
   > "$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; exit 2; }
 # Verdict per seed: the bench's own checks (TS10 PASSED), no output X assertion from
-# serial_x_sva, and each input rule fired in the deliberate X windows (so it is live, not
-# vacuous). The run passes only if every seed passes.
+# serial_x_sva, each input rule fired in the deliberate X windows (so it is live, not
+# vacuous), and every TS-10 coverage bin (COV-X4-*, "TS10 coverage: N/N bins hit") hit.
+# The run passes only if every seed passes.
 res=pass
 SEEDS="${X4_SEEDS:-1 2 3 4 5}"
 for s in $SEEDS; do
   LOG="$OUT/run_s$s.log"
   vvp -n "$OUT/sim" +X4_SEED=$s > "$LOG" 2>&1
-  grep -E "X4_|TS10|SVA-COVER" "$LOG" | head -16 | sed "s/^/[seed $s] /"
+  grep -E "X4_|TS10|SVA-COVER" "$LOG" | grep -v "TS10 coverage" | head -16 | sed "s/^/[seed $s] /"
+  grep -E "^X4-COV |TS10 coverage" "$LOG" | sed "s/^/[seed $s] /"
+  cov_ok=0; grep -q -E "TS10 coverage: ([0-9]+)/\1 bins hit" "$LOG" && cov_ok=1
   n_out=$(grep -c -E "%Error: .* A_KNOWN_(DONE|DATA|HOLD):" "$LOG")
   n_in=$(grep -c -E "%Error: .* A_KNOWN_IN:" "$LOG")
   n_rst=$(grep -c -E "%Error: .* A_KNOWN_RST:" "$LOG")
   echo "X4-SVA seed $s: serial_x_sva on Icarus: A_KNOWN_DONE/DATA/HOLD failures=$n_out (must be 0), A_KNOWN_IN fired=$n_in, A_KNOWN_RST fired=$n_rst (each must be >= 1, X windows)"
-  if grep -q "TS10 PASSED" "$LOG" && [[ $n_out -eq 0 && $n_in -ge 1 && $n_rst -ge 1 ]]; then
+  [[ $cov_ok -eq 1 ]] || echo "X4-COV seed $s: coverage goal missed (every COV-X4 bin must be hit)"
+  if grep -q "TS10 PASSED" "$LOG" && [[ $n_out -eq 0 && $n_in -ge 1 && $n_rst -ge 1 && $cov_ok -eq 1 ]]; then
     echo "X4-SEED $s: PASS"
   else
     echo "X4-SEED $s: FAIL"; res=fail
@@ -59,7 +63,7 @@ if [[ $NEG -eq 0 ]]; then
   for ph in 1 2 3; do
     LOG="$OUT/run_p$ph.log"
     vvp -n "$OUT/sim" +X4_SEED=$s1 +X4_PHASES=$((1 << (ph - 1))) > "$LOG" 2>&1
-    grep -E "TS10 phase$ph (PASSED|FAILED)|TS10 summary" "$LOG" | sed "s/^/[phase $ph alone] /"
+    grep -E "TS10 phase$ph (PASSED|FAILED)|TS10 summary|TS10 coverage" "$LOG" | sed "s/^/[phase $ph alone] /"
     n_out=$(grep -c -E "%Error: .* A_KNOWN_(DONE|DATA|HOLD):" "$LOG")
     if grep -q "TS10 phase$ph PASSED" "$LOG" && grep -q "TS10 PASSED" "$LOG" && [[ $n_out -eq 0 ]]; then
       echo "X4-PHASE $ph: PASS"

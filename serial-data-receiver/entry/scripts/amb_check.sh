@@ -60,7 +60,7 @@ ENTRY="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="${BUILD_ROOT:-$ENTRY/build}/amb"
 FIX="$ENTRY/dut_bugs/fixed_rtl"
 mkdir -p "$ROOT"
-TESTS="$(grep -v '^\s*#' "$ENTRY/tests/directed.list" "$ENTRY/tests/random.list" | sed 's/#.*//' | awk -F: '{print $NF}' | tr -s ' \n' ' ' | xargs -n1 | sort -u | tr '\n' ' ')"
+TESTS="$(grep -v '^\s*#' "$ENTRY/tests/fixed.list" "$ENTRY/tests/directed.list" "$ENTRY/tests/random.list" | sed 's/#.*//' | awk -F: '{print $NF}' | tr -s ' \n' ' ' | xargs -n1 | sort -u | tr '\n' ' ')"
 
 M="$ROOT/m11_rtl"; rm -rf "${M:?}"; mkdir -p "$M"; cp "$FIX"/* "$M"/
 sed -i "s/if (in == 1'b1 \&\& odd_parity == 1'b1)\$/if (in == 1'b1)/" "$M/serial_dp.sv"
