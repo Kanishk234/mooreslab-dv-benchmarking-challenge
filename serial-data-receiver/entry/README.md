@@ -33,7 +33,7 @@ Document map: `testplan.md` holds the requirement → test → check → coverag
 | `sva/serial_rst_sva.sv` | Port-level reset assertions (A_RST_DONE, A_RST_NO_EARLY_DONE) plus reset covers, self-bound |
 | `sva/serial_out_sva.sv` | Port-level output assertions (A_DONE_PULSE, A_OUT_STABLE) plus covers, self-bound |
 | `sva/serial_dp_wb_sva.sv` | FSM frame-path assertions (reset, IDLE → START → DATA → PARITY → STOP arcs, legal states, encoding contract) plus covers, `bind serial_dp` |
-| `sva/serial_dp_err_sva.sv` | FSM verdict and recovery assertions (STOP → IDLE / WAIT_STOP, provisional WB_STOP_PERR, WAIT_STOP hold and exit) plus covers, `bind serial_dp` |
+| `sva/serial_dp_err_sva.sv` | FSM verdict and recovery assertions (STOP → IDLE / WAIT_STOP, WB_STOP_PERR (AMB-04 decision), WAIT_STOP hold and exit) plus covers, `bind serial_dp` |
 | `sva/serial_dp_datapath_sva.sv` | Datapath assertions (spec-timed parity/stop sampling, bit counter, parity model, done source) plus covers, `bind serial_dp` |
 | `sva/serial_x_sva.sv` | X/Z assertions on every port (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST); bound in the UVM bench and instantiated in the Icarus TS-10 bench, so the same source runs on both |
 | `cov/serial_frame_cov.sv`, `cov/serial_reset_cov.sv`, `cov/serial_glitch_cov.sv`, `cov/serial_out_cov.sv`, `cov/serial_toggle_cov.sv`, `cov/serial_rst_pin_cov.sv` | One coverage component per file: the covergroup (`serial_frame_cg`, `serial_reset_cg`, `serial_glitch_cg`, `serial_out_cg`, `serial_toggle_cg`, `serial_rst_pin_cg`) and the subscriber that samples it |
@@ -99,7 +99,7 @@ Runs are reproducible: the same TEST + SEED + RTL gives the same log (`+verilato
 
 **Study switches need a study build.** `+SB_ONLY`, `+AMB01_START` / `+AMB01_ACK`, `+AMB04_IDLE` / `+AMB04_ACK`, `+AMB05_DONTCARE` / `+AMB05_ACK` and `+TPUT10_ASWRITTEN` relax or replace a check, so they are compiled out of the normal (sign-off) build (`sva/serial_study.svh`). Only `scripts/mutate.sh` and `scripts/amb_check.sh` build with `DEFINES=+define+SER_STUDY`. A sign-off binary given one of them stops at time 0 with `SIGNOFF-GUARD` (`tb/tb_top.sv`), so it can neither be relaxed at run time nor pass with the switch silently ignored.
 
-**Provisional verdicts are reported separately.** Three ambiguities are decided by DV but not yet ratified by the MAS owner: AMB-01, AMB-04 and AMB-05 / REQ-OUT-04 (testplan §1.1, §1.3). Their checks still fail the run, but every log carries `VERDICT-SPLIT spec_unambiguous=<n> provisional AMB-01=<n> AMB-04=<n> AMB-05=<n>`. Those provisional checks are WB_FRAME_TIMING, WB_STOP_PERR, and A_OUT_STABLE + CHK-SB-HOLD. `regress.sh` prints the regression total (`VERDICT-SPLIT TOTAL`).
+**Decision-dependent verdicts are reported separately.** Three ambiguities are closed by DV decisions taken from the MAS text under the plan's stated rules: AMB-01, AMB-04 and AMB-05 / REQ-OUT-04 (testplan §1.1, §1.3; each has a non-gating erratum request to the MAS owner). Their checks fail the run like any other, and every log also carries `VERDICT-SPLIT spec_unambiguous=<n> by_decision AMB-01=<n> AMB-04=<n> AMB-05=<n>`. The decision-dependent checks are WB_FRAME_TIMING, WB_STOP_PERR, and A_OUT_STABLE + CHK-SB-HOLD. `regress.sh` prints the regression total (`VERDICT-SPLIT TOTAL`).
 
 ## Results (local, Verilator 5.049)
 

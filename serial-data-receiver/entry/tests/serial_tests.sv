@@ -108,17 +108,17 @@ package serial_test_pkg;
         `uvm_info("SVA-COVER", $sformatf("SVA-COVER %s hits=%0d", nm, serial_sva_pkg::hit_by_name[nm]), UVM_NONE)
       foreach (serial_sva_pkg::fail_by_name[nm])
         `uvm_info("SVA-FAIL", $sformatf("SVA-FAIL %s count=%0d", nm, serial_sva_pkg::fail_by_name[nm]), UVM_NONE)
-      // VERDICT-SPLIT: failures of the checks that rest on a provisional reading (an ambiguity
-      // decided by DV and not yet ratified by the MAS owner, testplan §1.1 / §1.3) are counted
-      // apart from the checks of unambiguous MAS text. Both still fail the run; the split says
-      // which verdicts an owner answer could change. AMB-01: WB_FRAME_TIMING (Q-01);
+      // VERDICT-SPLIT: failures of the checks that rest on a DV decision (an ambiguity
+      // closed by DV under the rules of testplan §1.1, with a non-gating erratum request in §1.3)
+      // are counted apart from the checks of unambiguous MAS text. Both fail the run; the split
+      // says which verdicts an erratum answer could change. AMB-01: WB_FRAME_TIMING (Q-01);
       // AMB-04: WB_STOP_PERR (Q-03); AMB-05 / REQ-OUT-04: A_OUT_STABLE, CHK-SB-HOLD and CHK-SB-STABLE (Q-04).
       begin
         int p01 = sva_fails("WB_FRAME_TIMING");
         int p04 = sva_fails("WB_STOP_PERR");
         int p05 = sva_fails("A_OUT_STABLE") + int'(env.out_chk.n_hold_err) + int'(env.out_chk.n_stab_err);
         int spec = n_uvm + n_sva - p01 - p04 - p05;
-        `uvm_info("VERDICT-SPLIT", $sformatf("VERDICT-SPLIT spec_unambiguous=%0d provisional AMB-01=%0d AMB-04=%0d AMB-05=%0d",
+        `uvm_info("VERDICT-SPLIT", $sformatf("VERDICT-SPLIT spec_unambiguous=%0d by_decision AMB-01=%0d AMB-04=%0d AMB-05=%0d",
                   spec, p01, p04, p05), UVM_NONE)
       end
       failed = (n_uvm != 0) || (n_sva != 0);

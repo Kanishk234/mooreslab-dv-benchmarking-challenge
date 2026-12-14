@@ -2,7 +2,7 @@
 // error recovery
 //
 // Checks the arcs that decide a frame and recover from a bad one, against the MAS §6 state
-// diagram: STOP -> IDLE on a valid frame, STOP -> WAIT_STOP on a bad stop bit or (provisional,
+// diagram: STOP -> IDLE on a valid frame, STOP -> WAIT_STOP on a bad stop bit or (DV decision,
 // AMB-04) a parity error with a good stop bit, and the WAIT_STOP self-loop and exit. The frame
 // path into STOP is sva/serial_dp_wb_sva.sv, which also owns the encoding contract
 // (WB_ENC_CONTRACT) that this checker relies on; this checker repeats the contract as a local
@@ -61,7 +61,7 @@ module serial_dp_err_sva (
     else `SER_SVA_FAIL("WB_STOP_BAD", $sformatf("bad stop bit did not go to WAIT_STOP (in=%0b odd=%0b -> state=%0d)",
                          $past(in), $past(odd_parity), $sampled(state)))
 
-  // WB_STOP_PERR [PROVISIONAL: AMB-04 decision, waiver W-03, query Q-03]
+  // WB_STOP_PERR [AMB-04 decision, W-03; erratum request Q-03]
   //   Intent: a parity error with a good stop bit -> WAIT_STOP.   Spec: MAS §6 diagram only (AMB-04),
   //   REQ-ERR-01/03. Split from WB_STOP_BAD so its verdict is reported apart from the
   //   unambiguous rules (VERDICT-SPLIT line, serial_base_test::report_phase).
@@ -71,7 +71,7 @@ module serial_dp_err_sva (
   // With +AMB04_IDLE (alternative reading, study build only) the arc must return to IDLE instead.
   WB_STOP_PERR: assert property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && in && !odd_parity |=>
                                  state == (amb04_idle ? S_IDLE : S_WAIT_STOP))
-    else `SER_SVA_FAIL("WB_STOP_PERR", $sformatf("parity error with a good stop bit did not go to WAIT_STOP (-> state=%0d) [provisional AMB-04]",
+    else `SER_SVA_FAIL("WB_STOP_PERR", $sformatf("parity error with a good stop bit did not go to WAIT_STOP (-> state=%0d) [AMB-04 decision]",
                          $sampled(state)))
 
   // WB_WAIT_HOLD

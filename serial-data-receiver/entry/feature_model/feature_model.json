@@ -342,7 +342,7 @@
         },
         {
           "id": "REQ-OUT-04",
-          "statement": "`out_byte` is latched when the stop bit of a valid frame is verified: it changes only on the edge that raises `done` and holds the last valid byte between pulses, including during and after invalid frames. Its reset value is not specified. **Provisional** (AMB-05 reading, waiver W-04, query Q-04): its two hold checks, CHK-SB-HOLD and A_OUT_STABLE, are reported under VERDICT-SPLIT AMB-05.",
+          "statement": "`out_byte` is latched when the stop bit of a valid frame is verified: it changes only on the edge that raises `done` and holds the last valid byte between pulses, including during and after invalid frames. Its reset value is not specified. Decided by AMB-05 (rule 1, W-04); its hold checks CHK-SB-HOLD and A_OUT_STABLE are also counted under VERDICT-SPLIT AMB-05.",
           "mas_sections": "§7.1, §5.2, §17 (AMB-05)",
           "tests": [
             "TS-01",
