@@ -50,9 +50,9 @@ module serial_x_sva (
   //   How: seen_rst -> done is 0/1, every edge.
   //   Fail: done flop not reset (e.g. mutant M9 on Icarus, run_x4.sh --negative).   Cover: C_X_ARMED
   // A_KNOWN_DATA
-  //   Intent: out_byte is never X/Z in a done cycle.   Spec: MAS §5.2, §7.1, REQ-OUT-03 (AMB-05:
-  //   out_byte is only defined while done = 1, so X between pulses is not checked here; the
-  //   hold rule A_OUT_STABLE covers those cycles)
+  //   Intent: out_byte is never X/Z in a done cycle.   Spec: MAS §5.2, §7.1, REQ-OUT-03. This
+  //   rule covers the done cycles only; X on out_byte between pulses is checked by A_KNOWN_HOLD
+  //   below (A_OUT_STABLE in serial_out_sva checks that the held value does not change)
   //   How: seen_rst && done === 1 -> out_byte is 0/1.
   //   Fail: X data delivered with done.   Cover: C_X_DONE
   // A_KNOWN_HOLD
