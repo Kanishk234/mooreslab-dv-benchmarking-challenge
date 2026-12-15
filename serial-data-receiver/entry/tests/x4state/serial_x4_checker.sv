@@ -109,6 +109,13 @@ module serial_x4_checker (
   bit          cov_have_done = 1'b0;
   initial foreach (cov_hits[i]) cov_hits[i] = 0;
 
+  // Report fallback: every X4_* failure is printed as it happens and counted in n_err, and
+  // report() turns the count into the verdict. If the run ends without report() (a bench that
+  // stops early), the final block still prints a failing verdict, so a failure is never silent.
+  bit reported = 1'b0;
+  final if (!reported)
+    $display("TS10 FAILED: report() was not reached; %0d X4_* failures counted so far", n_err);
+
   task automatic model_fail(input string msg);
     n_err++; n_model_err++;
     $display("%0t %m: X4_MODEL FAILED: %s", $time, msg);
@@ -239,6 +246,7 @@ module serial_x4_checker (
   // ------------------------------------------------------------- final verdict
   task automatic report();
     int unsigned nt, ncov;
+    reported = 1'b1;
     nt = 0; ncov = 0;
     foreach (cov_hits[i]) begin
       $display("X4-COV %s hits=%0d", cov_name[i], cov_hits[i]);

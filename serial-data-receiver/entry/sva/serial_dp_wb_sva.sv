@@ -101,9 +101,11 @@ module serial_dp_wb_sva (
     else if (state == S_START)  wb_bits <= 4'd1;
     else if (state == S_DATA)   wb_bits <= wb_bits + 4'd1;
     else                        wb_bits <= 4'd0;
+  //   Decision: the cycle it checks follows the AMB-01 timing decision (W-01); its failures
+  //   are counted in VERDICT-SPLIT AMB-01.
   WB_DATA_NEXT: assert property (@(posedge clk) disable iff (!wb_seen_rst)
                                  !reset && state == S_DATA |=> (state == (($past(wb_bits) == 4'd7) ? S_PARITY : S_DATA)))
-    else `SER_SVA_FAIL("WB_DATA_NEXT", $sformatf("DATA went to state %0d after %0d data bits (expected %s)", $sampled(state),
+    else `SER_SVA_FAIL("WB_DATA_NEXT", $sformatf("[AMB-01 decision] DATA went to state %0d after %0d data bits (expected %s)", $sampled(state),
                                                  $past(wb_bits) + 1, ($past(wb_bits) == 4'd7) ? "PARITY after the 8th bit" : "DATA, fewer than 8 bits taken"))
 
   // WB_PARITY_STOP
@@ -113,14 +115,16 @@ module serial_dp_wb_sva (
     else `SER_SVA_FAIL("WB_PARITY_STOP", $sformatf("PARITY went to state %0d instead of STOP", $sampled(state)))
 
   // ---------------------------------------------------------------- antecedent coverage
+  // WC_* antecedent covers are gated exactly like their WB_* assertions (disable iff (!wb_seen_rst),
+  // !reset in the antecedent), so each hit count is the assertion's antecedent count.
   WC_RST_ANY_STATE: cover property (@(posedge clk) reset && state != S_IDLE)                              `SER_SVA_HIT("WC_RST_ANY_STATE")
-  WC_STATE_WAIT:    cover property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP)              `SER_SVA_HIT("WC_STATE_WAIT")
-  WC_IDLE_HOLD:     cover property (@(posedge clk) disable iff (reset) state == S_IDLE && in)             `SER_SVA_HIT("WC_IDLE_HOLD")
-  WC_IDLE_START:    cover property (@(posedge clk) disable iff (reset) state == S_IDLE && !in)            `SER_SVA_HIT("WC_IDLE_START")
-  WC_START:         cover property (@(posedge clk) disable iff (reset) state == S_START)                  `SER_SVA_HIT("WC_START")
-  WC_DATA_STAY:     cover property (@(posedge clk) disable iff (reset) state == S_DATA ##1 state == S_DATA) `SER_SVA_HIT("WC_DATA_STAY")
-  WC_DATA_EXIT:     cover property (@(posedge clk) disable iff (reset) state == S_DATA ##1 state == S_PARITY) `SER_SVA_HIT("WC_DATA_EXIT")
-  WC_PARITY:        cover property (@(posedge clk) disable iff (reset) state == S_PARITY)                 `SER_SVA_HIT("WC_PARITY")
+  WC_STATE_WAIT:    cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_WAIT_STOP)              `SER_SVA_HIT("WC_STATE_WAIT")
+  WC_IDLE_HOLD:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_IDLE && in)             `SER_SVA_HIT("WC_IDLE_HOLD")
+  WC_IDLE_START:    cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_IDLE && !in)            `SER_SVA_HIT("WC_IDLE_START")
+  WC_START:         cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_START)                  `SER_SVA_HIT("WC_START")
+  WC_DATA_STAY:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA ##1 state == S_DATA) `SER_SVA_HIT("WC_DATA_STAY")
+  WC_DATA_EXIT:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA ##1 state == S_PARITY) `SER_SVA_HIT("WC_DATA_EXIT")
+  WC_PARITY:        cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_PARITY)                 `SER_SVA_HIT("WC_PARITY")
   WC_RST_DATA:      cover property (@(posedge clk) state == S_DATA && reset)                              `SER_SVA_HIT("WC_RST_DATA")
 endmodule
 

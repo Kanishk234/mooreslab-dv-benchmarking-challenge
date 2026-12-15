@@ -86,12 +86,13 @@ module serial_dp_err_sva (
     else `SER_SVA_FAIL("WB_WAIT_EXIT", $sformatf("stuck in WAIT_STOP with the line high (state=%0d)", $sampled(state)))
 
   // ---------------------------------------------------------------- antecedent coverage
-  WC_STOP_GOOD:     cover property (@(posedge clk) disable iff (reset) state == S_STOP &&  in &&  odd_parity) `SER_SVA_HIT("WC_STOP_GOOD")
-  WC_STOP_PERR:     cover property (@(posedge clk) disable iff (reset) state == S_STOP &&  in && !odd_parity) `SER_SVA_HIT("WC_STOP_PERR")
-  WC_STOP_SERR:     cover property (@(posedge clk) disable iff (reset) state == S_STOP && !in &&  odd_parity) `SER_SVA_HIT("WC_STOP_SERR")
-  WC_STOP_BOTH:     cover property (@(posedge clk) disable iff (reset) state == S_STOP && !in && !odd_parity) `SER_SVA_HIT("WC_STOP_BOTH")
-  WC_WAIT_HOLD:     cover property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP && !in [*3])  `SER_SVA_HIT("WC_WAIT_HOLD")
-  WC_WAIT_EXIT:     cover property (@(posedge clk) disable iff (reset) state == S_WAIT_STOP && in)        `SER_SVA_HIT("WC_WAIT_EXIT")
+  // Gated exactly like WB_STOP_* / WB_WAIT_* (disable iff (!wb_seen_rst), !reset in the antecedent).
+  WC_STOP_GOOD:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP &&  in &&  odd_parity) `SER_SVA_HIT("WC_STOP_GOOD")
+  WC_STOP_PERR:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP &&  in && !odd_parity) `SER_SVA_HIT("WC_STOP_PERR")
+  WC_STOP_SERR:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && !in &&  odd_parity) `SER_SVA_HIT("WC_STOP_SERR")
+  WC_STOP_BOTH:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_STOP && !in && !odd_parity) `SER_SVA_HIT("WC_STOP_BOTH")
+  WC_WAIT_HOLD:     cover property (@(posedge clk) disable iff (!wb_seen_rst) (!reset && state == S_WAIT_STOP && !in) [*3])  `SER_SVA_HIT("WC_WAIT_HOLD")
+  WC_WAIT_EXIT:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_WAIT_STOP && in)        `SER_SVA_HIT("WC_WAIT_EXIT")
 endmodule
 
 bind serial_dp serial_dp_err_sva u_err_sva (

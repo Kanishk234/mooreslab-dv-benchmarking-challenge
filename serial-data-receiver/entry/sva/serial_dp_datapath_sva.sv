@@ -54,10 +54,14 @@ module serial_dp_datapath_sva (
                          $sampled(ref_st), $sampled(state)))
 
   // WB_BITCNT_RANGE [RTL-derived counter]
-  //   Intent: the data-bit counter never passes 7 while in DATA.   Spec: MAS §7.1 (8 data bits)
-  //   How: DATA |-> bit_count <= 7.   Fail: counter overrun (more than 8 data bits).   Cover: WC_BITCNT_MAX
-  WB_BITCNT_RANGE: assert property (@(posedge clk) disable iff (!wb_seen_rst) state == S_DATA |-> bit_count <= 4'd7)
-    else `SER_SVA_FAIL("WB_BITCNT_RANGE", $sformatf("bit_count=%0d in DATA", $sampled(bit_count)))
+  //   Intent: the data-bit counter steps by exactly one per DATA cycle and never passes 7.
+  //   Spec: MAS §7.1 (8 data bits, one per clock)
+  //   How: DATA |-> bit_count <= 7, and after a DATA cycle with no reset bit_count == $past(bit_count) + 1.
+  //   Fail: counter overrun, a stalled or skipping counter.   Cover: WC_BITCNT_MAX
+  WB_BITCNT_RANGE: assert property (@(posedge clk) disable iff (!wb_seen_rst)
+                                    !reset && state == S_DATA |-> bit_count <= 4'd7 &&
+                                    (!($past(state) == S_DATA && !$past(reset)) || bit_count == $past(bit_count) + 4'd1))
+    else `SER_SVA_FAIL("WB_BITCNT_RANGE", $sformatf("bit_count=%0d in DATA (previous cycle %0d)", $sampled(bit_count), $past(bit_count)))
 
   // WB_PARITY_MODEL
   //   Intent: the parity checker sees exactly D0..D7 and P.   Spec: MAS §4.4, §6.3, REQ-PAR-01
@@ -78,7 +82,7 @@ module serial_dp_datapath_sva (
     else `SER_SVA_FAIL("WB_DONE_SRC", $sformatf("done not preceded by STOP (previous state=%0d)", $past(state)))
 
   // ---------------------------------------------------------------- antecedent coverage
-  WC_BITCNT_MAX:    cover property (@(posedge clk) disable iff (reset) state == S_DATA && bit_count == 4'd7) `SER_SVA_HIT("WC_BITCNT_MAX")
+  WC_BITCNT_MAX:    cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA && bit_count == 4'd7) `SER_SVA_HIT("WC_BITCNT_MAX")
   WC_DONE:          cover property (@(posedge clk) disable iff (reset) done)                              `SER_SVA_HIT("WC_DONE")
   WC_REF_PARITY:    cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_PARITY) `SER_SVA_HIT("WC_REF_PARITY")
   WC_REF_STOP:      cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_STOP)   `SER_SVA_HIT("WC_REF_STOP")

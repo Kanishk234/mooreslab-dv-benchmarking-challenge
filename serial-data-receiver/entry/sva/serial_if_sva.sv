@@ -66,17 +66,21 @@ module serial_if_sva (
   //   Spec: MAS §2.1, §5.4, §9.2, REQ-FRM-01, REQ-TIM-01
   //   How: done |-> the line sample 11 cycles earlier was 0.
   //   Fail: wrong latency or a frame taken without a start bit (BUG-001 fires here).   Cover: C_DONE
+  //   Decision: the cycle it checks follows the AMB-01 timing decision (W-01); its failures
+  //   are counted in VERDICT-SPLIT AMB-01.
   A_DONE_START: assert property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset) |-> !$past(in, 11))
-    else `SER_SVA_FAIL("A_DONE_START", $sformatf("line was %0b, not a start bit, 11 cycles before done", $past(in, 11)))
+    else `SER_SVA_FAIL("A_DONE_START", $sformatf("[AMB-01 decision] line was %0b, not a start bit, 11 cycles before done", $past(in, 11)))
 
   // A_DONE_PARITY
   //   Intent: done only for odd parity over D0..D7 and P.   Spec: MAS §4.4, §6.3, REQ-PAR-01, REQ-ERR-01
   //   How: XOR of the 9 samples k-2..k-10 must be 1.
   //   Fail: even-parity frame accepted (inverted or missing parity check).   Cover: C_DONE
+  //   Decision: the cycle it checks follows the AMB-01 timing decision (W-01); its failures
+  //   are counted in VERDICT-SPLIT AMB-01.
   A_DONE_PARITY: assert property (@(posedge clk) disable iff (!seen_rst)
                                   done && !$past(reset) |-> ^{$past(in, 2), $past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
                                              $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)})
-    else `SER_SVA_FAIL("A_DONE_PARITY", $sformatf("done for an even-parity frame (data+P samples=%09b)",
+    else `SER_SVA_FAIL("A_DONE_PARITY", $sformatf("[AMB-01 decision] done for an even-parity frame (data+P samples=%09b)",
                          {$past(in, 2), $past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
                           $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)}))
 
@@ -84,10 +88,12 @@ module serial_if_sva (
   //   Intent: out_byte is the 8 data samples, LSB first.   Spec: MAS §2.1, §3.2, REQ-FRM-02, REQ-OUT-01
   //   How: done |-> out_byte == {samples k-3 .. k-10}.
   //   Fail: bit order, dropped bit or stale byte.   Cover: C_DONE_DATA_00 / C_DONE_DATA_FF
+  //   Decision: the cycle it checks follows the AMB-01 timing decision (W-01); its failures
+  //   are counted in VERDICT-SPLIT AMB-01.
   A_DONE_DATA: assert property (@(posedge clk) disable iff (!seen_rst)
                                 done && !$past(reset) |-> out_byte == {$past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
                                                       $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)})
-    else `SER_SVA_FAIL("A_DONE_DATA", $sformatf("out_byte=%02h, expected %02h from the line", $sampled(out_byte),
+    else `SER_SVA_FAIL("A_DONE_DATA", $sformatf("[AMB-01 decision] out_byte=%02h, expected %02h from the line", $sampled(out_byte),
                          {$past(in, 3), $past(in, 4), $past(in, 5), $past(in, 6),
                           $past(in, 7), $past(in, 8), $past(in, 9), $past(in, 10)}))
 
@@ -97,9 +103,11 @@ module serial_if_sva (
   //   Spec: MAS §5.4, §6 (STOP -> IDLE "Valid Byte: done asserted"), §9.2, REQ-OUT-01, REQ-TIM-01
   //   How: serial_spec_ref raises exp_done in exactly that cycle; done and out_byte must match.
   //   Fail: a valid byte lost or late (BUG-001, BUG-002 on the shipped RTL).   Cover: C_VALID_FRAME
+  //   Decision: the cycle it checks follows the AMB-01 timing decision (W-01); its failures
+  //   are counted in VERDICT-SPLIT AMB-01.
   A_VALID_FRAME_DONE: assert property (@(posedge clk) disable iff (!seen_rst)
                                        exp_done |-> done && out_byte == exp_byte)
-    else `SER_SVA_FAIL("A_VALID_FRAME_DONE", $sformatf("valid frame: expected done with %02h, got done=%0b out_byte=%02h",
+    else `SER_SVA_FAIL("A_VALID_FRAME_DONE", $sformatf("[AMB-01 decision] valid frame: expected done with %02h, got done=%0b out_byte=%02h",
                          $sampled(exp_byte), $sampled(done), $sampled(out_byte)))
 
   // A_DONE_ONLY_VALID
@@ -107,8 +115,10 @@ module serial_if_sva (
   //   Spec: MAS §6 diagram, §8.3, REQ-ERR-01..04
   //   How: done |-> exp_done from serial_spec_ref.
   //   Fail: a corrupt frame, or a start bit taken during WAIT_STOP, was accepted.   Cover: C_DONE
+  //   Decision: the cycle it checks follows the AMB-01 timing decision (W-01); its failures
+  //   are counted in VERDICT-SPLIT AMB-01.
   A_DONE_ONLY_VALID: assert property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset) |-> exp_done)
-    else `SER_SVA_FAIL("A_DONE_ONLY_VALID", $sformatf("done (out_byte=%02h) where the spec FSM accepts no byte (spec FSM state=%s)",
+    else `SER_SVA_FAIL("A_DONE_ONLY_VALID", $sformatf("[AMB-01 decision] done (out_byte=%02h) where the spec FSM accepts no byte (spec FSM state=%s)",
                          $sampled(out_byte), trk_name($sampled(t_st))))
 
   // A_KNOWN_DONE / A_KNOWN_DATA (and the input rules A_KNOWN_IN / A_KNOWN_RST) live in

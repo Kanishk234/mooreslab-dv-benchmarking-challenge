@@ -921,7 +921,7 @@
     },
     {
       "id": "TS-08",
-      "name": "`serial_line_noise_test` (`+N_ITEMS`)",
+      "name": "`serial_line_noise_test`",
       "type": "CR",
       "seeds": "1-5",
       "status": "Signed off",
@@ -962,7 +962,7 @@
     },
     {
       "id": "TS-09",
-      "name": "`serial_random_test` (`+N_ITEMS`)",
+      "name": "`serial_random_test`",
       "type": "CR",
       "seeds": "1-5",
       "status": "Signed off",

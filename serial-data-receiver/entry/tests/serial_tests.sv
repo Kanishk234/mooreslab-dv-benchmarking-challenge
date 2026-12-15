@@ -111,10 +111,14 @@ package serial_test_pkg;
       // VERDICT-SPLIT: failures of the checks that rest on a DV decision (an ambiguity
       // closed by DV under the rules of testplan §1.1, with a non-gating erratum request in §1.3)
       // are counted apart from the checks of unambiguous MAS text. Both fail the run; the split
-      // says which verdicts an erratum answer could change. AMB-01: WB_FRAME_TIMING (Q-01);
+      // says which verdicts an erratum answer could change. AMB-01: WB_FRAME_TIMING and every rule
+      // whose checked cycle follows the AMB-01 timing (A_DONE_START, A_DONE_PARITY, A_DONE_DATA,
+      // A_VALID_FRAME_DONE, A_DONE_ONLY_VALID, WB_DATA_NEXT) (Q-01);
       // AMB-04: WB_STOP_PERR (Q-03); AMB-05 / REQ-OUT-04: A_OUT_STABLE, CHK-SB-HOLD and CHK-SB-STABLE (Q-04).
       begin
-        int p01 = sva_fails("WB_FRAME_TIMING");
+        int p01 = sva_fails("WB_FRAME_TIMING") + sva_fails("A_DONE_START") + sva_fails("A_DONE_PARITY") +
+                  sva_fails("A_DONE_DATA") + sva_fails("A_VALID_FRAME_DONE") + sva_fails("A_DONE_ONLY_VALID") +
+                  sva_fails("WB_DATA_NEXT");
         int p04 = sva_fails("WB_STOP_PERR");
         int p05 = sva_fails("A_OUT_STABLE") + int'(env.out_chk.n_hold_err) + int'(env.out_chk.n_stab_err);
         int spec = n_uvm + n_sva - p01 - p04 - p05;
@@ -139,7 +143,17 @@ package serial_test_pkg;
     `uvm_component_utils(serial_smoke_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure_covers(); req_covers = '{"C_DONE", "WC_STOP_GOOD", "WC_STOP_PERR", "WC_STOP_SERR", "C_VALID_FRAME"}; endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 4; endfunction
+    // The MAS §17 scenarios are the only spec-given vectors, so their bytes are pinned by a
+    // hand-derived list (CHK-SB-GOLDEN), independent of the predictor: 0x4B and 0x62 (first
+    // waveform), 0x4B (second waveform; its 0x62 has bad parity), 0x3C after the stop bit error
+    // (0xA5 discarded). Every frame starts from IDLE after >= 2 idle cycles, so the list is the
+    // same under the AMB-04 study reading; under the AMB-01 study (+AMB01_START) the predictor is
+    // the only golden, as in TS-06.
+    function void configure(serial_env_cfg c);
+      c.min_matches  = 4;
+      c.golden_bytes = '{8'h4B, 8'h62, 8'h4B, 8'h3C};
+      if (`SER_STUDY_ARG("AMB01_START")) c.golden_bytes.delete();
+    endfunction
     function serial_base_seq make_seq(); return serial_smoke_seq::type_id::create("seq"); endfunction
   endclass
 

@@ -75,6 +75,38 @@ function automatic int unsigned serial_out_code(serial_outcome_e after, int unsi
   return int'(after) * 4 + cls;
 endfunction
 
+// Point-level code for the 5 x 5 encoded crosses of cg_frame (cp_prev_gap, cp_break_gap,
+// cp_rst_recovery): first factor (0..4) times 5, plus a gap class from serial_gap_class.
+function automatic int unsigned serial_code5(int unsigned hi, int unsigned gap_cls);
+  return hi * 5 + gap_cls;
+endfunction
+
+// One-time self-check of the code mapping above (called once from serial_frame_cov at
+// end_of_elaboration): the gap-class boundaries, the cg_out codes named in
+// its bins, and that every (factor, class) pair of serial_code5 maps to its own code. Returns
+// the number of mismatches; fcov_union.py separately checks the declared goal-bin counts.
+function automatic int unsigned serial_cov_code_selfcheck();
+  int unsigned n = 0;
+  bit seen[25];
+  int unsigned gap_in[7]  = '{0, 1, 2, 4, 5, 15, 16};
+  int unsigned gap_cls[7] = '{0, 1, 2, 2, 3, 3,  4};
+  foreach (gap_in[i]) if (serial_gap_class(gap_in[i]) != gap_cls[i]) n++;
+  if (serial_out_code(OUT_NONE, 0)        != 0)  n++;   // reset_first
+  if (serial_out_code(OUT_VALID, 11)      != 5)  n++;   // valid_b2b
+  if (serial_out_code(OUT_VALID, 12)      != 6)  n++;   // valid_near
+  if (serial_out_code(OUT_VALID, 16)      != 7)  n++;   // valid_far
+  if (serial_out_code(OUT_PARITY_ERR, 0)  != 8)  n++;   // perr_first
+  if (serial_out_code(OUT_STOP_ERR, 16)   != 15) n++;   // serr_far
+  if (serial_out_code(OUT_BOTH_ERR, 16)   != 19) n++;   // both_far
+  for (int a = 0; a < 5; a++)
+    for (int g = 0; g < 5; g++) begin
+      int unsigned c = serial_code5(a, g);
+      if (c >= 25 || seen[c]) n++;
+      else seen[c] = 1'b1;
+    end
+  return n;
+endfunction
+
 // FCOV record that survives a fatal end of run. Every class-based coverage component prints its
 // "FCOV <instance> samples=<n> pct=<p>" line from report_phase; a run that ends in UVM_FATAL
 // never reaches report_phase. Each component therefore registers here, and the final block in

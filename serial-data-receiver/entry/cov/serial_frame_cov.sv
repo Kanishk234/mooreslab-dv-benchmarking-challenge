@@ -227,11 +227,11 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
       logic [7:0] ref_byte;
       held_cmp = (hold_src != null && hold_src.hold_reference(ref_byte)) ? int'(t.data === ref_byte) : -1;
     end
-    rst_code = (pending_rst_class >= 0) ? pending_rst_class * 5 + serial_gap_class(t.gap_before) : -1;
+    rst_code = (pending_rst_class >= 0) ? serial_code5(pending_rst_class, serial_gap_class(t.gap_before)) : -1;
     pending_rst_class = -1;
     cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break, t.prev_wait_low,
-                    int'(t.prev_outcome) * 5 + serial_gap_class(t.gap_before),
-                    (t.prev_break <= 0 ? 0 : t.prev_break <= 3 ? 1 : 2) * 5 + serial_gap_class(t.gap_before),
+                    serial_code5(int'(t.prev_outcome), serial_gap_class(t.gap_before)),
+                    serial_code5(t.prev_break <= 0 ? 0 : t.prev_break <= 3 ? 1 : 2, serial_gap_class(t.gap_before)),
                     held_cmp, rst_code);
   endfunction
 
@@ -241,6 +241,14 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
   endfunction
 
   function bit hold_src_set(); return hold_src != null; endfunction
+
+  // FCOV-CODE-SELFCHECK: the hand-computed point-level codes match their bins (once per run).
+  function void end_of_elaboration_phase(uvm_phase phase);
+    int unsigned bad = serial_cov_code_selfcheck();
+    if (bad != 0) begin
+      `uvm_error("FCOV-CODE-SELFCHECK", $sformatf("%0d coverage code mapping mismatches (cov/serial_cov_common.svh)", bad))
+    end
+  endfunction
 
   function void report_phase(uvm_phase phase);
     `uvm_info("FCOV", fcov_line(), UVM_NONE)
