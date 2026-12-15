@@ -304,11 +304,12 @@ package serial_test_pkg;
     `uvm_component_utils(serial_random_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
     function void configure(serial_env_cfg c); c.min_matches = 500; endfunction
-    // Gate: every error class, WAIT_STOP recovery, back-to-back frames, data corners and
-    // reset in a frame and in WAIT_STOP must occur on every seed (all hit on seeds 1-20; lowest
-    // valid-byte count 825, seed 15, against the 500 floor).
+    // Gate: every error class, WAIT_STOP recovery, back-to-back frames and reset in a frame
+    // and in WAIT_STOP must occur on every seed. The data corners C_DONE_DATA_00/FF are not
+    // gated here: with uniform data a seed misses one value about 3 % of the time (seed 9 did),
+    // so they are gated where they are driven deterministically, in TS-02 (every byte value).
     function void configure_covers(); req_covers = '{"WC_STOP_PERR", "WC_STOP_SERR", "WC_STOP_BOTH", "C_TRK_WAIT_RECOVER",
-                                                     "C_DONE_B2B", "C_DONE_DATA_00", "C_DONE_DATA_FF",
+                                                     "C_DONE_B2B",
                                                      "C_RST_MID_FRAME", "C_RST_IN_WAIT", "C_DONE_SOON_AFTER_RST"}; endfunction
     function serial_base_seq make_seq(); return serial_random_seq::type_id::create("seq"); endfunction
   endclass
