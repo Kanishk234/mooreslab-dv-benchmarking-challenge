@@ -64,7 +64,7 @@ serial_reset_test_s1: serial_reset_test: TEST PASSED                            
 serial_reset_test_s2: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=19)
 serial_reset_test_s3: serial_reset_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=19)
 serial_reset_wait_test_s1: serial_reset_wait_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=6)
-serial_smoke_test_s1: serial_smoke_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=3)
+serial_smoke_test_s1: serial_smoke_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=4)
 serial_stop_err_test_s1: serial_stop_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=43)
 serial_stop_err_test_s2: serial_stop_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=43)
 serial_stop_err_test_s3: serial_stop_err_test: TEST PASSED                                                                                                    (uvm errors=0, sva failures=0, bytes checked=43)

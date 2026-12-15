@@ -308,16 +308,16 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=0/0/0 stop_err
 FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=0 short=0 long=0 rst_entry idle=1 start=0 data=0 parity=0 stop=0 wait_stop=6 rst_in_done=0
 FCOV-MIX frames=12 valid=6 parity_err=3 stop_err=3 both_err=0
 ## serial_smoke_test_s1
-FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=79 pct=52.3 trans_samples=78 stop_decisions=4
-FCOV uvm_test_top.env.frame_cov.cg_frame samples=4 pct=12.2
+FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=109 pct=59.1 trans_samples=108 stop_decisions=6
+FCOV uvm_test_top.env.frame_cov.cg_frame samples=6 pct=19.2
 FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
-FCOV uvm_test_top.env.out_cov.cg_out samples=3 pct=42.1
+FCOV uvm_test_top.env.out_cov.cg_out samples=4 pct=52.6
 FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
 FCOV uvm_test_top.env.rst_cov.cg_rst_pin samples=1 pct=16.7
-FCOV uvm_test_top.env.toggle_cov.cg_toggle samples=6 pct=37.5 dones=3
-FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=1/0/0 stop_err=0/0/0 both_err=0/0/0 (one/short/long)
-FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=1 short=0 long=0 rst_entry idle=1 start=0 data=0 parity=0 stop=0 wait_stop=0 rst_in_done=0
-FCOV-MIX frames=4 valid=3 parity_err=1 stop_err=0 both_err=0
+FCOV uvm_test_top.env.toggle_cov.cg_toggle samples=12 pct=62.5 dones=4
+FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=1/0/0 stop_err=1/0/0 both_err=0/0/0 (one/short/long)
+FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=2 short=0 long=0 rst_entry idle=1 start=0 data=0 parity=0 stop=0 wait_stop=0 rst_in_done=0
+FCOV-MIX frames=6 valid=4 parity_err=1 stop_err=1 both_err=0
 ## serial_stop_err_test_s1
 FCOV tb_top.dut.u_fsm_cov.cg_fsm samples=1372 pct=75.0 trans_samples=1371 stop_decisions=87
 FCOV uvm_test_top.env.frame_cov.cg_frame samples=87 pct=38.0

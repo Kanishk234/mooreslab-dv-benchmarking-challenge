@@ -422,19 +422,19 @@
   FCOV cg_fsm samples=178 pct=54.5
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_smoke_test_s1
- verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=3)
-  sb: predicted=3 observed=3 matched=3 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
+ verdict: serial_smoke_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=4)
+  sb: predicted=4 observed=4 matched=4 data_err=0 unexpected=0 missing=0 flushed_by_reset=0 resets=1 reset_events=1 pending=0
   VERDICT-SPLIT spec_unambiguous=0 by_decision AMB-01=0 AMB-04=0 AMB-05=0
-  drv: items driven=6, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0, reset owner=line driver, external-reset aborts=0, reset ownership errors=0
-  tim: dones=3 latency_owed=3 latency_ok=3 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_predicted=3 spacing_checked=3 spacing_resync=0 spacing_passed=0 spacing_flushed=0 spacing_pending=0 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1 latency_notdue=0
-  oc: samples=84 hold_cycles_checked=59 hold_err=0 unref_cycles_after_reset=17 stable_checked=16 stable_err=0 hold_err_repeat_cycles=0 ref_from_prediction=3 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
-  FCOV uvm_test_top.env.frame_cov.cg_frame samples=4 pct=12.2
+  drv: items driven=8, idle-high cycles inserted with no item pending=1 (end-of-test idle included), sub-cycle reset glitches=0, gap-0 frames broken by an inserted idle=0, reset owner=line driver, external-reset aborts=0, reset ownership errors=0
+  tim: dones=4 latency_owed=4 latency_ok=4 latency_missed=0 flushed_by_reset=0 unexplained=0 spacing_predicted=4 spacing_checked=4 spacing_resync=0 spacing_passed=0 spacing_flushed=0 spacing_pending=0 spacing_err=0 minspace_err=0 b2b_spacing11=0 reset_events=1 latency_notdue=0
+  oc: samples=114 hold_cycles_checked=88 hold_err=0 unref_cycles_after_reset=17 stable_checked=16 stable_err=0 hold_err_repeat_cycles=0 ref_from_prediction=4 done_on_reset_edge=0 done_without_prediction=0 predictions_passed=0 flushed_by_reset=0 reset_events=1 rst_val_checked=0 rst_val_err=0 xdone=0
+  FCOV uvm_test_top.env.frame_cov.cg_frame samples=6 pct=19.2
   FCOV uvm_test_top.env.glitch_cov.cg_glitch samples=0 pct=0.0
-  FCOV uvm_test_top.env.out_cov.cg_out samples=3 pct=42.1
+  FCOV uvm_test_top.env.out_cov.cg_out samples=4 pct=52.6
   FCOV uvm_test_top.env.reset_cov.cg_reset samples=1 pct=6.0
   FCOV uvm_test_top.env.rst_cov.cg_rst_pin samples=1 pct=16.7
-  FCOV uvm_test_top.env.toggle_cov.cg_toggle samples=6 pct=37.5
-  FCOV cg_fsm samples=79 pct=52.3
+  FCOV uvm_test_top.env.toggle_cov.cg_toggle samples=12 pct=62.5
+  FCOV cg_fsm samples=109 pct=59.1
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## serial_stop_err_test_s1
  verdict: serial_stop_err_test: TEST PASSED (uvm errors=0, sva failures=0, bytes checked=43)
