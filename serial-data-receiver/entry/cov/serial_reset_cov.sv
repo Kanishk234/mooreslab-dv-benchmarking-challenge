@@ -17,6 +17,9 @@ covergroup serial_reset_cg with function sample(int abort_bit, bit abort_in, int
     bins wait_stop_parity = {SER_BIT_WAIT_PE};
     illegal_bins start_bit = {0};    // MAS §10.3: reset wins over a start bit in the same cycle, so the
                                      // frame never begins; a reset there is a reset in idle, never bit 0
+    // Range guard: the framer only reports -1 (idle), 1..10 (frame bits) and 11/12 (WAIT_STOP);
+    // any other code is a framer bug and must not fall silently outside every bin.
+    illegal_bins out_of_range = {[-2147483648:-2], [13:2147483647]};
   }
   // COV-RST-LINE: line level in the cycle the reset landed (MAS §10.3: reset wins over
   // a start bit, and over a high line in WAIT_STOP)

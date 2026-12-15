@@ -186,12 +186,16 @@ endgroup
 class serial_frame_cov extends uvm_component implements serial_fcov_src;
   `uvm_component_utils(serial_frame_cov)
   uvm_analysis_imp_frame #(serial_frame_obs, serial_frame_cov) frame_imp;
+  uvm_analysis_imp_out   #(serial_out_item,  serial_frame_cov) out_imp;   // dones seen on the port
   serial_frame_cg cg_frame;
   int unsigned    n_frames, n_xline;
   int unsigned    n_by_outcome[5];   // indexed by serial_outcome_e (OUT_NONE..OUT_BOTH_ERR)
-  // cp_data_vs_held: the hold reference is read from the output checker (set by serial_env),
-  // which owns the hold rule; this collector does not model it.
-  serial_out_checker hold_src;
+  // cp_data_vs_held: the byte out_byte holds is the byte of the last done the output monitor
+  // observed on the port since the last reset (no checker state, no prediction). A reset (an
+  // aborted record on frame_imp) clears it; until the next done there is nothing to compare.
+  logic [7:0]     last_done_byte;
+  bit             last_done_valid = 1'b0;
+  int unsigned    n_dones_seen;
   // cp_rst_recovery: where class of the last reset not yet followed by a frame (-1: none)
   int             pending_rst_class = -1;
   bit sb_only = `SER_STUDY_ARG("SB_ONLY");
@@ -200,6 +204,7 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     super.new(name, parent);
     fcov_idx = serial_fcov_registry::add(this);
     frame_imp = new("frame_imp", this);
+    out_imp   = new("out_imp", this);
     cg_frame  = new();
     cg_frame.set_inst_name({get_full_name(), ".cg_frame"});
   endfunction
@@ -211,11 +216,20 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     return 3;   // SER_BIT_BREAK, SER_BIT_WAIT_PE
   endfunction
 
+  // Each done observed on the port (output monitor ap): the byte out_byte now holds.
+  function void write_out(serial_out_item t);
+    if (sb_only) return;
+    n_dones_seen++;
+    last_done_byte  = t.data;
+    last_done_valid = !$isunknown(t.data);
+  endfunction
+
   function void write_frame(serial_frame_obs t);
     int held_cmp, rst_code;
     if (sb_only) return;
     if (t.aborted) begin   // a reset: remembered only for cp_rst_recovery
       pending_rst_class = where_class(t.abort_bit);
+      last_done_valid   = 1'b0;
       return;
     end
     // A frame with an X/Z line sample is illegal stimulus: it is not a behaviour to cover (the
@@ -223,10 +237,7 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     if (t.line_x) begin n_xline++; return; end
     n_frames++;
     n_by_outcome[int'(t.outcome)]++;
-    begin
-      logic [7:0] ref_byte;
-      held_cmp = (hold_src != null && hold_src.hold_reference(ref_byte)) ? int'(t.data === ref_byte) : -1;
-    end
+    held_cmp = last_done_valid ? int'(t.data === last_done_byte) : -1;
     rst_code = (pending_rst_class >= 0) ? serial_code5(pending_rst_class, serial_gap_class(t.gap_before)) : -1;
     pending_rst_class = -1;
     cg_frame.sample(t.data, t.parity_bit, t.outcome, t.prev_outcome, t.gap_before, t.break_len, t.prev_break, t.prev_wait_low,
@@ -240,8 +251,6 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     return $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage());
   endfunction
 
-  function bit hold_src_set(); return hold_src != null; endfunction
-
   // FCOV-CODE-SELFCHECK: the hand-computed point-level codes match their bins (once per run).
   function void end_of_elaboration_phase(uvm_phase phase);
     int unsigned bad = serial_cov_code_selfcheck();
@@ -254,8 +263,8 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     `uvm_info("FCOV", fcov_line(), UVM_NONE)
     serial_fcov_registry::printed(fcov_idx);
     if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
-    if (!sb_only && !hold_src_set()) begin
-      `uvm_warning("FCOV-HOLD-SRC", "hold_src (the output checker) is not set: cg_frame.cp_data_vs_held was never sampled (serial_env connects it)")
+    if (!sb_only && n_frames > 0 && n_dones_seen == 0) begin
+      `uvm_warning("FCOV-HOLD-SRC", "no done reached out_imp: cg_frame.cp_data_vs_held had no held byte to compare (serial_env connects out_mon.ap)")
     end
     if (n_xline > 0) `uvm_info("FCOV", $sformatf("FCOV-XLINE %0d frames with an X/Z line sample not sampled", n_xline), UVM_NONE)
     // Measured stimulus mix: shows the error-class distribution the constraints really

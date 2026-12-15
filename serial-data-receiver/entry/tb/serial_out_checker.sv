@@ -57,14 +57,6 @@ class serial_out_checker extends uvm_component implements serial_reset_listener;
   serial_out_item exp_q[$];      // predictions not yet reached (cycle >= the current sample)
   logic [7:0]  hold_ref;
   bit          hold_valid;
-  // Read-only view of the hold reference for coverage (cg_frame.cp_data_vs_held): the one owner
-  // of the hold rule, its reset handling and the AMB-05 decision is this checker; coverage only
-  // asks it which byte out_byte must hold right now. Returns 0 when there is no reference
-  // (after a reset, before the first predicted done, unless +OUT_RST_VAL gives one).
-  function bit hold_reference(output logic [7:0] v);
-    v = hold_ref;
-    return hold_valid;
-  endfunction
   logic [7:0]  bad_val;          // wrong value already reported (one error per change)
   bit          bad_valid;
   logic [7:0]  stab_anchor;      // CHK-SB-STABLE: first out-of-reset out_byte (stability only)

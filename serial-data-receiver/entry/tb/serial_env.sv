@@ -10,7 +10,7 @@
 //   in_agt.in_mon.glitch_ap -> glitch_cov                 (pin-observed sub-cycle reset glitches)
 //   out_agt.out_mon.ap      -> sb.act_imp                 (one item per done: CHK-SB-DATA/MISSING/UNEXPECTED)
 //                           -> tim_chk.act_imp            (CHK-SB-SPACING, CHK-TIM-LATENCY/MINSPACE)
-//                           -> out_cov, toggle_cov       (coverage: done context, out_byte bit toggles)
+//                           -> out_cov, toggle_cov, frame_cov (coverage: done context, bit toggles, held byte)
 //   pred.exp_ap, in_mon.frame_ap, in_mon.line_ap -> tim_chk (spacing oracle, pin-framed latency oracle, expiry/reset)
 //   uvm_event_pool "reset_asserted" (in_mon) -> pred, sb, out_chk, tim_chk (serial_reset_evt_cb; CHK-PRED-RSTEVT, CHK-SB-RSTEVT)
 //   out_agt.out_mon.obyte_ap -> out_chk.obyte_imp         (per-edge port sample: CHK-SB-HOLD, CHK-SB-XDONE)
@@ -74,7 +74,7 @@ class serial_env extends uvm_env;
     out_agt.out_mon.obyte_ap.connect(out_chk.obyte_imp);
     out_agt.out_mon.obyte_ap.connect(sb.obyte_imp);
     in_agt.in_mon.frame_ap.connect(frame_cov.frame_imp);
-    frame_cov.hold_src = out_chk;   // cp_data_vs_held reads the checker's hold reference (F12)
+    out_agt.out_mon.ap.connect(frame_cov.out_imp);     // cp_data_vs_held: last done byte on the port
     in_agt.in_mon.frame_ap.connect(reset_cov.analysis_export);
     in_agt.in_mon.frame_ap.connect(out_cov.frame_imp);
     in_agt.in_mon.frame_ap.connect(sb.frame_imp);        // CHK-SB-FRAMING

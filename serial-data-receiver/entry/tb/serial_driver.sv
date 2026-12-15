@@ -191,7 +191,7 @@ class serial_driver extends uvm_driver #(serial_item);
       // it drives a single bit. Not counted as an abandoned item: this one was driven completely.
       if (ext_abort()) begin
         n_ext_tail++;
-        while (ext_rst_seen) drive_cycle(1'b0, 1'b1);
+        wait_ext_release();
       end
       seq_item_port.item_done();
     end
@@ -242,7 +242,20 @@ class serial_driver extends uvm_driver #(serial_item);
   task automatic ext_hold();
     n_ext_abort++;
     `uvm_info("DRV-EXTRST", "reset asserted by another block: frame abandoned, line held idle-high", UVM_HIGH)
-    while (ext_rst_seen) drive_cycle(1'b0, 1'b1);
+    wait_ext_release();
+  endtask
+
+  // Hold the line idle-high until the external reset is released, with a local bound: a reset
+  // owner that never releases fails here (DRV-EXTHOLD) instead of waiting for the global
+  // watchdog. The bound is far above any pulse the reset agent drives (1-3 cycles).
+  localparam int unsigned EXT_HOLD_MAX = 10000;
+  task automatic wait_ext_release();
+    int unsigned n = 0;
+    while (ext_rst_seen) begin
+      drive_cycle(1'b0, 1'b1);
+      if (++n > EXT_HOLD_MAX)
+        `uvm_fatal("DRV-EXTHOLD", $sformatf("external reset held for more than %0d edges: the reset owner never released it", EXT_HOLD_MAX))
+    end
   endtask
   function bit ext_abort();
     return !own_reset && ext_rst_seen;
