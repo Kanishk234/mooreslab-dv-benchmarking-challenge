@@ -355,7 +355,7 @@
             "TS-08",
             "TS-09"
           ],
-          "tests_text": "TS-01..TS-09 (every cycle of every test), with the hold across invalid frames driven in TS-03, TS-04 and TS-06",
+          "tests_text": "TS-01..TS-09, with the hold across invalid frames driven in TS-03, TS-04 and TS-06 (the same checks also run on every cycle of the other reset tests, which do not target this requirement)",
           "checks": "CHK-SB-HOLD, A_OUT_STABLE",
           "coverage": "cg_out.cp_done_after (each error class between two dones, i.e. the byte held across it); cg_frame.cp_data_vs_held (errored data differs from / equals the held byte); SVA covers C_OUT_CHANGED, C_OUT_HELD_INVALID"
         }
@@ -398,7 +398,7 @@
             "TS-09",
             "TS-10"
           ],
-          "tests_text": "TS-01..TS-09 (every byte is checked at its exact cycle); also TS-10 (4-state, X4_TIME)",
+          "tests_text": "TS-01..TS-09; also TS-10 (4-state, X4_TIME). Every byte of every test, the reset tests that do not target this requirement included, is checked at its exact cycle",
           "checks": "CHK-SB-MISSING + CHK-SB-UNEXPECTED (exact cycle), X4_TIME (TS-10), A_DONE_START (start bit at edge 0, `done` seen on sample 11: REQ-TIM-01), A_VALID_FRAME_DONE, WB_FRAME_TIMING, CHK-TIM-LATENCY (pin-framed second oracle)",
           "coverage": "cg_out.cp_spacing"
         },
