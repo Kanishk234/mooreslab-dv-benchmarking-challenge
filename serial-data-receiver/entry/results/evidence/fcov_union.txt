@@ -5,10 +5,10 @@ FCOV-UNION fixed cg_fsm           bins_hit=44/44 pct=100.0 (excluded illegal/ign
 FCOV-UNION fixed serial_frame_cg  bins_hit=213/213 pct=100.0 (excluded illegal/ignore: 3)
 FCOV-UNION fixed serial_glitch_cg bins_hit=14/14 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed serial_out_cg    bins_hit=19/19 pct=100.0 (excluded illegal/ignore: 4)
-FCOV-UNION fixed serial_reset_cg  bins_hit=83/83 pct=100.0 (excluded illegal/ignore: 1)
+FCOV-UNION fixed serial_reset_cg  bins_hit=83/83 pct=100.0 (excluded illegal/ignore: 2)
 FCOV-UNION fixed serial_rst_pin_cg bins_hit=6/6 pct=100.0 (excluded illegal/ignore: 1)
 FCOV-UNION fixed serial_toggle_cg bins_hit=16/16 pct=100.0 (excluded illegal/ignore: 2)
-FCOV-UNION fixed ALL              bins_hit=395/395 pct=100.0 (excluded illegal/ignore: 18)
+FCOV-UNION fixed ALL              bins_hit=395/395 pct=100.0 (excluded illegal/ignore: 19)
 FCOV-POINT fixed cg_fsm.cp_rst_done                           goal=2 hit=2 excluded=0
 FCOV-POINT fixed cg_fsm.cp_rst_entry                          goal=6 hit=6 excluded=0
 FCOV-POINT fixed cg_fsm.cp_state                              goal=6 hit=6 excluded=1
@@ -40,7 +40,7 @@ FCOV-POINT fixed serial_out_cg.cp_done_after                  goal=5 hit=5 exclu
 FCOV-POINT fixed serial_out_cg.cp_spacing                     goal=4 hit=4 excluded=1
 FCOV-POINT fixed serial_reset_cg.cp_line                      goal=2 hit=2 excluded=0
 FCOV-POINT fixed serial_reset_cg.cp_rst_len                   goal=3 hit=3 excluded=0
-FCOV-POINT fixed serial_reset_cg.cp_where                     goal=13 hit=13 excluded=1
+FCOV-POINT fixed serial_reset_cg.cp_where                     goal=13 hit=13 excluded=2
 FCOV-POINT fixed serial_reset_cg.x_where_len                  goal=39 hit=39 excluded=0
 FCOV-POINT fixed serial_reset_cg.x_where_line                 goal=26 hit=26 excluded=0
 FCOV-POINT fixed serial_rst_pin_cg.cp_kind                    goal=2 hit=2 excluded=0
