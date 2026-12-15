@@ -41,7 +41,8 @@ module serial_x_sva (
   // X/Z is tested with an XOR reduction (any X/Z bit makes it X), which both tools agree on.
   `define SER_X_KNOWN_DONE ((!seen_rst) || ((^done) !== 1'bx))
   `define SER_X_KNOWN_DATA ((!(seen_rst && done === 1'b1)) || ((^out_byte) !== 1'bx))
-  `define SER_X_KNOWN_HOLD ((!(seen_rst && reset === 1'b0)) || ((^out_byte) !== 1'bx))
+  `define SER_X_KNOWN_HOLD ((!(seen_rst && seen_done && reset === 1'b0)) || ((^out_byte) !== 1'bx))
+  `define SER_X_KNOWN_PRE  ((!(seen_rst && !seen_done && reset === 1'b0)) || ((^out_byte) !== 1'bx))
   `define SER_X_KNOWN_IN   ((!seen_rst) || (reset === 1'b1) || ((^in) !== 1'bx))
   `define SER_X_KNOWN_RST  ((!seen_rst) || ((^reset) !== 1'bx))
 
@@ -56,14 +57,19 @@ module serial_x_sva (
   //   How: seen_rst && done === 1 -> out_byte is 0/1.
   //   Fail: X data delivered with done.   Cover: C_X_DONE
   // A_KNOWN_HOLD
-  //   Intent: out_byte is 0/1 in every cycle out of reset, from the first edge after reset is
-  //   released (between pulses too, and before the first done).   Spec: MAS §7.1 (out_byte
-  //   latched when the stop bit is verified and held), §5.2, REQ-OUT-03. The reset VALUE is
-  //   not specified (AMB-05), so this rule is value-agnostic: any 0/1 value passes, X/Z fails.
-  //   A_OUT_STABLE checks that the value does not change.
-  //   How: seen_rst && reset == 0 -> out_byte is 0/1, every edge.
+  //   Intent: out_byte is 0/1 in every out-of-reset cycle after a done since the last reset:
+  //   it holds the byte latched on a verified stop bit.   Spec: MAS §7.1 (out_byte latched when
+  //   the stop bit is verified), §5.2, REQ-OUT-03. Unambiguous MAS text.
+  //   How: seen_rst && seen_done && reset == 0 -> out_byte is 0/1, every edge.
   //   Fail: a held-byte flop goes X between pulses (corrupted hold, X leaking from the shift
   //   register into out_byte).   Cover: C_X_HOLD
+  // A_KNOWN_PRE [AMB-05 decision]
+  //   Intent: out_byte is 0/1 between reset and the first done.   Spec: none directly: the MAS
+  //   gives no reset value (AMB-05); that an X is still not a value rests on the AMB-05 part (b)
+  //   DV decision (REQ-OUT-03, §18.1), so failures are counted under VERDICT-SPLIT AMB-05, like
+  //   X4_KNOWN_PRE in TS-10. Value-agnostic: any 0/1 value passes.
+  //   How: seen_rst && !seen_done && reset == 0 -> out_byte is 0/1, every edge.
+  //   Fail: out_byte not reset and never loaded (X until the first done).   Cover: C_X_PRE
   // A_KNOWN_IN / A_KNOWN_RST (input rules; assumptions under SER_FORMAL)
   //   Intent: the environment drives in and reset to 0/1 once reset has been applied, so an
   //   X on an output is the DUT's own fault and not propagated stimulus.
@@ -81,6 +87,8 @@ module serial_x_sva (
     else `SER_SVA_FAIL("A_KNOWN_DATA", $sformatf("X/Z on out_byte while done=1: out_byte=%b", $sampled(out_byte)))
   A_KNOWN_HOLD: assert property (@(posedge clk) `SER_X_KNOWN_HOLD)
     else `SER_SVA_FAIL("A_KNOWN_HOLD", $sformatf("X/Z on the held out_byte between done pulses: out_byte=%b", $sampled(out_byte)))
+  A_KNOWN_PRE: assert property (@(posedge clk) `SER_X_KNOWN_PRE)
+    else `SER_SVA_FAIL("A_KNOWN_PRE", $sformatf("[AMB-05 decision] X/Z on out_byte between reset and the first done: out_byte=%b", $sampled(out_byte)))
  `ifdef SER_FORMAL
   A_KNOWN_IN:  assume property (@(posedge clk) `SER_X_KNOWN_IN);
   A_KNOWN_RST: assume property (@(posedge clk) `SER_X_KNOWN_RST);
@@ -93,31 +101,36 @@ module serial_x_sva (
   // Antecedent covers: the X rules were armed, and checked in a done cycle.
   C_X_ARMED: cover property (@(posedge clk) seen_rst)                  `SER_SVA_HIT("C_X_ARMED")
   C_X_DONE:  cover property (@(posedge clk) seen_rst && done === 1'b1) `SER_SVA_HIT("C_X_DONE")
-  C_X_HOLD:  cover property (@(posedge clk) seen_rst && seen_done && reset === 1'b0 && done === 1'b0) `SER_SVA_HIT("C_X_HOLD")
+  C_X_HOLD:  cover property (@(posedge clk) seen_rst && seen_done && reset === 1'b0)  `SER_SVA_HIT("C_X_HOLD")
+  C_X_PRE:   cover property (@(posedge clk) seen_rst && !seen_done && reset === 1'b0) `SER_SVA_HIT("C_X_PRE")
 `else
   // Icarus has no concurrent assertions, so the same rules run as clocked checks. Each failure
   // prints "%Error: <time> <scope> <ID>: ...", the same "%Error" token every other checker in this
   // entry uses (Verilator $error, scripts/run.sh), so a generic log scan sees it too;
   // scripts/run_x4.sh counts the tags per rule for its verdict.
-  int unsigned c_x_armed = 0, c_x_done = 0, c_x_hold = 0;
+  int unsigned c_x_armed = 0, c_x_done = 0, c_x_hold = 0, c_x_pre = 0;
   always @(posedge clk) begin
     if (!(`SER_X_KNOWN_DONE)) $display("%%Error: %0t %m A_KNOWN_DONE: X/Z on done after reset: done=%b", $time, done);
     if (!(`SER_X_KNOWN_DATA)) $display("%%Error: %0t %m A_KNOWN_DATA: X/Z on out_byte while done=1: out_byte=%b", $time, out_byte);
     if (!(`SER_X_KNOWN_HOLD)) $display("%%Error: %0t %m A_KNOWN_HOLD: X/Z on the held out_byte between done pulses: out_byte=%b", $time, out_byte);
+    if (!(`SER_X_KNOWN_PRE))  $display("%%Error: %0t %m A_KNOWN_PRE: [AMB-05 decision] X/Z on out_byte between reset and the first done: out_byte=%b", $time, out_byte);
     if (!(`SER_X_KNOWN_IN))   $display("%%Error: %0t %m A_KNOWN_IN: X/Z on in after reset: in=%b", $time, in);
     if (!(`SER_X_KNOWN_RST))  $display("%%Error: %0t %m A_KNOWN_RST: X/Z on reset after reset: reset=%b", $time, reset);
     if (seen_rst)                     c_x_armed++;
     if (seen_rst && done === 1'b1)    c_x_done++;
-    if (seen_rst && seen_done && reset === 1'b0 && done === 1'b0) c_x_hold++;
+    if (seen_rst && seen_done && reset === 1'b0)  c_x_hold++;
+    if (seen_rst && !seen_done && reset === 1'b0) c_x_pre++;
   end
   final $display("SVA-COVER C_X_ARMED hits=%0d", c_x_armed);
   final $display("SVA-COVER C_X_DONE hits=%0d", c_x_done);
   final $display("SVA-COVER C_X_HOLD hits=%0d", c_x_hold);
+  final $display("SVA-COVER C_X_PRE hits=%0d", c_x_pre);
 `endif
 // The SER_X_* expressions are local to this checker: do not leak them into later compilation units.
 `undef SER_X_KNOWN_DONE
 `undef SER_X_KNOWN_DATA
 `undef SER_X_KNOWN_HOLD
+`undef SER_X_KNOWN_PRE
 `undef SER_X_KNOWN_IN
 `undef SER_X_KNOWN_RST
 endmodule

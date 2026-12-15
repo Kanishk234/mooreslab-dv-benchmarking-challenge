@@ -72,7 +72,7 @@ module serial_rst_sva (
   // done is still checked (A_DONE_START, A_VALID_FRAME_DONE, A_DONE_ONLY_VALID in serial_if_sva);
   // this cover proves that antecedent is reached (TS-07 requires it).
   C_DONE_AT_RST_EDGE:    cover property (@(posedge clk) done && reset && !$past(reset))   `SER_SVA_HIT("C_DONE_AT_RST_EDGE")
-  C_DONE_SOON_AFTER_RST: cover property (@(posedge clk) disable iff (reset) done && since_rst <= 12) `SER_SVA_HIT("C_DONE_SOON_AFTER_RST")
+  C_DONE_SOON_AFTER_RST: cover property (@(posedge clk) disable iff (!seen_rst) done && !$past(reset) && since_rst <= 12) `SER_SVA_HIT("C_DONE_SOON_AFTER_RST")
   C_RST_MID_FRAME:       cover property (@(posedge clk) reset && (t_st == T_DATA || t_st == T_PARITY || t_st == T_STOP)) `SER_SVA_HIT("C_RST_MID_FRAME")
   C_RST_IN_WAIT:         cover property (@(posedge clk) reset && t_st == T_WAIT)               `SER_SVA_HIT("C_RST_IN_WAIT")
 endmodule

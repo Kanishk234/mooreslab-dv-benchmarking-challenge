@@ -84,7 +84,7 @@ module serial_dp_datapath_sva (
   // ---------------------------------------------------------------- antecedent coverage
   WC_DATA_ANTE:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA) `SER_SVA_HIT("WC_DATA_ANTE")   // WB_BITCNT_RANGE antecedent, one for one
   WC_BITCNT_MAX:    cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA && bit_count == 4'd7) `SER_SVA_HIT("WC_BITCNT_MAX")
-  WC_DONE:          cover property (@(posedge clk) disable iff (reset) done)                              `SER_SVA_HIT("WC_DONE")
+  WC_DONE:          cover property (@(posedge clk) disable iff (!wb_seen_rst) done)                              `SER_SVA_HIT("WC_DONE")
   WC_REF_PARITY:    cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_PARITY) `SER_SVA_HIT("WC_REF_PARITY")
   WC_REF_STOP:      cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_STOP)   `SER_SVA_HIT("WC_REF_STOP")
   WC_DUT_PARITY:    cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) state == S_PARITY)  `SER_SVA_HIT("WC_DUT_PARITY")

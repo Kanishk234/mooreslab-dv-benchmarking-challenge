@@ -114,13 +114,13 @@ package serial_test_pkg;
       // says which verdicts an erratum answer could change. AMB-01: WB_FRAME_TIMING and every rule
       // whose checked cycle follows the AMB-01 timing (A_DONE_START, A_DONE_PARITY, A_DONE_DATA,
       // A_VALID_FRAME_DONE, A_DONE_ONLY_VALID, WB_DATA_NEXT) (Q-01);
-      // AMB-04: WB_STOP_PERR (Q-03); AMB-05 / REQ-OUT-04: A_OUT_STABLE, CHK-SB-HOLD and CHK-SB-STABLE (Q-04).
+      // AMB-04: WB_STOP_PERR (Q-03); AMB-05: A_OUT_STABLE, CHK-SB-HOLD and CHK-SB-STABLE (REQ-OUT-04) and A_KNOWN_PRE (part b) (Q-04).
       begin
         int p01 = sva_fails("WB_FRAME_TIMING") + sva_fails("A_DONE_START") + sva_fails("A_DONE_PARITY") +
                   sva_fails("A_DONE_DATA") + sva_fails("A_VALID_FRAME_DONE") + sva_fails("A_DONE_ONLY_VALID") +
                   sva_fails("WB_DATA_NEXT");
         int p04 = sva_fails("WB_STOP_PERR");
-        int p05 = sva_fails("A_OUT_STABLE") + int'(env.out_chk.n_hold_err) + int'(env.out_chk.n_stab_err);
+        int p05 = sva_fails("A_OUT_STABLE") + sva_fails("A_KNOWN_PRE") + int'(env.out_chk.n_hold_err) + int'(env.out_chk.n_stab_err);
         int spec = n_uvm + n_sva - p01 - p04 - p05;
         `uvm_info("VERDICT-SPLIT", $sformatf("VERDICT-SPLIT spec_unambiguous=%0d by_decision AMB-01=%0d AMB-04=%0d AMB-05=%0d",
                   spec, p01, p04, p05), UVM_NONE)

@@ -38,7 +38,7 @@ class serial_driver extends uvm_driver #(serial_item);
   bit          own_reset = 1'b1;
   bit          drv_rst_last;      // reset value this driver drove in the previous cycle
   bit          ext_rst_seen;      // external mode: reset seen high at the last edge
-  int unsigned n_ext_abort, n_own_err, n_ext_tail;   // n_ext_tail: resets caught at an item's end (B9)
+  int unsigned n_ext_abort, n_own_err, n_ext_tail, n_ext_idle;   // n_ext_tail: resets caught at an item's end; n_ext_idle: in an inserted idle cycle
   uvm_event    por_done;
   // +AMB01_START (study only, see serial_predictor): the start bit is driven for two clocks, the
   // stimulus a separate START clock that ignores the line needs (AMB-01 alternative reading).
@@ -157,6 +157,13 @@ class serial_driver extends uvm_driver #(serial_item);
         n_null_idle++;
         if (in_seq) null_since_item = 1;
         drive_cycle(1'b0, 1'b1);
+        // An external reset sampled during this inserted idle cycle must not reach the next
+        // item as a stale flag (it would abandon that item before it drives a bit): hold the
+        // line idle-high until release here, as the item-tail path below does.
+        if (ext_abort()) begin
+          n_ext_idle++;
+          wait_ext_release();
+        end
         continue;
       end
       // DRV-GAP0 (sequence contract above, enforced): a frame requested back-to-back
@@ -200,7 +207,7 @@ class serial_driver extends uvm_driver #(serial_item);
   function void report_phase(uvm_phase phase);
     `uvm_info("DRV", $sformatf("items driven=%0d, idle-high cycles inserted with no item pending=%0d (end-of-test idle included), sub-cycle reset glitches=%0d, gap-0 frames broken by an inserted idle=%0d, reset owner=%s, external-reset aborts=%0d, reset ownership errors=%0d",
                                n_items, n_null_idle, n_glitch, n_gap0_broken, own_reset ? string'("line driver") : string'("external"), n_ext_abort, n_own_err), UVM_NONE)
-    `uvm_info("DRV", $sformatf("external resets sampled on an item's last cycle, held before the next item=%0d", n_ext_tail), UVM_NONE)
+    `uvm_info("DRV", $sformatf("external resets sampled on an item's last cycle, held before the next item=%0d; in an inserted idle cycle, held before the next item=%0d", n_ext_tail, n_ext_idle), UVM_NONE)
   endfunction
 
   // start(0) D0..D7 P stop ; optional reset replacing bit N ; optional break after bad stop

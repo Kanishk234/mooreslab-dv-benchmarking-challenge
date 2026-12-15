@@ -88,22 +88,26 @@ module serial_x4_checker (
   // Bin                 sampled when (at an edge, pre-edge values)
   //  pre_reset_x_out    before the first reset: done or out_byte is X          (REQ-OUT-03 power-up)
   //  rst_line_x         reset = 1 with the line X/Z                            (reset dominates X input)
-  //  rst_x              reset itself X/Z                                       (model -> UNKNOWN)
+  //  rst_x_between      reset goes X/Z with the model between frames (IDLE/WAIT_STOP)  (X episode starts)
+  //  rst_x_in_frame     reset goes X/Z with the model inside a frame (DATA/PARITY/STOP) (X episode cuts a frame)
   //  rst_in_frame       reset = 1 while the model is in DATA/PARITY/STOP       (REQ-RST-02: frame cut)
-  //  (A line X with reset = 0 has no bin: A_KNOWN_IN makes it an illegal input, so the bench
-  //  drives X on the line only together with reset = 1 or reset = X.)
   //  recover_done       first model-matched done after an UNKNOWN episode      (recovery via reset)
   //  out_valid          model STOP decision: stop = 1, odd parity -> done      (REQ-OUT-01)
   //  out_parity_err     model STOP decision: stop = 1, parity bad -> no done   (REQ-ERR-01)
-  //  out_stop_err       model STOP decision: stop = 0 -> no done (WAIT_STOP)   (REQ-ERR-02/03)
+  //  out_stop_err       model STOP decision: stop = 0, parity good -> no done  (REQ-ERR-02/03)
+  //  out_both_err       model STOP decision: stop = 0, parity bad -> no done   (REQ-ERR-01/02/03)
   //  hold_between_dones out_byte compared against the held byte, no done       (REQ-OUT-04)
   //  stable_after_reset out_byte compared for stability before the first done  (REQ-OUT-04, AMB-05)
   //  done_b2b           two matched dones exactly 11 edges apart               (REQ-TIM-02)
-  localparam int NCOV = 11;
+  //  Illegal (must stay 0, run_x4.sh fails the seed otherwise):
+  //  line_x_no_reset    the line X/Z with reset = 0 after the first reset: A_KNOWN_IN makes it an
+  //                     illegal input, so the bench drives X on the line only with reset = 1 or X.
+  localparam int NCOV = 13;
   int unsigned cov_hits [NCOV];
-  string       cov_name [NCOV] = '{"pre_reset_x_out", "rst_line_x", "rst_x", "rst_in_frame", "recover_done",
+  string       cov_name [NCOV] = '{"pre_reset_x_out", "rst_line_x", "rst_x_between", "rst_in_frame", "recover_done",
                                    "out_valid", "out_parity_err", "out_stop_err", "hold_between_dones",
-                                   "stable_after_reset", "done_b2b"};
+                                   "stable_after_reset", "done_b2b", "rst_x_in_frame", "out_both_err"};
+  int unsigned cov_illegal_line_x = 0;
   bit          cov_after_x = 1'b0;  // an UNKNOWN episode happened and no done has been matched since
   int unsigned cov_last_done = 0;
   bit          cov_have_done = 1'b0;
@@ -113,8 +117,18 @@ module serial_x4_checker (
   // report() turns the count into the verdict. If the run ends without report() (a bench that
   // stops early), the final block still prints a failing verdict, so a failure is never silent.
   bit reported = 1'b0;
-  final if (!reported)
+  final if (!reported) begin
     $display("TS10 FAILED: report() was not reached; %0d X4_* failures counted so far", n_err);
+    $display("%s", fcov_line("FCOV-FINAL"));
+  end
+  // Canonical coverage line, the same form as the UVM groups: samples = counter hits summed,
+  // pct = goal bins hit / NCOV.
+  function automatic string fcov_line(input string tag);
+    int unsigned tot, nb;
+    tot = 0; nb = 0;
+    for (int i = 0; i < NCOV; i++) begin tot = tot + cov_hits[i]; if (cov_hits[i] != 0) nb = nb + 1; end
+    return $sformatf("%s serial_x4_tb.u_chk.cov_x4 samples=%0d pct=%0.1f", tag, tot, 100.0 * nb / NCOV);
+  endfunction
 
   task automatic model_fail(input string msg);
     n_err++; n_model_err++;
@@ -152,12 +166,17 @@ module serial_x4_checker (
     end
     // -- coverage of this edge's inputs against the model state before it advances
     if (reset === 1'b1 && (^in) === 1'bx) cov_hits[1]++;
-    if (reset !== 1'b0 && reset !== 1'b1) cov_hits[2]++;
+    if (reset !== 1'b0 && reset !== 1'b1 && m_st != M_UNKNOWN) begin   // entry edge of an X episode
+      if (m_st == M_DATA || m_st == M_PARITY || m_st == M_STOP) cov_hits[11]++;
+      else                                                     cov_hits[2]++;
+    end
+    if (seen_rst && reset === 1'b0 && (^in) === 1'bx) cov_illegal_line_x++;
     if (reset === 1'b1 && (m_st == M_DATA || m_st == M_PARITY || m_st == M_STOP)) cov_hits[3]++;
     if (reset === 1'b0 && (^in) !== 1'bx && m_st == M_STOP) begin
       if (in == 1'b1 && m_odd)          cov_hits[5]++;
       else if (in == 1'b1)              cov_hits[6]++;
-      else                              cov_hits[7]++;
+      else if (m_odd)                   cov_hits[7]++;
+      else                              cov_hits[12]++;
     end
     // -- advance the model on this edge's sample
     m_pend = 1'b0;
@@ -253,6 +272,8 @@ module serial_x4_checker (
       if (cov_hits[i] != 0) ncov++;
     end
     $display("TS10 coverage: %0d/%0d bins hit", ncov, NCOV);
+    $display("X4-COV-ILLEGAL line_x_no_reset hits=%0d (must be 0)", cov_illegal_line_x);
+    $display("%s", fcov_line("FCOV"));
     if (got.size() != exp.size()) begin
       n_err++;
       $display("%m: X4_DATA FAILED: %0d bytes observed, %0d expected", got.size(), exp.size());

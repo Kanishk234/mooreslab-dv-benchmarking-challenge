@@ -3,9 +3,9 @@
 // Why a separate bench: the UVM environment runs on Verilator, which is 2-state, so the
 // A_KNOWN_DONE/A_KNOWN_DATA assertions can never fire there. This bench runs on Icarus Verilog (4-state,
 // `iverilog -g2012`), which has no UVM. The authored X assertions run here unchanged:
-// sva/serial_x_sva.sv (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_IN, A_KNOWN_RST) is
+// sva/serial_x_sva.sv (A_KNOWN_DONE, A_KNOWN_DATA, A_KNOWN_HOLD, A_KNOWN_PRE, A_KNOWN_IN, A_KNOWN_RST) is
 // instantiated on the DUT ports below (Icarus has no bind), and scripts/run_x4.sh fails the run
-// on any A_KNOWN_DONE / A_KNOWN_DATA / A_KNOWN_HOLD error and requires A_KNOWN_IN / A_KNOWN_RST
+// on any A_KNOWN_DONE / A_KNOWN_DATA / A_KNOWN_HOLD / A_KNOWN_PRE error and requires A_KNOWN_IN / A_KNOWN_RST
 // to fire in the phase-2 X window. The bench's own checking is a separate module,
 // serial_x4_checker (tests/x4state/serial_x4_checker.sv), the TS-10 scoreboard: X4_KNOWN
 // (= A_KNOWN_DONE/DATA) and X4_RST_DONE (= A_RST_DONE) with ===, X4_MODEL (a pin-level reference
@@ -18,9 +18,9 @@
 //   Phase 1  power-up straight into reset: reset = 1 with the line X for 2 cycles, then the line
 //            idle high for 1 cycle, reset released (every flop starts X, so the first edges
 //            give the X4_PRE_X samples);
-//            MAS §17 frames 0x4B, 0x62, 0x4B valid, 0x62 with a bad parity bit (no done), then
-//            0x00 and 0xFF valid; a reset 4 cycles into a frame; then 0xA5 valid.
-//   Phase 2  reset and line X for 5 cycles in mid-run (state may be corrupted; the X rules are
+//            MAS §17 frames 0x4B, 0x62, 0x4B valid, 0x62 with a bad parity bit (no done), 0x33
+//            with parity and stop both bad (no done), then 0x00 and 0xFF valid; a reset 4 cycles into a frame; then 0xA5 valid.
+//   Phase 2  a frame starts, and 3 cycles into it reset and line go X for 5 cycles (state may be corrupted; the X rules are
 //            disarmed and A_KNOWN_IN / A_KNOWN_RST must fire), then a real 2-cycle reset, then
 //            0x4B and 0x3C valid: the receiver must be known and working again.
 //   Phase 3  seeded random (+X4_SEED=<n>, default 1; +X4_N=<items>, default 60): each item is a
@@ -122,6 +122,7 @@ module serial_x4_tb;
     frame(8'h62);             expect_byte(8'h62); tick(2);
     frame(8'h4B);             expect_byte(8'h4B); tick(2);
     frame(8'h62, 0);          tick(4);              // bad parity: no done (MAS §17 case 2)
+    frame(8'h33, 0, 0); in = 1'b1; tick(4);         // parity and stop both bad: no done (out_both_err)
     frame(8'h00);             expect_byte(8'h00);
     frame(8'hFF);             expect_byte(8'hFF); tick(2);
     // reset in the middle of a frame, then one more byte
@@ -134,7 +135,8 @@ module serial_x4_tb;
     // Phase 2 (SER_LATE_RST): reset and line go X for 5 cycles in mid-run, which may
     // corrupt the state; then a real 2-cycle reset must bring the outputs back to known
     // values and the receiver back to a working state.
-    reset = 1'bx; in = 1'bx; tick(5);
+    in = 1'b0; tick(3);                              // a frame is in flight (start bit, D0, D1) ...
+    reset = 1'bx; in = 1'bx; tick(5);                // ... when reset and line go X (rst_x_in_frame)
     reset = 1'b1; in = 1'b1; tick(2);
     reset = 1'b0; tick(3);
     frame(8'h4B);             expect_byte(8'h4B);
