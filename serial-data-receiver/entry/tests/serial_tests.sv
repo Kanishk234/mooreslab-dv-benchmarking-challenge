@@ -138,8 +138,8 @@ package serial_test_pkg;
   class serial_smoke_test extends serial_base_test;
     `uvm_component_utils(serial_smoke_test)
     function new(string name, uvm_component parent); super.new(name, parent); endfunction
-    function void configure_covers(); req_covers = '{"C_DONE", "WC_STOP_GOOD", "WC_STOP_PERR", "C_VALID_FRAME"}; endfunction
-    function void configure(serial_env_cfg c); c.min_matches = 3; endfunction
+    function void configure_covers(); req_covers = '{"C_DONE", "WC_STOP_GOOD", "WC_STOP_PERR", "WC_STOP_SERR", "C_VALID_FRAME"}; endfunction
+    function void configure(serial_env_cfg c); c.min_matches = 4; endfunction
     function serial_base_seq make_seq(); return serial_smoke_seq::type_id::create("seq"); endfunction
   endclass
 

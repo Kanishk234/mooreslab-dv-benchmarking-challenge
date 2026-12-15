@@ -161,7 +161,7 @@ class serial_scoreboard extends uvm_component implements serial_reset_listener;
     // must agree; a mismatch means the DUT framed the line differently from the MAS (or the
     // monitor did), and the frame-outcome coverage cannot be trusted either.
     if (!sb_only_run && cfg.chk_framing && !serial_sva_pkg::fsm_probe_bound)
-      `uvm_warning("CHK-SB-FRAMING", "skipped: sva/serial_fsm_probe.sv is not bound, so there are no DUT STOP decisions to compare (set cfg.chk_framing = 0 on such a bench)")
+      `uvm_error("CHK-SB-FRAMING", "cfg.chk_framing = 1 but sva/serial_fsm_probe.sv is not bound, so there are no DUT STOP decisions to compare (bind the probe, or set cfg.chk_framing = 0 on a black-box bench)")
     if (!sb_only_run && cfg.chk_framing && serial_sva_pkg::fsm_probe_bound) begin
       want[3] = n_frame_by_outcome[int'(OUT_VALID)];
       want[2] = n_frame_by_outcome[int'(OUT_PARITY_ERR)];

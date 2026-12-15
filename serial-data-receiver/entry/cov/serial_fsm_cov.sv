@@ -14,8 +14,9 @@ module serial_fsm_cov (
   input logic       odd_parity,
   input logic       done
 );
-  // State encodings follow serial_dp.sv state_t (IDLE=0 ... WAIT_STOP=5); the contract is
-  // checked every edge by WB_ENC_CONTRACT in sva/serial_dp_wb_sva.sv.
+  // State codes by name from the shared header (the same constants the WB_* checkers use);
+  // WB_ENC_CONTRACT in sva/serial_dp_wb_sva.sv checks every edge that they match serial_dp.sv.
+  `include "serial_dp_state_enc.svh"
   logic [2:0] prev_state;
   logic       reset_q;
   logic [1:0] stop_dec_q;   // {in, odd_parity} sampled while the FSM was in STOP
@@ -40,10 +41,10 @@ module serial_fsm_cov (
   logic [1:0] wait_cause = 2'b11;
   int unsigned n_cause_dwell[4][3];
   always @(posedge clk) begin
-    wait_run   <= (reset || state != 3'd5) ? 0 : wait_run + 1;
-    if (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
+    wait_run   <= (reset || state != S_WAIT_STOP) ? 0 : wait_run + 1;
+    if (!sb_only && !reset && !reset_q && prev_state == S_WAIT_STOP && state == S_IDLE)
       n_dwell[(wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0]++;
-    if (!sb_only && reset && reset_q === 1'b0 && state <= 3'd5) n_rst_in[state]++;
+    if (!sb_only && reset && reset_q === 1'b0 && state <= S_WAIT_STOP) n_rst_in[state]++;
     if (!sb_only && reset && reset_q === 1'b0 && done === 1'b1) n_rst_done++;
     prev_state <= state;
     reset_q    <= reset;
@@ -52,9 +53,9 @@ module serial_fsm_cov (
     // reports what was really sampled (zero in a scoreboard-only rerun).
     if (!sb_only && !reset)                    n_samples++;
     if (!sb_only && !reset && !reset_q)        n_trans++;
-    if (!sb_only && !reset && state == 3'd4)   n_stop_dec++;
-    if (!reset && !reset_q && prev_state == 3'd4 && state == 3'd5) wait_cause <= stop_dec_q;
-    if (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0)
+    if (!sb_only && !reset && state == S_STOP)   n_stop_dec++;
+    if (!reset && !reset_q && prev_state == S_STOP && state == S_WAIT_STOP) wait_cause <= stop_dec_q;
+    if (!sb_only && !reset && !reset_q && prev_state == S_WAIT_STOP && state == S_IDLE)
       n_cause_dwell[wait_cause][(wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0]++;
   end
 
@@ -62,32 +63,32 @@ module serial_fsm_cov (
     option.per_instance = 1;
     // COV-FSM-STATE: every state visited
     cp_state: coverpoint state iff (!reset && !sb_only) {
-      bins idle = {0}; bins start = {1}; bins data = {2};
-      bins parity = {3}; bins stop = {4}; bins wait_stop = {5};
+      bins idle = {S_IDLE}; bins start = {S_START}; bins data = {S_DATA};
+      bins parity = {S_PARITY}; bins stop = {S_STOP}; bins wait_stop = {S_WAIT_STOP};
       illegal_bins undefined = {6, 7};
     }
     // COV-FSM-TRANS: every arc of the MAS §6 diagram (plus self-loops);
     // any arc not in the diagram is illegal.
     cp_trans: coverpoint {prev_state, state} iff (!reset_q && !reset && !sb_only) {
-      bins idle_idle   = {6'o00};
-      bins idle_start  = {6'o01};
-      bins start_data  = {6'o12};
-      bins data_data   = {6'o22};
-      bins data_parity = {6'o23};
-      bins parity_stop = {6'o34};
-      bins stop_idle   = {6'o40};
-      bins stop_wait   = {6'o45};
-      bins wait_wait   = {6'o55};
-      bins wait_idle   = {6'o50};
-      illegal_bins skip_arcs = {6'o02, 6'o03, 6'o04, 6'o05,
-                                6'o10, 6'o11, 6'o13, 6'o14, 6'o15,
-                                6'o20, 6'o21, 6'o24, 6'o25,
-                                6'o30, 6'o31, 6'o32, 6'o33, 6'o35,
-                                6'o41, 6'o42, 6'o43, 6'o44,
-                                6'o51, 6'o52, 6'o53, 6'o54};
+      bins idle_idle   = {{S_IDLE, S_IDLE}};
+      bins idle_start  = {{S_IDLE, S_START}};
+      bins start_data  = {{S_START, S_DATA}};
+      bins data_data   = {{S_DATA, S_DATA}};
+      bins data_parity = {{S_DATA, S_PARITY}};
+      bins parity_stop = {{S_PARITY, S_STOP}};
+      bins stop_idle   = {{S_STOP, S_IDLE}};
+      bins stop_wait   = {{S_STOP, S_WAIT_STOP}};
+      bins wait_wait   = {{S_WAIT_STOP, S_WAIT_STOP}};
+      bins wait_idle   = {{S_WAIT_STOP, S_IDLE}};
+      illegal_bins skip_arcs = {{S_IDLE, S_DATA}, {S_IDLE, S_PARITY}, {S_IDLE, S_STOP}, {S_IDLE, S_WAIT_STOP},
+                                {S_START, S_IDLE}, {S_START, S_START}, {S_START, S_PARITY}, {S_START, S_STOP}, {S_START, S_WAIT_STOP},
+                                {S_DATA, S_IDLE}, {S_DATA, S_START}, {S_DATA, S_STOP}, {S_DATA, S_WAIT_STOP},
+                                {S_PARITY, S_IDLE}, {S_PARITY, S_START}, {S_PARITY, S_DATA}, {S_PARITY, S_PARITY}, {S_PARITY, S_WAIT_STOP},
+                                {S_STOP, S_START}, {S_STOP, S_DATA}, {S_STOP, S_PARITY}, {S_STOP, S_STOP},
+                                {S_WAIT_STOP, S_START}, {S_WAIT_STOP, S_DATA}, {S_WAIT_STOP, S_PARITY}, {S_WAIT_STOP, S_STOP}};
     }
     // COV-FSM-STOPDEC: the four STOP-state decisions (stop bit x parity verdict)
-    cp_stop_decision: coverpoint {in, odd_parity} iff (!sb_only && !reset && state == 3'd4) {
+    cp_stop_decision: coverpoint {in, odd_parity} iff (!sb_only && !reset && state == S_STOP) {
       bins valid      = {2'b11};
       bins parity_err = {2'b10};
       bins stop_err   = {2'b01};
@@ -99,19 +100,19 @@ module serial_fsm_cov (
     // illegal, so a parity error that skips WAIT_STOP (BUG-002) is a coverage error too.
     // Not sampled for a parity error with a good stop bit under +AMB04_IDLE (alternative
     // reading, scripts/amb_check.sh), where that arc legitimately returns to IDLE.
-    cp_stop_arc: coverpoint {stop_dec_q, state} iff (!sb_only && !reset && !reset_q && prev_state == 3'd4 &&
+    cp_stop_arc: coverpoint {stop_dec_q, state} iff (!sb_only && !reset && !reset_q && prev_state == S_STOP &&
                                                      !(amb04_idle && stop_dec_q == 2'b10)) {
-      bins valid_to_idle      = {5'b11_000};
-      bins parity_err_to_wait = {5'b10_101};
-      bins stop_err_to_wait   = {5'b01_101};
-      bins both_err_to_wait   = {5'b00_101};
-      illegal_bins valid_to_wait  = {5'b11_101};
-      illegal_bins error_to_idle  = {5'b10_000, 5'b01_000, 5'b00_000};
+      bins valid_to_idle      = {{2'b11, S_IDLE}};
+      bins parity_err_to_wait = {{2'b10, S_WAIT_STOP}};
+      bins stop_err_to_wait   = {{2'b01, S_WAIT_STOP}};
+      bins both_err_to_wait   = {{2'b00, S_WAIT_STOP}};
+      illegal_bins valid_to_wait  = {{2'b11, S_WAIT_STOP}};
+      illegal_bins error_to_idle  = {{2'b10, S_IDLE}, {2'b01, S_IDLE}, {2'b00, S_IDLE}};
     }
     // COV-FSM-WAITDWELL: how long WAIT_STOP lasted on its way back to IDLE (MAS §6, §8.3): one
     // edge (parity error with a good stop bit, or a line that is high again at once), a short
     // break of 2-3 edges, or a long break of 4 or more. Sampled on the wait -> idle arc only.
-    cp_wait_dwell: coverpoint wait_run iff (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0) {
+    cp_wait_dwell: coverpoint wait_run iff (!sb_only && !reset && !reset_q && prev_state == S_WAIT_STOP && state == S_IDLE) {
       bins one   = {1};
       bins short_break = {[2:3]};
       bins long_break  = {[4:$]};
@@ -125,7 +126,7 @@ module serial_fsm_cov (
     // a stop or double error waits for the line to rise, so each cause has its own dwell
     // classes. A valid decision never enters WAIT_STOP (cp_stop_arc valid_to_wait is illegal).
     cp_wait_cause_dwell: coverpoint {wait_cause, 2'((wait_run >= 4) ? 2 : (wait_run >= 2) ? 1 : 0)}
-        iff (!sb_only && !reset && !reset_q && prev_state == 3'd5 && state == 3'd0) {
+        iff (!sb_only && !reset && !reset_q && prev_state == S_WAIT_STOP && state == S_IDLE) {
       bins parity_err_one   = {4'b10_00};
       bins parity_err_short = {4'b10_01};
       bins parity_err_long  = {4'b10_10};
@@ -142,8 +143,8 @@ module serial_fsm_cov (
     // Every state of the diagram must be reset-able; reset in each one is checked by
     // WB_RST_IDLE / A_RST_DONE.
     cp_rst_entry: coverpoint state iff (!sb_only && reset && !reset_q) {
-      bins idle = {0}; bins start = {1}; bins data = {2};
-      bins parity = {3}; bins stop = {4}; bins wait_stop = {5};
+      bins idle = {S_IDLE}; bins start = {S_START}; bins data = {S_DATA};
+      bins parity = {S_PARITY}; bins stop = {S_STOP}; bins wait_stop = {S_WAIT_STOP};
     }
     // COV-FSM-RSTDONE: whether that first reset edge fell in a done cycle (the cycle right after
     // a valid stop bit, DUT already back in IDLE). The byte is already delivered, so done must

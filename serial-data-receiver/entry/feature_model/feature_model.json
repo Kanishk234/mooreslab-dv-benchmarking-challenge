@@ -455,11 +455,12 @@
           "statement": "A stop bit of 0 discards the byte: no `done`.",
           "mas_sections": "§8.3, §13.3, §17",
           "tests": [
+            "TS-01",
             "TS-04",
             "TS-06",
             "TS-09"
           ],
-          "tests_text": "TS-04, TS-06, TS-09",
+          "tests_text": "TS-01, TS-04, TS-06, TS-09",
           "checks": "CHK-SB-UNEXPECTED, A_DONE_STOP, WB_STOP_BAD",
           "coverage": "cg_frame.cp_outcome stop_err/both_err, cp_data_vs_held"
         },
@@ -600,7 +601,8 @@
         {
           "feature": "FEAT-ERR",
           "requirements": [
-            "REQ-ERR-01"
+            "REQ-ERR-01",
+            "REQ-ERR-02"
           ]
         }
       ]
@@ -1017,7 +1019,7 @@
     {
       "id": "TS-10",
       "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
-      "type": "Sign-off (directed)",
+      "type": "Directed",
       "seeds": "1-5",
       "status": "Signed off",
       "features": [

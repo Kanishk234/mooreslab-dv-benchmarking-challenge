@@ -240,10 +240,15 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     return $sformatf("FCOV %s.cg_frame samples=%0d pct=%0.1f", get_full_name(), n_frames, cg_frame.get_inst_coverage());
   endfunction
 
+  function bit hold_src_set(); return hold_src != null; endfunction
+
   function void report_phase(uvm_phase phase);
     `uvm_info("FCOV", fcov_line(), UVM_NONE)
     serial_fcov_registry::printed(fcov_idx);
     if (n_frames == 0) `uvm_warning("FCOV-VACUOUS", "cg_frame never sampled")
+    if (!sb_only && !hold_src_set()) begin
+      `uvm_warning("FCOV-HOLD-SRC", "hold_src (the output checker) is not set: cg_frame.cp_data_vs_held was never sampled (serial_env connects it)")
+    end
     if (n_xline > 0) `uvm_info("FCOV", $sformatf("FCOV-XLINE %0d frames with an X/Z line sample not sampled", n_xline), UVM_NONE)
     // Measured stimulus mix: shows the error-class distribution the constraints really
     // produced on this simulator (class-level dist weights are solver dependent).

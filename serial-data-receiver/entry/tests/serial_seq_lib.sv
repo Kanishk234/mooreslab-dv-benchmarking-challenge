@@ -71,7 +71,8 @@ class serial_base_seq extends uvm_sequence #(serial_item);
   task drain(); send_idle(16); endtask
 endclass
 
-// TS-01 smoke: the two MAS §17 example waveforms (REQ-FRM-01..04, REQ-PAR-01, REQ-ERR-01, REQ-TIM-01)
+// TS-01 smoke: the MAS §17 example scenarios - the two waveforms, then the stop bit error case
+// (REQ-FRM-01..04, REQ-PAR-01, REQ-ERR-01, REQ-ERR-02, REQ-TIM-01)
 class serial_smoke_seq extends serial_base_seq;
   `uvm_object_utils(serial_smoke_seq)
   function new(string name = "serial_smoke_seq"); super.new(name); endfunction
@@ -81,6 +82,8 @@ class serial_smoke_seq extends serial_base_seq;
     send_frame(8'h62, 4);              // §17 error-free, byte 2
     send_frame(8'h4B, 6);              // §17 second waveform: parity passes ...
     send_frame(8'h62, 4, 1);           // ... and fails for the second byte -> no done
+    send_frame(8'hA5, 4, 0, 1);        // §17 "Stop Bit Error": stop bit 0 -> byte discarded, no done
+    send_frame(8'h3C, 4);              // the line is high again: the next valid frame is received
     drain();
   endtask
 endclass

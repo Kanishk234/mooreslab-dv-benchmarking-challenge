@@ -2,7 +2,8 @@
 //
 // REQ trace: REQ-RST-01..03. Observes only the reset pin (and the line level while it is high),
 // at every rising edge through serial_if.mon_cb, independently of the line monitor's framer.
-// Publishes one serial_rst_item per sampled reset pulse at its release (ap), and checks the
+// Publishes one serial_rst_item per sampled reset pulse at its release (ap); a pulse still held
+// when the run ends is published by extract_phase, flagged held_at_end. It also checks the
 // reset protocol the rest of the bench relies on:
 //   CHK-RST-POR    the first known reset sample of the run is 1 (reset applied before any line
 //                  activity can be taken; REQ-RST-01) and the power-on pulse is released
@@ -74,11 +75,25 @@ class serial_rst_monitor extends uvm_monitor;
     end
   endtask
 
+  // A pulse still high when the run ends has no release edge: publish it here, before the
+  // check phase, so every sampled pulse reaches the subscribers once (held_at_end = 1).
+  int unsigned n_held_end;
+  function void extract_phase(uvm_phase phase);
+    if (in_pulse) begin
+      in_pulse = 0;
+      n_pulses++;
+      n_held_end++;
+      cur.held_at_end = 1;
+      `uvm_info("RSTMON", cur.convert2string(), UVM_HIGH)
+      ap.write(cur);
+    end
+  endfunction
+
   function void check_phase(uvm_phase phase);
     if (!por_released)
       `uvm_error("CHK-RST-POR", "no power-on reset pulse was observed and released on the pin")
-    // CHK-RST-AGREE: a pulse still held at the end of the run has been counted by the line
-    // monitor (it triggers at the first high sample) but not here (counted at release).
+    // CHK-RST-AGREE: a pulse still held at the end of the run is counted in n_pulses by
+    // extract_phase; the line monitor counted it at its first high sample.
     if (peer == null)
       `uvm_info("CHK-RST-AGREE", "no line monitor connected: pulse-count cross-check skipped", UVM_NONE)
     else if (peer.n_rst_evt != n_pulses + in_pulse)
@@ -87,7 +102,7 @@ class serial_rst_monitor extends uvm_monitor;
   endfunction
 
   function void report_phase(uvm_phase phase);
-    `uvm_info("RSTMON", $sformatf("RSTMON edges=%0d pulses=%0d (power-on included) glitches=%0d x_after_por=%0d",
-                                  n_edges, n_pulses, n_glitches, n_x_after_por), UVM_NONE)
+    `uvm_info("RSTMON", $sformatf("RSTMON edges=%0d pulses=%0d (power-on included) glitches=%0d x_after_por=%0d held_at_end=%0d",
+                                  n_edges, n_pulses, n_glitches, n_x_after_por, n_held_end), UVM_NONE)
   endfunction
 endclass

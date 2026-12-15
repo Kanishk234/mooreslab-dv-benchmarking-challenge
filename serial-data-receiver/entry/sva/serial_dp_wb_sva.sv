@@ -34,8 +34,7 @@ module serial_dp_wb_sva (
   input logic [17:0] enc_ref
 );
   `SER_SVA_BOUND("serial_dp_wb_sva")   // CHK-SVA-BOUND: this checker really elaborated
-  localparam logic [2:0] S_IDLE = 3'd0, S_START = 3'd1, S_DATA = 3'd2,
-                         S_PARITY = 3'd3, S_STOP = 3'd4, S_WAIT_STOP = 3'd5;
+  `include "serial_dp_state_enc.svh"   // S_IDLE .. S_WAIT_STOP, shared with cov/serial_fsm_cov.sv
   // Reset gating for every WB_* rule: attempts are disabled only before the first reset
   // (state undefined). Reset is synchronous, so on a reset edge the sampled state is still the
   // FSM's own value, and one edge later it is the step taken from a reset-free cycle. The

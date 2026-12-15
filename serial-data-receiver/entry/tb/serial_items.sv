@@ -117,16 +117,18 @@ class serial_rst_item extends uvm_object;
   int unsigned width;         // edges sampled with reset high
   bit          power_on;      // the first pulse of the run (power-on reset)
   bit          line_low;      // the line was low at some edge under reset
+  bit          held_at_end;   // still high when the run ended (published by the monitor's extract_phase)
   `uvm_object_utils_begin(serial_rst_item)
     `uvm_field_int(start_cycle, UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(width,       UVM_ALL_ON | UVM_DEC)
     `uvm_field_int(power_on,    UVM_ALL_ON)
     `uvm_field_int(line_low,    UVM_ALL_ON)
+    `uvm_field_int(held_at_end, UVM_ALL_ON)
   `uvm_object_utils_end
   function new(string name = "serial_rst_item"); super.new(name); endfunction
   function string convert2string();
-    return $sformatf("RESET %s at cycle %0d width=%0d%s", power_on ? "power-on" : "pulse", start_cycle, width,
-                     line_low ? " (line low under reset)" : "");
+    return $sformatf("RESET %s at cycle %0d width=%0d%s%s", power_on ? "power-on" : "pulse", start_cycle, width,
+                     line_low ? " (line low under reset)" : "", held_at_end ? " (still held at end of run)" : "");
   endfunction
 endclass
 
