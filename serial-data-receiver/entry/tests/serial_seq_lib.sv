@@ -384,12 +384,16 @@ class serial_random_seq extends serial_base_seq;
       // (REQ-RST-01: never sampled, so the frame must still be received; TS-07c drives one
       // glitch per bit position, this mixes them into random traffic)
       g_bit = -1;
-      if (r_bit < 0) randcase w_noglitch: g_bit = -1; w_glitch: g_bit = $urandom_range(0, 10); endcase
+      // Frames: -2 lets the solver pick any glitch position 0..13 that is legal for the frame
+      // it draws (11 idle cycle before, 12 line break after a bad stop bit, 13 WAIT_STOP after
+      // a parity error, item c_glitch), so the outside-frame glitches also mix into random traffic.
+      if (r_bit < 0) randcase w_noglitch: g_bit = -1; w_glitch: g_bit = (k_kind == SER_FRAME) ? -2 : $urandom_range(0, 10); endcase
       start_item(it);
       if (!it.randomize() with {
             kind == k_kind;
             reset_at_bit == r_bit;
-            glitch_at_bit == g_bit;
+            (g_bit == -2) -> glitch_at_bit inside {[0:13]};
+            (g_bit != -2) -> glitch_at_bit == g_bit;
             idle_before inside {[g_lo:g_hi]};
             line_level == l_level;
             cycles inside {[1:c_hi]};

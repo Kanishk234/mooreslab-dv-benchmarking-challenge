@@ -171,9 +171,16 @@ class serial_in_monitor extends uvm_monitor;
   endfunction
 
   // A reset still held when the run ends never reaches the release branch of frame(); publish
-  // its record here so cg_reset counts it (rst_len is the width seen so far).
+  // its record here so cg_reset counts it (rst_len is the width seen so far). Likewise a
+  // stop-error frame whose line break has not ended: its verdict was final at the stop bit (the
+  // DUT FSM already took that STOP decision), so it is published, flagged open_at_end, and
+  // CHK-SB-FRAMING sees the same frame count as the DUT. Its break_len is only the part seen.
   function void extract_phase(uvm_phase phase);
     super.extract_phase(phase);
+    if (st == M_BREAK && !in_rst) begin
+      cur.open_at_end = 1'b1;
+      publish();
+    end
     if (in_rst && rst_rec != null) begin
       frame_ap.write(rst_rec);
       in_rst = 0;

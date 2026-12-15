@@ -82,6 +82,7 @@ module serial_dp_datapath_sva (
     else `SER_SVA_FAIL("WB_DONE_SRC", $sformatf("done not preceded by STOP (previous state=%0d)", $past(state)))
 
   // ---------------------------------------------------------------- antecedent coverage
+  WC_DATA_ANTE:     cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA) `SER_SVA_HIT("WC_DATA_ANTE")   // WB_BITCNT_RANGE antecedent, one for one
   WC_BITCNT_MAX:    cover property (@(posedge clk) disable iff (!wb_seen_rst) !reset && state == S_DATA && bit_count == 4'd7) `SER_SVA_HIT("WC_BITCNT_MAX")
   WC_DONE:          cover property (@(posedge clk) disable iff (reset) done)                              `SER_SVA_HIT("WC_DONE")
   WC_REF_PARITY:    cover property (@(posedge clk) disable iff (reset || !ref_seen_rst) ref_st == R_PARITY) `SER_SVA_HIT("WC_REF_PARITY")

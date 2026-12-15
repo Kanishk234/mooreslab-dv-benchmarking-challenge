@@ -19,7 +19,7 @@
 #                     comma is reported with its line number. The cells are then checked
 #                     for content, so a shifted cell is caught even when the count is right:
 #                     TS = TS-nn, Owner = a DV-<area> role, Seeds = a seed or seed range or "n/a (...)",
-#                     Status = one of Signed off / Open / Waived, and Related_Feature names only FEAT-* and
+#                     Status = one of Signed off / Signed off with known gap / Open / Waived, and Related_Feature names only FEAT-* and
 #                     REQ-* IDs that testplan.md defines (§1.4 and the §1 requirement table).
 #                     Content drift: the first ten columns must equal the testplan.md §4 test
 #                     table row with the same TS, cell for cell, and both must list the same tests.
@@ -74,7 +74,7 @@ reqs = set(re.findall(r"^\| (REQ-[A-Z]+-\d+) \|", plan, re.M))
 head = rows[0]
 want, bad = len(head), 0
 col = {name: head.index(name) for name in ("TS", "Seeds", "Owner", "Related_Feature", "Status", "Shipped_RTL") if name in head}
-rules = {"TS": r"TS-\d\d[a-z]?", "Owner": r"DV-(datapath|errors|reset|random|xprop)", "Seeds": r"\d+(-\d+)?|n/a \(.+\)", "Status": r"Signed off|Open|Waived", "Shipped_RTL": r"\S.*"}
+rules = {"TS": r"TS-\d\d[a-z]?", "Owner": r"DV-(datapath|errors|reset|random|xprop)", "Seeds": r"\d+(-\d+)?|n/a \(.+\)", "Status": r"Signed off|Signed off with known gap|Open|Waived", "Shipped_RTL": r"\S.*"}
 def report(line, row, msg):
     global bad
     print(f"CSV-CELL: testplan_tests.csv line {line} ({row[0]}): {msg}", file=sys.stderr)

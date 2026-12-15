@@ -23,9 +23,9 @@ endgroup
 
 // COV-OUT-TOGGLE: sampling event is the output monitor's done item (one per observed done),
 // compared with the previous done's byte. The first done of a run has no predecessor and is
-// not sampled; a reset in between does not restart the comparison, because out_byte is a
-// register that only done reloads (whatever happened between two dones, the second one must
-// still load its own byte). Data correctness is CHK-SB-DATA's job; this only records which
+// not sampled. The comparison restarts after a reset (the output monitor gives the first done
+// after a reset spacing 0): a reset may clear out_byte (its reset value is unspecified, AMB-05),
+// so a bit change across a reset is not credited to a done load. Data correctness is CHK-SB-DATA's job; this only records which
 // transitions the delivered stream exercised.
 class serial_toggle_cov extends uvm_subscriber #(serial_out_item) implements serial_fcov_src;
   `uvm_component_utils(serial_toggle_cov)
@@ -47,6 +47,7 @@ class serial_toggle_cov extends uvm_subscriber #(serial_out_item) implements ser
     if (sb_only) return;
     cur = t.data;
     n_dones++;
+    if (t.spacing == 0) have_prev = 0;   // first done since reset: no predecessor
     if (have_prev)
       for (int i = 0; i < 8; i++)
         if (cur[i] != prev[i]) begin

@@ -66,6 +66,7 @@ module serial_rst_sva (
 
   // ---------------------------------------------------------------- antecedent coverage
   C_RST_SEEN:            cover property (@(posedge clk) reset ##1 !reset)                      `SER_SVA_HIT("C_RST_SEEN")
+  C_RST_ANTE:            cover property (@(posedge clk) reset)                                 `SER_SVA_HIT("C_RST_ANTE")   // A_RST_DONE antecedent, one for one
   // C_DONE_AT_RST_EDGE: done sampled on the first edge of a reset (byte delivered the cycle the
   // reset arrives). The done-qualified rules gate on !$past(reset), not on reset itself, so this
   // done is still checked (A_DONE_START, A_VALID_FRAME_DONE, A_DONE_ONLY_VALID in serial_if_sva);

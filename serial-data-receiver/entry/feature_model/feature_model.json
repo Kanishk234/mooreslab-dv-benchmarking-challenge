@@ -1021,7 +1021,7 @@
       "name": "`scripts/run_x4.sh` (Icarus Verilog, 4-state)",
       "type": "Sign-off",
       "seeds": "1-5",
-      "status": "Signed off",
+      "status": "Signed off with known gap",
       "features": [
         {
           "feature": "FEAT-FRM",

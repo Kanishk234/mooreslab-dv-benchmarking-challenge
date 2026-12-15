@@ -188,7 +188,7 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
   uvm_analysis_imp_frame #(serial_frame_obs, serial_frame_cov) frame_imp;
   uvm_analysis_imp_out   #(serial_out_item,  serial_frame_cov) out_imp;   // dones seen on the port
   serial_frame_cg cg_frame;
-  int unsigned    n_frames, n_xline;
+  int unsigned    n_frames, n_xline, n_open_end;
   int unsigned    n_by_outcome[5];   // indexed by serial_outcome_e (OUT_NONE..OUT_BOTH_ERR)
   // cp_data_vs_held: the byte out_byte holds is the byte of the last done the output monitor
   // observed on the port since the last reset (no checker state, no prediction). A reset (an
@@ -235,6 +235,9 @@ class serial_frame_cov extends uvm_component implements serial_fcov_src;
     // A frame with an X/Z line sample is illegal stimulus: it is not a behaviour to cover (the
     // X checks report it), so it is not sampled. Never true on 2-state Verilator.
     if (t.line_x) begin n_xline++; return; end
+    // A stop-error frame cut off by the end of the run: its break length is unknown, so it is
+    // not sampled (cp_break would credit a truncated length); counted for the report only.
+    if (t.open_at_end) begin n_open_end++; return; end
     n_frames++;
     n_by_outcome[int'(t.outcome)]++;
     held_cmp = last_done_valid ? int'(t.data === last_done_byte) : -1;

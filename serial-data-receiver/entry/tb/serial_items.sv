@@ -159,6 +159,7 @@ class serial_frame_obs extends uvm_object;
   serial_outcome_e prev_outcome;  // outcome of the previous framed byte (OUT_NONE after reset)
   int unsigned     gap_before;    // idle-high samples between previous frame end and this start
   int unsigned     break_len;     // low samples after a bad stop bit
+  bit              open_at_end;   // stop-error frame whose line break was still running when the run ended (break_len = seen so far)
   bit              aborted;       // reset hit this frame
   int              abort_bit;     // SER_BIT_* index where reset was seen
   bit              abort_in;      // line level while reset was seen
