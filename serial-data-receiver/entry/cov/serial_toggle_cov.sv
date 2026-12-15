@@ -65,6 +65,6 @@ class serial_toggle_cov extends uvm_subscriber #(serial_out_item) implements ser
   function void report_phase(uvm_phase phase);
     `uvm_info("FCOV", fcov_line(), UVM_NONE)
     serial_fcov_registry::printed(fcov_idx);
-    if (n_toggles == 0) `uvm_info("FCOV-VACUOUS", "cg_toggle never sampled (fewer than two dones, or every done carried the same byte)", UVM_NONE)
+    if (n_toggles == 0) `uvm_info("FCOV-VACUOUS", "cg_toggle never sampled (no two dones without a reset between them, or every such pair carried the same byte)", UVM_NONE)
   endfunction
 endclass
