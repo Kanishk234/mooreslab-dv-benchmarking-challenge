@@ -17,8 +17,8 @@ C_X_ARMED                    max_hits=24881
 C_X_DONE                     max_hits=915
 C_X_HOLD                     max_hits=20598
 WC_BITCNT_MAX                max_hits=1330
-WC_DATA_EXIT                 max_hits=1320
-WC_DATA_STAY                 max_hits=8082
+WC_DATA_EXIT                 max_hits=1330
+WC_DATA_STAY                 max_hits=8137
 WC_DONE                      max_hits=892
 WC_DUT_PARITY                max_hits=1325
 WC_DUT_STOP                  max_hits=1319
@@ -37,7 +37,7 @@ WC_STOP_GOOD                 max_hits=915
 WC_STOP_PERR                 max_hits=256
 WC_STOP_SERR                 max_hits=162
 WC_WAIT_EXIT                 max_hits=425
-WC_WAIT_HOLD                 max_hits=1753
+WC_WAIT_HOLD                 max_hits=1754
 
 # Labels declared in sva/*.sv
 C_DONE C_DONE_AT_RST_EDGE C_DONE_B2B C_DONE_DATA_00 C_DONE_DATA_FF C_DONE_SOON_AFTER_RST C_OUT_CHANGED C_OUT_DONE C_OUT_HELD_INVALID C_RST_IN_WAIT C_RST_MID_FRAME C_RST_SEEN C_TRK_WAIT_RECOVER C_VALID_FRAME C_X_ARMED C_X_DONE C_X_HOLD WC_BITCNT_MAX WC_DATA_EXIT WC_DATA_STAY 
