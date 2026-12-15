@@ -482,4 +482,9 @@
   FCOV cg_fsm samples=1377 pct=75.0
   UVM_WARNING : 2 UVM_ERROR : 0 UVM_FATAL : 0
 ## ts10_x4state
+  FCOV serial_x4_tb.u_chk.cov_x4 samples=818 pct=100.0
+  FCOV serial_x4_tb.u_chk.cov_x4 samples=831 pct=100.0
+  FCOV serial_x4_tb.u_chk.cov_x4 samples=891 pct=100.0
+  FCOV serial_x4_tb.u_chk.cov_x4 samples=931 pct=100.0
+  FCOV serial_x4_tb.u_chk.cov_x4 samples=861 pct=100.0
   

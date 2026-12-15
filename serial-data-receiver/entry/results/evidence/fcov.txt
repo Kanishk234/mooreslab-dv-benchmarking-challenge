@@ -352,3 +352,8 @@ FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_cause_dwell parity_err=0/0/0 stop_err
 FCOV-HIST tb_top.dut.u_fsm_cov.cg_fsm wait_dwell one=8 short=13 long=23 rst_entry idle=1 start=0 data=0 parity=0 stop=0 wait_stop=0 rst_in_done=0
 FCOV-MIX frames=87 valid=43 parity_err=0 stop_err=22 both_err=22
 ## ts10_x4state
+FCOV serial_x4_tb.u_chk.cov_x4 samples=818 pct=100.0
+FCOV serial_x4_tb.u_chk.cov_x4 samples=831 pct=100.0
+FCOV serial_x4_tb.u_chk.cov_x4 samples=861 pct=100.0
+FCOV serial_x4_tb.u_chk.cov_x4 samples=891 pct=100.0
+FCOV serial_x4_tb.u_chk.cov_x4 samples=931 pct=100.0
