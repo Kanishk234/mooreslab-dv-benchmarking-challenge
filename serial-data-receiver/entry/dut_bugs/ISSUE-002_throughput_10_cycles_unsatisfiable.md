@@ -28,8 +28,10 @@ edge (10 clocks later the edge that raises `done`), which is how this plan reads
   A receiver that passes every other check therefore cannot meet §12.1 as written.
 
 ## Requested resolution
-Correct §12.1 to "1 byte every 11 cycles (back-to-back frames)" and §5.4 to "captured over 11
-cycles", or define a different frame or clocking scheme that makes 10 possible.
+Correct §12.1 to "1 byte every 11 cycles (back-to-back frames)" and the §5.4 parenthetical, so
+that "10 cycles" reads as the start-to-done latency of REQ-TIM-01 over an 11-bit frame (the same
+request as Q-02 in testplan.md §1.3), or define a different frame or clocking scheme that makes
+10 possible.
 
 ## Effect on this entry when resolved
 If the owner confirms 11: close W-02 / Q-02; no code change (11 is the default model). If the

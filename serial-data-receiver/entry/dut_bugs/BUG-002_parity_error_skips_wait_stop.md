@@ -1,6 +1,6 @@
 # BUG-002: A parity error with a good stop bit returns to IDLE instead of WAIT_STOP
 
-**Status:** Confirmed by simulation, in isolation (mutant M11: BUG-001 fixed, BUG-002 present) and on the shipped RTL through `WB_STOP_BAD` (FSM-level mismatch with the MAS §6 diagram). **Severity:** Low/medium. This is a spec/RTL mismatch in error recovery: the RTL accepts a frame that starts immediately after a parity-failed frame, where the specified FSM would not.
+**Status:** Confirmed by simulation, in isolation (mutant M11: BUG-001 fixed, BUG-002 present) and on the shipped RTL through `WB_STOP_PERR` (FSM-level mismatch with the MAS §6 diagram). **Severity:** Low/medium. This is a spec/RTL mismatch in error recovery: the RTL accepts a frame that starts immediately after a parity-failed frame, where the specified FSM would not.
 
 ## Specification
 MAS §6 state diagram, STOP state: `in == 1 && odd_parity == 1` → IDLE ("Valid Byte: done asserted"); `in == 0 or odd_parity == 0 (Invalid frame)` → WAIT_STOP. WAIT_STOP → IDLE on `in == 1`. §6.1 lists WAIT_STOP as a state of the receive FSM.
@@ -18,7 +18,7 @@ BUG-002 is cleanest in isolation, with BUG-001 fixed, because BUG-001 shifts the
 
 Isolated (reference-fixed RTL with only the BUG-002 line restored, mutant M11):
 ```
-bash scripts/mutate.sh M11                 # killed by smoke, parity_err, err_recovery, reset, random, line_noise
+bash scripts/mutate.sh M11                 # killed by smoke, parity_err, err_recovery, reset_wait, reset_glitch, random, line_noise
 bash scripts/amb_check.sh                  # run C: the same 7 tests fail; run D: zero checker failures
 ```
 Stimulus (TS-06, `serial_err_recovery_seq`): frame 0x11 with the parity bit flipped and a good stop bit, then frame 0x96 with **no idle bit** (gap 0).
@@ -28,11 +28,11 @@ Shipped RTL:
 bash scripts/build.sh ../sample/rtl baseline
 bash scripts/run.sh serial_err_recovery_test 1 baseline
 ```
-Here the faulty arc is taken whenever the shifted window sees a parity error and the sample after the stop bit is high, i.e. a frame followed by at least one idle bit. The gap-0 case above does **not** show it on the shipped RTL (the shifted STOP sample is 0x96's start bit, 0, so the RTL correctly goes to WAIT_STOP). The white-box check `WB_STOP_BAD` reports every occurrence; the port-level failures on the shipped RTL are dominated by BUG-001.
+Here the faulty arc is taken whenever the shifted window sees a parity error and the sample after the stop bit is high, i.e. a frame followed by at least one idle bit. The gap-0 case above does **not** show it on the shipped RTL (the shifted STOP sample is 0x96's start bit, 0, so the RTL correctly goes to WAIT_STOP). The white-box check `WB_STOP_PERR` reports every occurrence; the port-level failures on the shipped RTL are dominated by BUG-001.
 
 ## Expected vs actual
 - Expected (MAS §6): STOP sees `in = 1`, `odd_parity = 0` → WAIT_STOP, no `done`.
-- Actual: STOP → IDLE. `WB_STOP_BAD` fails with `invalid frame did not go to WAIT_STOP (in=1 odd=0 -> state=0)`.
+- Actual: STOP → IDLE. `WB_STOP_PERR` fails with `parity error with a good stop bit did not go to WAIT_STOP (-> state=0) [AMB-04 decision]`.
 - Port-level effect (M11, BUG-001 fixed): the frame that follows a parity-failed frame with no idle bit is decoded and produces a `done` (0x96 in TS-06). The spec FSM is in WAIT_STOP while that start bit is on the line, so it never frames 0x96, and the scoreboard reports `CHK-SB-UNEXPECTED`. With one or more idle bits both behaviours agree at the ports.
 
 ## Notes

@@ -17,7 +17,7 @@ says debug hooks "can connect to system monitor buses").
 
 ## RTL location
 `rtl/serial_dp.sv` declares only `odd_parity`, `parity_in`, `parity_reset`, `bit_count[3:0]` and
-the `state` enum besides the ports, and `rtl/parity.sv` holds only the running parity bit. No
+the `state` / `next_state` enum besides the ports, and `rtl/parity.sv` holds only the running parity bit. No
 net or register is a parity-error or stop-error flag: the two verdicts are evaluated inline in
 the STOP state's next-state and output logic (`in` and `odd_parity` tested in the `if`
 conditions) and are never stored or named.
@@ -25,7 +25,7 @@ conditions) and are never stored or named.
 ## What the verification does about it
 - The error *decisions* are fully checked through their effect: the STOP-state verdict
   {stop bit, parity} is covered (`cg_fsm.cp_stop_decision`), and the STOP → WAIT_STOP / IDLE
-  arc it must cause is asserted (WB_STOP_GOOD, WB_STOP_BAD) and covered (`cg_fsm.cp_stop_arc`).
+  arc it must cause is asserted (WB_STOP_GOOD, WB_STOP_BAD, WB_STOP_PERR) and covered (`cg_fsm.cp_stop_arc`).
   The port consequence (no `done` on an invalid frame) is checked by CHK-SB-UNEXPECTED and
   A_DONE_PARITY / A_DONE_STOP.
 - The flags themselves cannot be checked, not even white-box, because no net exists to observe.

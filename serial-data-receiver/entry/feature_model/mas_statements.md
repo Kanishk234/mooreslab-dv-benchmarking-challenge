@@ -49,6 +49,6 @@ mapped or scoped. A requirement no statement reaches would be invented; a statem
 | SPEC-38 | 12.1 | Throughput of one byte every 10 cycles (ISSUE-002: an 11-bit frame cannot repeat every 10) | REQ-TIM-02 |
 | SPEC-39 | 12.3, 12.4, 18, 19 | Resource estimate, scalability, coding style, power, DFT, limitations, future work | Scope: informational |
 | SPEC-40 | 13.2, 14.2, 9.4, 16.3 | Security model, QoS, power domains, system debug integration | Scope: not applicable to the block |
-| SPEC-41 | 17 | Waveforms: 0x4B and 0x62 received with a done pulse each; 0x4B then 0x62 with bad parity gives one done; out_byte undefined (hatched) outside done (AMB-05) | REQ-OUT-01, REQ-ERR-01, REQ-OUT-04, REQ-TIM-01 |
+| SPEC-41 | 17 | Waveforms: 0x4B and 0x62 received with a done pulse each; 0x4B then 0x62 with bad parity gives one done; a frame with a stop bit error is discarded; out_byte undefined (hatched) outside done (AMB-05) | REQ-OUT-01, REQ-ERR-01, REQ-ERR-02, REQ-OUT-04, REQ-TIM-01 |
 | SPEC-42 | 5.2, 18.1 | Synthesizable RTL with defined outputs after reset | REQ-OUT-03 |
 | SPEC-43 | 10.3, 6 diagram | After reset the receiver is ready for the next start bit | REQ-RST-03 |

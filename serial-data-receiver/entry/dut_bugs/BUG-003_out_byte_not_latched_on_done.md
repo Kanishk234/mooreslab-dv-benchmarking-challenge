@@ -20,7 +20,7 @@ There is no separate capture register, so nothing is "latched when the STOP bit 
 ## Reproduce
 Isolated (fixed RTL with only BUG-003 restored, mutant M12):
 ```
-bash scripts/mutate.sh M12        # killed by all 11 tests; scoreboard alone (+SB_ONLY): 11/11 via CHK-SB-HOLD
+bash scripts/mutate.sh M12        # killed by all 12 tests; scoreboard alone (+SB_ONLY): 12/12 via CHK-SB-HOLD
 bash scripts/amb_check.sh         # case E: only A_OUT_STABLE / CHK-SB-HOLD / CHK-SB-STABLE fire; case F (+AMB05_DONTCARE): all pass
 ```
 Shipped RTL (BUG-001 also present):
@@ -31,8 +31,8 @@ bash scripts/run.sh serial_smoke_test 1 baseline
 Stimulus (TS-01, MAS §17 waveform): idle, frame 0x4B, 4 idle cycles, frame 0x62.
 
 ## Expected vs actual
-- **Expected:** after the `done` for 0x4B, `out_byte` stays 0x4B through the idle cycles and the whole 0x62 frame, and changes to 0x62 on the edge that raises the second `done`. TS-01's last frame (0x62 with a bad parity bit) produces no `done`, so `out_byte` must keep the 0x4B received just before it.
-- **Actual:** `out_byte` drops to 0x00 in the START cycle of the next frame and then shifts in one bit per clock. On the shipped RTL (`results/evidence/regress_baseline.txt`) the first failure in 8 of the 12 UVM tests (smoke, stop_err, err_recovery, reset, reset_wait, reset_glitch, random on every seed, and line_noise on seeds 1, 2, 4 and 5; the others first hit BUG-001's WB_FRAME_TIMING) is `A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)` at the first data bit of the first frame, and the scoreboard's CHK-SB-HOLD reports the same change. In the other three (all_data, parity_err, b2b) the white-box WB_FRAME_TIMING for BUG-001 fires first, at the first frame. Both fire again on every data bit of every frame. After an invalid frame the partial byte stays on `out_byte`.
+- **Expected:** after the `done` for 0x4B, `out_byte` stays 0x4B through the idle cycles and the whole 0x62 frame, and changes to 0x62 on the edge that raises the second `done`. In TS-01's second waveform, 0x62 with a bad parity bit produces no `done`, so `out_byte` must keep the 0x4B received just before it.
+- **Actual:** `out_byte` drops to 0x00 in the START cycle of the next frame and then shifts in one bit per clock. On the shipped RTL (`results/evidence/regress_baseline.txt`) the first failure in 8 of the 12 UVM tests (smoke, stop_err, err_recovery, reset, reset_wait, reset_glitch, random on every seed, and line_noise on seeds 1, 2, 4 and 5; the others first hit BUG-001's WB_FRAME_TIMING) is `A_OUT_STABLE: out_byte changed 00 -> 80 without done (MAS §7.1: latched on a verified stop bit)` at the first data bit of the first frame, and the scoreboard's CHK-SB-HOLD reports the same change. In the other four (all_data, parity_err, b2b, ext_reset) the white-box WB_FRAME_TIMING for BUG-001 fires first, at the first frame. Both fire again on every data bit of every frame. After an invalid frame the partial byte stays on `out_byte`.
 
 Under the §17-only reading (`+AMB05_DONTCARE`) the same RTL passes every test (amb_check case F), so this bug is exactly the hold property and nothing else.
 
