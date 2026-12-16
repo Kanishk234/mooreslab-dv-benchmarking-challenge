@@ -1,6 +1,6 @@
 # Regression summary (serial_dp)
 
-Regression, `mutate.sh`, `amb_check.sh`, `run_x4.sh` and `run_x4.sh --negative` and `seed_sweep.sh` (seeds 6–20) from GitHub Actions run 49629506488 on 2026-12-15 (`.github/workflows/regress.yml`, one job per stage, same toolchain as local; the fixed-RTL stage also supplied the seed 1–5 byte counts in `seed_sweep.txt`, and the shipped-RTL TS-10 result is the TS-10 run inside the shipped-RTL regression) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
+Regression, `mutate.sh`, `amb_check.sh`, `run_x4.sh` and `run_x4.sh --negative` and `seed_sweep.sh` (seeds 6–20) from GitHub Actions run 49709953377 on 2026-12-15 (`.github/workflows/regress.yml`, one job per stage, same toolchain as local; the fixed-RTL stage also supplied the seed 1–5 byte counts in `seed_sweep.txt`, and the shipped-RTL TS-10 result is the TS-10 run inside the shipped-RTL regression) with Verilator 5.049 + uvm-core 2020.3.1 (`UVM_NO_DPI`) and Icarus Verilog 14.0 (devel, oss-cad-suite 2026-06-29) for TS-10.
 Each figure below was produced by the command beside it. Full logs are under `build/` (not shipped); the lines each figure rests on are copied into `results/evidence/` by `scripts/collect_evidence.sh` (per-run verdicts, first failing checks on the shipped RTL, SVA cover hit counts, FCOV lines, mutation and AMB-04 output).
 
 ## Pass/fail
