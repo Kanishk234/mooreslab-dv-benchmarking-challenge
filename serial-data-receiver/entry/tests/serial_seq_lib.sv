@@ -122,7 +122,9 @@ class serial_stop_err_seq extends serial_base_seq;
       send_frame_rnd(2, 2, 1, 8'h00, 1'b1, 1'b1, brk % 4);   // parity AND stop bad
       send_frame_rnd(1, 3);
     end
-    // stop error where the "stop" low continues straight into data-like activity
+    // stop error (stop bit sampled low), then with no idle gap 16 raw cycles that start high:
+    // 1111 0000 1111 0000 (LSB first). The receiver leaves WAIT_STOP on the first 1 and frames
+    // a start bit on the first 0, so it must reject a frame built from line noise.
     send_frame(8'hA5, 2, 0, 1, 0);
     send_raw(64'h0000_0000_0000_0F0F, 16);
     send_idle(2);

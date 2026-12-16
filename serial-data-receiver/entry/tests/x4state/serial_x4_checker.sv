@@ -42,6 +42,7 @@
 //   expect_byte(d, s)   oracle 2: a valid frame with data d whose start bit is sampled at edge s
 //   phase_begin(), phase_end(ph)   per-phase verdict line (TS10 phase<n> PASSED|FAILED ...)
 //   report()            final verdict: prints the summary and TS10 PASSED / TS10 FAILED
+`include "serial_spec_const.svh"
 module serial_x4_checker (
   input logic       clk,
   input logic       reset,
@@ -49,7 +50,7 @@ module serial_x4_checker (
   input logic       done,
   input logic [7:0] out_byte
 );
-  localparam int unsigned DONE_AFTER_START = 11;   // start sampled at edge S, done sampled at edge S+11
+  localparam int unsigned DONE_AFTER_START = `SER_DONE_AFTER_START;   // sva/serial_spec_const.svh: start at edge S, done at S+11
 
   int unsigned n_err = 0, n_pre_x = 0, n_checked = 0;
   int unsigned n_known_pre_err = 0;   // X4_KNOWN_PRE failures (AMB-05 decision, counted apart)
@@ -91,24 +92,30 @@ module serial_x4_checker (
   //  rst_x_between      reset goes X/Z with the model between frames (IDLE/WAIT_STOP)  (X episode starts)
   //  rst_x_in_frame     reset goes X/Z with the model inside a frame (DATA/PARITY/STOP) (X episode cuts a frame)
   //  rst_in_frame       reset = 1 while the model is in DATA/PARITY/STOP       (REQ-RST-02: frame cut)
-  //  recover_done       first model-matched done after an UNKNOWN episode      (recovery via reset)
+  //  recover_done_between    first done after an X episode that began between frames (recovery via reset)
+  //  recover_done_in_frame   first done after an X episode that began inside a frame  (recovery via reset)
   //  out_valid          model STOP decision: stop = 1, odd parity -> done      (REQ-OUT-01)
   //  out_parity_err     model STOP decision: stop = 1, parity bad -> no done   (REQ-ERR-01)
   //  out_stop_err       model STOP decision: stop = 0, parity good -> no done  (REQ-ERR-02/03)
   //  out_both_err       model STOP decision: stop = 0, parity bad -> no done   (REQ-ERR-01/02/03)
-  //  hold_between_dones out_byte compared against the held byte, no done       (REQ-OUT-04)
-  //  stable_after_reset out_byte compared for stability before the first done  (REQ-OUT-04, AMB-05)
-  //  done_b2b           two matched dones exactly 11 edges apart               (REQ-TIM-02)
+  //  hold_between_dones done = 0 on the pins while the model holds a byte       (REQ-OUT-04)
+  //  stable_after_reset done = 0 out of reset before the first done, 2nd edge on (REQ-OUT-04, AMB-05)
+  //  done_b2b           done = 1 on the pins at two expected dones 11 edges apart (REQ-TIM-02)
+  //  Every bin counts an occurrence from the pins and the model's state, in its own block before
+  //  the compare: a bin never depends on whether the compare passed (a failing compare fails the
+  //  run on its own).
   //  Illegal (must stay 0, run_x4.sh fails the seed otherwise):
   //  line_x_no_reset    the line X/Z with reset = 0 after the first reset: A_KNOWN_IN makes it an
   //                     illegal input, so the bench drives X on the line only with reset = 1 or X.
-  localparam int NCOV = 13;
+  localparam int NCOV = 14;
   int unsigned cov_hits [NCOV];
-  string       cov_name [NCOV] = '{"pre_reset_x_out", "rst_line_x", "rst_x_between", "rst_in_frame", "recover_done",
+  string       cov_name [NCOV] = '{"pre_reset_x_out", "rst_line_x", "rst_x_between", "rst_in_frame", "recover_done_between",
                                    "out_valid", "out_parity_err", "out_stop_err", "hold_between_dones",
-                                   "stable_after_reset", "done_b2b", "rst_x_in_frame", "out_both_err"};
+                                   "stable_after_reset", "done_b2b", "rst_x_in_frame", "out_both_err",
+                                   "recover_done_in_frame"};
   int unsigned cov_illegal_line_x = 0;
-  bit          cov_after_x = 1'b0;  // an UNKNOWN episode happened and no done has been matched since
+  bit          cov_after_x = 1'b0;  // an UNKNOWN episode happened and no done has been seen since
+  bit          cov_x_in_frame = 1'b0;  // that episode began inside a frame (latched at its entry edge)
   int unsigned cov_last_done = 0;
   bit          cov_have_done = 1'b0;
   initial foreach (cov_hits[i]) cov_hits[i] = 0;
@@ -137,6 +144,20 @@ module serial_x4_checker (
 
   always @(posedge clk) begin
     // Values read here are the pre-edge (sampled) values, like $sampled in SVA.
+    // -- coverage of the pins against the model state (independent of the compare below)
+    if (m_known_q) begin
+      if (m_pend && done === 1'b1) begin
+        if (cov_after_x) begin
+          if (cov_x_in_frame) cov_hits[13]++; else cov_hits[4]++;
+          cov_after_x = 1'b0;
+        end
+        if (cov_have_done && cyc - cov_last_done == DONE_AFTER_START) cov_hits[10]++;
+        cov_last_done = cyc; cov_have_done = 1'b1;
+      end else if (!m_pend && done === 1'b0) begin
+        if (m_held_valid)                         cov_hits[8]++;
+        else if (reset === 1'b0 && m_stab_valid)  cov_hits[9]++;
+      end
+    end
     // -- compare: done sampled now was decided at the previous edge, where m_pend was set
     if (m_known_q) begin
       n_model_edges++;
@@ -145,18 +166,15 @@ module serial_x4_checker (
         else if (out_byte !== m_byte) model_fail($sformatf("edge %0d: out_byte=%b with done, model expects %02h", cyc, out_byte, m_byte));
         else begin
           n_model_dones++; m_held = m_byte; m_held_valid = 1'b1; m_stab_valid = 1'b0;
-          if (cov_after_x) begin cov_hits[4]++; cov_after_x = 1'b0; end
-          if (cov_have_done && cyc - cov_last_done == DONE_AFTER_START) cov_hits[10]++;
-          cov_last_done = cyc; cov_have_done = 1'b1;
         end
       end else if (done !== 1'b0)     model_fail($sformatf("edge %0d: done=%b, model expects no done", cyc, done));
       else if (m_held_valid) begin
-        n_model_holds++; cov_hits[8]++;
+        n_model_holds++;
         if (out_byte !== m_held)      model_fail($sformatf("edge %0d: out_byte=%b without done, model holds %02h (MAS §7.1)", cyc, out_byte, m_held));
       end else if (reset === 1'b0) begin
         if (!m_stab_valid) begin m_stab = out_byte; m_stab_valid = 1'b1; end
         else begin
-          n_model_stable++; cov_hits[9]++;
+          n_model_stable++;
           if (out_byte !== m_stab) begin
             model_fail($sformatf("edge %0d: out_byte %b -> %b after reset with no done (MAS §7.1)", cyc, m_stab, out_byte));
             m_stab = out_byte;
@@ -167,8 +185,9 @@ module serial_x4_checker (
     // -- coverage of this edge's inputs against the model state before it advances
     if (reset === 1'b1 && (^in) === 1'bx) cov_hits[1]++;
     if (reset !== 1'b0 && reset !== 1'b1 && m_st != M_UNKNOWN) begin   // entry edge of an X episode
-      if (m_st == M_DATA || m_st == M_PARITY || m_st == M_STOP) cov_hits[11]++;
-      else                                                     cov_hits[2]++;
+      cov_x_in_frame = (m_st == M_DATA || m_st == M_PARITY || m_st == M_STOP);
+      if (cov_x_in_frame) cov_hits[11]++;
+      else                cov_hits[2]++;
     end
     if (seen_rst && reset === 1'b0 && (^in) === 1'bx) cov_illegal_line_x++;
     if (reset === 1'b1 && (m_st == M_DATA || m_st == M_PARITY || m_st == M_STOP)) cov_hits[3]++;

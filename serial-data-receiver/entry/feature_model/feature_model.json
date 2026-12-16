@@ -380,7 +380,7 @@
       "id": "FEAT-TIM",
       "description": "Fixed latency and back-to-back throughput",
       "mas_sections": "§5.4, §9.2, §12.1, §12.2, §17",
-      "priority": "P2",
+      "priority": "P1",
       "requirements": [
         {
           "id": "REQ-TIM-01",

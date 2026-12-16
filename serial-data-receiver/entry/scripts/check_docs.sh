@@ -117,16 +117,17 @@ for line, row in enumerate(rows[1:], 2):
     for i in range(10):
         if m[i] != row[i].strip():
             report(line, row, f"column '{head[i]}' differs from testplan.md §4 (CSV '{row[i][:50]}' vs plan '{m[i][:50]}')")
-# Status (the columns after the §4 table): every byte figure it quotes ("4/8 bytes",
-# "23–28 of 38–56 bytes") must appear verbatim in testplan.md, so a result the plan has
-# since replaced cannot survive in the CSV.
-for cname in [c for c in ("Status", "Shipped_RTL") if c in col]:
+# The columns after the §4 table (Seeds .. Shipped_RTL): every number it quotes (a fraction
+# such as "5/6", a range such as "486–604", any figure of two or more digits) must appear
+# verbatim in testplan.md, so a result the plan has since replaced cannot survive in the CSV.
+for cname in head[10:]:
     for line, row in enumerate(rows[1:], 2):
         if not row or len(row) != want:
             continue
-        for fig in re.findall(r"\d+(?:[–-]\d+)?(?:/| of )\d+(?:[–-]\d+)? bytes", row[col[cname]]):
-            if fig not in plan:
-                report(line, row, f"Status quotes '{fig}', which testplan.md does not contain")
+        cell = re.sub(r"(REQ|FEAT|TS|BUG|ISSUE|AMB|SPEC|CHK|COV|[A-Z]+)-[A-Z0-9]+(?:-\d+)?|§\d+(?:\.\d+)*|0x[0-9A-Fa-f]+", " ", row[col[cname]])
+        for fig in re.findall(r"\d+(?:[–-]\d+)?(?:/| of )\d+(?:[–-]\d+)?|\d+[–-]\d+|\d{2,}", cell):
+            if fig not in plan and fig.replace("-", "–") not in plan:
+                report(line, row, f"column '{cname}' quotes '{fig}', which testplan.md does not contain")
 for ts in md:
     if ts not in [r[0] for r in rows[1:] if r]:
         print(f"CSV-CELL: {ts} is in testplan.md §4 but not in testplan_tests.csv", file=sys.stderr)

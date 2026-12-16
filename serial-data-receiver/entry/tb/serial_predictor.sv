@@ -146,7 +146,7 @@ class serial_predictor extends uvm_subscriber #(serial_line_item) implements ser
       P_STOP: begin                     // stop bit + parity verdict (REQ-ERR-01..03)
         if (t.in && ones_odd) begin
           serial_out_item e = serial_out_item::type_id::create("e");
-          e.cycle   = t.cycle + 1;      // done visible in the cycle after the stop bit
+          e.cycle   = t.cycle + `SER_DONE_AFTER_STOP;   // done visible in the cycle after the stop bit (sva/serial_spec_const.svh)
           e.data    = shreg;
           e.spacing = have_last ? e.cycle - last_exp_cycle : 0;
           last_exp_cycle = e.cycle; have_last = 1;

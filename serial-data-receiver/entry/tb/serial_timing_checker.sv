@@ -49,8 +49,8 @@ class serial_timing_checker extends uvm_component implements serial_reset_listen
   uvm_analysis_imp_tc_frame #(serial_frame_obs, serial_timing_checker) frame_imp;
   uvm_analysis_imp_tc_tick  #(serial_line_item, serial_timing_checker) tick_imp;
 
-  localparam int unsigned SER_FRAME_BITS       = 11;  // start + 8 data + parity + stop (MAS §5.4)
-  localparam int unsigned SER_DONE_AFTER_START = 11;  // start sampled at S, done sampled high at S+11
+  localparam int unsigned SER_FRAME_BITS       = `SER_FRAME_BITS;        // sva/serial_spec_const.svh (MAS §5.4)
+  localparam int unsigned SER_DONE_AFTER_START = `SER_DONE_AFTER_START;  // start sampled at S, done sampled high at S+11
 
   serial_env_cfg  cfg;
   serial_out_item exp_q[$];         // predictions not yet matched (spacing reference)

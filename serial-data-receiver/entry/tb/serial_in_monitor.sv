@@ -121,8 +121,10 @@ class serial_in_monitor extends uvm_monitor;
                       (st == M_BREAK)          ? 12 : (st == M_WAIT_PE) ? 13 : 11);
     end
     case (st)
+      // Line tests use !== 1'b1 / === 1'b1, so an X or Z on the line (an illegal input, A_KNOWN_IN)
+      // is never taken as idle-high: in a 4-state run it starts a frame or extends a break.
       M_HUNT: begin
-        if (!li.in) begin
+        if (li.in !== 1'b1) begin
           cur = serial_frame_obs::type_id::create("cur");
           cur.start_cycle  = li.cycle;
           cur.gap_before   = gap;
@@ -159,12 +161,12 @@ class serial_in_monitor extends uvm_monitor;
         idx++;
       end
       M_BREAK: begin
-        if (!li.in) cur.break_len++;
+        if (li.in !== 1'b1) cur.break_len++;
         else begin publish(); gap = 1; end
       end
       M_WAIT_PE: begin
         // WAIT_STOP after a parity error: leave on the first high sample (it counts as idle)
-        if (!li.in) wait_low++;
+        if (li.in !== 1'b1) wait_low++;
         else begin st = M_HUNT; gap = 1; prev_wait_low = int'(wait_low); end
       end
     endcase
